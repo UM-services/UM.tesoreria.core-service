@@ -44,9 +44,11 @@ public class IncompletasChequerasFacade implements IncompletasChequerasUseCase {
     @Override
     public IncompletasJob iniciarBorradores(FiltroIncompletas filtro, Long usuarioId) {
         validar(filtro);
-        repository.findActivoByEtapa(IncompletasEtapa.BORRADORES).ifPresent(activo -> {
+        repository.findActivoByEtapaAndAlcance(IncompletasEtapa.BORRADORES, filtro.getLectivoId(),
+                filtro.getFacultadId(), filtro.getGeograficaId()).ifPresent(activo -> {
             throw new EmisionException(ReglasEmision.INCOMPLETAS_JOB_ACTIVO,
-                    "Ya hay un job de borradores en curso (" + activo.getJobId() + "): espere o cancélelo");
+                    "Ya hay un job de borradores en curso para esa unidad académica y sede ("
+                            + activo.getJobId() + "): espere o cancélelo");
         });
 
         List<IncompletasJobTarea> tareas = orquestador.seleccionar(filtro).stream()
@@ -91,9 +93,11 @@ public class IncompletasChequerasFacade implements IncompletasChequerasUseCase {
             throw new EmisionException(ReglasEmision.INCOMPLETAS_JOB_ACTIVO,
                     "El job de borradores todavía está en curso");
         }
-        repository.findActivoByEtapa(IncompletasEtapa.EMISION).ifPresent(activo -> {
+        repository.findActivoByEtapaAndAlcance(IncompletasEtapa.EMISION, origen.getLectivoId(),
+                origen.getFacultadId(), origen.getGeograficaId()).ifPresent(activo -> {
             throw new EmisionException(ReglasEmision.INCOMPLETAS_JOB_ACTIVO,
-                    "Ya hay un job de emisión en curso (" + activo.getJobId() + ")");
+                    "Ya hay un job de emisión en curso para esa unidad académica y sede ("
+                            + activo.getJobId() + ")");
         });
 
         Set<Long> seleccionados = borradorIds == null || borradorIds.isEmpty() ? null

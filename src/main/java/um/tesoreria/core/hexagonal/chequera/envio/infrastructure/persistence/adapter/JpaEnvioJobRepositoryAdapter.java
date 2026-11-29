@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioJobRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.entity.EnvioJobEntity;
@@ -79,6 +80,11 @@ public class JpaEnvioJobRepositoryAdapter implements EnvioJobRepository {
     @Override
     public Optional<EnvioJob> findActivo() {
         return jobRepository.findFirstByEstadoInOrderByJobIdAsc(ACTIVOS).map(mapper::toDomain);
+    }
+
+    @Override
+    public long countActivosByOperacion(EnvioOperacion operacion) {
+        return jobRepository.countByOperacionAndEstadoIn(operacion, ACTIVOS);
     }
 
     @Override

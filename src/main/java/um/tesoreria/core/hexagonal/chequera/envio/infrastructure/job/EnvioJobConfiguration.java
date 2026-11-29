@@ -8,8 +8,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 
 /**
- * Ejecutor dedicado del envío masivo: el {@code @Scheduled} sólo reclama y despacha. Un solo hilo
- * porque un job procesa una fila a la vez (paridad con el {@code For/Next} del legacy).
+ * Ejecutor dedicado del envío masivo: el {@code @Scheduled} sólo reclama y despacha. Hasta dos
+ * jobs de alcances distintos en paralelo; cada job procesa una fila a la vez.
  */
 @Configuration
 public class EnvioJobConfiguration {
@@ -17,9 +17,9 @@ public class EnvioJobConfiguration {
     @Bean(name = "chequerasEnvioJobExecutor")
     public TaskExecutor chequerasEnvioJobExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(1);
-        executor.setQueueCapacity(1);
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(8);
         executor.setThreadNamePrefix("chequeras-envio-job-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();

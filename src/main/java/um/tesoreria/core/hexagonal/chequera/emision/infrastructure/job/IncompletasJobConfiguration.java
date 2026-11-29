@@ -17,9 +17,9 @@ public class IncompletasJobConfiguration {
     @Bean(name = "chequerasIncompletasJobExecutor")
     public TaskExecutor chequerasIncompletasJobExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(1);
-        executor.setQueueCapacity(1);
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(8);
         executor.setThreadNamePrefix("chequeras-incompletas-job-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();

@@ -19,7 +19,8 @@ public class EnvioExceptionHandler {
 
     private HttpStatus status(String codigo) {
         return switch (codigo) {
-            case "ENVIO_JOB_ACTIVO", "ENVIO_JOB_FINALIZADO", "ENVIO_SIN_REINTENTOS" -> HttpStatus.CONFLICT;
+            case "ENVIO_JOB_ACTIVO", "ENVIO_JOB_FINALIZADO", "ENVIO_SIN_REINTENTOS",
+                 "ENVIO_ALCANCE_EN_CURSO" -> HttpStatus.CONFLICT;
             case "ENVIO_JOB_INEXISTENTE" -> HttpStatus.NOT_FOUND;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };

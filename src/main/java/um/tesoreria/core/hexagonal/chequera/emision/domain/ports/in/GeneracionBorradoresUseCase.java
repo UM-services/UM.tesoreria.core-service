@@ -26,7 +26,16 @@ public interface GeneracionBorradoresUseCase {
     /** Etapa B sin job de origen: emite los borradores abiertos del filtro (pantalla de envío). */
     GeneracionJob iniciarEmisionDirecta(FiltroGeneracion filtro, Long usuarioId);
 
+    /**
+     * Igual que {@link #iniciarEmisionDirecta} pero sin tomar el bloqueo del alcance: lo usa el
+     * proceso encadenado, que ya lo posee durante sus tres fases.
+     */
+    GeneracionJob iniciarEmisionDirectaInterna(FiltroGeneracion filtro, Long usuarioId);
+
     GeneracionJobDetalle consultar(Long jobId);
+
+    /** Cabecera del job sin sus tareas: la usa el proceso encadenado para hacer polling liviano. */
+    GeneracionJob resumen(Long jobId);
 
     GeneracionJob cancelar(Long jobId);
 

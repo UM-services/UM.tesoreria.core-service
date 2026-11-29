@@ -1,8 +1,12 @@
 package um.tesoreria.core.hexagonal.chequera.emision.application.usecases;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
+import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
+import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
+import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorEmisionService;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.GeneracionBorradoresService;
@@ -45,6 +49,9 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
             GeneracionTareaEstado.BORRADOR_CREADO,
             GeneracionTareaEstado.BORRADOR_REUTILIZADO);
 
+    /** Clases de chequera que publica el padrón de envío ({@code vw_chequera_alta}). */
+    private static final Set<Integer> CLASES_ENVIABLES = Set.of(2, 5);
+
     private final GeneracionJobRepository repository;
     private final GeneracionBorradoresService orquestador;
     private final GeneracionJobService jobService;
@@ -53,6 +60,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
     private final PersonaKeyService personaKeyService;
     private final TipoChequeraService tipoChequeraService;
     private final UsuarioService usuarioService;
+    private final AlcanceLockService lockService;
     private final TransactionOperations transaction;
 
     @Override
@@ -64,10 +72,8 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
     @Override
     public GeneracionJob iniciarBorradores(FiltroGeneracion filtro, Long usuarioId) {
         validarPadron(filtro);
-        repository.findActivoByEtapa(GeneracionEtapa.BORRADORES).ifPresent(activo -> {
-            throw new EmisionException(ReglasEmision.GENERACION_JOB_ACTIVO,
-                    "Ya hay un job de borradores en curso (" + activo.getJobId() + "): espere o cancélelo");
-        });
+        AlcanceChequera alcance = alcance(filtro);
+        verificarLibre(alcance);
 
         List<GeneracionJobTarea> tareas = orquestador.seleccionar(filtro).stream()
                 .map(tarea -> {
@@ -95,7 +101,14 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .usuarioId(usuarioId)
                 .usuarioLogin(login(usuarioId))
                 .build();
-        return Objects.requireNonNull(transaction.execute(status -> repository.create(job, tareas)));
+        try {
+            return Objects.requireNonNull(transaction.execute(status -> {
+                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                return repository.create(job, tareas);
+            }));
+        } catch (DataIntegrityViolationException e) {
+            throw alcanceEnCurso();
+        }
     }
 
     @Override
@@ -113,12 +126,11 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
             throw new EmisionException(ReglasEmision.GENERACION_JOB_ACTIVO,
                     "El job de borradores todavía está en curso");
         }
-        repository.findActivoByEtapa(GeneracionEtapa.EMISION).ifPresent(activo -> {
-            throw new EmisionException(ReglasEmision.GENERACION_JOB_ACTIVO,
-                    "Ya hay un job de emisión en curso (" + activo.getJobId() + ")");
-        });
         validarOverride(forzarDeuda, motivoOverride);
         validarPermisoForzar(forzarDeuda, usuarioId);
+        AlcanceChequera alcance = new AlcanceChequera(origen.getLectivoId(), origen.getFacultadId(),
+                origen.getGeograficaId());
+        verificarLibre(alcance);
 
         Set<Long> seleccionados = borradorIds == null || borradorIds.isEmpty() ? null
                 : borradorIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
@@ -161,7 +173,14 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .usuarioId(usuarioId)
                 .usuarioLogin(login(usuarioId))
                 .build();
-        return Objects.requireNonNull(transaction.execute(status -> repository.create(job, tareas)));
+        try {
+            return Objects.requireNonNull(transaction.execute(status -> {
+                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                return repository.create(job, tareas);
+            }));
+        } catch (DataIntegrityViolationException e) {
+            throw alcanceEnCurso();
+        }
     }
 
     @Override
@@ -169,16 +188,35 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         validarPadron(filtro);
         validarOverride(filtro.isForzarDeuda(), filtro.getMotivoOverride());
         validarPermisoForzar(filtro.isForzarDeuda(), usuarioId);
-        repository.findActivoByEtapa(GeneracionEtapa.EMISION).ifPresent(activo -> {
-            throw new EmisionException(ReglasEmision.GENERACION_JOB_ACTIVO,
-                    "Ya hay un job de emisión en curso (" + activo.getJobId() + ")");
-        });
+        AlcanceChequera alcance = alcance(filtro);
+        verificarLibre(alcance);
+        try {
+            return Objects.requireNonNull(transaction.execute(status -> {
+                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                return crearEmisionDirecta(filtro, usuarioId);
+            }));
+        } catch (DataIntegrityViolationException e) {
+            throw alcanceEnCurso();
+        }
+    }
+
+    @Override
+    public GeneracionJob iniciarEmisionDirectaInterna(FiltroGeneracion filtro, Long usuarioId) {
+        validarPadron(filtro);
+        validarOverride(filtro.isForzarDeuda(), filtro.getMotivoOverride());
+        validarPermisoForzar(filtro.isForzarDeuda(), usuarioId);
+        return Objects.requireNonNull(transaction.execute(status -> crearEmisionDirecta(filtro, usuarioId)));
+    }
+
+    private GeneracionJob crearEmisionDirecta(FiltroGeneracion filtro, Long usuarioId) {
 
         Set<Long> seleccionados = filtro.getBorradorIds() == null || filtro.getBorradorIds().isEmpty() ? null
                 : filtro.getBorradorIds().stream().filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, Integer> sedePorTipo = sedePorTipo();
         PaginaBorradores pagina = borradorRepository.findAllByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(
-                filtro.getLectivoId(), filtro.getFacultadId(), tiposDeSede(sedePorTipo, filtro.getGeograficaId()),
+                filtro.getLectivoId(), filtro.getFacultadId(),
+                tiposDeSede(sedePorTipo, filtro.getGeograficaId(), filtro.getClaseChequeraId(),
+                        filtro.isSoloClasesEnviables()),
                 EstadoBorrador.ABIERTO, 0, 10_000);
         List<BorradorChequera> borradores = pagina.items().stream()
                 .filter(borrador -> seleccionados == null || seleccionados.contains(borrador.getBorradorId()))
@@ -219,7 +257,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .usuarioId(usuarioId)
                 .usuarioLogin(login(usuarioId))
                 .build();
-        return Objects.requireNonNull(transaction.execute(status -> repository.create(job, tareas)));
+        return repository.create(job, tareas);
     }
 
     @Override
@@ -231,6 +269,13 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .job(job)
                 .tareas(repository.findAllTareasByJobId(jobId))
                 .build();
+    }
+
+    @Override
+    public GeneracionJob resumen(Long jobId) {
+        return repository.findByJobId(jobId)
+                .orElseThrow(() -> new EmisionException(ReglasEmision.GENERACION_JOB_INEXISTENTE,
+                        "No existe el job " + jobId));
     }
 
     @Override
@@ -252,8 +297,48 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         return repository.findPendientes();
     }
 
-    private static void validarPadron(FiltroGeneracion filtro) {
-        if (filtro == null || filtro.getLectivoId() == null || filtro.getFacultadId() == null
+    private static AlcanceChequera alcance(FiltroGeneracion filtro) {
+        return new AlcanceChequera(filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId());
+    }
+
+    private void verificarLibre(AlcanceChequera alcance) {
+        lockService.ocupado(alcance).ifPresent(lock -> {
+            throw new EmisionException(ReglasEmision.GENERACION_ALCANCE_EN_CURSO,
+                    "Ya hay un trabajo en curso para la unidad académica " + alcance.facultadId()
+                            + " y la sede " + alcance.geograficaId() + " (" + lock.getTipo() + ")");
+        });
+    }
+
+    private static EmisionException alcanceEnCurso() {
+        return new EmisionException(ReglasEmision.GENERACION_ALCANCE_EN_CURSO,
+                "Otro operador tomó la unidad académica y sede seleccionadas; refresque y vuelva a intentar");
+    }
+
+    private List<Integer> tiposDeSede(Map<Integer, Integer> sedePorTipo, Integer geograficaId,
+                                      Integer claseChequeraId, boolean soloEnviables) {
+        List<Integer> tipos = tiposDeSede(sedePorTipo, geograficaId);
+        if (claseChequeraId == null && !soloEnviables) {
+            return tipos;
+        }
+        Map<Integer, Integer> clasePorTipo = clasePorTipo();
+        return tipos.stream()
+                .filter(tipo -> claseChequeraId != null
+                        ? claseChequeraId.equals(clasePorTipo.get(tipo))
+                        : CLASES_ENVIABLES.contains(clasePorTipo.get(tipo)))
+                .toList();
+    }
+
+    private Map<Integer, Integer> clasePorTipo() {
+        Map<Integer, Integer> clasePorTipo = new LinkedHashMap<>();
+        for (TipoChequera tipo : tipoChequeraService.findAll()) {
+            if (tipo.getTipoChequeraId() != null) {
+                clasePorTipo.putIfAbsent(tipo.getTipoChequeraId(), tipo.getClaseChequeraId());
+            }
+        }
+        return clasePorTipo;
+    }
+
+    private static void validarPadron(FiltroGeneracion filtro) {        if (filtro == null || filtro.getLectivoId() == null || filtro.getFacultadId() == null
                 || filtro.getGeograficaId() == null) {
             throw new EmisionException(ReglasEmision.GENERACION_FILTRO_INCOMPLETO,
                     "Debe indicar lectivo, facultad y sede");

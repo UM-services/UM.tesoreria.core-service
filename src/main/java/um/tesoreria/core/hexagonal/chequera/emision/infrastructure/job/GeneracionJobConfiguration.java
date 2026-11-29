@@ -17,9 +17,9 @@ public class GeneracionJobConfiguration {
     @Bean(name = "chequerasGeneracionJobExecutor")
     public TaskExecutor chequerasGeneracionJobExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(1);
-        executor.setQueueCapacity(1);
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(8);
         executor.setThreadNamePrefix("chequeras-generacion-job-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
