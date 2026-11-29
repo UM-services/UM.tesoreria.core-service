@@ -67,7 +67,7 @@ class IncompletasChequerasFacadeTest {
 
     @Test
     void noPermiteDosJobsDeBorradoresALaVez() {
-        when(repository.findActivoByEtapa(IncompletasEtapa.BORRADORES))
+        when(repository.findActivoByEtapaAndAlcance(eq(IncompletasEtapa.BORRADORES), any(), any(), any()))
                 .thenReturn(Optional.of(IncompletasJob.builder().jobId(9L).build()));
 
         EmisionException exception = assertThrows(EmisionException.class,
@@ -77,7 +77,6 @@ class IncompletasChequerasFacadeTest {
 
     @Test
     void rechazaUnPadronVacio() {
-        when(repository.findActivoByEtapa(IncompletasEtapa.BORRADORES)).thenReturn(Optional.empty());
         when(orquestador.seleccionar(any())).thenReturn(List.of());
 
         EmisionException exception = assertThrows(EmisionException.class,
@@ -87,7 +86,6 @@ class IncompletasChequerasFacadeTest {
 
     @Test
     void creaElJobDeBorradoresConElPadronCompleto() {
-        when(repository.findActivoByEtapa(IncompletasEtapa.BORRADORES)).thenReturn(Optional.empty());
         when(orquestador.seleccionar(any())).thenReturn(List.of(tarea(1L), tarea(2L)));
         when(repository.create(any(), anyList())).thenAnswer(invocation -> {
             IncompletasJob job = invocation.getArgument(0);
@@ -126,7 +124,6 @@ class IncompletasChequerasFacadeTest {
                 .estado(IncompletasJobEstado.COMPLETADO)
                 .lectivoId(38).facultadId(5).geograficaId(1).claseChequeraId(2)
                 .build()));
-        when(repository.findActivoByEtapa(IncompletasEtapa.EMISION)).thenReturn(Optional.empty());
         IncompletasJobTarea conBorrador1 = tarea(1L);
         conBorrador1.setBorradorId(11L);
         conBorrador1.setEstado(IncompletasTareaEstado.BORRADOR_CREADO);

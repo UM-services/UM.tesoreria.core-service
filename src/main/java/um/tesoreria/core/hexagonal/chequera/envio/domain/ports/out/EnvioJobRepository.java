@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 
 import java.time.OffsetDateTime;
@@ -36,6 +37,9 @@ public interface EnvioJobRepository {
     EnvioJob update(EnvioJob job);
 
     EnvioJobTarea updateTarea(EnvioJobTarea tarea);
+
+    /** Jobs de una operación que están activos (PENDIENTE o EN_PROCESO). */
+    long countActivosByOperacion(EnvioOperacion operacion);
 
     /**
      * Acuse del sender: pasa a ENVIADA o ERROR_SMTP la tarea ENCOLADA más reciente de esa chequera.

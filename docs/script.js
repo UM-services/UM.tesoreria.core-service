@@ -95,6 +95,7 @@ const diagrams = [
   { id: 'hexagonal-chequeraSerie', file: 'hexagonal-chequeraSerie.mmd', title: 'Arquitectura Hexagonal - ChequeraSerie' },
   { id: 'hexagonal-emisionChequera', file: 'hexagonal-emisionChequera.mmd', title: 'Arquitectura Hexagonal - EmisionChequera' },
   { id: 'hexagonal-chequeraEnvio', file: 'hexagonal-chequeraEnvio.mmd', title: 'Arquitectura Hexagonal - EnvioChequeras (masivo)' },
+  { id: 'hexagonal-chequeraProceso', file: 'hexagonal-chequeraProceso.mmd', title: 'Arquitectura Hexagonal - ProcesoChequera (emisión y envío por lote)' },
   { id: 'hexagonal-asientoIngreso', file: 'hexagonal-asientoIngreso.mmd', title: 'Arquitectura Hexagonal - AsientoIngreso' },
   { id: 'hexagonal-estadoChequera', file: 'hexagonal-estadoChequera.mmd', title: 'Arquitectura Hexagonal - EstadoChequera' },
   { id: 'hexagonal-escrituraHistorial', file: 'hexagonal-escrituraHistorial.mmd', title: 'Arquitectura Hexagonal - EscrituraHistorial (Gestión)' },

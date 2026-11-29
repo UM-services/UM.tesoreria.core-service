@@ -8,6 +8,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
+import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
+import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorEmisionService;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.GeneracionBorradoresService;
@@ -65,6 +67,8 @@ class GeneracionBorradoresFacadeTest {
     @Mock
     private UsuarioService usuarioService;
     @Mock
+    private AlcanceLockService lockService;
+    @Mock
     private TransactionOperations transaction;
 
     @InjectMocks
@@ -87,17 +91,16 @@ class GeneracionBorradoresFacadeTest {
 
     @Test
     void noPermiteDosJobsDeBorradoresALaVez() {
-        when(repository.findActivoByEtapa(GeneracionEtapa.BORRADORES))
-                .thenReturn(Optional.of(GeneracionJob.builder().jobId(9L).build()));
+        when(lockService.ocupado(any()))
+                .thenReturn(Optional.of(AlcanceLock.builder().tipo("GENERACION").build()));
 
         EmisionException exception = assertThrows(EmisionException.class,
                 () -> facade.iniciarBorradores(filtro(), 1L));
-        assertEquals("GENERACION_JOB_ACTIVO", exception.getCodigo());
+        assertEquals("GENERACION_ALCANCE_EN_CURSO", exception.getCodigo());
     }
 
     @Test
     void rechazaUnPadronVacio() {
-        when(repository.findActivoByEtapa(GeneracionEtapa.BORRADORES)).thenReturn(Optional.empty());
         when(orquestador.seleccionar(any())).thenReturn(List.of());
 
         EmisionException exception = assertThrows(EmisionException.class,
@@ -107,7 +110,6 @@ class GeneracionBorradoresFacadeTest {
 
     @Test
     void creaElJobDeBorradoresConElPadronCompleto() {
-        when(repository.findActivoByEtapa(GeneracionEtapa.BORRADORES)).thenReturn(Optional.empty());
         when(orquestador.seleccionar(any())).thenReturn(List.of(tarea(1L), tarea(2L)));
         when(repository.create(any(), anyList())).thenAnswer(invocation -> {
             GeneracionJob job = invocation.getArgument(0);
@@ -142,7 +144,6 @@ class GeneracionBorradoresFacadeTest {
     void noEmiteSiElJobOrigenNoTieneBorradores() {
         when(repository.findByJobId(5L)).thenReturn(Optional.of(GeneracionJob.builder()
                 .jobId(5L).etapa(GeneracionEtapa.BORRADORES).estado(GeneracionJobEstado.COMPLETADO).build()));
-        when(repository.findActivoByEtapa(GeneracionEtapa.EMISION)).thenReturn(Optional.empty());
         when(repository.findTareasByJobIdAndEstadoIn(eq(5L), anyList())).thenReturn(List.of());
 
         EmisionException exception = assertThrows(EmisionException.class,
@@ -155,7 +156,6 @@ class GeneracionBorradoresFacadeTest {
         when(repository.findByJobId(5L)).thenReturn(Optional.of(GeneracionJob.builder()
                 .jobId(5L).etapa(GeneracionEtapa.BORRADORES).estado(GeneracionJobEstado.COMPLETADO)
                 .lectivoId(38).facultadId(5).geograficaId(1).build()));
-        when(repository.findActivoByEtapa(GeneracionEtapa.EMISION)).thenReturn(Optional.empty());
         when(repository.findTareasByJobIdAndEstadoIn(eq(5L), anyList()))
                 .thenReturn(List.of(tareaConBorrador(1L, 55L), tareaConBorrador(2L, 66L)));
         when(repository.create(any(), anyList())).thenAnswer(invocation -> {
@@ -176,7 +176,6 @@ class GeneracionBorradoresFacadeTest {
         when(tipoChequeraService.findAll()).thenReturn(List.of(
                 TipoChequera.builder().tipoChequeraId(2).geograficaId(1).build(),
                 TipoChequera.builder().tipoChequeraId(3).geograficaId(2).build()));
-        when(repository.findActivoByEtapa(GeneracionEtapa.EMISION)).thenReturn(Optional.empty());
         when(borradorRepository.findAllByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(
                 eq(38), eq(5), eq(List.of(2)), eq(EstadoBorrador.ABIERTO), anyInt(), anyInt()))
                 .thenReturn(new PaginaBorradores(List.of(BorradorChequera.builder()

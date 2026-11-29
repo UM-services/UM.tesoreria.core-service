@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobEstado;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.entity.EnvioJobEntity;
 
 import java.time.OffsetDateTime;
@@ -29,4 +30,6 @@ public interface JpaEnvioJobRepository extends JpaRepository<EnvioJobEntity, Lon
                                                               OffsetDateTime finalizadoLimite);
 
     long countByEstado(EnvioJobEstado estado);
+
+    long countByOperacionAndEstadoIn(EnvioOperacion operacion, List<EnvioJobEstado> estados);
 }

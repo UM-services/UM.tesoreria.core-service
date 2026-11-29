@@ -45,5 +45,9 @@ public interface IncompletasJobRepository {
     /** Job activo (PENDIENTE o EN_PROCESO) de una etapa, si existe. */
     Optional<IncompletasJob> findActivoByEtapa(IncompletasEtapa etapa);
 
+    /** Job activo de una etapa para un alcance concreto (lectivo + facultad + sede). */
+    Optional<IncompletasJob> findActivoByEtapaAndAlcance(IncompletasEtapa etapa, Integer lectivoId,
+                                                         Integer facultadId, Integer geograficaId);
+
     List<IncompletasJob> findPendientes();
 }
