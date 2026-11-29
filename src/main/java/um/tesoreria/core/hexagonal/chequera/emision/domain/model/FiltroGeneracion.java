@@ -38,4 +38,10 @@ public class FiltroGeneracion {
      * Emisión directa (pantalla de envío): limita los borradores a esos ids.
      */
     private List<Long> borradorIds;
+    /**
+     * Emisión: limita el padrón a los tipos cuya clase de chequera es enviable (2 o 5), que son
+     * las que publica {@code vw_chequera_alta}. Lo usa el proceso encadenado cuando no se eligió
+     * una clase concreta.
+     */
+    private boolean soloClasesEnviables;
 }

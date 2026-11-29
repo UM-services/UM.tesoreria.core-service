@@ -14,7 +14,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTa
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoGeneracionFila;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 /**
  * Worker del job de generación masiva: reclama un job pendiente y lo procesa tarea por tarea en un
@@ -31,7 +31,8 @@ public class GeneracionJobWorker {
     private final long staleMinutes;
     private final long retentionDays;
     private final long throttleMs;
-    private final AtomicBoolean procesando = new AtomicBoolean(false);
+    /** Hasta dos jobs de alcances distintos en paralelo; el bloqueo por alcance evita solaparlos. */
+    private final Semaphore slots = new Semaphore(2);
 
     public GeneracionJobWorker(GeneracionJobService jobService,
                                GeneracionBorradoresService orquestador,
@@ -49,13 +50,13 @@ public class GeneracionJobWorker {
 
     @Scheduled(fixedDelayString = "${tesoreria.chequeras-generacion.job.delay-ms:5000}")
     public void despachar() {
-        if (!procesando.compareAndSet(false, true)) {
+        if (!slots.tryAcquire()) {
             return;
         }
         try {
             Optional<GeneracionJob> reclamado = jobService.reclamarSiguiente();
             if (reclamado.isEmpty()) {
-                procesando.set(false);
+                slots.release();
                 return;
             }
             Long jobId = reclamado.get().getJobId();
@@ -66,11 +67,11 @@ public class GeneracionJobWorker {
                     log.error("Generación: job {} terminó con error de infraestructura", jobId, e);
                     jobService.marcarError(jobId, "Error de infraestructura: " + e.getMessage());
                 } finally {
-                    procesando.set(false);
+                    slots.release();
                 }
             });
         } catch (RuntimeException e) {
-            procesando.set(false);
+            slots.release();
             log.error("Generación: no se pudo reclamar el próximo job", e);
         }
     }
