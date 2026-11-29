@@ -13,7 +13,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ResultadoEnvio;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 /**
  * Worker del envío masivo: reclama un job PENDIENTE y lo procesa tarea por tarea en un hilo propio.
@@ -32,7 +32,11 @@ public class EnvioJobWorker {
     private final long staleMinutes;
     private final long retentionDays;
     private final long throttleMs;
-    private final AtomicBoolean procesando = new AtomicBoolean(false);
+    /**
+     * Hasta dos jobs de alcances distintos en paralelo. El proceso encadenado limita además los
+     * mailings simultáneos con {@code tesoreria.chequera-proceso.mailing-max-concurrentes}.
+     */
+    private final Semaphore slots = new Semaphore(2);
 
     public EnvioJobWorker(EnvioJobService jobService,
                           EnvioChequerasService orquestador,
@@ -50,13 +54,13 @@ public class EnvioJobWorker {
 
     @Scheduled(fixedDelayString = "${tesoreria.chequeras-envio.job.delay-ms:5000}")
     public void despachar() {
-        if (!procesando.compareAndSet(false, true)) {
+        if (!slots.tryAcquire()) {
             return;
         }
         try {
             Optional<EnvioJob> reclamado = jobService.reclamarSiguiente();
             if (reclamado.isEmpty()) {
-                procesando.set(false);
+                slots.release();
                 return;
             }
             Long jobId = reclamado.get().getJobId();
@@ -67,11 +71,11 @@ public class EnvioJobWorker {
                     log.error("Envío masivo: job {} terminó con error de infraestructura", jobId, e);
                     jobService.marcarError(jobId, "Error de infraestructura: " + e.getMessage());
                 } finally {
-                    procesando.set(false);
+                    slots.release();
                 }
             });
         } catch (RuntimeException e) {
-            procesando.set(false);
+            slots.release();
             log.error("Envío masivo: no se pudo reclamar el próximo job", e);
         }
     }

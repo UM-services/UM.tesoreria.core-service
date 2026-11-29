@@ -14,7 +14,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobT
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoIncompleta;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 /**
  * Worker del job de chequeras incompletas: reclama un job pendiente y lo procesa tarea por tarea
@@ -30,7 +30,11 @@ public class IncompletasJobWorker {
     private final TaskExecutor executor;
     private final long staleMinutes;
     private final long retentionDays;
-    private final AtomicBoolean procesando = new AtomicBoolean(false);
+    /**
+     * Slots de ejecución: el worker procesa hasta N jobs de alcances distintos a la vez. El
+     * bloqueo por alcance impide dos jobs sobre la misma facultad y sede.
+     */
+    private final Semaphore slots = new Semaphore(2);
 
     public IncompletasJobWorker(IncompletasJobService jobService,
                                 CompletarChequerasIncompletasService orquestador,
@@ -46,13 +50,13 @@ public class IncompletasJobWorker {
 
     @Scheduled(fixedDelayString = "${tesoreria.chequeras-incompletas.job.delay-ms:5000}")
     public void despachar() {
-        if (!procesando.compareAndSet(false, true)) {
+        if (!slots.tryAcquire()) {
             return;
         }
         try {
             Optional<IncompletasJob> reclamado = jobService.reclamarSiguiente();
             if (reclamado.isEmpty()) {
-                procesando.set(false);
+                slots.release();
                 return;
             }
             Long jobId = reclamado.get().getJobId();
@@ -63,11 +67,11 @@ public class IncompletasJobWorker {
                     log.error("Incompletas: job {} terminó con error de infraestructura", jobId, e);
                     jobService.marcarError(jobId, "Error de infraestructura: " + e.getMessage());
                 } finally {
-                    procesando.set(false);
+                    slots.release();
                 }
             });
         } catch (RuntimeException e) {
-            procesando.set(false);
+            slots.release();
             log.error("Incompletas: no se pudo reclamar el próximo job", e);
         }
     }

@@ -154,6 +154,19 @@ permisos:
     descripcion: "Emitir masivamente los borradores abiertos de una facultad y sede"
     activo: true
 
+  # --- Chequeras: proceso encadenado (emitir borradores y enviar) ---
+  - aplicacion: TESORERIA
+    clave: chequeras.proceso.consultar
+    modulo: chequeras
+    descripcion: "Consultar el avance de los procesos de emisión y envío por lote"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.proceso.ejecutar
+    modulo: chequeras
+    descripcion: "Ejecutar, cancelar y reanudar procesos de emisión y envío de chequeras por facultad y sede"
+    activo: true
+
   # --- Compras: proceso de pedido ---
   - aplicacion: TESORERIA
     clave: compras.iniciar_pedido

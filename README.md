@@ -11,13 +11,21 @@
 [![Docker](https://img.shields.io/badge/Docker-blue.svg)](https://www.docker.com/)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-13.0.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.1.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.0.0**
+**Versión actual (SemVer): 13.1.0**
+
+## Novedades 13.1.0 (verificado en código)
+
+- **feat(chequera/proceso)**: **proceso encadenado «emitir borradores y enviar»** por lote, en el slice nuevo `chequera/proceso`. `POST /api/tesoreria/core/proceso/chequera/procesos` (`202`, también `/proceso/chequera/procesos`) crea **un proceso por cada par facultad + sede** recibido y lo avanza asíncronamente: EMISIÓN → EXTENDER_DÉBITOS → MAILING. Se suman `GET .../procesos/pendientes`, `GET .../procesos/lectivo/{lectivoId}` (últimos 50), `GET .../procesos/{procesoId}` (con el estado de los tres jobs hijos), `POST .../procesos/{procesoId}/cancelar` y `POST .../procesos/{procesoId}/reanudar`. Estados `PENDIENTE`/`EMITIENDO`/`EXTENDIENDO`/`ENVIANDO`/`COMPLETADO`/`CANCELADO`/`ERROR` y errores `{codigo, mensaje}`: `422 PROCESO_FILTRO_INCOMPLETO`, `422 PROCESO_CLASE_NO_ENVIABLE` (sólo clases 2 y 5, las que publica el padrón de envío), `409 PROCESO_ALCANCE_EN_CURSO`, `409 PROCESO_NO_CANCELABLE`, `409 PROCESO_NO_REANUDABLE` y `404 PROCESO_INEXISTENTE`. El worker `@Scheduled` no ejecuta el trabajo: crea los jobs hijos de generación y envío (`iniciarEmisionDirectaInterna`, `iniciarInterno`) y hace polling liviano con `resumen`, limitando los mailings simultáneos. Tablas `chequera_proceso` y `chequera_alcance_lock` de `docs/sql/V439__chequera_proceso.sql`; permisos nuevos `chequeras.proceso.consultar` y `chequeras.proceso.ejecutar`; diagrama [`hexagonal-chequeraProceso.mmd`](docs/hexagonal-chequeraProceso.mmd).
+- **feat(chequera/alcance)**: **bloqueo por alcance** (lectivo + facultad + sede) con `UNIQUE` en `chequera_alcance_lock` y tipo `GENERACION`/`ENVIO`/`PROCESO`. Dos alcances distintos corren en paralelo; el mismo queda serializado entre los tres flujos. Los jobs liberan el bloqueo al completar, cancelar o fallar sólo si son sus dueños, y el proceso combinado lo conserva durante sus tres fases.
+- **changed(chequera)**: la exclusividad de los trabajos masivos pasa de «un job activo en todo el sistema» a **un trabajo por alcance**: generación, incompletas y envío responden `409` con `GENERACION_ALCANCE_EN_CURSO` o `ENVIO_ALCANCE_EN_CURSO` sólo si ese lectivo + facultad + sede está ocupado (antes se rechazaba por cualquier job activo). Los workers pasan a dos slots con ejecutores de 2 hilos y cola 8, y la emisión directa suma `FiltroGeneracion.soloClasesEnviables` para limitarse a las clases 2 y 5. `docs/sql/V439__chequera_proceso.sql` es DDL externo obligatorio antes de usar el proceso.
+
+> Basado en `git diff HEAD` (staged, 2026-11-29): 60 archivos, +2204/−85 antes de esta documentación —slices nuevos `chequera/proceso` y `chequera/alcance`, ajustes de bloqueo y concurrencia en `chequera/emision` y `chequera/envio`, `permisos.yaml`, DDL `V439`, el diagrama `hexagonal-chequeraProceso` y sus pruebas—. Sin dependencias, `@Query` ni `@RequestParam` nuevos; rutas y DTOs existentes intactos y la exclusividad por alcance sólo relaja una restricción previa ⇒ **minor** (`13.0.0` → `13.1.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario. El diagrama nuevo se validó con `mmdc`.
 
 ## Novedades 13.0.0 (verificado en código)
 

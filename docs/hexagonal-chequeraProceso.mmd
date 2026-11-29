@@ -1,0 +1,19 @@
+flowchart TD
+    UI["/emision/procesos"] -->|"POST /proceso/chequera/procesos"| C[ProcesoChequeraController]
+    C --> F[ProcesoChequeraService]
+    F --> L[AlcanceLockService]
+    L --> LR[("chequera_alcance_lock<br/>UNIQUE lectivo+facultad+sede")]
+    F --> PR[("chequera_proceso")]
+
+    W["ProcesoChequeraWorker<br/>@Scheduled 3 s"] --> PR
+    W -->|"PENDIENTE → EMISIÓN"| G[GeneracionBorradoresFacade]
+    W -->|"EMITIENDO"| G
+    W -->|"EXTENDIENDO"| E[EnvioMasivoFacade]
+    W -->|"ENVIANDO"| E
+
+    G --> GJ[("chequera_generacion_job<br/>chequera_generacion_job_tarea")]
+    E --> EJ[("chequera_envio_job<br/>chequera_envio_job_tarea")]
+    E --> S[("chequera_envio_solicitud<br/>UNIQUE chequera_id")]
+
+    W -->|"terminal"| L2[Libera el lock del alcance]
+    L2 --> LR

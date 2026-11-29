@@ -20,6 +20,10 @@ public interface JpaIncompletasJobRepository extends JpaRepository<IncompletasJo
     Optional<IncompletasJobEntity> findFirstByEtapaAndEstadoInOrderByJobIdDesc(IncompletasEtapa etapa,
                                                                               List<IncompletasJobEstado> estados);
 
+    Optional<IncompletasJobEntity> findFirstByEtapaAndEstadoInAndLectivoIdAndFacultadIdAndGeograficaIdOrderByJobIdDesc(
+            IncompletasEtapa etapa, List<IncompletasJobEstado> estados, Integer lectivoId,
+            Integer facultadId, Integer geograficaId);
+
     List<IncompletasJobEntity> findAllByEstadoOrderByJobIdAsc(IncompletasJobEstado estado);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

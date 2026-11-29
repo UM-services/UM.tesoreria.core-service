@@ -128,6 +128,14 @@ public class JpaIncompletasJobRepositoryAdapter implements IncompletasJobReposit
     }
 
     @Override
+    public Optional<IncompletasJob> findActivoByEtapaAndAlcance(IncompletasEtapa etapa, Integer lectivoId,
+                                                               Integer facultadId, Integer geograficaId) {
+        return jobRepository.findFirstByEtapaAndEstadoInAndLectivoIdAndFacultadIdAndGeograficaIdOrderByJobIdDesc(
+                        etapa, ACTIVOS, lectivoId, facultadId, geograficaId)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public List<IncompletasJob> findPendientes() {
         return jobRepository.findAllByEstadoOrderByJobIdAsc(IncompletasJobEstado.PENDIENTE)
                 .stream().map(mapper::toDomain).toList();

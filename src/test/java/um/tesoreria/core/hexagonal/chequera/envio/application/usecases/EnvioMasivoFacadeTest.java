@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
+import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
+import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
 import um.tesoreria.core.hexagonal.chequera.envio.application.service.EnvioJobService;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ChequeraEnvioAlta;
@@ -43,12 +45,14 @@ class EnvioMasivoFacadeTest {
     private EnvioJobService jobService;
     @Mock
     private UsuarioService usuarioService;
+    @Mock
+    private AlcanceLockService lockService;
 
     private EnvioMasivoFacade facade;
 
     @BeforeEach
     void setUp() {
-        facade = new EnvioMasivoFacade(repository, reader, jobService, usuarioService,
+        facade = new EnvioMasivoFacade(repository, reader, jobService, usuarioService, lockService,
                 TransactionOperations.withoutTransaction());
     }
 
@@ -104,12 +108,12 @@ class EnvioMasivoFacadeTest {
 
     @Test
     void fallaSiYaHayUnJobEnCurso() {
-        when(repository.findActivo()).thenReturn(Optional.of(EnvioJob.builder()
-                .jobId(5L).estado(EnvioJobEstado.EN_PROCESO).build()));
+        when(lockService.ocupado(any())).thenReturn(Optional.of(AlcanceLock.builder()
+                .tipo("ENVIO").build()));
 
         assertThatThrownBy(() -> facade.iniciar(filtro(false), null))
                 .isInstanceOf(EnvioException.class)
-                .extracting("codigo").isEqualTo("ENVIO_JOB_ACTIVO");
+                .extracting("codigo").isEqualTo("ENVIO_ALCANCE_EN_CURSO");
         verify(reader, never()).findAllByLectivoIdAndFacultadIdAndGeograficaId(any(), any(), any());
     }
 
@@ -126,7 +130,6 @@ class EnvioMasivoFacadeTest {
     void reintentarSoloFallidasReactivaLosEstadosCorrespondientes() {
         when(repository.findByJobId(1L)).thenReturn(Optional.of(EnvioJob.builder()
                 .jobId(1L).estado(EnvioJobEstado.COMPLETADO).build()));
-        when(repository.findActivo()).thenReturn(Optional.empty());
         when(repository.reactivarTareas(eq(1L), anyList())).thenReturn(2);
         when(repository.countTareasByJobIdAndEstado(eq(1L), any())).thenReturn(2L);
         when(repository.update(any())).thenAnswer(inv -> inv.getArgument(0));

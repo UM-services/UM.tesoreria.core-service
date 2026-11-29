@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
+import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
+import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJob;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTarea;
@@ -32,6 +34,7 @@ public class GeneracionJobService {
             GeneracionTareaEstado.EMITIDA);
 
     private final GeneracionJobRepository repository;
+    private final AlcanceLockService lockService;
     private final TransactionOperations transaction;
 
     public Optional<GeneracionJob> reclamarSiguiente() {
@@ -83,6 +86,7 @@ public class GeneracionJobService {
             job.setTareasPendientes((int) repository.countTareasByJobIdAndEstado(
                     jobId, GeneracionTareaEstado.PENDIENTE));
             repository.update(job);
+            liberarAlcance(job);
         }));
     }
 
@@ -92,6 +96,7 @@ public class GeneracionJobService {
             job.setFinalizado(ahora());
             job.setHeartbeat(ahora());
             repository.update(job);
+            liberarAlcance(job);
         }));
     }
 
@@ -102,6 +107,7 @@ public class GeneracionJobService {
             job.setFinalizado(ahora());
             job.setHeartbeat(ahora());
             repository.update(job);
+            liberarAlcance(job);
         }));
     }
 
@@ -142,6 +148,12 @@ public class GeneracionJobService {
 
     private static OffsetDateTime ahora() {
         return OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** Libera el bloqueo del alcance si el job es el dueño (no si lo posee un proceso). */
+    private void liberarAlcance(GeneracionJob job) {
+        lockService.liberarSiCorresponde(
+                new AlcanceChequera(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId()));
     }
 
     private static String recortar(String texto, int largo) {
