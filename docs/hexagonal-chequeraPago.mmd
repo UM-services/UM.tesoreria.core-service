@@ -40,6 +40,7 @@ classDiagram
             +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
             +findAllByTipoPagoAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
             +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
+            +existsByChequera(Integer, Integer, Long) boolean
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
             +findPendientesFactura(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPago~
             +findAllByFacultadAndTipoChequeraAndLectivo(Integer, Integer, Integer) List~ChequeraPago~
@@ -73,6 +74,7 @@ classDiagram
             -DeletePagosByArchivoUseCase deletePagosByArchivoUseCase
             -UpdateChequeraPagoUseCase updateChequeraPagoUseCase
             -DeleteChequeraPagoUseCase deleteChequeraPagoUseCase
+            -ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase
             -ChequeraCuotaService chequeraCuotaService
             -ChequeraTotalService chequeraTotalService
             +create(ChequeraPago) ChequeraPago
@@ -80,6 +82,7 @@ classDiagram
             +delete(Long)
             +marcarPago(Integer, Integer, Long, Integer, Integer, Integer)
             +deleteByChequera(Integer, Integer, Long)
+            +tienePagos(Integer, Integer, Long) boolean
             +findAllByTipoPagoIdAndFechaAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
             +findAllByTipoPagoIdAndFechaPago(Integer, OffsetDateTime) List~ChequeraPago~
             +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
@@ -114,6 +117,7 @@ classDiagram
             class DeleteChequeraPagoUseCaseImpl
             class FindPagosByArchivoUseCaseImpl
             class DeletePagosByArchivoUseCaseImpl
+            class ExistsPagosByChequeraUseCaseImpl
     }
     namespace application {
 
@@ -135,6 +139,7 @@ classDiagram
         class DeleteChequeraPagoUseCase { << interface >> }
         class FindPagosByArchivoUseCase { << interface >> }
         class DeletePagosByArchivoUseCase { << interface >> }
+        class ExistsPagosByChequeraUseCase { << interface >> }
     }
 
     namespace infrastructure_persistence {
@@ -167,6 +172,7 @@ classDiagram
             class JpaChequeraPagoRepository {
                 << JpaRepository >>
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) List~ChequeraPagoEntity~
+                +existsByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) boolean
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPagoEntity~
                 +findAllByFechaBetweenAndTipoPagoIdGreaterThan(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPagoEntity~
                 +findAllByTipoPagoIdAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPagoEntity~
@@ -189,6 +195,7 @@ classDiagram
                 +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
                 +findAllByTipoPagoAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
                 +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
+                +existsByChequera(Integer, Integer, Long) boolean
                 +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
                 +findPendientesFactura(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPago~
                 +findAllByFacultadAndTipoChequeraAndLectivo(Integer, Integer, Integer) List~ChequeraPago~
@@ -295,6 +302,7 @@ classDiagram
     ChequeraPagoService --> DeleteChequeraPagoUseCase : uses
     ChequeraPagoService --> FindPagosByArchivoUseCase : uses
     ChequeraPagoService --> DeletePagosByArchivoUseCase : uses
+    ChequeraPagoService --> ExistsPagosByChequeraUseCase : uses
     ChequeraPagoService --> ChequeraCuotaService : update pagado
     ChequeraPagoService --> ChequeraTotalService : recalcula totales
 

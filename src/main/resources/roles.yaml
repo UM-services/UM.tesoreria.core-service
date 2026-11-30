@@ -47,6 +47,20 @@ roles:
       - "compras.*"
       - "pagos.*"
 
+  # Operador de sede: chequeras + facturas de compras, costos, órdenes de pago y
+  # anulaciones. Las claves de consulta contable (Mayor) se suman cuando la
+  # pantalla se monte en la app Sede y declare su permiso.
+  - nombre: OPERADOR_SEDE
+    descripcion: "Operación de sede: chequeras, facturas de compras, costos, órdenes de pago y anulaciones"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "chequeras.*"
+      - "pagos.factura.*"
+      - "pagos.costos.asignar"
+      - "pagos.orden_pago.consultar"
+      - "pagos.orden_pago.anular"
+
   # El acceso externo se controla con usuario.usuarioExterno (no es un permiso).
   # Hoy el catálogo no tiene claves `externo.*`: el rol queda vacío a propósito
   # y se completa cuando la app externa empiece a exigir permisos.

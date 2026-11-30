@@ -14,6 +14,8 @@ public interface ChequeraPagoRepository {
 
     List<ChequeraPago> findAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
+    boolean existsByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
     List<ChequeraPago> findAllByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                        Integer productoId, Integer alternativaId, Integer cuotaId);
 

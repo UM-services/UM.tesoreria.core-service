@@ -136,11 +136,7 @@ public class EmisionChequeraService {
             throw new EmisionException(ReglasEmision.SIN_ALTERNATIVA,
                     "El borrador no tiene alternativa de pago seleccionada");
         }
-        Integer curso = resolverCurso(borrador);
-        if (curso == null) {
-            throw new EmisionException(ReglasEmision.SIN_CURSO,
-                    "No se pudo determinar el curso de la persona; ingréselo en el borrador antes de emitir");
-        }
+        Integer curso = resolverCurso(borrador, existente);
         borradorFactory.validar(borrador.getCuotas());
 
         boolean estabaPagada = existente != null && esPagada(existente);
@@ -476,9 +472,18 @@ public class EmisionChequeraService {
                 serie.getChequeraSerieId()).isPresent();
     }
 
-    private Integer resolverCurso(BorradorChequera borrador) {
+    /**
+     * Curso de la serie. El legacy aceptaba {@code 0} (alumno que no cursa materias) y lo persistía
+     * tal cual, así que {@code 0} es un valor válido y nunca bloquea la emisión. Se intenta conservar
+     * un curso real del borrador, de la serie existente o de la inscripción de la facultad; si no hay
+     * dato, se guarda {@code 0}.
+     */
+    private Integer resolverCurso(BorradorChequera borrador, ChequeraSerie existente) {
         if (borrador.getCursoId() != null && borrador.getCursoId() > 0) {
             return borrador.getCursoId();
+        }
+        if (existente != null && existente.getCursoId() != null && existente.getCursoId() > 0) {
+            return existente.getCursoId();
         }
         try {
             InscripcionFullDto inscripcion = personaService.findInscripcionFull(borrador.getFacultadId(),
@@ -492,7 +497,7 @@ public class EmisionChequeraService {
             log.warn("No se pudo resolver el curso de {}/{}: {}", borrador.getPersonaId(),
                     borrador.getDocumentoId(), e.getMessage());
         }
-        return null;
+        return 0;
     }
 
     /** {@code arancel_tipo_id} de la cuota es FK: nunca se persiste el {@code 0} del borrador. */

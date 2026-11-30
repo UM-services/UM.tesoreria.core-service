@@ -54,7 +54,7 @@ data class ChequeraSerieReemplazo(
 
     @Column(name = "CSR_Fecha")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
-    var fecha: OffsetDateTime,
+    var fecha: OffsetDateTime = OffsetDateTime.now(),
 
     @Column(name = "CSR_CuotasP")
     var cuotasPagadas: Int = 0,
