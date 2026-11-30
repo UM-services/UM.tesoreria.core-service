@@ -22,6 +22,9 @@ public interface JpaChequeraPagoRepository extends JpaRepository<ChequeraPagoEnt
 	List<ChequeraPagoEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId,
 	                                                                                Integer tipoChequeraId, Long chequeraSerieId);
 
+	boolean existsByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
+	                                                              Long chequeraSerieId);
+
 	List<ChequeraPagoEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId);
 
 	List<ChequeraPagoEntity> findAllByFechaBetweenAndTipoPagoIdGreaterThan(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold);

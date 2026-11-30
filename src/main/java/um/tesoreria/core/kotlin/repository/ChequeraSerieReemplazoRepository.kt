@@ -8,4 +8,16 @@ interface ChequeraSerieReemplazoRepository : JpaRepository<ChequeraSerieReemplaz
 
     fun findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId: Int, tipoChequeraId: Int, chequeraSerieId: Long): Optional<ChequeraSerieReemplazo?>?
 
+    fun findAllByPersonaIdAndDocumentoIdAndLectivoId(
+        personaId: java.math.BigDecimal,
+        documentoId: Int,
+        lectivoId: Int
+    ): List<ChequeraSerieReemplazo>
+
+    fun deleteByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+        facultadId: Int,
+        tipoChequeraId: Int,
+        chequeraSerieId: Long
+    )
+
 }
