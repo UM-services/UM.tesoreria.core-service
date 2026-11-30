@@ -1,0 +1,71 @@
+---
+title: Arquitectura Hexagonal - Módulo ChequeraEliminacion (v13.2.0)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class EliminarChequeraUseCase {
+            << interface >>
+            +eliminar(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, String usuarioId) void
+        }
+
+        class DesasignarChequeraUseCase {
+            << interface >>
+            +desasignar(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) void
+        }
+    }
+
+    namespace application {
+        class ChequeraEliminacionService {
+            -EliminarChequeraUseCase eliminarChequeraUseCase
+            -DesasignarChequeraUseCase desasignarChequeraUseCase
+            +eliminar(Integer, Integer, Long, String) void
+            +desasignar(Integer, Integer, Long) void
+        }
+
+        class ChequeraConPagosException {
+            +ChequeraConPagosException(Integer, Integer, Long)
+        }
+    }
+
+    namespace application_usecases {
+        class EliminarChequeraUseCaseImpl {
+            -ChequeraPagoService chequeraPagoService
+            -ChequeraService chequeraService
+            +eliminar(Integer, Integer, Long, String) void
+        }
+
+        class DesasignarChequeraUseCaseImpl {
+            -ChequeraSerieService chequeraSerieService
+            +desasignar(Integer, Integer, Long) void
+        }
+    }
+
+    namespace infrastructure_web {
+        class ChequeraEliminacionController {
+            -ChequeraEliminacionService service
+            -SedeAccessValidator sedeAccessValidator
+            +eliminar(Integer, Integer, Long, Long) ResponseEntity~Void~
+            +desasignar(Integer, Integer, Long, Long) ResponseEntity~Void~
+        }
+    }
+
+    namespace dependencies {
+        class ChequeraPagoService { << external >> }
+        class ChequeraService { << external >> }
+        class ChequeraSerieService { << external >> }
+        class SedeAccessValidator { << external >> }
+    }
+
+    ChequeraEliminacionController --> ChequeraEliminacionService
+    ChequeraEliminacionController --> SedeAccessValidator : valida la sede
+    ChequeraEliminacionService --> EliminarChequeraUseCase
+    ChequeraEliminacionService --> DesasignarChequeraUseCase
+    EliminarChequeraUseCaseImpl ..|> EliminarChequeraUseCase
+    DesasignarChequeraUseCaseImpl ..|> DesasignarChequeraUseCase
+    EliminarChequeraUseCaseImpl --> ChequeraPagoService : tienePagos
+    EliminarChequeraUseCaseImpl --> ChequeraService : deleteByChequera
+    EliminarChequeraUseCaseImpl --> ChequeraConPagosException : 409
+    DesasignarChequeraUseCaseImpl --> ChequeraSerieService : persona y documento en 0

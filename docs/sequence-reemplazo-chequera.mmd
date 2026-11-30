@@ -2,16 +2,47 @@
 title: Reemplazo de Chequera
 ---
 sequenceDiagram
-    participant C as Cliente
-    participant Ctrl as ChequeraPagoReemplazoController
-    participant S as ChequeraPagoReemplazoService
-    participant R as ChequeraPagoReemplazoRepository
-    participant DB as BaseDeDatos
-    C->>Ctrl: POST /chequeras/reemplazo (datos)
-    Ctrl->>S: procesar reemplazo
-    S->>R: guardar reemplazo
-    R->>DB: INSERT reemplazo
-    DB-->>R: OK
-    R-->>S: reemplazo registrado
-    S-->>Ctrl: reemplazo registrado
-    Ctrl-->>C: Respuesta HTTP 201
+    autonumber
+    participant C as Cliente (app Sede)
+    participant Ctrl as ChequeraReemplazoController
+    participant Sede as SedeAccessValidator
+    participant S as ChequeraReemplazoService
+    participant Store as ChequeraReemplazoStore
+    participant Ser as ChequeraSerieService
+    participant CtrlSerie as ChequeraSerieControlService
+    participant Facade as ChequeraService (legacy)
+    participant Rep as Tablas *_reemplazo
+
+    C->>Ctrl: POST /api/tesoreria/core/chequera/reemplazo
+    Ctrl->>Sede: validarChequera(usuario, origen y destino)
+    Sede-->>Ctrl: usuario autorizado
+    Ctrl->>S: reemplazar(ReemplazoChequeraRequest)
+    S->>Ser: findByUnique(origen y destino)
+    S->>S: validar misma persona y lectivo, distinta chequera
+    S->>Store: findSerieReemplazo(origen)
+    Store-->>S: vacío
+    S->>Store: copiar(origen)
+    Store->>Rep: serie, totales, alternativas, cuotas y pagos
+    S->>CtrlSerie: reemplazada = 1 y destino
+    S->>Facade: deleteRowsByChequera(origen)
+    S-->>Ctrl: sin cuerpo
+    Ctrl-->>C: 204 No Content
+
+    Note over C,Rep: Deshacer
+    C->>Ctrl: POST /api/tesoreria/core/chequera/reemplazo/deshacer/{chequeraReemplazoId}
+    Ctrl->>Sede: validarChequera(usuario, origen)
+    Ctrl->>S: deshacer(chequeraReemplazoId)
+    S->>Store: findSerieReemplazoById y restaurar
+    Store->>Rep: leer filas de reemplazo
+    Store->>Ser: add(serie) y alta de cuotas, totales, alternativas y pagos
+    Store->>Rep: borrar filas de reemplazo
+    S->>CtrlSerie: reemplazada = 0 sin destino
+    Ctrl-->>C: 204 No Content
+
+    Note over C,Rep: Consulta
+    C->>Ctrl: GET /api/tesoreria/core/chequera/reemplazo/reemplazadas/{personaId}/{documentoId}/{lectivoId}
+    Ctrl->>S: reemplazadas(personaId, documentoId, lectivoId)
+    S->>Store: findReemplazadas
+    Store-->>S: lista de ChequeraSerieReemplazo
+    S-->>Ctrl: reemplazos
+    Ctrl-->>C: 200 lista de ChequeraReemplazadaResponse

@@ -49,6 +49,12 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
     }
 
     @Override
+    public boolean existsByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+        return jpaChequeraPagoRepository.existsByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId,
+                tipoChequeraId, chequeraSerieId);
+    }
+
+    @Override
     public List<ChequeraPago> findAllByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                               Integer productoId, Integer alternativaId, Integer cuotaId) {
         List<ChequeraPagoEntity> pagos = jpaChequeraPagoRepository

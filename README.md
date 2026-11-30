@@ -11,13 +11,24 @@
 [![Docker](https://img.shields.io/badge/Docker-blue.svg)](https://www.docker.com/)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-13.1.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.2.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.1.0**
+**Versión actual (SemVer): 13.2.0**
+
+## Novedades 13.2.0 (verificado en código)
+
+- **feat(chequera/reemplazo)**: **reemplazo de chequeras** en el slice nuevo `chequera/reemplazo`. `POST /api/tesoreria/core/chequera/reemplazo` (permiso `chequeras.reemplazo.ejecutar`, `204`) copia la chequera completa —serie, totales, alternativas, cuotas y pagos— a las tablas `*_reemplazo`, marca `chequera_serie_control.reemplazada = 1` con la chequera destino y borra las filas reales sin marcarla eliminada; `POST .../deshacer/{chequeraReemplazoId}` (permiso `chequeras.reemplazo.deshacer`) restaura la chequera desde las tablas de reemplazo; `GET .../reemplazadas/{personaId}/{documentoId}/{lectivoId}` (permiso `chequeras.reemplazo.consultar`) lista los reemplazos de la persona. Exige chequeras distintas, de la misma persona y del mismo lectivo (`400`), rechaza un origen ya reemplazado (`409`) y responde `404` si falta la chequera o el reemplazo.
+- **feat(chequera/eliminacion)**: eliminación y desasignación en el slice nuevo `chequera/eliminacion`. `DELETE /api/tesoreria/core/chequera/eliminar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (permiso `chequeras.eliminar`) elimina sólo si no hay pagos (`409` si los hay) y conserva el control legacy; `POST .../desasignar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (permiso `chequeras.modificar`) deja persona y documento en `0`, incluso con pagos.
+- **feat(configuration/security)**: `SedeAccessValidator` valida la sede en los endpoints **nuevos**. Con `X-User-Id` resuelve al usuario: administrador o `geograficaId` `0`/`1` opera sobre cualquier sede; el resto sólo sobre su sede (`403` si no coincide). Los endpoints legacy no cambian.
+- **feat(chequera/chequeraPago)**: `ExistsPagosByChequeraUseCase` y `ChequeraPagoService.tienePagos` sobre el derivado `existsByFacultadIdAndTipoChequeraIdAndChequeraSerieId`, condición que bloquea la eliminación.
+- **feat(usuarios/roles)**: rol semilla `OPERADOR_SEDE` en `roles.yaml` y permisos nuevos `chequeras.estado.consultar`, `chequeras.porPersona.consultar`, `chequeras.estadoSinPersona.consultar` y `chequeras.reemplazo.consultar`/`.ejecutar`/`.deshacer` en `permisos.yaml`, con scripts offline `docs/sql/V440`–`V443` (sólo datos de catálogo; sin DDL de esquema).
+- **fix(chequera/emision)**: la emisión ya no falla con `SIN_CURSO`; resuelve el curso del borrador, de la serie existente o de la inscripción y guarda `0` como el legacy cuando no hay dato.
+
+> Basado en `git diff HEAD` (staged, 2026-11-30): 48 archivos, +2246/−31 antes de esta documentación —slices nuevos `chequera/reemplazo` y `chequera/eliminacion`, `SedeAccessValidator`, `existsByChequera` en `chequera/chequeraPago`, extracción `deleteRowsByChequera` en el facade legacy, curso `0` en `chequera/emision`, `permisos.yaml`/`roles.yaml`, SQL `V440`–`V443`, dos diagramas nuevos y la secuencia de reemplazo actualizada—. Sin dependencias, `@Query` ni `@RequestParam` nuevos; todo lo nuevo es aditivo y la emisión relaja una validación previa ⇒ **minor** (`13.1.0` → `13.2.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.1.0 (verificado en código)
 

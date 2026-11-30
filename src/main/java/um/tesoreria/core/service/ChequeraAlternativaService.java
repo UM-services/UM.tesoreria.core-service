@@ -30,6 +30,12 @@ public class ChequeraAlternativaService {
 				tipochequeraId, chequeraserieId, alternativaId);
 	}
 
+	public List<ChequeraAlternativa> findAllByChequera(Integer facultadId, Integer tipochequeraId,
+													   Long chequeraserieId) {
+		return repository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipochequeraId,
+				chequeraserieId);
+	}
+
 	public ChequeraAlternativa findByUnique(Integer facultadId, Integer tipochequeraId, Long chequeraserieId,
 			Integer productoId, Integer alternativaId) {
 		return repository

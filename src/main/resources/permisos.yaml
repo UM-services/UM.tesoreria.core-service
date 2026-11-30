@@ -103,6 +103,42 @@ permisos:
     descripcion: "Consultar chequeras por unidad académica y número"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: chequeras.estado.consultar
+    modulo: chequeras
+    descripcion: "Consultar el estado de una chequera, sus cuotas y su PDF"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.porPersona.consultar
+    modulo: chequeras
+    descripcion: "Consultar todas las chequeras de una persona"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.estadoSinPersona.consultar
+    modulo: chequeras
+    descripcion: "Consultar el estado en PDF de una chequera sin titular"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.reemplazo.consultar
+    modulo: chequeras
+    descripcion: "Consultar las chequeras reemplazadas de una persona"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.reemplazo.ejecutar
+    modulo: chequeras
+    descripcion: "Reemplazar una chequera por otra de la misma persona"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.reemplazo.deshacer
+    modulo: chequeras
+    descripcion: "Deshacer un reemplazo de chequera y restaurar la original"
+    activo: true
+
   # --- Chequeras: consultas y planillas ---
   - aplicacion: TESORERIA
     clave: chequeras.consultas.detalleCuotas
