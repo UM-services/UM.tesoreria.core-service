@@ -13,6 +13,12 @@ interface ChequeraCuotaReemplazoRepository : JpaRepository<ChequeraCuotaReemplaz
         alternativaId: Int
     ): List<ChequeraCuotaReemplazo?>?
 
+    fun findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+        facultadId: Int,
+        tipoChequeraId: Int,
+        chequeraSerieId: Long
+    ): List<ChequeraCuotaReemplazo?>
+
     fun findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
         facultadId: Int,
         tipoChequeraId: Int,
@@ -31,5 +37,11 @@ interface ChequeraCuotaReemplazoRepository : JpaRepository<ChequeraCuotaReemplaz
         mes: Int,
         anho: Int
     ): List<ChequeraCuotaReemplazo?>
+
+    fun deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+        facultadId: Int,
+        tipoChequeraId: Int,
+        chequeraSerieId: Long
+    )
 
 }

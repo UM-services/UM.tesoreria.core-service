@@ -146,6 +146,8 @@ const diagrams = [
   { id: 'hexagonal-setup', file: 'hexagonal-setup.mmd', title: 'Arquitectura Hexagonal - Setup' },
   { id: 'hexagonal-deudaExamen', file: 'hexagonal-deudaExamen.mmd', title: 'Arquitectura Hexagonal - DeudaExamen' },
   { id: 'hexagonal-chequeraPago', file: 'hexagonal-chequeraPago.mmd', title: 'Arquitectura Hexagonal - ChequeraPago' },
+  { id: 'hexagonal-chequeraReemplazo', file: 'hexagonal-chequeraReemplazo.mmd', title: 'Arquitectura Hexagonal - ChequeraReemplazo' },
+  { id: 'hexagonal-chequeraEliminacion', file: 'hexagonal-chequeraEliminacion.mmd', title: 'Arquitectura Hexagonal - ChequeraEliminacion' },
   { id: 'hexagonal-cobranzaImportacion', file: 'hexagonal-cobranzaImportacion.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Importación de rendiciones' },
   { id: 'hexagonal-cobranzaGeneracion', file: 'hexagonal-cobranzaGeneracion.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Generación de archivos' },
   { id: 'hexagonal-cobranzaOperativas', file: 'hexagonal-cobranzaOperativas.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Operativas' },

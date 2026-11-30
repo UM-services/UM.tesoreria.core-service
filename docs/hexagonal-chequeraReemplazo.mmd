@@ -1,0 +1,141 @@
+---
+title: Arquitectura Hexagonal - Módulo ChequeraReemplazo (v13.2.0)
+---
+
+classDiagram
+    direction TB
+
+    namespace application {
+        class ChequeraReemplazoService {
+            -ChequeraReemplazoStore store
+            -ChequeraSerieService chequeraSerieService
+            -ChequeraSerieControlService chequeraSerieControlService
+            -ChequeraService chequeraService
+            +reemplazar(ReemplazoChequeraRequest) void
+            +deshacer(Long) void
+            +reemplazadas(BigDecimal, Integer, Integer) List~ChequeraSerieReemplazo~
+            +findReemplazo(Long) ChequeraSerieReemplazo
+            -validar(ChequeraSerie, ChequeraSerie) void
+            -findOrCreateControl(ChequeraSerie) ChequeraSerieControl
+        }
+
+        class ChequeraReemplazoStore {
+            -ChequeraSerieReemplazoRepository serieReemplazoRepository
+            -ChequeraCuotaReemplazoRepository cuotaReemplazoRepository
+            -ChequeraPagoReemplazoRepository pagoReemplazoRepository
+            -JpaReemplazoTotalRepository totalReemplazoRepository
+            -JpaChequeraAlternativaReemplazoRepository alternativaReemplazoRepository
+            -ChequeraSerieService chequeraSerieService
+            -ChequeraTotalService chequeraTotalService
+            -ChequeraAlternativaService chequeraAlternativaService
+            -ChequeraCuotaService chequeraCuotaService
+            -ChequeraPagoService chequeraPagoService
+            +findSerieReemplazo(Integer, Integer, Long) Optional~ChequeraSerieReemplazo~
+            +findSerieReemplazoById(Long) ChequeraSerieReemplazo
+            +findReemplazadas(BigDecimal, Integer, Integer) List~ChequeraSerieReemplazo~
+            +copiar(ChequeraSerie) void
+            +restaurar(ChequeraSerieReemplazo) void
+            +borrarReemplazo(Integer, Integer, Long) void
+        }
+
+        class ChequeraReemplazoException {
+            +ChequeraReemplazoException(Long)
+            +ChequeraReemplazoException(String)
+        }
+        class ChequeraYaReemplazadaException {
+            +ChequeraYaReemplazadaException(Integer, Integer, Long)
+        }
+        class ReemplazoInvalidoException {
+            +ReemplazoInvalidoException(String)
+        }
+    }
+
+    namespace infrastructure_persistence {
+        class ChequeraAlternativaReemplazoEntity {
+            +Long id
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +String titulo
+            +Integer cuotas
+        }
+
+        class JpaChequeraAlternativaReemplazoRepository {
+            << JpaRepository >>
+            +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) List~ChequeraAlternativaReemplazoEntity~
+            +deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long)
+        }
+    }
+
+    namespace infrastructure_web {
+        class ReemplazoChequeraRequest {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer facultadIdNueva
+            +Integer tipoChequeraIdNueva
+            +Long chequeraSerieIdNueva
+        }
+
+        class ChequeraReemplazadaResponse {
+            +Long chequeraReemplazoId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Long arancelTipoId
+            +Integer geograficaId
+            +OffsetDateTime fecha
+        }
+
+        class ChequeraReemplazoController {
+            -ChequeraReemplazoService service
+            -SedeAccessValidator sedeAccessValidator
+            +reemplazar(ReemplazoChequeraRequest, Long) ResponseEntity~Void~
+            +deshacer(Long, Long) ResponseEntity~Void~
+            +reemplazadas(BigDecimal, Integer, Integer) ResponseEntity~List~ChequeraReemplazadaResponse~~
+            -toResponse(ChequeraSerieReemplazo) ChequeraReemplazadaResponse
+        }
+    }
+
+    namespace dependencies {
+        class ChequeraSerieService { << external >> }
+        class ChequeraSerieControlService { << external >> }
+        class ChequeraService { << external >> }
+        class ChequeraCuotaService { << external >> }
+        class ChequeraTotalService { << external >> }
+        class ChequeraPagoService { << external >> }
+        class ChequeraAlternativaService { << external >> }
+        class SedeAccessValidator { << external >> }
+        class ChequeraSerieReemplazo { << external >> }
+        class ChequeraCuotaReemplazo { << external >> }
+        class ChequeraPagoReemplazo { << external >> }
+        class ReemplazoTotalEntity { << external >> }
+    }
+
+    ChequeraReemplazoController --> ChequeraReemplazoService
+    ChequeraReemplazoController --> SedeAccessValidator : valida sede origen y destino
+    ChequeraReemplazoController --> ReemplazoChequeraRequest : body
+    ChequeraReemplazoController --> ChequeraReemplazadaResponse : response
+    ChequeraReemplazoService --> ChequeraReemplazoStore
+    ChequeraReemplazoService --> ChequeraSerieService : origen y destino
+    ChequeraReemplazoService --> ChequeraSerieControlService : reemplazada y destino
+    ChequeraReemplazoService --> ChequeraService : deleteRowsByChequera
+    ChequeraReemplazoService --> ReemplazoInvalidoException : 400
+    ChequeraReemplazoService --> ChequeraYaReemplazadaException : 409
+    ChequeraReemplazoStore --> ChequeraAlternativaReemplazoEntity
+    JpaChequeraAlternativaReemplazoRepository --> ChequeraAlternativaReemplazoEntity
+    ChequeraReemplazoStore --> JpaChequeraAlternativaReemplazoRepository
+    ChequeraReemplazoStore --> ChequeraSerieReemplazo
+    ChequeraReemplazoStore --> ChequeraCuotaReemplazo
+    ChequeraReemplazoStore --> ChequeraPagoReemplazo
+    ChequeraReemplazoStore --> ReemplazoTotalEntity
+    ChequeraReemplazoStore --> ChequeraCuotaService
+    ChequeraReemplazoStore --> ChequeraTotalService
+    ChequeraReemplazoStore --> ChequeraPagoService
+    ChequeraReemplazoStore --> ChequeraAlternativaService
+    ChequeraReemplazoException <.. ChequeraReemplazoStore : lanza

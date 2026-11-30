@@ -37,6 +37,7 @@ public class ChequeraPagoService {
     private final DeletePagosByArchivoUseCase deletePagosByArchivoUseCase;
     private final UpdateChequeraPagoUseCase updateChequeraPagoUseCase;
     private final DeleteChequeraPagoUseCase deleteChequeraPagoUseCase;
+    private final ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase;
     private final ChequeraCuotaService chequeraCuotaService;
     private final ChequeraTotalService chequeraTotalService;
 
@@ -68,6 +69,14 @@ public class ChequeraPagoService {
 
     public void deleteByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
         deletePagosByChequeraUseCase.deletePagosByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+    }
+
+    /**
+     * Indica si la chequera tiene al menos un pago registrado. Es la condición que
+     * bloquea la eliminación (paridad con `clsDAOCheqPago.tienePagos` del legacy).
+     */
+    public boolean tienePagos(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+        return existsPagosByChequeraUseCase.existsByChequera(facultadId, tipoChequeraId, chequeraSerieId);
     }
 
     public List<ChequeraPago> findAllByTipoPagoIdAndFechaAcreditacion(Integer tipoPagoId, OffsetDateTime fechaAcreditacion) {

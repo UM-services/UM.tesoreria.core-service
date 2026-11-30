@@ -40,3 +40,8 @@ app:
     # El inventario versionado se prueba con tests propios; no se aplica en cada test de contexto.
     manifest-sync:
       enabled: false
+  roles:
+    # El sync de roles depende del catálogo de permisos, que en tests está apagado.
+    # El manifiesto de roles se prueba con tests propios.
+    manifest-sync:
+      enabled: false

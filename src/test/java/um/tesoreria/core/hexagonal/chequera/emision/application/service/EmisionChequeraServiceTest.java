@@ -25,6 +25,8 @@ import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.Lec
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
+import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionDto;
+import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionFullDto;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
 import um.tesoreria.core.service.ChequeraAlternativaService;
@@ -249,6 +251,69 @@ class EmisionChequeraServiceTest {
 
         assertEquals(9, serie.getArancelTipoId());
         assertEquals(9, borrador.getArancelTipoId());
+    }
+
+    @Test
+    void emiteConCursoCeroCuandoLaSerieYLaInscripcionNoInformanCurso() {
+        ChequeraSerie serie = serieConBeca();
+        serie.setCursoId(0);
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setCursoId(0);
+        prepararStubs(serie, borrador);
+        when(personaService.findInscripcionFull(5, new BigDecimal("49024730"), 1, 38))
+                .thenReturn(InscripcionFullDto.builder()
+                        .inscripcion(InscripcionDto.builder().curso(0).build())
+                        .build());
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+
+        assertEquals(0, serie.getCursoId());
+    }
+
+    @Test
+    void conservaElCursoDeLaSerieCuandoElBorradorLoTieneEnCero() {
+        ChequeraSerie serie = serieConBeca();
+        serie.setCursoId(4);
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setCursoId(0);
+        prepararStubs(serie, borrador);
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+
+        assertEquals(4, serie.getCursoId());
+        verify(personaService, never()).findInscripcionFull(any(), any(), any(), any());
+    }
+
+    @Test
+    void usaElCursoDeLaInscripcionCuandoNiLaSerieNiElBorradorLoTienen() {
+        ChequeraSerie serie = serieConBeca();
+        serie.setCursoId(0);
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setCursoId(0);
+        prepararStubs(serie, borrador);
+        when(personaService.findInscripcionFull(5, new BigDecimal("49024730"), 1, 38))
+                .thenReturn(InscripcionFullDto.builder()
+                        .inscripcion(InscripcionDto.builder().curso(3).build())
+                        .build());
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+
+        assertEquals(3, serie.getCursoId());
+    }
+
+    @Test
+    void emiteConCursoCeroSiLaFacultadNoResponde() {
+        ChequeraSerie serie = serieConBeca();
+        serie.setCursoId(0);
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setCursoId(0);
+        prepararStubs(serie, borrador);
+        when(personaService.findInscripcionFull(5, new BigDecimal("49024730"), 1, 38))
+                .thenThrow(new RuntimeException("timeout"));
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+
+        assertEquals(0, serie.getCursoId());
     }
 
     private void prepararStubs(ChequeraSerie serie, BorradorChequera borrador) {

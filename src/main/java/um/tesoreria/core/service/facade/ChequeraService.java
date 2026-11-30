@@ -88,30 +88,8 @@ public class ChequeraService {
 
     @Transactional
     public void deleteByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, String usuarioId) {
-
-        // Elimina el asiento asociado
-        chequeraPagoAsientoService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-
-        // Elimina los pagos asociados
-        chequeraPagoService.deleteByChequera(facultadId, tipoChequeraId, chequeraSerieId);
-
-        // Elimina las cuotas asociadas
-        chequeraCuotaService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-
-        // Elimina las alternativas asociadas
-        chequeraAlternativaService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-
-        // Elimina los totales asociados
-        chequeraTotalService.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-
-        // Elimina chequera
         ChequeraSerie chequeraserie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
-        chequeraSerieService.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
+        deleteRowsByChequera(facultadId, tipoChequeraId, chequeraSerieId);
 
         // Marca chequera serie control como eliminada
         ChequeraSerieControl chequeraSerieControl = null;
@@ -139,6 +117,38 @@ public class ChequeraService {
                     chequeraserie.getAlternativaId(), chequeraserie.getAlgoPagado(), chequeraserie.getTipoImpresionId(),
                     usuarioId));
         }
+    }
+
+    /**
+     * Elimina las filas reales de una chequera (asiento de pagos, pagos, cuotas,
+     * alternativas, totales y serie) sin tocar {@code chequera_serie_control} ni
+     * registrar la chequera como eliminada. Lo usa el reemplazo, que mueve la
+     * chequera a las tablas {@code *_reemplazo} y debe poder restaurarla.
+     */
+    @Transactional
+    public void deleteRowsByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+        // Elimina el asiento asociado
+        chequeraPagoAsientoService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
+                chequeraSerieId);
+
+        // Elimina los pagos asociados
+        chequeraPagoService.deleteByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+
+        // Elimina las cuotas asociadas
+        chequeraCuotaService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
+                chequeraSerieId);
+
+        // Elimina las alternativas asociadas
+        chequeraAlternativaService.deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(facultadId, tipoChequeraId,
+                chequeraSerieId);
+
+        // Elimina los totales asociados
+        chequeraTotalService.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
+                chequeraSerieId);
+
+        // Elimina la chequera
+        chequeraSerieService.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
+                chequeraSerieId);
     }
 
     @Transactional

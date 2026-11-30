@@ -35,4 +35,10 @@ public interface ChequeraPagoReemplazoRepository extends JpaRepository<ChequeraP
             Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId,
             Integer alternativaId, Integer cuotaId);
 
+    List<ChequeraPagoReemplazo> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+            Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+            Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
 }

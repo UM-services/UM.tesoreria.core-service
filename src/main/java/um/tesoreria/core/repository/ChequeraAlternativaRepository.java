@@ -20,6 +20,9 @@ public interface ChequeraAlternativaRepository extends JpaRepository<ChequeraAlt
 	public List<ChequeraAlternativa> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId);
 
+	public List<ChequeraAlternativa> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
 	public Optional<ChequeraAlternativa> findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaId(
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId,
 			Integer alternativaId);
