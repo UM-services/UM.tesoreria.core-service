@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraSerie (v9.5.1)
+title: Arquitectura Hexagonal - Módulo ChequeraSerie (v13.3.0)
 ---
 
 classDiagram
@@ -40,6 +40,37 @@ classDiagram
             +jsonify() String
         }
 
+        class ChequeraSerieDeudor {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer geograficaId
+            +Integer alternativaId
+            +getPersonaKey() String
+        }
+
+        class ChequeraSerieReporte {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer cursoId
+            +Integer geograficaId
+            +Integer alternativaId
+            +Integer cuotasPagadas
+            +Byte algoPagado
+            +Byte asentado
+            +OffsetDateTime fecha
+            +getPersonaKey() String
+        }
+
         class ChequeraSerieRepository {
             << interface >>
             +findAllByPersonaIdAndDocumentoId(BigDecimal, Integer, Sort) List~ChequeraSerie~
@@ -53,6 +84,9 @@ classDiagram
             +findAllByFacultadIdAndLectivoIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerie~
             +findAllByLectivoIdAndFacultadIdAndPersonaId(Integer, Integer, BigDecimal) List~ChequeraSerie~
             +findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerie~
+            +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerieDeudor~
+            +findReporteByLectivoIdAndGeograficaId(Integer, Integer) List~ChequeraSerieReporte~
+            +findReporteByLectivoId(Integer) List~ChequeraSerieReporte~
             +findAllByGeograficaIdAndFacultadIdInAndLectivoIdIn(Integer, List~Integer~, List~Integer~) List~ChequeraSerie~
             +findAllByFacultadIdAndLectivoIdAndTipoChequeraId(Integer, Integer, Integer) List~ChequeraSerie~
             +findAllByPersonaIdAndDocumentoIdAndFacultadId(BigDecimal, Integer, Integer) List~ChequeraSerie~
@@ -90,6 +124,9 @@ classDiagram
             -MarkSentUseCase markSentUseCase
             -SetPayPerTicUseCase payPerTicUseCase
             -UpdateChequeraSerieUseCase updateUseCase
+            +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerieDeudor~
+            +findReporteByLectivoIdAndGeograficaId(Integer, Integer) List~ChequeraSerieReporte~
+            +findReporteByLectivoId(Integer) List~ChequeraSerieReporte~
         }
 
         class ChequerasPorUsuarioService {
@@ -148,6 +185,40 @@ classDiagram
 
             class JpaChequeraSerieRepository {
                 << JpaRepository >>
+                +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerieDeudorProjection~
+                +findReporteByLectivoIdAndGeograficaId(Integer, Integer) List~ChequeraSerieReporteProjection~
+                +findReporteByLectivoId(Integer) List~ChequeraSerieReporteProjection~
+            }
+
+            class ChequeraSerieDeudorProjection {
+                << interface >>
+                +getChequeraId() Long
+                +getFacultadId() Integer
+                +getTipoChequeraId() Integer
+                +getChequeraSerieId() Long
+                +getPersonaId() BigDecimal
+                +getDocumentoId() Integer
+                +getLectivoId() Integer
+                +getGeograficaId() Integer
+                +getAlternativaId() Integer
+            }
+
+            class ChequeraSerieReporteProjection {
+                << interface >>
+                +getChequeraId() Long
+                +getFacultadId() Integer
+                +getTipoChequeraId() Integer
+                +getChequeraSerieId() Long
+                +getPersonaId() BigDecimal
+                +getDocumentoId() Integer
+                +getLectivoId() Integer
+                +getCursoId() Integer
+                +getGeograficaId() Integer
+                +getAlternativaId() Integer
+                +getCuotasPagadas() Integer
+                +getAlgoPagado() Byte
+                +getAsentado() Byte
+                +getFecha() OffsetDateTime
             }
 
             class JpaChequeraSerieRepositoryAdapter {
@@ -273,6 +344,8 @@ classDiagram
     GetChequeraSerieByCbuOrVisaUseCaseImpl --> DebitoService : uses
     GetChequeraSerieByCbuOrVisaUseCaseImpl --> ChequeraKeyService : uses
     GetChequeraSerieByFacultadUseCaseImpl --> ChequeraSerieRepository : uses
+    GetChequeraSerieByFacultadUseCaseImpl ..> ChequeraSerieDeudor : construye
+    GetChequeraSerieByFacultadUseCaseImpl ..> ChequeraSerieReporte : construye
     GetChequeraSerieByIdUseCaseImpl --> ChequeraSerieRepository : uses
     GetChequeraSerieByNumberUseCaseImpl --> ChequeraSerieRepository : uses
     GetChequeraSerieByPersonaUseCaseImpl --> ChequeraSerieRepository : uses
@@ -289,6 +362,14 @@ classDiagram
     JpaChequeraSerieRepositoryAdapter ..|> ChequeraSerieRepository : implements
     JpaChequeraSerieRepositoryAdapter --> JpaChequeraSerieRepository : uses
     JpaChequeraSerieRepositoryAdapter --> ChequeraSerieMapper : uses
+    JpaChequeraSerieRepositoryAdapter --> ChequeraSerieDeudorProjection : lee
+    JpaChequeraSerieRepositoryAdapter --> ChequeraSerieReporteProjection : lee
+    JpaChequeraSerieRepository --> ChequeraSerieDeudorProjection : proyecta
+    JpaChequeraSerieRepository --> ChequeraSerieReporteProjection : proyecta
+
+    note for ChequeraSerieDeudorProjection "Proyección plana para el listado de deudores: sólo las columnas necesarias, sin las asociaciones EAGER de la entidad."
+    note for ChequeraSerieReporteProjection "Proyección plana para los reportes de chequeras de grado por carrera/curso y de bajas; alimenta ChequeraSerieReporte sin cargar la entidad."
+    note for ChequeraSerieReporte "Vista de reporte: facultad, sede, lectivo, tipo, curso, cuotas pagadas, algo pagado, asentado y fecha; los nombres se resuelven en el slice consultas."
 
     ChequeraSerieMapper --> ChequeraSerie : maps
     ChequeraSerieMapper --> ChequeraSerieEntity : maps

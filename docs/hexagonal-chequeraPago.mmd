@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraPago (v11.9.0)
+title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.3.0)
 ---
 
 classDiagram
@@ -35,6 +35,30 @@ classDiagram
             +getCuotaKey() String
         }
 
+        class ChequeraPagoPlanilla {
+            +Long chequeraPagoId
+            +Integer facultadId
+            +String facultadNombre
+            +Integer tipoChequeraId
+            +String tipoChequeraNombre
+            +Long chequeraSerieId
+            +Integer lectivoId
+            +String lectivoNombre
+            +Integer geograficaId
+            +String geograficaNombre
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime fecha
+            +BigDecimal importe
+            +String tipoPagoNombre
+            +String emailInstitucional
+            +String emailPersonal
+        }
+
         class ChequeraPagoRepository {
             << interface >>
             +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
@@ -44,6 +68,7 @@ classDiagram
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
             +findPendientesFactura(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPago~
             +findAllByFacultadAndTipoChequeraAndLectivo(Integer, Integer, Integer) List~ChequeraPago~
+            +findPlanilla(Integer, Integer, Integer, Integer) List~ChequeraPagoPlanilla~
             +findByChequeraPagoId(Long) Optional~ChequeraPago~
             +findByIdMercadoPago(String) Optional~ChequeraPago~
             +findTopByCompositeKeyOrderByOrdenDesc(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPago~
@@ -66,6 +91,7 @@ classDiagram
             -FindPagosByCuotaUseCase findPagosByCuotaUseCase
             -FindPagosPendientesFacturaUseCase findPagosPendientesFacturaUseCase
             -FindPagosByFacultadAndTipoChequeraAndLectivoUseCase findPagosByFacultadAndTipoChequeraAndLectivoUseCase
+            -FindPagosPlanillaUseCase findPagosPlanillaUseCase
             -GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase
             -GetChequeraPagoByIdMercadoPagoUseCase getChequeraPagoByIdMercadoPagoUseCase
             -IsPagadoUseCase isPagadoUseCase
@@ -89,6 +115,7 @@ classDiagram
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
             +pendientesFactura(OffsetDateTime) List~ChequeraPago~
             +findAllByFacultadIdAndTipoChequeraIdAndLectivoId(Integer, Integer, Integer) List~ChequeraPago~
+            +findPlanilla(Integer, Integer, Integer, Integer) List~ChequeraPagoPlanilla~
             +findByChequeraPagoId(Long) ChequeraPago
             +findByIdMercadoPago(String) ChequeraPago
             +isPagado(Integer, Integer, Long, Integer, Integer, Integer) boolean
@@ -104,6 +131,7 @@ classDiagram
             class FindPagosByChequeraUseCaseImpl
             class FindPagosByCuotaUseCaseImpl
             class FindPagosByFacultadAndTipoChequeraAndLectivoUseCaseImpl
+            class FindPagosPlanillaUseCaseImpl
             class FindPagosByTipoPagoAndFechaAcreditacionUseCaseImpl
             class FindPagosByTipoPagoAndFechaPagoUseCaseImpl
             class FindPagosPendientesFacturaUseCaseImpl {
@@ -128,6 +156,7 @@ classDiagram
         class FindPagosByChequeraUseCase { << interface >> }
         class FindPagosByCuotaUseCase { << interface >> }
         class FindPagosByFacultadAndTipoChequeraAndLectivoUseCase { << interface >> }
+        class FindPagosPlanillaUseCase { << interface >> }
         class FindPagosByTipoPagoAndFechaAcreditacionUseCase { << interface >> }
         class FindPagosByTipoPagoAndFechaPagoUseCase { << interface >> }
         class FindPagosPendientesFacturaUseCase { << interface >> }
@@ -178,6 +207,7 @@ classDiagram
                 +findAllByTipoPagoIdAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPagoEntity~
                 +findAllByTipoPagoIdAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPagoEntity~
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(Integer, Integer, Integer) List~ChequeraPagoEntity~
+                +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(Integer, Integer, Integer, Integer) List~ChequeraPagoEntity~
                 +findByChequeraPagoId(Long) Optional~ChequeraPagoEntity~
                 +findByIdMercadoPago(String) Optional~ChequeraPagoEntity~
                 +findTopByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaIdOrderByOrdenDesc(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPagoEntity~
@@ -199,6 +229,8 @@ classDiagram
                 +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
                 +findPendientesFactura(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPago~
                 +findAllByFacultadAndTipoChequeraAndLectivo(Integer, Integer, Integer) List~ChequeraPago~
+                +findPlanilla(Integer, Integer, Integer, Integer) List~ChequeraPagoPlanilla~
+                -toPlanilla(ChequeraPagoEntity) ChequeraPagoPlanilla
                 +findByChequeraPagoId(Long) Optional~ChequeraPago~
                 +findByIdMercadoPago(String) Optional~ChequeraPago~
                 +findTopByCompositeKeyOrderByOrdenDesc(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPago~
@@ -226,6 +258,7 @@ classDiagram
                 +findAllByTipoPagoIdAndFechaAcreditacion(Integer, OffsetDateTime) ResponseEntity~List~ChequeraPagoResponse~~
                 +findAllByTipoPagoIdAndFechaPago(Integer, OffsetDateTime) ResponseEntity~List~ChequeraPagoResponse~~
                 +findAllByFacultadIdAndTipoChequeraIdAndLectivoId(Integer, Integer, Integer) ResponseEntity~List~ChequeraPagoResponse~~
+                +findPlanilla(Integer, Integer, Integer, Integer) ResponseEntity~List~ChequeraPagoPlanilla~~
                 +findByChequeraPagoId(Long) ResponseEntity~ChequeraPagoResponse~
                 +add(ChequeraPagoRequest) ResponseEntity~ChequeraPagoResponse~
                 +findByIdMercadoPago(String) ResponseEntity~ChequeraPagoResponse~
@@ -291,6 +324,7 @@ classDiagram
     ChequeraPagoService --> FindPagosByChequeraUseCase : uses
     ChequeraPagoService --> FindPagosByCuotaUseCase : uses
     ChequeraPagoService --> FindPagosByFacultadAndTipoChequeraAndLectivoUseCase : uses
+    ChequeraPagoService --> FindPagosPlanillaUseCase : uses
     ChequeraPagoService --> FindPagosByTipoPagoAndFechaAcreditacionUseCase : uses
     ChequeraPagoService --> FindPagosByTipoPagoAndFechaPagoUseCase : uses
     ChequeraPagoService --> FindPagosPendientesFacturaUseCase : uses
@@ -311,6 +345,7 @@ classDiagram
     FindPagosByChequeraUseCaseImpl ..|> FindPagosByChequeraUseCase : implements
     FindPagosByCuotaUseCaseImpl ..|> FindPagosByCuotaUseCase : implements
     FindPagosByFacultadAndTipoChequeraAndLectivoUseCaseImpl ..|> FindPagosByFacultadAndTipoChequeraAndLectivoUseCase : implements
+    FindPagosPlanillaUseCaseImpl ..|> FindPagosPlanillaUseCase : implements
     FindPagosByTipoPagoAndFechaAcreditacionUseCaseImpl ..|> FindPagosByTipoPagoAndFechaAcreditacionUseCase : implements
     FindPagosByTipoPagoAndFechaPagoUseCaseImpl ..|> FindPagosByTipoPagoAndFechaPagoUseCase : implements
     FindPagosPendientesFacturaUseCaseImpl ..|> FindPagosPendientesFacturaUseCase : implements
@@ -328,6 +363,7 @@ classDiagram
     FindPagosByChequeraUseCaseImpl --> ChequeraPagoRepository : uses
     FindPagosByCuotaUseCaseImpl --> ChequeraPagoRepository : uses
     FindPagosByFacultadAndTipoChequeraAndLectivoUseCaseImpl --> ChequeraPagoRepository : uses
+    FindPagosPlanillaUseCaseImpl --> ChequeraPagoRepository : uses
     FindPagosByTipoPagoAndFechaAcreditacionUseCaseImpl --> ChequeraPagoRepository : uses
     FindPagosByTipoPagoAndFechaPagoUseCaseImpl --> ChequeraPagoRepository : uses
     FindPagosPendientesFacturaUseCaseImpl --> ChequeraPagoRepository : uses
@@ -355,6 +391,7 @@ classDiagram
 
     ChequeraPagoController --> ChequeraPagoService : calls
     ChequeraPagoController --> ChequeraPagoDtoMapper : uses
+    ChequeraPagoController ..> ChequeraPagoPlanilla : planilla plana
     ChequeraPagoDtoMapper --> ChequeraPago : maps
     ChequeraPagoDtoMapper --> ChequeraPagoRequest : maps
     ChequeraPagoDtoMapper --> ChequeraPagoResponse : maps

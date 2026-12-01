@@ -6,6 +6,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.mapper.ChequeraSerieMapper;
@@ -104,6 +106,61 @@ public class JpaChequeraSerieRepositoryAdapter implements ChequeraSerieRepositor
         return jpaRepository.findAllByLectivoIdAndFacultadIdAndGeograficaId(lectivoId, facultadId, geograficaId).stream()
                 .map(mapper::toDomainModel)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ChequeraSerieDeudor> findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId,
+                                                                                        Integer facultadId,
+                                                                                        Integer geograficaId) {
+        return jpaRepository.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(lectivoId, facultadId, geograficaId)
+                .stream()
+                .map(projection -> ChequeraSerieDeudor.builder()
+                        .chequeraId(projection.getChequeraId())
+                        .facultadId(projection.getFacultadId())
+                        .tipoChequeraId(projection.getTipoChequeraId())
+                        .chequeraSerieId(projection.getChequeraSerieId())
+                        .personaId(projection.getPersonaId())
+                        .documentoId(projection.getDocumentoId())
+                        .lectivoId(projection.getLectivoId())
+                        .geograficaId(projection.getGeograficaId())
+                        .alternativaId(projection.getAlternativaId())
+                        .build())
+                .toList();
+    }
+
+    @Override
+    public List<ChequeraSerieReporte> findReporteByLectivoIdAndGeograficaId(Integer lectivoId,
+                                                                            Integer geograficaId) {
+        return jpaRepository.findReporteByLectivoIdAndGeograficaId(lectivoId, geograficaId).stream()
+                .map(this::toReporte)
+                .toList();
+    }
+
+    @Override
+    public List<ChequeraSerieReporte> findReporteByLectivoId(Integer lectivoId) {
+        return jpaRepository.findReporteByLectivoId(lectivoId).stream()
+                .map(this::toReporte)
+                .toList();
+    }
+
+    private ChequeraSerieReporte toReporte(
+            um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.repository.ChequeraSerieReporteProjection projection) {
+        return ChequeraSerieReporte.builder()
+                .chequeraId(projection.getChequeraId())
+                .facultadId(projection.getFacultadId())
+                .tipoChequeraId(projection.getTipoChequeraId())
+                .chequeraSerieId(projection.getChequeraSerieId())
+                .personaId(projection.getPersonaId())
+                .documentoId(projection.getDocumentoId())
+                .lectivoId(projection.getLectivoId())
+                .cursoId(projection.getCursoId())
+                .geograficaId(projection.getGeograficaId())
+                .alternativaId(projection.getAlternativaId())
+                .cuotasPagadas(projection.getCuotasPagadas())
+                .algoPagado(projection.getAlgoPagado())
+                .asentado(projection.getAsentado())
+                .fecha(projection.getFecha())
+                .build();
     }
 
     @Override

@@ -139,6 +139,18 @@ permisos:
     descripcion: "Deshacer un reemplazo de chequera y restaurar la original"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: chequeras.pendientes.grado
+    modulo: chequeras
+    descripcion: "Consultar los alumnos de grado sin chequera"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.pendientes.preuniversitario
+    modulo: chequeras
+    descripcion: "Consultar los alumnos preuniversitarios sin chequera"
+    activo: true
+
   # --- Chequeras: consultas y planillas ---
   - aplicacion: TESORERIA
     clave: chequeras.consultas.detalleCuotas
@@ -150,6 +162,54 @@ permisos:
     clave: chequeras.consultas.detalleCuotasBorrador
     modulo: chequeras
     descripcion: "Descargar las planillas de borradores abiertos por facultad y sede en formato horizontal o vertical"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.emitidas
+    modulo: chequeras
+    descripcion: "Descargar la planilla de chequeras emitidas y deuda por facultad, lectivo y tipo"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.registroPagos
+    modulo: chequeras
+    descripcion: "Descargar el registro de pagos de chequeras por facultad, lectivo, tipo y sede"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.deudores
+    modulo: chequeras
+    descripcion: "Consultar los alumnos deudores de chequeras por facultad, lectivo y sede"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.morosidad
+    modulo: chequeras
+    descripcion: "Generar los reportes de morosidad mensual y global"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.porCarrera
+    modulo: chequeras
+    descripcion: "Generar el reporte de chequeras de grado por carrera"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.bajasCarrera
+    modulo: chequeras
+    descripcion: "Generar el reporte de bajas de chequeras de grado por carrera"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.porCurso
+    modulo: chequeras
+    descripcion: "Generar el reporte de chequeras de grado por curso"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.consultas.deudoresPeriodo
+    modulo: chequeras
+    descripcion: "Generar el reporte de deudores por período"
     activo: true
 
   - aplicacion: TESORERIA
@@ -427,6 +487,12 @@ permisos:
     clave: contable.recalcular_grados
     modulo: contable
     descripcion: "Recalcular los grados del plan de cuentas y limpiar saltos de línea en los nombres"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contable.mayor.consultar
+    modulo: contable
+    descripcion: "Consultar el Libro Mayor y exportar sus movimientos"
     activo: true
 
   # --- Pagos: facturas de compras ---

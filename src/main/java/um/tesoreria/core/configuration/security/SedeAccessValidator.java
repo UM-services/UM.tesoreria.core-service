@@ -59,6 +59,23 @@ public class SedeAccessValidator {
         return usuario;
     }
 
+    /**
+     * Resuelve la sede efectiva de una consulta: un usuario que opera sobre cualquier sede
+     * conserva la solicitada (null = todas); el resto queda acotado a su propia sede.
+     */
+    public Integer resolverGeografica(Long userId, Integer geograficaSolicitada) {
+        Usuario usuario = resolverUsuario(userId);
+        if (puedeOperarSobreCualquierSede(usuario)) {
+            return geograficaSolicitada;
+        }
+        if (geograficaSolicitada != null
+                && !Objects.equals(geograficaSolicitada, usuario.getGeograficaId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "No puede operar sobre otra sede");
+        }
+        return usuario.getGeograficaId();
+    }
+
     private Usuario resolverUsuario(Long userId) {
         if (userId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,

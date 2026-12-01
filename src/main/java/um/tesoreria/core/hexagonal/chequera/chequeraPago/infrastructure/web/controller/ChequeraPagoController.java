@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.exception.ChequeraPagoException;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.dto.ChequeraPagoRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.dto.ChequeraPagoResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.mapper.ChequeraPagoDtoMapper;
@@ -83,6 +84,15 @@ public class ChequeraPagoController {
                 .map(chequeraPagoDtoMapper::toResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/planilla/facultad/{facultadId}/tipoChequera/{tipoChequeraId}/lectivo/{lectivoId}/geografica/{geograficaId}")
+    public ResponseEntity<List<ChequeraPagoPlanilla>> findPlanilla(@PathVariable Integer facultadId,
+                                                                   @PathVariable Integer tipoChequeraId,
+                                                                   @PathVariable Integer lectivoId,
+                                                                   @PathVariable Integer geograficaId) {
+        return ResponseEntity.ok(chequeraPagoService.findPlanilla(facultadId, tipoChequeraId, lectivoId,
+                geograficaId));
     }
 
     @GetMapping("/{chequeraPagoId}")

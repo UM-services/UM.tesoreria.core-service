@@ -158,6 +158,64 @@ classDiagram
             SIN_CUOTAS
             RETENIDA
         }
+
+        class EnvioBandejaEstado {
+            << enumeration >>
+            ENVIADA
+            PENDIENTE
+            FALLIDA
+            OMITIDA
+        }
+
+        class EnvioBandejaFiltro {
+            +Integer lectivoId
+            +Integer facultadId
+            +Integer geograficaId
+            +EnvioBandejaEstado estado
+            +String texto
+            +int page
+            +int size
+        }
+
+        class EnvioBandejaResumen {
+            << record >>
+            +Integer lectivoId
+            +Integer facultadId
+            +Integer geograficaId
+            +long total
+            +long enviadas
+            +long pendientes
+            +long sinCorreo
+            +long fallidas
+            +long omitidas
+            +OffsetDateTime ultimoEnvio
+            +Long jobId
+            +String jobEstado
+        }
+
+        class EnvioBandejaItem {
+            << record >>
+            +Long chequeraId
+            +BigDecimal personaId
+            +Integer documentoId
+            +String personaNombre
+            +EnvioBandejaEstado estado
+            +String motivo
+            +OffsetDateTime fechaEnvio
+            +String origen
+            +int intentos
+            +String ultimoError
+            +numero() String
+        }
+
+        class EnvioBandejaPagina {
+            << record >>
+            +List~EnvioBandejaItem~ items
+            +int page
+            +int size
+            +long totalElements
+            +int totalPages
+        }
     }
 
     namespace ports {
@@ -218,6 +276,18 @@ classDiagram
             +findByChequeraId(Long) Optional~EnvioSolicitud~
             +findByDedupeKey(String) Optional~EnvioSolicitud~
         }
+
+        class ConsultarBandejaEnvioUseCase {
+            << interface >>
+            +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
+            +items(EnvioBandejaFiltro) EnvioBandejaPagina
+        }
+
+        class EnvioBandejaReader {
+            << interface >>
+            +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
+            +items(EnvioBandejaFiltro) EnvioBandejaPagina
+        }
     }
 
     namespace application {
@@ -255,6 +325,11 @@ classDiagram
 
         class GetChequeraEnvioAltasUseCaseImpl {
             +getAltas(Integer, Integer, Integer) List~ChequeraEnvioAlta~
+        }
+
+        class BandejaEnvioService {
+            +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
+            +items(EnvioBandejaFiltro) EnvioBandejaPagina
         }
     }
 
@@ -321,6 +396,24 @@ classDiagram
             +findBySolicitudIdForUpdate(UUID) Optional~EnvioSolicitud~
             +findByChequeraId(Long) Optional~EnvioSolicitud~
         }
+
+        class EnvioBandejaController {
+            +resumen(BandejaEnvioRequest, Long) ResponseEntity
+            +items(BandejaEnvioRequest, Long) ResponseEntity
+        }
+
+        class BandejaEnvioDtoMapper {
+            +toFiltro(BandejaEnvioRequest) EnvioBandejaFiltro
+            +toResponse(EnvioBandejaResumen) BandejaEnvioResumenResponse
+            +toResponse(EnvioBandejaItem) BandejaEnvioItemResponse
+            +toResponse(EnvioBandejaPagina) BandejaEnvioPaginaResponse
+        }
+
+        class JpaEnvioBandejaReaderAdapter {
+            << adapter >>
+            +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
+            +items(EnvioBandejaFiltro) EnvioBandejaPagina
+        }
     }
 
     EnvioChequeraController --> EnvioService
@@ -366,7 +459,20 @@ classDiagram
     EnvioMasivoUseCase ..> EnvioJob
     ResultadoEnvio --> EnvioTareaEstado
 
+    EnvioBandejaController --> ConsultarBandejaEnvioUseCase
+    EnvioBandejaController --> BandejaEnvioDtoMapper
+    BandejaEnvioDtoMapper ..> EnvioBandejaFiltro
+    BandejaEnvioService ..|> ConsultarBandejaEnvioUseCase
+    BandejaEnvioService --> EnvioBandejaReader
+    JpaEnvioBandejaReaderAdapter ..|> EnvioBandejaReader
+    ConsultarBandejaEnvioUseCase ..> EnvioBandejaFiltro
+    ConsultarBandejaEnvioUseCase ..> EnvioBandejaPagina
+    ConsultarBandejaEnvioUseCase ..> EnvioBandejaResumen
+    EnvioBandejaPagina --> EnvioBandejaItem
+    EnvioBandejaItem --> EnvioBandejaEstado
+
     note for EnvioChequeraGatewayAdapter "Anticorrupción: compone DomicilioService y los facades legacy de chequeras y correo."
     note for EnvioChequerasService "Orden por fila: ya enviada (OMITIDA/YA_ENVIADA, corta temprano), correo válido (si no, OMITIDA/SIN_CORREOS sin publicar) y envío (ENCOLADA, acuse por notificacion-resultado). La deuda no cambia la decisión. V438 limpia una vez chequera_serie.retenida; la columna se conserva para report-service."
     note for EnvioSolicitudService "Ledger idempotente: una solicitud por chequera (UNIQUE chequera_id y dedupe_key) sobre chequera_envio_solicitud (V436). El reclamo usa lock pesimista; ENVIADO, lock vigente o intentos agotados devuelven puedeEnviar=false. marcarEnviado cierra en una transacción el estado, chequera_serie.enviado, ChequeraMessageCheck y el acuse del job."
     note for JpaChequeraEnvioAltaReaderAdapter "Criteria con proyección de tupla sobre vw_chequera_alta + joins a persona, domicilio, tipo_chequera y arancel_tipo."
+    note for JpaEnvioBandejaReaderAdapter "Bandeja de control de envíos: combina vw_chequera_alta (enviado = fuente de verdad, incluye históricos) con chequera_envio_solicitud (motivo, fecha, origen e intentos). Paginación en el servidor con Criteria + proyección de tupla; la sede la acota SedeAccessValidator.resolverGeografica."

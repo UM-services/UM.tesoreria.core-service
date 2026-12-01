@@ -41,6 +41,14 @@ public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaE
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Byte baja,
 			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
 
+	List<ChequeraCuotaEntity> findAllByFacultadIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+			Integer facultadId, Integer lectivoId, Integer geograficaId, Byte baja, Byte pagado,
+			OffsetDateTime referencia, BigDecimal importe);
+
+	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+			Integer facultadId, Integer tipoChequeraId, Integer lectivoId, Integer geograficaId, Byte baja,
+			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
+
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndProductoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Integer productoId, Byte baja,
 			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
