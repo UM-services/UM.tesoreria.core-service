@@ -25,8 +25,9 @@ public interface ContratoFacturaRepository extends JpaRepository<ContratoFactura
 
 	public List<ContratoFactura> findAllByContratoIdOrderByFechaDesc(Long contratoId);
 
-	public List<ContratoFactura> findAllByAcreditacionAndEnvio(OffsetDateTime fecha, Integer envio);
+	public List<ContratoFactura> findAllByPendiente(Byte pendiente);
 
+	public List<ContratoFactura> findAllByAcreditacionAndEnvio(OffsetDateTime fecha, Integer envio);
 	public Optional<ContratoFactura> findByContratofacturaId(Long contratofacturaId);
 
 	public Optional<ContratoFactura> findFirstByContratoIdInAndCbuNotOrderByFechaDesc(List<Long> contratoIds,
