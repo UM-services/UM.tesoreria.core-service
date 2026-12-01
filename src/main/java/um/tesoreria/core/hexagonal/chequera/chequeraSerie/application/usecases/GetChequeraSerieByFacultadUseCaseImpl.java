@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByFacultadUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
 
@@ -39,6 +41,22 @@ public class GetChequeraSerieByFacultadUseCaseImpl implements GetChequeraSerieBy
     @Override
     public List<ChequeraSerie> getAllByLectivoAndFacultadAndGeografica(Integer lectivoId, Integer facultadId, Integer geograficaId) {
         return repository.findAllByLectivoIdAndFacultadIdAndGeograficaId(lectivoId, facultadId, geograficaId);
+    }
+
+    @Override
+    public List<ChequeraSerieDeudor> getAllDeudores(Integer lectivoId, Integer facultadId, Integer geograficaId) {
+        return repository.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(lectivoId, facultadId, geograficaId);
+    }
+
+    @Override
+    public List<ChequeraSerieReporte> getAllReporteByLectivoAndGeografica(Integer lectivoId,
+                                                                           Integer geograficaId) {
+        return repository.findReporteByLectivoIdAndGeograficaId(lectivoId, geograficaId);
+    }
+
+    @Override
+    public List<ChequeraSerieReporte> getAllReporteByLectivo(Integer lectivoId) {
+        return repository.findReporteByLectivoId(lectivoId);
     }
 
     @Override

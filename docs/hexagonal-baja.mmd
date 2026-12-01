@@ -1,22 +1,25 @@
 ---
-title: Arquitectura Hexagonal - Baja (v3.36.0)
+title: Arquitectura Hexagonal - Baja (v13.3.0)
 ---
 flowchart TD
     subgraph Aplicacion ["Aplicación (Application)"]
-        S["BajaService<br/>(Servicio de Aplicación)"]
+        S["BajaService<br/>(Servicio de Aplicación)<br/>findAllByLectivoAndGeografica<br/>findReporteByLectivoAndGeografica"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         C["BajaController<br/>(Controlador REST)"]
         R["JpaBajaRepository<br/>(Repositorio JPA)"]
         E["BajaEntity<br/>(Entidad JPA)"]
+        P["BajaReporteProjection<br/>(Proyección de reporte)"]
     end
 
     C --> S
     S --> R
     R --> E
+    R --> P
 
     style S fill:#f3e5f5
     style C fill:#e8f5e8
     style R fill:#e8f5e8
     style E fill:#e8f5e8
+    style P fill:#e8f5e8

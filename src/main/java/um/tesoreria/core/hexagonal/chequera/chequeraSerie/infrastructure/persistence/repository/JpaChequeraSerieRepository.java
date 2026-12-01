@@ -57,6 +57,15 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
     List<ChequeraSerieEntity> findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId, Integer facultadId,
                                                                              Integer geograficaId);
 
+    List<ChequeraSerieDeudorProjection> findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId,
+                                                                                           Integer facultadId,
+                                                                                           Integer geograficaId);
+
+    List<ChequeraSerieReporteProjection> findReporteByLectivoIdAndGeograficaId(Integer lectivoId,
+                                                                               Integer geograficaId);
+
+    List<ChequeraSerieReporteProjection> findReporteByLectivoId(Integer lectivoId);
+
 	List<ChequeraSerieEntity> findAllByGeograficaIdAndFacultadIdInAndLectivoIdIn(Integer geograficaId,
 	                                                                             List<Integer> facultadIds, List<Integer> lectivoIds);
 

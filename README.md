@@ -11,13 +11,24 @@
 [![Docker](https://img.shields.io/badge/Docker-blue.svg)](https://www.docker.com/)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-13.2.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.3.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.2.0**
+**Versión actual (SemVer): 13.3.0**
+
+## Novedades 13.3.0 (verificado en código)
+
+- **feat(chequera/consultas)**: slice nuevo `consultas` en `/api/tesoreria/core/consultas` con reportes JSON y XLSX: morosidad mensual (`/morosidad/mensual/{facultadId}/{lectivoId}/{anho}/{mes}/{plazo}`) y global (`/morosidad/global/{facultadId}/{lectivoId}/{plazo}`), chequeras de grado por carrera (`/chequeras/carrera/{lectivoId}/{geograficaId}`), bajas por carrera (`/chequeras/bajas-carrera/{lectivoId}/{geograficaId}`), por curso (`/chequeras/curso/{lectivoId}`) y deudores por período (`/deudores/periodo/{anho}/{mes}/{geograficaId}/{detalle}`), cada uno con su variante `/xlsx`. Todos devuelven el modelo genérico `ConsultaReporte` (título, columnas y filas) y los que llevan sede la validan con `SedeAccessValidator`. Permisos nuevos `chequeras.consultas.*`.
+- **feat(personas/persona)**: `GET /api/tesoreria/core/persona/pendientes/grado/{facultadId}/{lectivoId}/{geograficaId}/{curso}` y `.../pendientes/preuniversitario/{facultadId}/{lectivoId}/{geograficaId}` listan los alumnos sin chequera (descartan legajos de intercambio) con plan, carrera, curso y observaciones; `GET /api/tesoreria/core/persona/deudores/detalle/{facultadId}/{lectivoId}/{geograficaId}/{cuotas}/tipo/{tipoChequeraId}` devuelve los deudores con cantidad de cuotas e importe, con una sola consulta de cuotas vencidas por facultad, lectivo y sede.
+- **feat(chequera/chequeraPago)**: `GET /chequeraPago/planilla/facultad/{facultadId}/tipoChequera/{tipoChequeraId}/lectivo/{lectivoId}/geografica/{geograficaId}` devuelve una fila plana por pago (`ChequeraPagoPlanilla`) con nombres de facultad, tipo, lectivo y sede, persona, correos, importe y tipo de pago; `geograficaId` nulo o `<= 0` abarca todas las sedes.
+- **feat(chequera/estadoChequera)**: `POST /chequera/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/recalcularPagado` (permiso `chequeras.modificar`) vuelve a marcar el `pagado` de cada cuota con pagos registrados y recalcula los totales, con paridad con «Recalcular Pagado» del legacy; responde la cantidad de cuotas recalculadas y no crea ni borra pagos.
+- **feat(chequera/envio)**: **bandeja de control de envíos** en `POST /api/tesoreria/core/envio/chequera/bandeja/resumen` (contadores por facultad y sede: enviadas, pendientes, sin correo, fallidas, omitidas y job activo) y `POST .../items` (detalle paginado con estado, motivo, fecha, origen e intentos), con `chequeras.envio.consultar`; combina `vw_chequera_alta` con `chequera_envio_solicitud` y la sede la resuelve `SedeAccessValidator.resolverGeografica` (un operador de sede sólo ve la suya). Sin DDL nuevo.
+- **feat(usuarios/permisos)**: diez claves `chequeras.*` nuevas en `permisos.yaml` y `contable.mayor.consultar`, que `OPERADOR_SEDE` recibe en `roles.yaml`; `docs/sql/V444`–`V447` son el equivalente offline (sólo datos de catálogo). Los endpoints nuevos siguen siendo opt-in con `APP_PERMISSIONS_ENFORCE` e identidad transitoria por `X-User-Id`, y los legacy no cambian.
+
+> Basado en `git diff HEAD` (staged, 2026-12-01): 92 archivos, +4178/−1 antes de esta documentación —slice nuevo `consultas`, reportes de pendientes y deudores en `personas/persona`, planilla de pagos, `recalcularPagado`, bandeja de envíos, `resolverGeografica`, proyecciones de reporte en `chequeraCuota`/`chequeraSerie`/`baja`/`ChequeraCuotaDeudaRepository`, `permisos.yaml`/`roles.yaml`, SQL `V444`–`V447`, un diagrama nuevo y siete actualizados—. Sin dependencias, `@Query`, `@RequestParam` ni SQL a mano nuevos; todo lo nuevo es aditivo ⇒ **minor** (`13.2.0` → `13.3.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.2.0 (verificado en código)
 

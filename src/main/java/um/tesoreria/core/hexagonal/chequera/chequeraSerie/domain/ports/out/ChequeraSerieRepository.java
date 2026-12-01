@@ -4,6 +4,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
 
 import java.math.BigDecimal;
@@ -40,6 +42,14 @@ public interface ChequeraSerieRepository {
 
     List<ChequeraSerie> findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId, Integer facultadId,
                                                                              Integer geograficaId);
+
+    List<ChequeraSerieDeudor> findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId,
+                                                                                 Integer facultadId,
+                                                                                 Integer geograficaId);
+
+    List<ChequeraSerieReporte> findReporteByLectivoIdAndGeograficaId(Integer lectivoId, Integer geograficaId);
+
+    List<ChequeraSerieReporte> findReporteByLectivoId(Integer lectivoId);
 
     List<ChequeraSerie> findAllByGeograficaIdAndFacultadIdInAndLectivoIdIn(Integer geograficaId,
                                                                                 List<Integer> facultadIds, List<Integer> lectivoIds);
