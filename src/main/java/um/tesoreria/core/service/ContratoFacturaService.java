@@ -17,6 +17,8 @@ import um.tesoreria.core.exception.ContratoFacturaException;
 import um.tesoreria.core.hexagonal.contratos.contrato.application.service.ContratoService;
 import um.tesoreria.core.hexagonal.contratos.contrato.domain.model.Contrato;
 import um.tesoreria.core.model.ContratoFactura;
+import um.tesoreria.core.model.view.ContratoEnvioResumen;
+import um.tesoreria.core.repository.ContratoEnvioRepositoryCustom;
 import um.tesoreria.core.repository.ContratoFacturaRepository;
 
 /**
@@ -28,6 +30,7 @@ import um.tesoreria.core.repository.ContratoFacturaRepository;
 public class ContratoFacturaService {
 
 	private final ContratoFacturaRepository repository;
+	private final ContratoEnvioRepositoryCustom envioRepository;
 	private final ContratoService contratoservice;
 
 	public List<ContratoFactura> findAllPendienteByFacultad(Integer facultadId, Integer geograficaId) {
@@ -50,6 +53,14 @@ public class ContratoFacturaService {
 
 	public List<ContratoFactura> findAllByContrato(Long contratoId) {
 		return repository.findAllByContratoIdOrderByFechaDesc(contratoId);
+	}
+
+	public List<ContratoFactura> findAllPendiente() {
+		return repository.findAllByPendiente((byte) 1);
+	}
+
+	public List<ContratoEnvioResumen> findAllEnvios(OffsetDateTime desde, OffsetDateTime hasta) {
+		return envioRepository.findResumen(desde, hasta);
 	}
 
 	public List<ContratoFactura> findAllByEnvio(OffsetDateTime fecha, Integer envio) {

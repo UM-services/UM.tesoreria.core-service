@@ -32,6 +32,14 @@ public class ComprobanteController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/tipoTransaccion/{tipoTransaccionId}")
+    public ResponseEntity<List<ComprobanteResponse>> findAllByTipoTransaccionId(
+            @PathVariable Integer tipoTransaccionId) {
+        return ResponseEntity.ok(comprobanteService.findAllByTipoTransaccionIdSinOrdenPago(tipoTransaccionId).stream()
+                .map(comprobanteDtoMapper::toResponse)
+                .collect(Collectors.toList()));
+    }
+
     @GetMapping("/{comprobanteId}")
     public ResponseEntity<ComprobanteResponse> findByComprobanteId(@PathVariable Integer comprobanteId) {
         try {

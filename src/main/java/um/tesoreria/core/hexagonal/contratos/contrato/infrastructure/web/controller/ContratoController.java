@@ -52,6 +52,15 @@ public class ContratoController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/facultad/{facultadId}/{geograficaId}")
+    public ResponseEntity<List<ContratoResponse>> findAllByFacultad(
+            @PathVariable Integer facultadId, @PathVariable Integer geograficaId) {
+        List<ContratoResponse> responses = contratoService.getContratosByFacultad(facultadId, geograficaId).stream()
+                .map(contratoDtoMapper::toResponse)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(responses);
+    }
+
     @GetMapping("/{contratoId}")
     public ResponseEntity<ContratoResponse> findByContratoId(@PathVariable Long contratoId) {
         return contratoService.getContratoById(contratoId)
