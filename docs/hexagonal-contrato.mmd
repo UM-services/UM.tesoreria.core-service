@@ -30,6 +30,14 @@ classDiagram
             +Byte ajuste
         }
 
+        class AjusteContrato {
+            +OffsetDateTime referencia
+            +BigDecimal porcentaje
+            +List~Item~ items
+            +BigDecimal totalAntes
+            +BigDecimal totalDespues
+        }
+
         class ContratoRepository {
             << interface >>
             +create(Contrato) Contrato
@@ -302,6 +310,7 @@ classDiagram
     ContratoMapper --> Contrato : maps
     ContratoMapper --> ContratoEntity : maps
     JpaContratoRepository --> ContratoEntity : persists
+    AjusteContrato ..> Contrato : proyecta canon
 
     ContratoController --> ContratoService : calls
     ContratoController --> ContratoDtoMapper : uses
