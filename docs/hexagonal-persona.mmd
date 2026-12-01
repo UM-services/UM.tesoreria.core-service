@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Modulo Persona bajo Personas (v6.1.0)
+title: Arquitectura Hexagonal - Modulo Persona bajo Personas (v13.3.0)
 ---
 
 classDiagram
@@ -52,6 +52,37 @@ classDiagram
             +String apellido
             +String nombre
         }
+
+        class PendienteChequera {
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +String apellidoNombre
+            +Integer planId
+            +String planNombre
+            +Integer carreraId
+            +String carreraNombre
+            +Integer curso
+            +String observaciones
+        }
+
+        class DeudorChequera {
+            +BigDecimal personaId
+            +Integer documentoId
+            +String personaKey
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Long chequeraId
+            +Integer lectivoId
+            +Integer geograficaId
+            +int cuotasDeuda
+            +BigDecimal importeDeuda
+            +String apellido
+            +String nombre
+            +String apellidoNombre
+        }
     }
 
     namespace application {
@@ -92,6 +123,18 @@ classDiagram
             +findByUsuario(Long, String, int) List~PersonaSugerencia~
         }
 
+        class PendienteChequeraService {
+            -FindPendientesGradoUseCase findPendientesGradoUseCase
+            -FindPendientesPreuniversitarioUseCase findPendientesPreuniversitarioUseCase
+            +grado(Integer, Integer, Integer, Integer) List~PendienteChequera~
+            +preuniversitario(Integer, Integer, Integer) List~PendienteChequera~
+        }
+
+        class DeudorChequeraService {
+            -FindDeudoresDetalleUseCase findDeudoresDetalleUseCase
+            +detalle(Integer, Integer, Integer, Integer, Integer) List~DeudorChequera~
+        }
+
     }
     namespace application_usecases {
             class GetPersonaByUniqueUseCaseImpl
@@ -109,6 +152,9 @@ classDiagram
             class GetDeudaPersonaUseCaseImpl
             class GetInscripcionFullUseCaseImpl
             class GetDeudaExamenUseCaseImpl
+            class FindPendientesGradoUseCaseImpl
+            class FindPendientesPreuniversitarioUseCaseImpl
+            class FindDeudoresDetalleUseCaseImpl
     }
     namespace application {
 
@@ -127,6 +173,9 @@ classDiagram
         class GetDeudaPersonaUseCase { << interface >> }
         class GetInscripcionFullUseCase { << interface >> }
         class GetDeudaExamenUseCase { << interface >> }
+        class FindPendientesGradoUseCase { << interface >> }
+        class FindPendientesPreuniversitarioUseCase { << interface >> }
+        class FindDeudoresDetalleUseCase { << interface >> }
     }
 
     namespace infrastructure_persistence {
@@ -201,6 +250,20 @@ classDiagram
             class PersonaRequest
             class PersonaResponse
             class PersonaSugerenciaResponse
+
+            class PendienteChequeraController {
+                -PendienteChequeraService service
+                -SedeAccessValidator sedeAccessValidator
+                +grado(Integer, Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
+                +preuniversitario(Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
+            }
+
+            class DeudorChequeraController {
+                -DeudorChequeraService service
+                -SedeAccessValidator sedeAccessValidator
+                +detalle(Integer, Integer, Integer, Integer, Integer, Long) ResponseEntity~List~DeudorChequera~~
+            }
+
             class DeudaExamenResponse {
                 +Boolean autorizadoRendir
                 +Boolean matriculaPagada
@@ -270,3 +333,80 @@ classDiagram
     PersonaDtoMapper --> PersonaRequest : maps
     PersonaDtoMapper --> PersonaResponse : maps
     PersonaDtoMapper --> DeudaExamenResponse : maps
+
+    PendienteChequeraService --> FindPendientesGradoUseCase : uses
+    PendienteChequeraService --> FindPendientesPreuniversitarioUseCase : uses
+    DeudorChequeraService --> FindDeudoresDetalleUseCase : uses
+
+    FindPendientesGradoUseCaseImpl ..|> FindPendientesGradoUseCase : implements
+    FindPendientesPreuniversitarioUseCaseImpl ..|> FindPendientesPreuniversitarioUseCase : implements
+    FindDeudoresDetalleUseCaseImpl ..|> FindDeudoresDetalleUseCase : implements
+    FindPendientesGradoUseCaseImpl ..> PendienteChequera : construye
+    FindPendientesPreuniversitarioUseCaseImpl ..> PendienteChequera : construye
+    FindDeudoresDetalleUseCaseImpl ..> DeudorChequera : construye
+
+    PendienteChequeraController --> PendienteChequeraService : calls
+    PendienteChequeraController --> SedeAccessValidator : valida la sede
+    DeudorChequeraController --> DeudorChequeraService : calls
+    DeudorChequeraController --> SedeAccessValidator : valida la sede
+
+    FindPendientesGradoUseCaseImpl --> InscripcionFacultadConsumer : inscripciones del curso
+    FindPendientesGradoUseCaseImpl --> LegajoFacultadConsumer : descarta intercambio
+    FindPendientesGradoUseCaseImpl --> ChequeraSerieService : descarta con chequera
+    FindPendientesPreuniversitarioUseCaseImpl --> PreInscripcionFacultadConsumer : preinscripciones
+    FindPendientesPreuniversitarioUseCaseImpl --> LegajoFacultadConsumer : descarta intercambio
+    FindPendientesPreuniversitarioUseCaseImpl --> ChequeraSerieService : descarta con chequera
+    FindPendientesGradoUseCaseImpl --> PersonaKeyService : apellido y nombre
+    FindPendientesPreuniversitarioUseCaseImpl --> PersonaKeyService : apellido y nombre
+    FindPendientesGradoUseCaseImpl --> PlanService : nombre de plan
+    FindPendientesGradoUseCaseImpl --> CarreraService : nombre de carrera
+    FindDeudoresDetalleUseCaseImpl --> ChequeraSerieService : series del lectivo y sede
+    FindDeudoresDetalleUseCaseImpl --> ChequeraCuotaService : cuotas vencidas en una consulta
+    FindDeudoresDetalleUseCaseImpl --> PersonaKeyService : apellido y nombre
+
+    namespace external {
+        class InscripcionFacultadConsumer {
+            << external >>
+            +findAllByCursoSinProvisoria(Integer, Integer, Integer, Integer) List~InscripcionFacultad~
+        }
+
+        class PreInscripcionFacultadConsumer {
+            << external >>
+            +findAllByPreInscriptos(Integer, Integer, Integer) List~PreInscripcionFacultad~
+        }
+
+        class LegajoFacultadConsumer {
+            << external >>
+            +findByPersona(Integer, BigDecimal, Integer) LegajoFacultad
+        }
+
+        class ChequeraSerieService {
+            << external >>
+            +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerieDeudor~
+        }
+
+        class ChequeraCuotaService {
+            << external >>
+            +findAllDebidasByFacultadAndLectivoAndGeografica(Integer, Integer, Integer, Integer, OffsetDateTime) List~ChequeraCuota~
+        }
+
+        class PersonaKeyService {
+            << external >>
+            +findAllByUnifiedIn(List~String~, List~String~) List~PersonaKey~
+        }
+
+        class PlanService {
+            << external >>
+            +findAllByFacultadId(Integer) List~Plan~
+        }
+
+        class CarreraService {
+            << external >>
+            +findAllByFacultadId(Integer) List~Carrera~
+        }
+
+        class SedeAccessValidator {
+            << external >>
+            +validarGeografica(Long, Integer)
+        }
+    }

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EstadoChequera (v9.6.0)
+title: Arquitectura Hexagonal - Módulo EstadoChequera (v13.3.0)
 ---
 
 classDiagram
@@ -57,7 +57,7 @@ classDiagram
         }
 
         class EstadoCuota {
-            <<enumeration>>
+            << enumeration >>
             BAJA
             COMPENSADA
             PAGADA
@@ -81,12 +81,24 @@ classDiagram
             << interface >>
             +getEstadoChequera(Integer, Integer, Long, Integer) EstadoChequera
         }
+
+        class RecalcularPagadoUseCase {
+            << interface >>
+            +recalcular(Integer, Integer, Long) int
+        }
     }
 
     namespace application {
         class EstadoChequeraService {
             -GetEstadoChequeraUseCase getEstadoChequeraUseCase
+            -RecalcularPagadoUseCase recalcularPagadoUseCase
             +getEstadoChequera(Integer, Integer, Long, Integer) EstadoChequera
+            +recalcularPagado(Integer, Integer, Long) int
+        }
+
+        class RecalcularPagadoUseCaseImpl {
+            -ChequeraPagoService chequeraPagoService
+            +recalcular(Integer, Integer, Long) int
         }
 
         class GetEstadoChequeraUseCaseImpl {
@@ -166,13 +178,25 @@ classDiagram
             << external >>
             +findByDebitoTipoId(Integer) DebitoTipo
         }
+
+        class ChequeraPagoService {
+            << external >>
+            +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
+            +marcarPago(Integer, Integer, Long, Integer, Integer, Integer)
+        }
     }
 
     namespace infrastructure_web {
         class EstadoChequeraController {
             -EstadoChequeraService service
             -EstadoChequeraDtoMapper dtoMapper
+            -SedeAccessValidator sedeAccessValidator
             +getEstadoChequera(Integer, Integer, Long, Integer) ResponseEntity~EstadoChequeraResponse~
+            +recalcularPagado(Integer, Integer, Long, Long) ResponseEntity~RecalcularPagadoResponse~
+        }
+
+        class RecalcularPagadoResponse {
+            +int cuotas
         }
 
         class EstadoChequeraDtoMapper {
@@ -245,6 +269,10 @@ classDiagram
     EstadoChequeraService --> GetEstadoChequeraUseCase : uses
     GetEstadoChequeraUseCaseImpl ..|> GetEstadoChequeraUseCase : implements
 
+    EstadoChequeraService --> RecalcularPagadoUseCase : uses
+    RecalcularPagadoUseCaseImpl ..|> RecalcularPagadoUseCase : implements
+    RecalcularPagadoUseCaseImpl --> ChequeraPagoService : marca una vez por cuota
+
     GetEstadoChequeraUseCaseImpl --> ChequeraSerieService : carga la chequera
     GetEstadoChequeraUseCaseImpl --> FacultadService : encabezado
     GetEstadoChequeraUseCaseImpl --> TipoChequeraService : encabezado
@@ -260,5 +288,7 @@ classDiagram
 
     EstadoChequeraController --> EstadoChequeraService : calls
     EstadoChequeraController --> EstadoChequeraDtoMapper : maps
+    EstadoChequeraController --> SedeAccessValidator : valida la sede de la chequera
+    EstadoChequeraController ..> RecalcularPagadoResponse : construye
     EstadoChequeraDtoMapper ..> EstadoChequera : lee
     EstadoChequeraDtoMapper ..> EstadoChequeraResponse : construye
