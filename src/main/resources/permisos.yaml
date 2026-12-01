@@ -568,3 +568,64 @@ permisos:
     modulo: pagos
     descripcion: "Eliminar un valor de una orden de pago"
     activo: true
+
+  # --- Contratados: contratos, ajustes, facturación y envíos ---
+  - aplicacion: TESORERIA
+    clave: contratados.contrato.consultar
+    modulo: contratados
+    descripcion: "Consultar contratos de personal contratado, sus períodos y cursos asignados"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.contrato.editar
+    modulo: contratados
+    descripcion: "Alta, edición y baja de contratos y de cursos asignados"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.ajuste.ejecutar
+    modulo: contratados
+    descripcion: "Previsualizar y aplicar el ajuste masivo de cánones"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.ajuste.exportar
+    modulo: contratados
+    descripcion: "Generar la planilla de alta de beneficiarios (Generar Río)"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.planilla.descargar
+    modulo: contratados
+    descripcion: "Descargar la planilla mensual de contratados"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.factura.consultar
+    modulo: contratados
+    descripcion: "Consultar facturas de contratos, pendientes y envíos"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.factura.editar
+    modulo: contratados
+    descripcion: "Cargar, anular y eliminar facturas de contratos y administrar la delegación de beneficiario"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.excluidos.editar
+    modulo: contratados
+    descripcion: "Cargar y quitar exclusiones de facturas de contratados"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.santander.generar
+    modulo: contratados
+    descripcion: "Previsualizar y generar el archivo Santander de contratados"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: contratados.santander.anular
+    modulo: contratados
+    descripcion: "Anular un envío Santander de contratados"
+    activo: true

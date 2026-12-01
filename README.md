@@ -11,13 +11,27 @@
 [![Docker](https://img.shields.io/badge/Docker-blue.svg)](https://www.docker.com/)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-13.3.0-blue.svg)]()
+![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
+[![Versión](https://img.shields.io/badge/versión-13.4.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.3.0**
+**Versión actual (SemVer): 13.4.0**
+
+## Novedades 13.4.0 (verificado en código)
+
+- **feat(contable/asientoSueldos)**: slice nuevo **asiento de sueldos de haberes** (migración de `frmAsiento.frm` de bonos.vb6) en `/api/tesoreria/core/asientoSueldos` y su ruta corta `/asientoSueldos`: `POST` registra o reemplaza el asiento, `GET /{fecha}/{orden}` lo consulta y `DELETE /{fecha}/{orden}` lo elimina. Escribe líneas con `comprobanteId = 1` y vínculo `Asiento de Sueldos MM/AAAA`, reserva el orden si no se indica número, valida que las cuentas existan y sólo borra las líneas del comprobante: un asiento con otro vínculo se rechaza con `409 ORDEN_AJENO`. `cuadra` es informativo (no bloquea), como el legacy; sin `@RequierePermiso` porque lo consume `haberes-core` por Feign.
+- **feat(contratados/ajuste)**: **ajuste masivo de cánones** (legacy `frmContratoAjustar`) en `POST /api/tesoreria/core/contratotool/ajuste/preview` y `POST .../ajuste`, con el permiso `contratados.ajuste.ejecutar`: proyecta `canonMensual = CLng(canonMensualSinAjuste × (1 + pct/100))` (`HALF_EVEN`) sobre los contratos ajustables, responde `ContratoAjusteResponse` con canon actual/sin ajuste/nuevo, totales y cantidad, y sólo escribe el canon del contrato (los períodos generados no se recalculan).
+- **feat(contratados/rio)**: `GET /api/tesoreria/core/contratotool/rio/{referencia}` (permiso `contratados.ajuste.exportar`) genera la planilla XLSX **«Generar Río»** de alta de beneficiarios con los contratos vigentes y las 24 columnas del export legacy; resuelve persona, domicilio, provincia, tipo de documento y sede, usa sucursal por sede (`1 → 467`, `2 → 262`) y resuelve el CUIT sólo para el archivo, sin escribir el dato de la persona.
+- **feat(contratados/santander)**: **archivo Santander de contratados** (legacy `frmGenSantander`) con `GET .../contratotool/acreditacion/preview/{fecha}/{envio}/{anho}/{mes}`, `POST .../acreditacion/generar/...` (permiso `contratados.santander.generar`) y `DELETE .../acreditacion/{fecha}/{envio}` (permiso `contratados.santander.anular`). Suma las facturas pendientes de las personas con CBU Santander (`072`), rechaza con motivo («Factura excluida», «Sin importe pendiente», «CBU no Santander», «CUIT inválido», «CBU inválido»), aplica la delegación de beneficiario y emite el TXT de 650 caracteres (producto `013`, CRLF, windows-1252); al generar deja todas las facturas pendientes de la persona con `pendiente = 0`, acreditación y envío.
+- **feat(contratados/envios)**: `GET /api/tesoreria/core/contratofactura/envios/{desde}/{hasta}` (permiso `contratados.factura.consultar`) devuelve `ContratoEnvioResumen` (acreditación, envío, cantidad y total acreditado) con Criteria y proyección de tupla —equivalente a la vista `vw_contEnvios`, sin SQL escrito a mano—; `GET .../contratofactura/envio/{fecha}/{envio}` lista las facturas de un envío.
+- **feat(contratos/contrato)**: `GET /contrato/facultad/{facultadId}/{geograficaId}` lista los contratos de una facultad y sede. **fix**: `JpaContratoRepositoryAdapter.update` hace merge, así un `PUT` parcial ya no blanquea importes, letras, `ajuste` ni `hasta`.
+- **feat(hexagonal/comprobante)**: `GET /comprobante/tipoTransaccion/{tipoTransaccionId}` devuelve los comprobantes del tipo de transacción sin orden de pago, con la paridad de `fillComboFacturasTipo(combo, 3, 2)` del legacy para la carga de facturas de contratados.
+- **feat(usuarios/permisos)**: diez claves `contratados.*` en `permisos.yaml` y rol semilla `OPERADOR_CONTRATOS` en `roles.yaml`; `docs/sql/V448__contratados_permisos.sql` es el equivalente offline (sólo datos de catálogo). El gating sigue siendo opt-in con `APP_PERMISSIONS_ENFORCE` e identidad transitoria por `X-User-Id`, y los endpoints legacy no cambian.
+
+> Basado en `git diff HEAD` (staged, 2026-12-01): 42 archivos, +2293/−12 antes de esta documentación —slice `contable/asientoSueldos`, ajuste de cánones y planilla Río, archivo Santander de contratados, `CuitTool`/`SantanderContratosLayout`, consultas de envíos y facturas, `GET /contrato/facultad/...`, comprobantes por tipo de transacción, merge en el adapter de contratos, `permisos.yaml`/`roles.yaml`, SQL `V448` y dos diagramas nuevos—. Sin dependencias, `@Query`, `@RequestParam` ni SQL a mano nuevos; todo lo nuevo es aditivo y el merge relaja una pérdida de datos ⇒ **minor** (`13.3.0` → `13.4.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.3.0 (verificado en código)
 
