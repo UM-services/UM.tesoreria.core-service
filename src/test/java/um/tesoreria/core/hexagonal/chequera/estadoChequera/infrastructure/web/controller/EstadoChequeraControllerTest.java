@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.service.EstadoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
@@ -33,6 +34,8 @@ class EstadoChequeraControllerTest {
     private MockMvcTester mockMvc;
     @MockitoBean
     private EstadoChequeraService service;
+    @MockitoBean
+    private SedeAccessValidator sedeAccessValidator;
 
     @Test
     void exposesTheEstadoChequeraWithTheContractReportServiceExpects() {
@@ -82,5 +85,18 @@ class EstadoChequeraControllerTest {
                 .accept(MediaType.APPLICATION_JSON)
                 .assertThat()
                 .hasStatus(400);
+    }
+
+    @Test
+    void recalculaElPagadoYDevuelveLaCantidadDeCuotas() {
+        when(service.recalcularPagado(1, 2, 12345L)).thenReturn(3);
+
+        var response = mockMvc.post().uri(
+                        "/api/tesoreria/core/chequera/estado/1/2/12345/recalcularPagado")
+                .header("X-User-Id", "5")
+                .assertThat()
+                .hasStatusOk();
+
+        response.bodyJson().extractingPath("$.cuotas").isEqualTo(3);
     }
 }

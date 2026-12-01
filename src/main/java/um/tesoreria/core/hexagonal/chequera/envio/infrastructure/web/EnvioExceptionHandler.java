@@ -22,6 +22,7 @@ public class EnvioExceptionHandler {
             case "ENVIO_JOB_ACTIVO", "ENVIO_JOB_FINALIZADO", "ENVIO_SIN_REINTENTOS",
                  "ENVIO_ALCANCE_EN_CURSO" -> HttpStatus.CONFLICT;
             case "ENVIO_JOB_INEXISTENTE" -> HttpStatus.NOT_FOUND;
+            case "ENVIO_FILTRO_INVALIDO" -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
     }

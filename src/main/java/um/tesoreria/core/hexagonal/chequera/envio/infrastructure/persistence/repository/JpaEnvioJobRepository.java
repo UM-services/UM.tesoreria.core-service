@@ -32,4 +32,8 @@ public interface JpaEnvioJobRepository extends JpaRepository<EnvioJobEntity, Lon
     long countByEstado(EnvioJobEstado estado);
 
     long countByOperacionAndEstadoIn(EnvioOperacion operacion, List<EnvioJobEstado> estados);
+
+    /** Jobs activos de un lectivo: la bandeja muestra el que está en curso por alcance. */
+    List<EnvioJobEntity> findAllByLectivoIdAndEstadoInOrderByJobIdDesc(Integer lectivoId,
+                                                                       List<EnvioJobEstado> estados);
 }

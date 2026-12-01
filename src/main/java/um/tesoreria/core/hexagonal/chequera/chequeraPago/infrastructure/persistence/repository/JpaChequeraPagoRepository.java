@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
@@ -33,7 +34,32 @@ public interface JpaChequeraPagoRepository extends JpaRepository<ChequeraPagoEnt
 
 	List<ChequeraPagoEntity> findAllByTipoPagoIdAndFechaBetween(Integer tipoPagoId, OffsetDateTime fechaInicio, OffsetDateTime fechaFin);
 
+    @EntityGraph(attributePaths = {
+            "chequeraCuota",
+            "chequeraCuota.facultad",
+            "chequeraCuota.tipoChequera",
+            "chequeraCuota.chequeraSerie",
+            "chequeraCuota.chequeraSerie.persona",
+            "chequeraCuota.chequeraSerie.domicilio",
+            "chequeraCuota.chequeraSerie.lectivo",
+            "chequeraCuota.chequeraSerie.geografica",
+            "tipoPago"
+    })
     List<ChequeraPagoEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(Integer facultadId, Integer tipoChequeraId, Integer lectivoId);
+
+    @EntityGraph(attributePaths = {
+            "chequeraCuota",
+            "chequeraCuota.facultad",
+            "chequeraCuota.tipoChequera",
+            "chequeraCuota.chequeraSerie",
+            "chequeraCuota.chequeraSerie.persona",
+            "chequeraCuota.chequeraSerie.domicilio",
+            "chequeraCuota.chequeraSerie.lectivo",
+            "chequeraCuota.chequeraSerie.geografica",
+            "tipoPago"
+    })
+    List<ChequeraPagoEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(
+            Integer facultadId, Integer tipoChequeraId, Integer lectivoId, Integer geograficaId);
 
 	Optional<ChequeraPagoEntity> findByChequeraPagoId(Long chequeraPagoId);
 

@@ -126,6 +126,29 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    public List<ChequeraCuota> findAllDebidasByFacultadAndLectivoAndGeografica(Integer facultadId, Integer lectivoId,
+                                                                              Integer geograficaId,
+                                                                              OffsetDateTime referencia) {
+        return jpaChequeraCuotaRepository
+                .findAllByFacultadIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+                        facultadId, lectivoId, geograficaId, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO)
+                .stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<ChequeraCuota> findAllDebidasByFacultadAndTipoChequeraAndLectivoAndGeografica(Integer facultadId,
+                                                                                             Integer tipoChequeraId,
+                                                                                             Integer lectivoId,
+                                                                                             Integer geograficaId,
+                                                                                             OffsetDateTime referencia) {
+        return jpaChequeraCuotaRepository
+                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+                        facultadId, tipoChequeraId, lectivoId, geograficaId, (byte) 0, (byte) 0, referencia,
+                        BigDecimal.ZERO)
+                .stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
     public List<ChequeraCuota> findAllDebidasByProducto(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Integer productoId, OffsetDateTime referencia) {
         return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndProductoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, productoId, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO

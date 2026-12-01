@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.*;
 import um.tesoreria.core.kotlin.model.view.ChequeraSerieAlta;
 import um.tesoreria.core.kotlin.model.view.ChequeraSerieAltaFull;
@@ -71,6 +73,21 @@ public class ChequeraSerieService {
     public List<ChequeraSerie> findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId, Integer facultadId,
                                                                                     Integer geograficaId) {
         return getChequeraSerieByFacultadUseCase.getAllByLectivoAndFacultadAndGeografica(lectivoId, facultadId, geograficaId);
+    }
+
+    public List<ChequeraSerieDeudor> findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId,
+                                                                                         Integer facultadId,
+                                                                                         Integer geograficaId) {
+        return getChequeraSerieByFacultadUseCase.getAllDeudores(lectivoId, facultadId, geograficaId);
+    }
+
+    public List<ChequeraSerieReporte> findReporteByLectivoIdAndGeograficaId(Integer lectivoId,
+                                                                           Integer geograficaId) {
+        return getChequeraSerieByFacultadUseCase.getAllReporteByLectivoAndGeografica(lectivoId, geograficaId);
+    }
+
+    public List<ChequeraSerieReporte> findReporteByLectivoId(Integer lectivoId) {
+        return getChequeraSerieByFacultadUseCase.getAllReporteByLectivo(lectivoId);
     }
 
     public List<ChequeraSerie> findAllByGeograficaIdAndFacultadIdInAndLectivoIdIn(Integer geograficaId,

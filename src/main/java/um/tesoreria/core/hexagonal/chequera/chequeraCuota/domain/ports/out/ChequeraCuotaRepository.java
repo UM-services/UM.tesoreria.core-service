@@ -26,6 +26,14 @@ public interface ChequeraCuotaRepository {
 
     List<ChequeraCuota> findAllDebidas(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, OffsetDateTime referencia);
     List<ChequeraCuota> findAllDebidasByProducto(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Integer productoId, OffsetDateTime referencia);
+    List<ChequeraCuota> findAllDebidasByFacultadAndLectivoAndGeografica(Integer facultadId, Integer lectivoId,
+                                                                        Integer geograficaId,
+                                                                        OffsetDateTime referencia);
+    List<ChequeraCuota> findAllDebidasByFacultadAndTipoChequeraAndLectivoAndGeografica(Integer facultadId,
+                                                                                       Integer tipoChequeraId,
+                                                                                       Integer lectivoId,
+                                                                                       Integer geograficaId,
+                                                                                       OffsetDateTime referencia);
 
     List<ChequeraCuota> findAllPendientes(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId);
 

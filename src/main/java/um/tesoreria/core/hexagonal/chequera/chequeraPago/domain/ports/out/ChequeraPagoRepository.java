@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -22,6 +23,9 @@ public interface ChequeraPagoRepository {
     List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold);
 
     List<ChequeraPago> findAllByFacultadAndTipoChequeraAndLectivo(Integer facultadId, Integer tipoChequeraId, Integer lectivoId);
+
+    List<ChequeraPagoPlanilla> findPlanilla(Integer facultadId, Integer tipoChequeraId, Integer lectivoId,
+                                            Integer geograficaId);
 
     Optional<ChequeraPago> findByChequeraPagoId(Long chequeraPagoId);
 

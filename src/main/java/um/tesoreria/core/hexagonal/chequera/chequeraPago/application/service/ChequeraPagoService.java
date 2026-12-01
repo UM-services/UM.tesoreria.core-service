@@ -7,6 +7,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.exception.ChequeraPagoException;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.*;
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.exception.ChequeraTotalException;
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
@@ -29,6 +30,7 @@ public class ChequeraPagoService {
     private final FindPagosByCuotaUseCase findPagosByCuotaUseCase;
     private final FindPagosPendientesFacturaUseCase findPagosPendientesFacturaUseCase;
     private final FindPagosByFacultadAndTipoChequeraAndLectivoUseCase findPagosByFacultadAndTipoChequeraAndLectivoUseCase;
+    private final FindPagosPlanillaUseCase findPagosPlanillaUseCase;
     private final GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase;
     private final GetChequeraPagoByIdMercadoPagoUseCase getChequeraPagoByIdMercadoPagoUseCase;
     private final IsPagadoUseCase isPagadoUseCase;
@@ -103,6 +105,11 @@ public class ChequeraPagoService {
 
     public List<ChequeraPago> findAllByFacultadIdAndTipoChequeraIdAndLectivoId(Integer facultadId, Integer tipoChequeraId, Integer lectivoId) {
         return findPagosByFacultadAndTipoChequeraAndLectivoUseCase.findPagosByFacultadAndTipoChequeraAndLectivo(facultadId, tipoChequeraId, lectivoId);
+    }
+
+    public List<ChequeraPagoPlanilla> findPlanilla(Integer facultadId, Integer tipoChequeraId, Integer lectivoId,
+                                                   Integer geograficaId) {
+        return findPagosPlanillaUseCase.findPlanilla(facultadId, tipoChequeraId, lectivoId, geograficaId);
     }
 
     public ChequeraPago findByChequeraPagoId(Long chequeraPagoId) {
