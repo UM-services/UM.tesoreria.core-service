@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.chequera.baja.application.exception.BajaException;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DatosBaja;
 import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
+import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.repository.BajaReporteProjection;
 import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.repository.JpaBajaRepository;
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,6 +34,14 @@ public class BajaService {
 
 	public List<BajaEntity> findAllByChequeraIdIn(List<Long> chequeraIds) {
 		return repository.findAllByChequeraIdIn(chequeraIds);
+	}
+
+	public List<BajaEntity> findAllByLectivoAndGeografica(Integer lectivoId, Integer geograficaId) {
+		return repository.findAllByLectivoIdAndChequeraSerieGeograficaId(lectivoId, geograficaId);
+	}
+
+	public List<BajaReporteProjection> findReporteByLectivoAndGeografica(Integer lectivoId, Integer geograficaId) {
+		return repository.findReporteByLectivoIdAndChequeraSerieGeograficaId(lectivoId, geograficaId);
 	}
 
 	public BajaEntity findByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {

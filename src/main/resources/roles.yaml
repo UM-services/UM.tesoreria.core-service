@@ -60,6 +60,7 @@ roles:
       - "pagos.costos.asignar"
       - "pagos.orden_pago.consultar"
       - "pagos.orden_pago.anular"
+      - "contable.mayor.consultar"
 
   # El acceso externo se controla con usuario.usuarioExterno (no es un permiso).
   # Hoy el catálogo no tiene claves `externo.*`: el rol queda vacío a propósito

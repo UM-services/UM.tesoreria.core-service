@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.0.0)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.3.0)
 ---
 
 classDiagram
@@ -48,6 +48,8 @@ classDiagram
             +findAllByAlternativa(Integer, Integer, Long, Integer, Integer) List~ChequeraCuota~
             +findAllByAlternativaConImporte(Integer, Integer, Long, Integer, Integer) List~ChequeraCuota~
             +findAllDebidas(Integer, Integer, Long) List~ChequeraCuota~
+            +findAllDebidasByFacultadAndLectivoAndGeografica(Integer, Integer, Integer, OffsetDateTime) List~ChequeraCuota~
+            +findAllDebidasByFacultadAndTipoChequeraAndLectivoAndGeografica(Integer, Integer, Integer, Integer, OffsetDateTime) List~ChequeraCuota~
             +findAllInconsistencias() List~ChequeraCuota~
             +findAllPendientes(Integer, Integer, Long) List~ChequeraCuota~
             +findAllPendientesBaja(Integer) List~ChequeraCuota~
@@ -74,6 +76,7 @@ classDiagram
         class FindAllByChequeraUseCase { << interface >> }
         class FindAllByFacultadTipoChequeraSerieIdsUseCase { << interface >> }
         class FindAllDebidasUseCase { << interface >> }
+        class FindDebidasByFacultadAndLectivoAndGeograficaUseCase { << interface >> }
         class FindAllInconsistenciasUseCase { << interface >> }
         class FindAllPendientesBajaUseCase { << interface >> }
         class FindAllPendientesUseCase { << interface >> }
@@ -95,6 +98,7 @@ classDiagram
             +findAllByAlternativa() List~ChequeraCuota~
             +findAllByAlternativaConImporte() List~ChequeraCuota~
             +findAllDebidas() List~ChequeraCuota~
+            +findAllDebidasByFacultadAndLectivoAndGeografica() List~ChequeraCuota~
             +findAllInconsistencias() List~ChequeraCuota~
             +findAllPendientes() List~ChequeraCuota~
             +findAllPendientesBaja() List~ChequeraCuota~
@@ -133,6 +137,7 @@ classDiagram
             class FindAllByChequeraUseCaseImpl
             class FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl
             class FindAllDebidasUseCaseImpl
+            class FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl
             class FindAllInconsistenciasUseCaseImpl
             class FindAllPendientesBajaUseCaseImpl
             class FindAllPendientesUseCaseImpl
@@ -253,6 +258,7 @@ classDiagram
     ChequeraCuotaService --> FindAllByChequeraUseCase : uses
     ChequeraCuotaService --> FindAllByFacultadTipoChequeraSerieIdsUseCase : uses
     ChequeraCuotaService --> FindAllDebidasUseCase : uses
+    ChequeraCuotaService --> FindDebidasByFacultadAndLectivoAndGeograficaUseCase : uses
     ChequeraCuotaService --> FindAllInconsistenciasUseCase : uses
     ChequeraCuotaService --> FindAllPendientesBajaUseCase : uses
     ChequeraCuotaService --> FindAllPendientesUseCase : uses
@@ -275,6 +281,7 @@ classDiagram
     FindAllByChequeraUseCaseImpl ..|> FindAllByChequeraUseCase : implements
     FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl ..|> FindAllByFacultadTipoChequeraSerieIdsUseCase : implements
     FindAllDebidasUseCaseImpl ..|> FindAllDebidasUseCase : implements
+    FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl ..|> FindDebidasByFacultadAndLectivoAndGeograficaUseCase : implements
     FindAllInconsistenciasUseCaseImpl ..|> FindAllInconsistenciasUseCase : implements
     FindAllPendientesBajaUseCaseImpl ..|> FindAllPendientesBajaUseCase : implements
     FindAllPendientesUseCaseImpl ..|> FindAllPendientesUseCase : implements
@@ -297,6 +304,7 @@ classDiagram
     FindAllByChequeraUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllDebidasUseCaseImpl --> ChequeraCuotaRepository : uses
+    FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllInconsistenciasUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllPendientesBajaUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllPendientesUseCaseImpl --> ChequeraCuotaRepository : uses

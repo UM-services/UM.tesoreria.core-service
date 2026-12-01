@@ -17,6 +17,12 @@ public interface JpaBajaRepository extends JpaRepository<BajaEntity, Long> {
 
 	public List<BajaEntity> findAllByChequeraIdIn(List<Long> chequeraIds);
 
+	public List<BajaEntity> findAllByLectivoIdAndChequeraSerieGeograficaId(Integer lectivoId,
+	                                                                      Integer geograficaId);
+
+	public List<BajaReporteProjection> findReporteByLectivoIdAndChequeraSerieGeograficaId(Integer lectivoId,
+	                                                                                     Integer geograficaId);
+
 	public Optional<BajaEntity> findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId,
 	                                                                                Integer tipoChequeraId, Long chequeraSerieId);
 

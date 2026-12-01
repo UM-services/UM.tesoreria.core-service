@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.mapper.ChequeraPagoMapper;
@@ -89,6 +90,51 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
                 .stream()
                 .map(chequeraPagoMapper::toDomain)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ChequeraPagoPlanilla> findPlanilla(Integer facultadId, Integer tipoChequeraId, Integer lectivoId,
+                                                   Integer geograficaId) {
+        List<ChequeraPagoEntity> pagos = geograficaId == null || geograficaId <= 0
+                ? jpaChequeraPagoRepository
+                        .findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(facultadId,
+                                tipoChequeraId, lectivoId)
+                : jpaChequeraPagoRepository
+                        .findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(
+                                facultadId, tipoChequeraId, lectivoId, geograficaId);
+        return pagos.stream().map(this::toPlanilla).toList();
+    }
+
+    private ChequeraPagoPlanilla toPlanilla(ChequeraPagoEntity pago) {
+        var cuota = pago.getChequeraCuota();
+        var serie = cuota == null ? null : cuota.getChequeraSerie();
+        var persona = serie == null ? null : serie.getPersona();
+        var domicilio = serie == null ? null : serie.getDomicilio();
+        return ChequeraPagoPlanilla.builder()
+                .chequeraPagoId(pago.getChequeraPagoId())
+                .facultadId(pago.getFacultadId())
+                .facultadNombre(cuota != null && cuota.getFacultad() != null ? cuota.getFacultad().getNombre() : "")
+                .tipoChequeraId(pago.getTipoChequeraId())
+                .tipoChequeraNombre(cuota != null && cuota.getTipoChequera() != null
+                        ? cuota.getTipoChequera().getNombre() : "")
+                .chequeraSerieId(pago.getChequeraSerieId())
+                .lectivoId(serie == null ? null : serie.getLectivoId())
+                .lectivoNombre(serie != null && serie.getLectivo() != null ? serie.getLectivo().getNombre() : "")
+                .geograficaId(serie == null ? null : serie.getGeograficaId())
+                .geograficaNombre(serie != null && serie.getGeografica() != null
+                        ? serie.getGeografica().getNombre() : "")
+                .personaId(serie == null ? null : serie.getPersonaId())
+                .documentoId(serie == null ? null : serie.getDocumentoId())
+                .apellido(persona == null ? "" : persona.getApellido())
+                .nombre(persona == null ? "" : persona.getNombre())
+                .mes(pago.getMes())
+                .anho(pago.getAnho())
+                .fecha(pago.getFecha())
+                .importe(pago.getImporte())
+                .tipoPagoNombre(pago.getTipoPago() == null ? "" : pago.getTipoPago().getNombre())
+                .emailInstitucional(domicilio == null ? "" : domicilio.getEmailInstitucional())
+                .emailPersonal(domicilio == null ? "" : domicilio.getEmailPersonal())
+                .build();
     }
 
     @Override

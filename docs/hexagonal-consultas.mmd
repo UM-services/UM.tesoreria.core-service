@@ -1,0 +1,207 @@
+---
+title: Arquitectura Hexagonal - Consultas y Reportes de Chequeras (v13.3.0)
+---
+
+classDiagram
+    direction TB
+
+    %% Reportes de solo lectura sobre chequeras, cuotas y bajas. Cada caso de uso
+    %% devuelve un ConsultaReporte generico (titulo, columnas y filas ya formateadas);
+    %% el controller agrega la variante /xlsx que escribe el archivo con Apache POI.
+    %% La sede se acota server-side con SedeAccessValidator.validarGeografica.
+
+    namespace domain {
+        class ConsultaReporte {
+            +String titulo
+            +List~String~ columnas
+            +List filas
+        }
+
+        class MorosidadUseCase {
+            << interface >>
+            +mensual(Integer, Integer, Integer, Integer, Integer) ConsultaReporte
+            +global(Integer, Integer, Integer, Integer) ConsultaReporte
+        }
+
+        class ChequerasConsultasUseCase {
+            << interface >>
+            +carrera(Integer, Integer) ConsultaReporte
+            +bajasCarrera(Integer, Integer) ConsultaReporte
+            +curso(Integer) ConsultaReporte
+        }
+
+        class DeudoresPeriodoUseCase {
+            << interface >>
+            +generar(Integer, Integer, Integer, boolean) ConsultaReporte
+        }
+    }
+
+    namespace application {
+        class MorosidadUseCaseImpl {
+            -ChequeraCuotaDeudaRepository repository
+        }
+
+        class ChequerasConsultasUseCaseImpl {
+            -ChequeraSerieService chequeraSerieService
+            -BajaService bajaService
+            -PersonaKeyService personaKeyService
+            -LegajoKeyService legajoKeyService
+            -FacultadService facultadService
+            -TipoChequeraService tipoChequeraService
+            -ClaseChequeraService claseChequeraService
+            -GeograficaService geograficaService
+            -LectivoService lectivoService
+            -PlanService planService
+            -CarreraService carreraService
+            +carrera(Integer, Integer) ConsultaReporte
+            +bajasCarrera(Integer, Integer) ConsultaReporte
+            +curso(Integer) ConsultaReporte
+        }
+
+        class DeudoresPeriodoUseCaseImpl {
+            -ChequeraCuotaDeudaRepository repository
+            +generar(Integer, Integer, Integer, boolean) ConsultaReporte
+        }
+
+        class ConsultaReporteUtil {
+            << utility >>
+            +fecha(OffsetDateTime) String
+            +siNo(Byte) String
+            +texto(String) String
+            +entero(Integer) String
+        }
+
+        class ConsultaReporteXlsxService {
+            -Environment environment
+            +generar(ConsultaReporte, String) String
+        }
+    }
+
+    namespace infrastructure_web {
+        class ConsultaReporteController {
+            -MorosidadUseCase morosidadUseCase
+            -ChequerasConsultasUseCase chequerasConsultasUseCase
+            -DeudoresPeriodoUseCase deudoresPeriodoUseCase
+            -ConsultaReporteXlsxService xlsxService
+            -SedeAccessValidator sedeAccessValidator
+            +morosidadMensual(Integer, Integer, Integer, Integer, Integer) ResponseEntity
+            +morosidadMensualXlsx(Integer, Integer, Integer, Integer, Integer) ResponseEntity
+            +morosidadGlobal(Integer, Integer, Integer, Integer) ResponseEntity
+            +morosidadGlobalXlsx(Integer, Integer, Integer, Integer) ResponseEntity
+            +chequerasCarrera(Integer, Integer, Long) ResponseEntity
+            +chequerasCarreraXlsx(Integer, Integer, Long) ResponseEntity
+            +bajasCarrera(Integer, Integer, Long) ResponseEntity
+            +bajasCarreraXlsx(Integer, Integer, Long) ResponseEntity
+            +chequerasCurso(Integer) ResponseEntity
+            +chequerasCursoXlsx(Integer) ResponseEntity
+            +deudoresPeriodo(Integer, Integer, Integer, Boolean, Long) ResponseEntity
+            +deudoresPeriodoXlsx(Integer, Integer, Integer, Boolean, Long) ResponseEntity
+        }
+    }
+
+    namespace external {
+        class ChequeraCuotaDeudaRepository {
+            << repository >>
+            +findAllByFacultadIdAndChequeraSerieLectivoIdAndMesAndAnhoAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(Integer, Integer, Integer, Integer, Byte, Byte, OffsetDateTime, BigDecimal) List~ChequeraCuotaDeuda~
+            +findAllByFacultadIdAndChequeraSerieLectivoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(Integer, Integer, Byte, Byte, OffsetDateTime, BigDecimal) List~ChequeraCuotaDeuda~
+            +findAllByChequeraSerieGeograficaIdAndMesAndAnhoAndBajaAndPagadoAndImporte1GreaterThan(Integer, Integer, Integer, Byte, Byte, BigDecimal) List~ChequeraCuotaDeuda~
+        }
+
+        class ChequeraSerieService {
+            << external >>
+            +findReporteByLectivoIdAndGeograficaId(Integer, Integer) List~ChequeraSerieReporte~
+            +findReporteByLectivoId(Integer) List~ChequeraSerieReporte~
+        }
+
+        class BajaService {
+            << external >>
+            +findReporteByLectivoAndGeografica(Integer, Integer) List~BajaReporteProjection~
+        }
+
+        class PersonaKeyService {
+            << external >>
+            +findAllByUnifiedIn(List~String~, List~String~) List~PersonaKey~
+        }
+
+        class LegajoKeyService {
+            << external >>
+            +findAllByUnifiedIn(List~String~) List~LegajoKey~
+        }
+
+        class FacultadService {
+            << external >>
+            +findAll() List~Facultad~
+        }
+
+        class TipoChequeraService {
+            << external >>
+            +findAll() List~TipoChequera~
+        }
+
+        class ClaseChequeraService {
+            << external >>
+            +findAll() List~ClaseChequera~
+        }
+
+        class GeograficaService {
+            << external >>
+            +findAll() List~Geografica~
+        }
+
+        class LectivoService {
+            << external >>
+            +findAll() List~Lectivo~
+        }
+
+        class PlanService {
+            << external >>
+            +findAll() List~Plan~
+        }
+
+        class CarreraService {
+            << external >>
+            +findAll() List~Carrera~
+        }
+
+        class SedeAccessValidator {
+            << external >>
+            +validarGeografica(Long, Integer)
+        }
+    }
+
+    MorosidadUseCaseImpl ..|> MorosidadUseCase : implements
+    ChequerasConsultasUseCaseImpl ..|> ChequerasConsultasUseCase : implements
+    DeudoresPeriodoUseCaseImpl ..|> DeudoresPeriodoUseCase : implements
+
+    MorosidadUseCaseImpl --> ChequeraCuotaDeudaRepository : cuotas impagas por plazo
+    DeudoresPeriodoUseCaseImpl --> ChequeraCuotaDeudaRepository : cuotas impagas por mes y sede
+    ChequerasConsultasUseCaseImpl --> ChequeraSerieService : series planas del lectivo
+    ChequerasConsultasUseCaseImpl --> BajaService : bajas por lectivo y sede
+    ChequerasConsultasUseCaseImpl --> PersonaKeyService : apellido y nombre
+    ChequerasConsultasUseCaseImpl --> LegajoKeyService : plan y carrera
+    ChequerasConsultasUseCaseImpl --> FacultadService : nombre de facultad
+    ChequerasConsultasUseCaseImpl --> TipoChequeraService : nombre y clase
+    ChequerasConsultasUseCaseImpl --> ClaseChequeraService : filtro de grado
+    ChequerasConsultasUseCaseImpl --> GeograficaService : nombre de sede
+    ChequerasConsultasUseCaseImpl --> LectivoService : nombre de lectivo
+    ChequerasConsultasUseCaseImpl --> PlanService : nombre de plan
+    ChequerasConsultasUseCaseImpl --> CarreraService : nombre de carrera
+    ChequerasConsultasUseCaseImpl ..> ConsultaReporteUtil : formatos
+
+    MorosidadUseCaseImpl ..> ConsultaReporte : construye
+    ChequerasConsultasUseCaseImpl ..> ConsultaReporte : construye
+    DeudoresPeriodoUseCaseImpl ..> ConsultaReporte : construye
+
+    ConsultaReporteController --> MorosidadUseCase : morosidad
+    ConsultaReporteController --> ChequerasConsultasUseCase : chequeras y bajas
+    ConsultaReporteController --> DeudoresPeriodoUseCase : deudores por periodo
+    ConsultaReporteController --> ConsultaReporteXlsxService : exporta xlsx
+    ConsultaReporteController --> SedeAccessValidator : valida sede
+
+    ConsultaReporteXlsxService ..> ConsultaReporte : lee
+
+    note for MorosidadUseCaseImpl "Mensual: mes y anio con vencimiento1 <= hoy - plazo. Global: todo el lectivo con vencimiento1 <= hoy - plazo. Sólo cuotas no dadas de baja, no pagadas e importe1 > 0, con fila TOTAL."
+    note for ChequerasConsultasUseCaseImpl "Sólo chequeras de grado (clase.grado = 1). Resuelve nombres en bloque y ordena por facultad o curso, carrera y apellido. En bajas cruza por chequeraId con BajaReporteProjection y agrega fecha de baja, observaciones y egresado."
+    note for DeudoresPeriodoUseCaseImpl "Detalle: una fila por cuota con vencimiento e importe. Resumen: una fila por chequera con cantidad de cuotas impagas e importe total. Ambos con fila TOTAL."
+    note for ChequeraCuotaDeudaRepository "Tres derivadas con @EntityGraph sobre chequeraSerie, facultad, persona, tipoChequera, lectivo y geografica para evitar el N+1 en los reportes."
+    note for ConsultaReporteController "Ruta larga única /api/tesoreria/core/consultas. Cada GET tiene su hermano /xlsx, que escribe en path.files y responde con Tool.generateFile."
