@@ -1,0 +1,63 @@
+---
+title: Contratados — ajuste, planilla Río y archivo Santander (v13.4.0)
+---
+
+flowchart TD
+    subgraph InfraestructuraWeb
+        CT["ContratoToolController<br/>POST /api/tesoreria/core/contratotool/ajuste/preview<br/>POST /api/tesoreria/core/contratotool/ajuste<br/>GET .../rio/{referencia}<br/>GET .../acreditacion/preview/{fecha}/{envio}/{anho}/{mes}<br/>POST .../acreditacion/generar/{fecha}/{envio}/{anho}/{mes}<br/>DELETE .../acreditacion/{fecha}/{envio}"]
+        CF["ContratoFacturaController<br/>GET .../contratofactura/envios/{desde}/{hasta}<br/>GET .../contratofactura/envio/{fecha}/{envio}"]
+        CC["ContratoController<br/>GET /contrato/facultad/{facultadId}/{geograficaId}"]
+        CMP["ComprobanteController<br/>GET /comprobante/tipoTransaccion/{tipoTransaccionId}"]
+    end
+
+    subgraph Aplicacion
+        CTS["ContratoToolService<br/>previewAjuste / aplicarAjuste<br/>CLng(canonSinAjuste × (1 + pct/100)), HALF_EVEN"]
+        RIO["ContratoRioService<br/>planilla XLSX 'Generar Río'<br/>24 columnas, INNER JOIN del legacy"]
+        ACR["ContratoAcreditacionService<br/>previsualizar / generar / anular<br/>CBU Santander 072, delegación de beneficiario"]
+        CFS["ContratoFacturaService<br/>findAllPendiente / findAllEnvios / findAllByEnvio"]
+        CMPS["ComprobanteService<br/>findAllByTipoTransaccionIdSinOrdenPago"]
+        AJ["AjusteContrato<br/>(contrato/domain/model)"]
+    end
+
+    subgraph Util
+        CUIT["CuitTool<br/>normalizar / valido / paraArchivo<br/>(no escribe la persona)"]
+        LAY["SantanderContratosLayout<br/>650 caracteres, producto 013, CRLF, windows-1252"]
+    end
+
+    subgraph "Persistencia"
+        ENV["ContratoEnvioRepositoryCustomImpl<br/>Criteria + proyección de tupla (vw_contEnvios)"]
+        CFR["ContratoFacturaRepository<br/>findAllByPendiente<br/>findAllByAcreditacionAndEnvio"]
+        CJR["JpaContratoRepositoryAdapter<br/>update con merge (nulos conservan el valor)"]
+    end
+
+    subgraph "Slices de apoyo"
+        CS["ContratoService<br/>getContratosAjustables / Vigentes<br/>getContratosByFacultad / ByPersona<br/>saveAllContratos"]
+        PS["PersonaService<br/>findAllSantander / findByUnique"]
+        PB["PersonaBeneficiarioService<br/>findByPersonaUniqueId"]
+        DOM["DomicilioService / ProvinciaService<br/>DocumentoService / FacultadService / GeograficaService"]
+        PERM["@RequierePermiso<br/>contratados.ajuste.ejecutar / .exportar<br/>contratados.factura.consultar<br/>contratados.santander.generar / .anular"]
+    end
+
+    CT --> CTS
+    CT --> RIO
+    CT --> ACR
+    CT --> PERM
+    CF --> CFS
+    CC --> CS
+    CMP --> CMPS
+
+    CTS --> AJ
+    CTS --> CS
+    CTS --> CJR
+    RIO --> CS
+    RIO --> PS
+    RIO --> DOM
+    RIO --> CUIT
+    ACR --> CS
+    ACR --> PS
+    ACR --> PB
+    ACR --> CFS
+    ACR --> CUIT
+    ACR --> LAY
+    CFS --> CFR
+    CFS --> ENV

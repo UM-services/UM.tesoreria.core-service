@@ -31,6 +31,16 @@ public class ComprobanteService {
         return getAllComprobantesByTipoTransaccionIdUseCase.getAllComprobantesByTipoTransaccionId(tipoTransaccionId);
     }
 
+    /**
+     * Comprobantes de factura que no son orden de pago: es el filtro del legacy
+     * {@code fillComboFacturasTipo(combo, 3, 2)} para la carga de facturas de contratados.
+     */
+    public List<Comprobante> findAllByTipoTransaccionIdSinOrdenPago(Integer tipoTransaccionId) {
+        return findAllByTipoTransaccionId(tipoTransaccionId).stream()
+                .filter(comprobante -> comprobante.getOrdenPago() == null || comprobante.getOrdenPago() == 0)
+                .toList();
+    }
+
     public List<Comprobante> findAllByOrdenPagoAndTipoTransaccionId(Integer tipoTransaccionId) {
         return getAllComprobantesByOrdenPagoAndTipoTransaccionIdUseCase.getAllComprobantesByOrdenPagoAndTipoTransaccionId(tipoTransaccionId);
     }

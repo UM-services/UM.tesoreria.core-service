@@ -21,7 +21,8 @@
 #    inexistente corta el arranque (evita semillas silenciosamente incompletas).
 #
 # Para agregar un rol nuevo: agregalo acá en el mismo PR y reflejalo en
-# docs/sql/V424__roles_semilla.sql (camino offline para recuperar tras un restore).
+# docs/sql/V424__roles_semilla.sql (o en la migración V<nnn> que corresponda al
+# módulo) como camino offline para recuperar tras un restore.
 version: 1
 
 roles:
@@ -61,6 +62,14 @@ roles:
       - "pagos.orden_pago.consultar"
       - "pagos.orden_pago.anular"
       - "contable.mayor.consultar"
+
+  # Operador de contratados: contratos, ajustes, facturación, exclusiones y envíos.
+  - nombre: OPERADOR_CONTRATOS
+    descripcion: "Operación de contratados: contratos, ajustes, facturación, exclusiones y envíos"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "contratados.*"
 
   # El acceso externo se controla con usuario.usuarioExterno (no es un permiso).
   # Hoy el catálogo no tiene claves `externo.*`: el rol queda vacío a propósito

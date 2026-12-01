@@ -4,9 +4,11 @@
 package um.tesoreria.core.controller;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,8 +20,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.web.server.ResponseStatusException;
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.exception.ContratoFacturaException;
 import um.tesoreria.core.model.ContratoFactura;
+import um.tesoreria.core.model.view.ContratoEnvioResumen;
 import um.tesoreria.core.service.ContratoFacturaService;
 
 /**
@@ -54,6 +58,22 @@ public class ContratoFacturaController {
 	@GetMapping("/contrato/{contratoId}")
 	public ResponseEntity<List<ContratoFactura>> findAllByContrato(@PathVariable Long contratoId) {
         return ResponseEntity.ok(service.findAllByContrato(contratoId));
+	}
+
+	@GetMapping("/envios/{desde}/{hasta}")
+	@RequierePermiso("contratados.factura.consultar")
+	public ResponseEntity<List<ContratoEnvioResumen>> findAllEnvios(
+			@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde,
+			@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
+        return ResponseEntity.ok(service.findAllEnvios(desde, hasta));
+	}
+
+	@GetMapping("/envio/{fecha}/{envio}")
+	@RequierePermiso("contratados.factura.consultar")
+	public ResponseEntity<List<ContratoFactura>> findAllByEnvio(
+			@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
+			@PathVariable Integer envio) {
+        return ResponseEntity.ok(service.findAllByEnvio(fecha, envio));
 	}
 
 	@GetMapping("/{contratofacturaId}")

@@ -1,0 +1,46 @@
+---
+title: Asiento de Sueldos — slice hexagonal contable/asientoSueldos (v13.4.0)
+---
+
+flowchart TD
+    subgraph Dominio
+        PI["RegistrarAsientoSueldosUseCase<br/>EliminarAsientoSueldosUseCase<br/>ConsultarAsientoSueldosUseCase"]
+        L["AsientoSueldosLinea<br/>AsientoSueldosResultado"]
+    end
+
+    subgraph Aplicacion
+        S["AsientoSueldosService<br/>vínculo 'Asiento de Sueldos MM/AAAA',<br/>comprobanteId = 1, orden reservado si falta número,<br/>borra y reinserta sólo las líneas del comprobante"]
+        E["AsientoSueldosException<br/>SIN_LINEAS, LINEA_INVALIDA, CUENTA_INEXISTENTE (400)<br/>ASIENTO_INEXISTENTE (404), ORDEN_AJENO (409)"]
+    end
+
+    subgraph Infraestructura
+        C["AsientoSueldosController<br/>POST /api/tesoreria/core/asientoSueldos<br/>GET|DELETE /api/tesoreria/core/asientoSueldos/{fecha}/{orden}"]
+        M["AsientoSueldosDtoMapper"]
+        D1["AsientoSueldosRequest<br/>fecha, numero, vinculo, concepto, lineas"]
+        D2["AsientoSueldosResponse<br/>totalDebe, totalHaber, cuadra, lineas"]
+        H["@ExceptionHandler<br/>400 / 404 / 409"]
+    end
+
+    subgraph "Slices de apoyo"
+        AS["AsientoService<br/>add / update / findByAsiento / deleteByAsientoId"]
+        CM["CuentaMovimientoService<br/>findAllByAsiento / createCuentaMovimiento<br/>deleteAsiento(fecha, orden, comprobanteId)"]
+        CU["CuentaService<br/>findAllByNumeroCuentaIn"]
+        RK["ReservarOrdenContableUseCase<br/>reservar / registrarUso"]
+        AC["AsientoConflictoException<br/>(contable/cuentaMovimiento)"]
+    end
+
+    C --> M
+    M --> D1
+    D1 --> S
+    S --> PI
+    PI --> L
+    S --> D2
+    S --> CU
+    S --> CM
+    S --> RK
+    S --> AS
+    S --> E
+    C --> H
+    H --> E
+    H --> AC
+    CM --> AC
