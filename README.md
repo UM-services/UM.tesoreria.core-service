@@ -12,13 +12,23 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.4.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.5.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.4.0**
+**Versión actual (SemVer): 13.5.0**
+
+## Novedades 13.5.0 (verificado en código)
+
+- **feat(chequera/envio)**: **auditoría de envíos por documento** en `POST /api/tesoreria/core/envio/chequera/auditoria` (también `/envio/chequera/auditoria`), con el permiso `chequeras.auditoria.consultar`. Recibe `{personaId, documentoId, lectivoId, geograficaId}` y devuelve una fila por chequera del documento con `enviado`, estado, último envío, destinatarios y la lista de eventos; combina la bitácora nueva, el ledger, las tareas del masivo, las confirmaciones del sender agrupadas por día y las impresiones. La sede la acota `SedeAccessValidator`.
+- **feat(chequera/envio)**: **bitácora append-only `chequera_envio_evento`** con cada transición del envío (`SOLICITUD`, `REENVIO`, `ENVIADO`, `FALLIDO`, `OMITIDO`), el operador y el intento; el ledger conserva una solicitud por chequera y la bitácora el historial completo.
+- **feat(chequera/envio)**: **reenvío manual** en `POST /envio/chequera/reenvio` y `POST /api/tesoreria/core/envio/chequera/auditoria/reenviar` (permiso `chequeras.envio.ejecutar`): crea o reactiva la solicitud aunque figure `ENVIADO`, refresca los códigos de barras y publica el envío individual; es también el camino del botón de envío de la emisión individual.
+- **fix(chequera/envio)**: si el ledger ya tenía la chequera como enviada o el envío está en curso, la tarea del masivo se cierra como `OMITIDA` (`YA_ENVIADA`/`EN_CURSO`) en lugar de quedar `ENCOLADA` esperando un acuse que nunca llega; `ENVIO_EN_CURSO` responde `409`.
+- **feat(usuarios/permisos)**: clave nueva `chequeras.auditoria.consultar`, separada de `chequeras.envio.ejecutar` para que consultar no habilite a reenviar. El gating sigue siendo opt-in con `APP_PERMISSIONS_ENFORCE` e identidad transitoria por `X-User-Id`, y los endpoints legacy no cambian.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 47 archivos, +2085/−17 antes de esta documentación —slice de auditoría de envíos, bitácora `chequera_envio_evento`, reenvío manual, `EnvioPublicacion` en el gateway, ajuste del masivo, permiso `chequeras.auditoria.consultar`, SQL `V449` y cuatro suites de prueba nuevas más dos ampliadas—. Sin dependencias, `@Query`, `@RequestParam` ni SQL a mano nuevos; todo lo nuevo es aditivo ⇒ **minor** (`13.4.0` → `13.5.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.4.0 (verificado en código)
 

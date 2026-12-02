@@ -46,10 +46,10 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class MailChequeraService {
 
-    static final String MENSAJE_ENVIO = "Solicitud de envío en proceso";
-    static final String MENSAJE_YA_ENVIADA = "Chequera ya enviada";
-    static final String MENSAJE_EN_CURSO = "Envío de chequera en curso";
-    static final String MENSAJE_SIN_CORREOS = "ERROR: Sin correos para ENVIAR";
+    public static final String MENSAJE_ENVIO = "Solicitud de envío en proceso";
+    public static final String MENSAJE_YA_ENVIADA = "Chequera ya enviada";
+    public static final String MENSAJE_EN_CURSO = "Envío de chequera en curso";
+    public static final String MENSAJE_SIN_CORREOS = "ERROR: Sin correos para ENVIAR";
     private static final String REPLY_TO = "no-reply@um.edu.ar";
 
     private final ChequeraSerieService chequeraSerieService;

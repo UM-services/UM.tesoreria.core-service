@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.entity.EnvioJobTareaEntity;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,9 @@ import java.util.Optional;
 public interface JpaEnvioJobTareaRepository extends JpaRepository<EnvioJobTareaEntity, Long> {
 
     List<EnvioJobTareaEntity> findAllByJobIdOrderByTareaIdAsc(Long jobId);
+
+    /** Auditoría por documento: todas las tareas (intentos) de esas chequeras. */
+    List<EnvioJobTareaEntity> findAllByChequeraIdIn(Collection<Long> chequeraIds);
 
     List<EnvioJobTareaEntity> findAllByJobIdAndEstadoOrderByTareaIdAsc(Long jobId, EnvioTareaEstado estado);
 
