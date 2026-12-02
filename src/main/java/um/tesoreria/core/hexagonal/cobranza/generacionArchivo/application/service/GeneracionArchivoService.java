@@ -13,6 +13,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.ClickPagosLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.DebitoDirectoLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.DebitoVisaLayout;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.FacturacionBarcodeValidator;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.LayoutFormat;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.PmcLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
@@ -174,7 +175,10 @@ public class GeneracionArchivoService {
     private PreviewGeneracion previewCuotas(SolicitudGeneracion solicitud, List<CuotaDeuda> cuotas) {
         List<LineaGeneracion> lineas = cuotas.stream().map(this::linea).toList();
         List<InconsistenciaGeneracion> inconsistencias = new ArrayList<>();
-        cuotas.forEach(cuota -> inconsistencias.addAll(inconsistencias(cuota)));
+        cuotas.forEach(cuota -> {
+            inconsistencias.addAll(inconsistencias(cuota));
+            inconsistencias.addAll(barcodeInconsistencias(cuota));
+        });
         return new PreviewGeneracion(solicitud.canal(), lineas.size(), total(cuotas), 0,
                 inconsistencias, lineas);
     }
@@ -233,6 +237,7 @@ public class GeneracionArchivoService {
 
     private ResultadoGeneracion generarCuotas(SolicitudGeneracion solicitud, List<CuotaDeuda> cuotas,
                                               boolean pmc) {
+        validarCodigosBarras(cuotas);
         List<String> lineas = new ArrayList<>();
         OffsetDateTime hoy = hoy();
         BigDecimal total = total(cuotas);
@@ -394,6 +399,44 @@ public class GeneracionArchivoService {
                     "3er vencimiento menor que el 2do vencimiento"));
         }
         return resultado;
+    }
+
+    private List<InconsistenciaGeneracion> barcodeInconsistencias(CuotaDeuda cuota) {
+        return FacturacionBarcodeValidator.inconsistencias(cuota).stream()
+                .map(descripcion -> new InconsistenciaGeneracion(cuota.getChequeraCuotaId(), null,
+                        descripcion))
+                .toList();
+    }
+
+    /**
+     * Los layouts de facturación (PagoMisCuentas y Click de Pagos) copian el código de barras
+     * persistido en la cuota. Si quedó vacío o desfasado respecto de importes/vencimientos, la
+     * boleta se emitiría con un código inválido: se bloquea la generación con 422.
+     */
+    private void validarCodigosBarras(List<CuotaDeuda> cuotas) {
+        long afectadas = 0;
+        List<String> detalles = new ArrayList<>();
+        for (CuotaDeuda cuota : cuotas) {
+            List<String> errores = FacturacionBarcodeValidator.inconsistencias(cuota);
+            if (errores.isEmpty()) {
+                continue;
+            }
+            afectadas++;
+            if (detalles.size() < 5) {
+                detalles.add(referencia(cuota) + ": " + errores.get(0));
+            }
+        }
+        if (afectadas == 0) {
+            return;
+        }
+        throw new IllegalStateException("No se puede generar el archivo: " + afectadas
+                + " boleta(s) con código de barras inconsistente. Recalcular los códigos de barras "
+                + "antes de generar. " + String.join("; ", detalles));
+    }
+
+    private String referencia(CuotaDeuda cuota) {
+        return cuota.getFacultadId() + "-" + cuota.getTipoChequeraId() + "-" + cuota.getChequeraSerieId()
+                + "-" + cuota.getProductoId() + "-" + cuota.getAlternativaId() + "-" + cuota.getCuotaId();
     }
 
     private BigDecimal total(List<CuotaDeuda> cuotas) {

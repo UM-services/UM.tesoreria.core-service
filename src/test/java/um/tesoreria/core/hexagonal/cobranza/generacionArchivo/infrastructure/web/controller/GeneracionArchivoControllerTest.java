@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -83,6 +84,21 @@ class GeneracionArchivoControllerTest {
                 .contains("PMC_20260315.txt");
         assertThat(respuesta.getResponse().getContentType()).contains("text/plain");
         assertThat(respuesta.getResponse().getContentAsString()).isEqualTo("abc");
+    }
+
+    @Test
+    void generarExponeElMotivoCuandoSeBloquea() {
+        when(generarArchivoUseCase.generar(any()))
+                .thenThrow(new IllegalStateException("No se puede generar: código de barras inconsistente"));
+
+        var respuesta = mockMvc.post().uri(BASE + "/pmc")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\"}")
+                .exchange();
+
+        assertThat(respuesta).hasStatus(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(respuesta).bodyJson().extractingPath("$.message").asString()
+                .contains("código de barras inconsistente");
     }
 
     @Test

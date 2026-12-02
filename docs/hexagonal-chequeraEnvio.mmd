@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.6.0)
+title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.6.1)
 ---
 
 classDiagram
@@ -466,6 +466,14 @@ classDiagram
         }
     }
 
+    namespace cross_slice {
+        class UpdateBarrasUseCase {
+            << interface >>
+            +updateBarras(Integer, Integer, Long) List~ChequeraCuota~
+            +calculateCodigoBarras(ChequeraCuota) String
+        }
+    }
+
     namespace infrastructure {
         class EnvioChequeraController {
             +altas(Integer, Integer, Integer) ResponseEntity
@@ -642,6 +650,7 @@ classDiagram
     ReenviarChequeraService ..|> ReenviarChequeraUseCase
     ReenviarChequeraService --> EnvioSolicitudService
     ReenviarChequeraService --> EnvioChequeraGateway
+    ReenviarChequeraService --> UpdateBarrasUseCase : refresca barras si se pide
 
     AuditoriaEnvioController --> ConsultarAuditoriaEnvioUseCase
     AuditoriaEnvioController --> ReenviarChequeraUseCase

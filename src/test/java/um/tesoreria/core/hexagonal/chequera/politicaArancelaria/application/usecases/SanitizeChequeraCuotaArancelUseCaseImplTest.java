@@ -5,14 +5,17 @@ import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.except
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SanitizeChequeraCuotaArancelUseCaseImplTest {
@@ -28,9 +31,10 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
 
     private final ArancelPorcentajeService arancelPorcentajeService = mock(ArancelPorcentajeService.class);
     private final LectivoCuotaService lectivoCuotaService = mock(LectivoCuotaService.class);
+    private final UpdateBarrasUseCase updateBarrasUseCase = mock(UpdateBarrasUseCase.class);
 
     private final SanitizeChequeraCuotaArancelUseCaseImpl useCase = new SanitizeChequeraCuotaArancelUseCaseImpl(
-            arancelPorcentajeService, lectivoCuotaService);
+            arancelPorcentajeService, lectivoCuotaService, updateBarrasUseCase);
 
     private ChequeraCuota.ChequeraCuotaBuilder cuotaCompleta() {
         return ChequeraCuota.builder()
@@ -132,6 +136,26 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
+    }
+
+    @Test
+    void recalculaElCodigoDeBarrasDespuesDeSanear() {
+        porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "50.00");
+        diseno("325000.0000", "341250.0000", "357500.0000");
+        String codigoBarras = "2550235902550312261003172501012202609517021095170315";
+        var cuota = cuotaCompleta()
+                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
+                .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
+                .codigoBarras("codigo-viejo")
+                .build();
+        when(updateBarrasUseCase.calculateCodigoBarras(cuota)).thenReturn(codigoBarras);
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+
+        assertThat(corregida).isTrue();
+        assertThat(cuota.getCodigoBarras()).isEqualTo(codigoBarras);
+        verify(updateBarrasUseCase).calculateCodigoBarras(cuota);
     }
 
     @Test
