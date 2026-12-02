@@ -9,6 +9,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.entity.EnvioJobEntity;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,4 +37,7 @@ public interface JpaEnvioJobRepository extends JpaRepository<EnvioJobEntity, Lon
     /** Jobs activos de un lectivo: la bandeja muestra el que está en curso por alcance. */
     List<EnvioJobEntity> findAllByLectivoIdAndEstadoInOrderByJobIdDesc(Integer lectivoId,
                                                                        List<EnvioJobEstado> estados);
+
+    /** Auditoría por documento: los jobs referenciados por las tareas de esas chequeras. */
+    List<EnvioJobEntity> findAllByJobIdIn(Collection<Long> jobIds);
 }

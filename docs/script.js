@@ -95,7 +95,7 @@ const diagrams = [
   { id: 'hexagonal-contratados', file: 'hexagonal-contratados.mmd', title: 'Arquitectura Hexagonal - Contratados (ajuste, Río y Santander)' },
   { id: 'hexagonal-chequeraSerie', file: 'hexagonal-chequeraSerie.mmd', title: 'Arquitectura Hexagonal - ChequeraSerie' },
   { id: 'hexagonal-emisionChequera', file: 'hexagonal-emisionChequera.mmd', title: 'Arquitectura Hexagonal - EmisionChequera' },
-  { id: 'hexagonal-chequeraEnvio', file: 'hexagonal-chequeraEnvio.mmd', title: 'Arquitectura Hexagonal - EnvioChequeras (masivo)' },
+  { id: 'hexagonal-chequeraEnvio', file: 'hexagonal-chequeraEnvio.mmd', title: 'Arquitectura Hexagonal - EnvioChequeras (masivo, auditoría y reenvío)' },
   { id: 'hexagonal-chequeraProceso', file: 'hexagonal-chequeraProceso.mmd', title: 'Arquitectura Hexagonal - ProcesoChequera (emisión y envío por lote)' },
   { id: 'hexagonal-asientoIngreso', file: 'hexagonal-asientoIngreso.mmd', title: 'Arquitectura Hexagonal - AsientoIngreso' },
   { id: 'hexagonal-estadoChequera', file: 'hexagonal-estadoChequera.mmd', title: 'Arquitectura Hexagonal - EstadoChequera' },
