@@ -12,13 +12,24 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.6.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.6.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.6.0**
+**Versión actual (SemVer): 13.6.1**
+
+## Novedades 13.6.1 (verificado en código)
+
+- **fix(chequera/chequeraCuota)**: `calculateCodigoBarras` redondea cada importe con la semántica de `CLng` (al par más cercano) antes de formatear y de restar, en lugar de redondear la diferencia: el 2do y 3er importe del código pasan a ser `CLng(importeN) − CLng(importeN−1)`, con paridad para 2-359-2550 (`09517`) y 2-519-367 (`343762`). `updateBarras` calcula además `i2Of5` junto con `codigoBarras`.
+- **fix(chequera/chequeraCuota)**: `UpdateChequeraCuotaUseCaseImpl` recalcula código de barras e `i2Of5` al actualizar la cuota (con importes, `importe1 > 0` y los tres vencimientos) y descarta el código que venga en el request: es un dato derivado.
+- **fix(chequera/politicaArancelaria)**: el saneamiento de arancel y el recálculo por índice único recalculan el código de barras después de modificar importes o vencimientos, para no persistir o devolver un código viejo.
+- **fix(chequera/envio)**: el reenvío manual refresca los códigos de barras sólo cuando se pide imprimir con código, y el gateway pasa ese flag como `actualizarCodigosBarras` al sender (antes iba fijo en `true`). El `ChequeraController` legacy deja de llamar a `updateBarras` antes de `sendChequera`/`sendCuota`.
+- **feat(cobranza/generacionArchivo)**: `FacturacionBarcodeValidator` compara el código de barras persistido (52 dígitos, prefijo GIRE `255`) con facultad, tipo, serie, producto, mes, año, cuota, importes, diferencias y vencimientos; la previsualización de PMC/Click de Pagos informa las inconsistencias y la generación se bloquea con `422` si alguna boleta lo tiene inválido. `GeneracionArchivoExceptionHandler` expone `status` y `message` en el cuerpo del error.
+- `CodigoI2of5` pasa de `hexagonal/chequera/emision/domain/service` a `core/util` porque ahora también lo usa `chequeraCuota`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 20 archivos, +630/−28 antes de esta documentación —redondeo `CLng` e `i2Of5`, recálculo del código al actualizar/sanear/recalcular cuotas, refresco condicional en el reenvío y su gateway, retiro del refresco anticipado en el facade legacy, validador de códigos de barras, handler de errores del slice y siete suites de prueba nuevas o ampliadas—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas ni campos nuevos ⇒ **patch** (`13.6.0` → `13.6.1`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.6.0 (verificado en código)
 

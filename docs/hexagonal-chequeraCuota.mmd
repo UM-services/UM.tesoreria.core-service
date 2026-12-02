@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.3.0)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.6.1)
 ---
 
 classDiagram
@@ -293,6 +293,7 @@ classDiagram
     SaveAllChequeraCuotasUseCaseImpl ..|> SaveAllChequeraCuotasUseCase : implements
     UpdateBarrasUseCaseImpl ..|> UpdateBarrasUseCase : implements
     UpdateChequeraCuotaUseCaseImpl ..|> UpdateChequeraCuotaUseCase : implements
+    UpdateChequeraCuotaUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
 
     CalculateDeudaUseCaseImpl --> ChequeraCuotaRepository : uses
     CalculateTotalCuotasActivasUseCaseImpl --> ChequeraCuotaRepository : uses

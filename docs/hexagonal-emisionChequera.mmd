@@ -1,12 +1,12 @@
 ---
-title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.0.0)
+title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.6.1)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["BorradorChequera<br/>BorradorCuota<br/>BorradorImpresion<br/>BorradorSede<br/>EstadoBorrador<br/>ContextoEmision<br/>SolicitudEmision<br/>ResultadoEmision"]
         MI["IncompletasJob<br/>IncompletasJobTarea<br/>IncompletasJobDetalle<br/>IncompletasEtapa<br/>IncompletasJobEstado<br/>IncompletasTareaEstado<br/>FiltroIncompletas<br/>ResultadoIncompleta"]
         MG["GeneracionJob<br/>GeneracionJobTarea<br/>GeneracionJobDetalle<br/>GeneracionEtapa<br/>GeneracionJobEstado<br/>GeneracionTareaEstado<br/>FiltroGeneracion<br/>GeneracionPadronItem<br/>PaginaBorradores<br/>ResultadoGeneracionFila"]
-        DS["ReglasEmision<br/>CodigoI2of5<br/>(dominio puro)"]
+        DS["ReglasEmision<br/>(dominio puro)"]
         IN["EmisionChequeraUseCase<br/>IncompletasChequerasUseCase<br/>GeneracionBorradoresUseCase<br/>ObtenerBorradorImpresionUseCase<br/>ResumenBorradoresLectivoUseCase<br/>ListarBorradoresSedeUseCase<br/>(Puertos de Entrada)"]
         OUT["BorradorChequeraRepository<br/>IncompletasJobRepository<br/>GeneracionJobRepository<br/>NumeradorChequeraPort<br/>(Puertos de Salida)"]
     end
@@ -59,6 +59,7 @@ flowchart TD
         Slices["ChequeraSerie / ChequeraCuota / ChequeraPago<br/>ChequeraTotal / TipoChequera / ArancelTipo<br/>Baja / Persona / Domicilio / Facultad<br/>Lectivo / Geografica / Setup / PermisoEfectivo"]
         Legacy["ChequeraSerieControlRepository @Lock<br/>ChequeraAlternativa / Debito<br/>LectivoTotal / PlantillaArancel<br/>ChequeraIncompletaService (vw_chequera_incompleta)<br/>PersonaSuspendido / LectivoCuota"]
         Arancel["ArancelTipoService<br/>findAllHabilitados / findByArancelTipoId"]
+        Util["CodigoI2of5<br/>(core.util, compartido con chequeraCuota)"]
     end
 
     Ctrl --> Facade
@@ -128,6 +129,7 @@ flowchart TD
     Emision --> Arancel
     Emision --> Slices
     Emision --> Legacy
+    Emision -->|codifica i2of5| Util
     Num --> Legacy
 
     style M fill:#e1f5fe
