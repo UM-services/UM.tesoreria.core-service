@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Asiento (secuencia de orden contable)
+title: Arquitectura Hexagonal - Asiento (secuencia de orden contable) (v13.6.2)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -10,7 +10,7 @@ flowchart TD
 
     subgraph Aplicacion ["Aplicación (Application)"]
         S["AsientoService"]
-        R["ReservarOrdenContableUseCaseImpl<br/>REQUIRES_NEW + reintento"]
+        R["ReservarOrdenContableUseCaseImpl<br/>REQUIRES_NEW + reintento<br/>max(secuencia, máximo real) + 1"]
         E["AsientoException<br/>AsientoSecuenciaException"]
     end
 
@@ -20,7 +20,7 @@ flowchart TD
         AdpSec["JpaAsientoSecuenciaRepositoryAdapter"]
         RepoSec["JpaAsientoSecuenciaRepository<br/>@Lock PESSIMISTIC_WRITE"]
         EntSec["AsientoSecuenciaEntity"]
-        Max["JpaAsientoOrdenMaximoRepositoryAdapter<br/>Criteria: asiento + movcon + ingreso_asiento + valores + ejercicios"]
+        Max["JpaAsientoOrdenMaximoRepositoryAdapter<br/>Criteria: asiento + movcon + ingreso_asiento + valores + ejercicios<br/>re-siembra en cada reserva"]
         Tabla["contable_asiento_secuencia<br/>docs/sql/V431"]
     end
 

@@ -51,6 +51,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -198,6 +199,85 @@ class RegenerarAsientoIngresoUseCaseImplTest {
         assertThat(resultado.getAccion()).isEqualTo(AsientoIngresoAccion.SIN_MOVIMIENTOS);
         verify(mapaRepository).delete(any());
         verify(asientoService, never()).add(any());
+    }
+
+    @Test
+    void sinPagosNiIngresoItemsNoReservaNiCreaMapa() {
+        ejercicioHabilitado();
+        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
+        when(ingresoItemRepository.findAllByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(List.of());
+        when(mapaRepository.findWithLockByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(Optional.empty());
+        when(resumenBuilder.build(FECHA, TIPO_PAGO, null)).thenReturn(AsientoIngresoResumen.builder()
+                .fecha(FECHA).tipoPagoId(TIPO_PAGO).existe(false)
+                .totalDebe(BigDecimal.ZERO).totalHaber(BigDecimal.ZERO).cuadra(true).lineas(List.of()).build());
+
+        AsientoIngresoResultado resultado = useCase.regenerar(FECHA, TIPO_PAGO);
+
+        assertThat(resultado.getAccion()).isEqualTo(AsientoIngresoAccion.SIN_MOVIMIENTOS);
+        verify(reservarOrdenContable, never()).reservar(any());
+        verify(mapaRepository, never()).create(any(), any(), any());
+        verify(mapaRepository, never()).delete(any());
+        // Se limpian líneas huérfanas del día/tipo, pero no se toca la numeración.
+        verify(chequeraPagoAsientoRepository).deleteAllByFechaAndTipoPago(FECHA, TIPO_PAGO);
+    }
+
+    @Test
+    void sinPagosNiIngresoItemsLimpiaElAsientoYElMapaExistente() {
+        ejercicioHabilitado();
+        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
+        when(ingresoItemRepository.findAllByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(List.of());
+        var registro = um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro
+                .builder().id(1L).fechaContable(FECHA).tipoPagoId(TIPO_PAGO).ordenContable(7).build();
+        when(mapaRepository.findWithLockByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(Optional.of(registro));
+        when(cuentaMovimientoService.findAllByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of());
+        when(asientoService.findByAsiento(FECHA, 7)).thenReturn(AsientoEntity.builder()
+                .asientoId(9L).fecha(FECHA).orden(7).vinculo("Asiento Ingreso").build());
+        when(resumenBuilder.build(FECHA, TIPO_PAGO, null)).thenReturn(AsientoIngresoResumen.builder()
+                .fecha(FECHA).tipoPagoId(TIPO_PAGO).existe(false)
+                .totalDebe(BigDecimal.ZERO).totalHaber(BigDecimal.ZERO).cuadra(true).lineas(List.of()).build());
+
+        AsientoIngresoResultado resultado = useCase.regenerar(FECHA, TIPO_PAGO);
+
+        assertThat(resultado.getAccion()).isEqualTo(AsientoIngresoAccion.SIN_MOVIMIENTOS);
+        verify(reservarOrdenContable, never()).reservar(any());
+        verify(asientoService).deleteByAsientoId(9L);
+        verify(mapaRepository).delete(registro);
+    }
+
+    @Test
+    void siElOrdenReservadoEstaOcupadoReservaElSiguiente() {
+        ejercicioHabilitado();
+        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
+        when(facultadPagoCuentaService.findByUnique(1, TIPO_PAGO))
+                .thenReturn(new FacultadPagoCuenta(1L, 1, TIPO_PAGO, new BigDecimal("11100000001")));
+        when(referenciaRepository.findLectivosBySeries(any()))
+                .thenReturn(Map.of(new ClaveSerie(1, 1, 10L), 2026));
+        when(referenciaRepository.findCuentasByFacultades(any()))
+                .thenReturn(Map.of(new ClaveImputacion(1, 2026, 1, 1), new BigDecimal("41100000003")));
+        when(ingresoItemRepository.findAllByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(List.of());
+        when(mapaRepository.findWithLockByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(Optional.empty());
+        when(reservarOrdenContable.reservar(FECHA)).thenReturn(7, 8);
+        when(mapaRepository.existsOtherByFechaAndOrden(FECHA, 7, TIPO_PAGO)).thenReturn(true);
+        when(mapaRepository.existsOtherByFechaAndOrden(FECHA, 8, TIPO_PAGO)).thenReturn(false);
+        when(asientoService.findByAsiento(FECHA, 8)).thenThrow(new AsientoException(FECHA, 8));
+        var registro = um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro
+                .builder().id(1L).fechaContable(FECHA).tipoPagoId(TIPO_PAGO).ordenContable(8).build();
+        when(mapaRepository.create(FECHA, TIPO_PAGO, 8)).thenReturn(registro);
+        when(pagoService.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsientoDto.builder()
+                .fecha(FECHA)
+                .numeroCuenta(new BigDecimal("11100000001"))
+                .debita((byte) 1)
+                .importe(new BigDecimal("100.00"))
+                .build()));
+        when(resumenBuilder.build(eq(FECHA), eq(TIPO_PAGO), any())).thenReturn(AsientoIngresoResumen.builder()
+                .fecha(FECHA).tipoPagoId(TIPO_PAGO).existe(true).ordenContable(8)
+                .totalDebe(new BigDecimal("100.00")).totalHaber(new BigDecimal("100.00")).cuadra(true).build());
+
+        AsientoIngresoResultado resultado = useCase.regenerar(FECHA, TIPO_PAGO);
+
+        assertThat(resultado.getAccion()).isEqualTo(AsientoIngresoAccion.GENERADO);
+        verify(reservarOrdenContable, times(2)).reservar(FECHA);
+        verify(mapaRepository).create(FECHA, TIPO_PAGO, 8);
     }
 
     @Test

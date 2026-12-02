@@ -23,7 +23,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,7 +51,6 @@ class ReservarOrdenContableUseCaseImplTest {
 
         assertThat(useCase.reservar(FECHA)).isEqualTo(11);
 
-        verify(secuenciaRepository).save(new AsientoSecuencia(FECHA, 10));
         verify(secuenciaRepository).save(new AsientoSecuencia(FECHA, 11));
     }
 
@@ -60,11 +58,31 @@ class ReservarOrdenContableUseCaseImplTest {
     void incrementaSobreLaSecuenciaExistente() {
         when(secuenciaRepository.findWithLockByFecha(FECHA))
                 .thenReturn(Optional.of(new AsientoSecuencia(FECHA, 7)));
+        when(maximoRepository.maxOrden(FECHA)).thenReturn(4);
 
         assertThat(useCase.reservar(FECHA)).isEqualTo(8);
 
         verify(secuenciaRepository).save(new AsientoSecuencia(FECHA, 8));
-        verifyNoInteractions(maximoRepository);
+    }
+
+    @Test
+    void siLaSecuenciaQuedoAtrasDelMaximoSaltaAlMaximoReal() {
+        when(secuenciaRepository.findWithLockByFecha(FECHA))
+                .thenReturn(Optional.of(new AsientoSecuencia(FECHA, 7)));
+        when(maximoRepository.maxOrden(FECHA)).thenReturn(75);
+
+        assertThat(useCase.reservar(FECHA)).isEqualTo(76);
+
+        verify(secuenciaRepository).save(new AsientoSecuencia(FECHA, 76));
+    }
+
+    @Test
+    void nuncaRetrocedePorDebajoDeLaSecuenciaReservada() {
+        when(secuenciaRepository.findWithLockByFecha(FECHA))
+                .thenReturn(Optional.of(new AsientoSecuencia(FECHA, 20)));
+        when(maximoRepository.maxOrden(FECHA)).thenReturn(12);
+
+        assertThat(useCase.reservar(FECHA)).isEqualTo(21);
     }
 
     @Test
@@ -72,6 +90,7 @@ class ReservarOrdenContableUseCaseImplTest {
         when(secuenciaRepository.findWithLockByFecha(FECHA))
                 .thenThrow(new DataIntegrityViolationException("secuencia duplicada"))
                 .thenReturn(Optional.of(new AsientoSecuencia(FECHA, 5)));
+        when(maximoRepository.maxOrden(FECHA)).thenReturn(4);
 
         assertThat(useCase.reservar(FECHA)).isEqualTo(6);
 
@@ -92,6 +111,7 @@ class ReservarOrdenContableUseCaseImplTest {
 
     @Test
     void agotaLosReintentosYFalla() {
+        when(maximoRepository.maxOrden(FECHA)).thenReturn(0);
         when(secuenciaRepository.findWithLockByFecha(FECHA))
                 .thenThrow(new DataIntegrityViolationException("secuencia duplicada"));
 
