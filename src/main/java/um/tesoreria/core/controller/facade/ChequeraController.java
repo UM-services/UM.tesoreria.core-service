@@ -32,7 +32,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.SpoterDataResponse;
 import um.tesoreria.core.model.dto.ChequeraCuotaPagosDto;
 import um.tesoreria.core.model.dto.ChequeraDetailDto;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.service.SpoterDataService;
 import um.tesoreria.core.service.facade.ChequeraService;
 import um.tesoreria.core.service.facade.FormulariosToPdfService;
@@ -51,7 +50,6 @@ public class ChequeraController {
     private final MailChequeraService mailChequeraService;
     private final FormulariosToPdfService formularioToPdfService;
     private final SpoterDataService spoterDataService;
-    private final ChequeraCuotaService chequeraCuotaService;
 
     @DeleteMapping("/delete/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{usuarioId}")
     public ResponseEntity<Void> deleteByChequera(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
@@ -64,7 +62,6 @@ public class ChequeraController {
     public ResponseEntity<String> sendChequera(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId,
                                                @PathVariable Boolean copiaInformes) {
-        chequeraCuotaService.updateBarras(facultadId, tipoChequeraId, chequeraSerieId);
         return ResponseEntity.accepted().body(mailChequeraService.sendChequera(facultadId, tipoChequeraId,
                 chequeraSerieId, alternativaId, copiaInformes, false, false));
     }
@@ -74,7 +71,6 @@ public class ChequeraController {
                                             @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId,
                                             @PathVariable Integer productoId, @PathVariable Integer cuotaId,
                                             @PathVariable Boolean copiaInformes) {
-        chequeraCuotaService.updateBarras(facultadId, tipoChequeraId, chequeraSerieId);
         return ResponseEntity.accepted().body(mailChequeraService.sendCuota(facultadId, tipoChequeraId,
                 chequeraSerieId, alternativaId, productoId, cuotaId, copiaInformes, true));
     }

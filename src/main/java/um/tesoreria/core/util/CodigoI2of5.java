@@ -1,4 +1,4 @@
-package um.tesoreria.core.hexagonal.chequera.emision.domain.service;
+package um.tesoreria.core.util;
 
 /**
  * Codificación Interleaved 2 of 5 usada por el legacy ({@code SMCredencial.bas::i2of5})

@@ -2,6 +2,32 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.6.1] - 2026-12-02
+
+### Fixed
+
+- **fix(chequera/chequeraCuota)**: `UpdateBarrasUseCaseImpl.calculateCodigoBarras` redondea **cada importe** con la semántica de `CLng` de VB6 (al par más cercano, `HALF_EVEN`) antes de formatearlo y antes de restar, en lugar de redondear la diferencia con `HALF_UP`: el 2do y el 3er importe del código pasan a ser `CLng(importeN) − CLng(importeN−1)`. Corrige códigos como 2-359-2550 (diferencia real 9.517,50 → `09517`, no `09518`) y 2-519-367 (`343762,50` → `343762`). Además `updateBarras` deja `i2Of5` calculado junto con `codigoBarras` sobre las cuotas activas impagas con importe ([UpdateBarrasUseCaseImpl.java])
+- **fix(chequera/chequeraCuota)**: `UpdateChequeraCuotaUseCaseImpl` recalcula `codigoBarras` e `i2Of5` al actualizar la cuota (si tiene importes, `importe1 > 0` y los tres vencimientos) y descarta el código que venga en el request, porque es un dato derivado y podía llegar viejo o vacío ([UpdateChequeraCuotaUseCaseImpl.java])
+- **fix(chequera/politicaArancelaria)**: el saneamiento de arancel (`SanitizeChequeraCuotaArancelUseCaseImpl`) y el recálculo por índice único (`RecalculateCuotaByUniqueIndexUseCaseImpl`) recalculan el código de barras después de tocar importes o vencimientos; antes la cuota se persistía o se devolvía al cliente con el código anterior (o en cero) y la boleta se facturaba mal ([SanitizeChequeraCuotaArancelUseCaseImpl.java], [RecalculateCuotaByUniqueIndexUseCaseImpl.java])
+- **fix(chequera/envio)**: el reenvío manual sólo refresca los códigos de barras cuando se pide imprimir con código de barras (`codigoBarras = true`), y `EnvioChequeraGatewayAdapter` pasa ese mismo flag como `actualizarCodigosBarras` a `MailChequeraService.sendChequera` (antes iba fijo en `true`): el sender refresca los códigos únicamente cuando el PDF los lleva ([ReenviarChequeraService.java], [EnvioChequeraGatewayAdapter.java])
+- **fix(controller/facade)**: `ChequeraController` deja de llamar a `ChequeraCuotaService.updateBarras` antes de `sendChequera`/`sendCuota`: el código ya se mantiene consistente en el alta y en cada actualización, así que el envío no necesita escribir en `chequera_cuota` para mandar el mail ([ChequeraController.java])
+
+### Added
+
+- **feat(cobranza/generacionArchivo)**: `FacturacionBarcodeValidator` valida que el código de barras RapiPago/GIRE persistido (52 dígitos) coincida con los datos de la cuota que se va a facturar: prefijo `255`, unidad académica, tipo de chequera, número de chequera, producto, mes, año, cuota, importe del 1er vencimiento, diferencias de 2do y 3er importe, fecha del 1er vencimiento (con el desfase de 3 h del legacy) y días entre vencimientos. La previsualización de PMC/Click de Pagos suma esas inconsistencias al listado existente y la generación se **bloquea** con `IllegalStateException` → `422` si alguna boleta tiene el código inconsistente, informando hasta cinco referencias `facultad-tipo-serie-producto-alternativa-cuota` ([FacturacionBarcodeValidator.java], [GeneracionArchivoService.java])
+- **feat(cobranza/generacionArchivo)**: `GeneracionArchivoExceptionHandler` (`@RestControllerAdvice` acotado al slice) expone `status` y `message` de los `ResponseStatusException`, para que el frontend muestre el motivo del rechazo (antes el cuerpo quedaba vacío) ([GeneracionArchivoExceptionHandler.java])
+- `CodigoI2of5` se mueve de `hexagonal/chequera/emision/domain/service` a `core/util`, porque ahora también lo usa `chequeraCuota` al recalcular los códigos ([CodigoI2of5.java])
+- Tests nuevos `UpdateBarrasUseCaseImplTest` (redondeo `CLng`, código completo y sólo cuotas activas) y `UpdateChequeraCuotaUseCaseImplTest` (recalcula con importes, no recalcula sin ellos); ampliados `ReenviarChequeraServiceTest`, `RecalculateCuotaByUniqueIndexUseCaseImplTest`, `SanitizeChequeraCuotaArancelUseCaseImplTest`, `GeneracionArchivoServiceTest` (preview reporta el código en cero, generación bloqueada y generación con código consistente) y `GeneracionArchivoControllerTest` (`422` con el motivo en el cuerpo)
+
+### Notes
+
+- **DDL externo** (`ddl-auto: none`): **sin cambios de esquema**. Sin dependencias nuevas, sin permisos nuevos, sin `@Query` ni `@RequestParam` nuevos y sin SQL escrito a mano.
+- SemVer: **patch** (`13.6.0` → `13.6.1`). No hay rutas, DTOs ni campos nuevos: se corrigen datos derivados (código de barras e `i2Of5`) y se agrega una validación que rechaza generar boletas con un código inválido usando el `422` que el controller ya devolvía para `IllegalStateException`. Cambios de comportamiento intencionales: el envío legacy ya no refresca los códigos de barras de forma anticipada (lo hace el sender sólo cuando el PDF los imprime) y la generación de archivos se niega a emitir con códigos inconsistentes.
+- Diagramas: `docs/hexagonal-chequeraCuota.mmd` (relación `UpdateChequeraCuotaUseCaseImpl → UpdateBarrasUseCase`), `docs/hexagonal-politicaArancelaria.mmd` (saneamiento y recálculo usan `UpdateBarrasUseCase`), `docs/hexagonal-cobranzaGeneracion.mmd` (`FacturacionBarcodeValidator`, `GeneracionArchivoExceptionHandler`), `docs/hexagonal-emisionChequera.mmd` (`CodigoI2of5` sale del dominio puro) y `docs/hexagonal-chequeraEnvio.mmd` (refresco condicional de barras en el reenvío), todos con su título de versión; `docs/README.md` actualiza la versión y las cinco líneas. El workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: las pruebas fueron realizadas previamente por el usuario. Los diagramas se validaron por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones y estereotipos con espacios, subgrafos no vacíos, genéricos con `~T~`).
+
+> Based on `git diff HEAD` (staged, 2026-12-02): 20 archivos, +630/−28 antes de esta documentación —redondeo `CLng` e `i2Of5` en `UpdateBarrasUseCaseImpl`, recálculo del código en la actualización de cuota, el saneamiento y el recálculo por índice único, refresco condicional en el reenvío y el gateway, retiro del refresco anticipado en el `ChequeraController` legacy, `FacturacionBarcodeValidator`, `GeneracionArchivoExceptionHandler`, `CodigoI2of5` movido a `util` y siete suites de prueba nuevas o ampliadas—.
+
 ## [13.6.0] - 2026-12-02
 
 ### Added
