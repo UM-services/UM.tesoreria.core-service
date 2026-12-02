@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out;
 
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioPublicacion;
+
 import java.math.BigDecimal;
 
 /**
@@ -17,7 +19,14 @@ public interface EnvioChequeraGateway {
     /** Extiende los débitos hasta la última cuota (respeta bajas y vencimientos futuros). */
     void extenderDebito(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
-    /** Publica el envío de la chequera (bulk + refresco de códigos de barras). Devuelve la respuesta. */
-    String enviarChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                          Integer alternativaId, boolean codigoBarras, Long jobId);
+    /** Publica el envío de la chequera (bulk + refresco de códigos de barras). */
+    EnvioPublicacion enviarChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                    Integer alternativaId, boolean codigoBarras, Long jobId);
+
+    /**
+     * Publica el envío individual de la chequera (sin bulk), con copia de informes opcional.
+     * Es el camino del reenvío manual: el core ya reactivó la solicitud antes de llamar.
+     */
+    String enviarChequeraIndividual(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                    Integer alternativaId, boolean copiaInformes, boolean codigoBarras);
 }

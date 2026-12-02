@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.0.0)
+title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.5.0)
 ---
 
 classDiagram
@@ -147,6 +147,104 @@ classDiagram
             +boolean publicar
         }
 
+        class EnvioEvento {
+            +UUID eventoId
+            +UUID solicitudId
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer lectivoId
+            +Long jobId
+            +String origen
+            +EnvioEventoTipo tipo
+            +EnvioSolicitudEstado estado
+            +Integer intento
+            +String operador
+            +String mensaje
+            +OffsetDateTime created
+        }
+
+        class EnvioEventoTipo {
+            << enumeration >>
+            SOLICITUD
+            REENVIO
+            ENVIADO
+            FALLIDO
+            OMITIDO
+        }
+
+        class EnvioPublicacion {
+            << record >>
+            +EnvioPublicacionEstado estado
+            +String mensaje
+        }
+
+        class EnvioPublicacionEstado {
+            << enumeration >>
+            ENCOLADA
+            YA_ENVIADA
+            EN_CURSO
+        }
+
+        class AuditoriaEnvio {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer lectivoId
+            +Integer geograficaId
+            +String tipoChequera
+            +String personaNombre
+            +boolean enviado
+            +String estado
+            +OffsetDateTime ultimoEnvio
+            +List~String~ destinatarios
+            +List~AuditoriaEvento~ eventos
+        }
+
+        class AuditoriaEnvioFiltro {
+            << record >>
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer geograficaId
+        }
+
+        class AuditoriaEvento {
+            +AuditoriaEventoTipo tipo
+            +String subtipo
+            +OffsetDateTime fecha
+            +OffsetDateTime fechaHasta
+            +String estado
+            +String origen
+            +Long jobId
+            +String operador
+            +Integer intentos
+            +String mensaje
+            +Integer cantidad
+            +Long referenciaId
+            +List~AuditoriaCuota~ cuotas
+        }
+
+        class AuditoriaEventoTipo {
+            << enumeration >>
+            ENVIO
+            IMPRESION
+            CONTROL
+        }
+
+        class AuditoriaCuota {
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +String titulo
+            +Integer mes
+            +Integer anio
+            +Integer cuotas
+            +BigDecimal total
+        }
+
         class EnvioSolicitudEstado {
             << enumeration >>
             PENDIENTE
@@ -243,7 +341,8 @@ classDiagram
             << interface >>
             +capturarCorreos(BigDecimal, Integer) Integer
             +extenderDebito(Integer, Integer, Long) void
-            +enviarChequera(Integer, Integer, Long, Integer, boolean, Long) String
+            +enviarChequera(Integer, Integer, Long, Integer, boolean, Long) EnvioPublicacion
+            +enviarChequeraIndividual(Integer, Integer, Long, Integer, boolean, boolean) String
         }
 
         class EnvioJobRepository {
@@ -288,6 +387,26 @@ classDiagram
             +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
             +items(EnvioBandejaFiltro) EnvioBandejaPagina
         }
+
+        class EnvioEventoRepository {
+            << interface >>
+            +save(EnvioEvento) EnvioEvento
+        }
+
+        class ReenviarChequeraUseCase {
+            << interface >>
+            +reenviar(Long, Boolean, Boolean, Long) EnvioSolicitud
+        }
+
+        class ConsultarAuditoriaEnvioUseCase {
+            << interface >>
+            +consultar(AuditoriaEnvioFiltro) List~AuditoriaEnvio~
+        }
+
+        class AuditoriaEnvioReader {
+            << interface >>
+            +findAll(AuditoriaEnvioFiltro) List~AuditoriaEnvio~
+        }
     }
 
     namespace application {
@@ -316,6 +435,9 @@ classDiagram
 
         class EnvioSolicitudService {
             +crear(ChequeraSerie, Long, String) EnvioSolicitudCreacion
+            +crear(ChequeraSerie, Long, String, String) EnvioSolicitudCreacion
+            +reactivar(UUID) EnvioSolicitud
+            +reactivar(UUID, String) EnvioSolicitud
             +reclamar(UUID) EnvioSolicitudClaim
             +marcarEnviado(UUID) EnvioSolicitud
             +marcarFallido(UUID, String) EnvioSolicitud
@@ -330,6 +452,14 @@ classDiagram
         class BandejaEnvioService {
             +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
             +items(EnvioBandejaFiltro) EnvioBandejaPagina
+        }
+
+        class ReenviarChequeraService {
+            +reenviar(Long, Boolean, Boolean, Long) EnvioSolicitud
+        }
+
+        class AuditoriaEnvioService {
+            +consultar(AuditoriaEnvioFiltro) List~AuditoriaEnvio~
         }
     }
 
@@ -357,7 +487,8 @@ classDiagram
         }
 
         class EnvioChequeraGatewayAdapter {
-            +enviarChequera(Integer, Integer, Long, Integer, boolean, Long) String
+            +enviarChequera(Integer, Integer, Long, Integer, boolean, Long) EnvioPublicacion
+            +enviarChequeraIndividual(Integer, Integer, Long, Integer, boolean, boolean) String
         }
 
         class EnvioJobWorker {
@@ -413,6 +544,31 @@ classDiagram
             << adapter >>
             +resumen(Integer, Integer, Integer) List~EnvioBandejaResumen~
             +items(EnvioBandejaFiltro) EnvioBandejaPagina
+        }
+
+        class JpaEnvioEventoRepositoryAdapter {
+            << adapter >>
+            +save(EnvioEvento) EnvioEvento
+        }
+
+        class EnvioReenvioController {
+            +reenviar(EnvioReenvioRequest, Long) ResponseEntity
+        }
+
+        class AuditoriaEnvioController {
+            +consultar(AuditoriaEnvioRequest, Long) ResponseEntity
+            +reenviar(ReenvioChequeraRequest, Long) ResponseEntity
+        }
+
+        class AuditoriaEnvioDtoMapper {
+            +toFiltro(AuditoriaEnvioRequest, Integer) AuditoriaEnvioFiltro
+            +toResponse(AuditoriaEnvio) AuditoriaEnvioResponse
+            +toResponse(EnvioSolicitud) ReenvioChequeraResponse
+        }
+
+        class JpaAuditoriaEnvioReaderAdapter {
+            << adapter >>
+            +findAll(AuditoriaEnvioFiltro) List~AuditoriaEnvio~
         }
     }
 
@@ -471,8 +627,35 @@ classDiagram
     EnvioBandejaPagina --> EnvioBandejaItem
     EnvioBandejaItem --> EnvioBandejaEstado
 
+    EnvioSolicitudService --> EnvioEventoRepository
+    JpaEnvioEventoRepositoryAdapter ..|> EnvioEventoRepository
+    EnvioEvento --> EnvioEventoTipo
+    EnvioEvento --> EnvioSolicitudEstado
+    EnvioChequeraGateway ..> EnvioPublicacion
+    EnvioPublicacion --> EnvioPublicacionEstado
+
+    EnvioReenvioController --> ReenviarChequeraUseCase
+    EnvioReenvioController --> EnvioSolicitudDtoMapper
+    ReenviarChequeraService ..|> ReenviarChequeraUseCase
+    ReenviarChequeraService --> EnvioSolicitudService
+    ReenviarChequeraService --> EnvioChequeraGateway
+
+    AuditoriaEnvioController --> ConsultarAuditoriaEnvioUseCase
+    AuditoriaEnvioController --> ReenviarChequeraUseCase
+    AuditoriaEnvioController --> AuditoriaEnvioDtoMapper
+    AuditoriaEnvioService ..|> ConsultarAuditoriaEnvioUseCase
+    AuditoriaEnvioService --> AuditoriaEnvioReader
+    JpaAuditoriaEnvioReaderAdapter ..|> AuditoriaEnvioReader
+    ConsultarAuditoriaEnvioUseCase ..> AuditoriaEnvioFiltro
+    ConsultarAuditoriaEnvioUseCase ..> AuditoriaEnvio
+    AuditoriaEnvio --> AuditoriaEvento
+    AuditoriaEvento --> AuditoriaEventoTipo
+    AuditoriaEvento --> AuditoriaCuota
+    AuditoriaEnvioDtoMapper ..> AuditoriaEnvioFiltro
+
     note for EnvioChequeraGatewayAdapter "Anticorrupción: compone DomicilioService y los facades legacy de chequeras y correo."
-    note for EnvioChequerasService "Orden por fila: ya enviada (OMITIDA/YA_ENVIADA, corta temprano), correo válido (si no, OMITIDA/SIN_CORREOS sin publicar) y envío (ENCOLADA, acuse por notificacion-resultado). La deuda no cambia la decisión. V438 limpia una vez chequera_serie.retenida; la columna se conserva para report-service."
-    note for EnvioSolicitudService "Ledger idempotente: una solicitud por chequera (UNIQUE chequera_id y dedupe_key) sobre chequera_envio_solicitud (V436). El reclamo usa lock pesimista; ENVIADO, lock vigente o intentos agotados devuelven puedeEnviar=false. marcarEnviado cierra en una transacción el estado, chequera_serie.enviado, ChequeraMessageCheck y el acuse del job."
+    note for EnvioChequerasService "Orden por fila: ya enviada (OMITIDA/YA_ENVIADA, corta temprano), correo válido (si no, OMITIDA/SIN_CORREOS sin publicar) y envío (ENCOLADA, acuse por notificacion-resultado). La deuda no cambia la decisión. V438 limpia una vez chequera_serie.retenida; la columna se conserva para report-service. Desde 13.5.0 EnvioPublicacion distingue YA_ENVIADA y EN_CURSO: el masivo los registra como OMITIDA en lugar de dejar la tarea esperando un acuse que no va a llegar."
+    note for EnvioSolicitudService "Ledger idempotente: una solicitud por chequera (UNIQUE chequera_id y dedupe_key) sobre chequera_envio_solicitud (V436). El reclamo usa lock pesimista; ENVIADO, lock vigente o intentos agotados devuelven puedeEnviar=false. marcarEnviado cierra en una transacción el estado, chequera_serie.enviado, ChequeraMessageCheck y el acuse del job. Desde 13.5.0 cada transición también inserta una fila append-only en chequera_envio_evento (SOLICITUD, REENVIO, ENVIADO, FALLIDO, OMITIDO) con el operador; reactivar limpia lock, error e intentos y conserva enviadoAt."
+    note for JpaAuditoriaEnvioReaderAdapter "Auditoría por documento: combina chequera_envio_evento, el ledger, las tareas históricas de MAILING de jobs sin bitácora, chequera_message_check agrupado por día y las impresiones de chequera_c_impresion/chequera_d_impresion. Todo en bloque con consultas derivadas, sin N+1."
     note for JpaChequeraEnvioAltaReaderAdapter "Criteria con proyección de tupla sobre vw_chequera_alta + joins a persona, domicilio, tipo_chequera y arancel_tipo."
     note for JpaEnvioBandejaReaderAdapter "Bandeja de control de envíos: combina vw_chequera_alta (enviado = fuente de verdad, incluye históricos) con chequera_envio_solicitud (motivo, fecha, origen e intentos). Paginación en el servidor con Criteria + proyección de tupla; la sede la acota SedeAccessValidator.resolverGeografica."

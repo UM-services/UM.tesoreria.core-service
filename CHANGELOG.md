@@ -2,6 +2,32 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.5.0] - 2026-12-02
+
+### Added
+
+- **feat(chequera/envio)**: **auditoría de envíos por documento**. `AuditoriaEnvioController` (`/envio/chequera/auditoria` + `/api/tesoreria/core/envio/chequera/auditoria`) expone `POST /` con el permiso `chequeras.auditoria.consultar`: recibe `AuditoriaEnvioRequest{personaId, documentoId, lectivoId, geograficaId}` y devuelve una fila por chequera del documento con `enviado`, estado, último envío, destinatarios y la lista de eventos. La sede la acotan `SedeAccessValidator.resolverGeografica` y `validarChequera` según el caso ([AuditoriaEnvioController.java], [AuditoriaEnvioService.java], [AuditoriaEnvioReader.java], [JpaAuditoriaEnvioReaderAdapter.java], [AuditoriaEnvioResponse.java], [AuditoriaEventoResponse.java], [AuditoriaEnvioDtoMapper.java])
+- **feat(chequera/envio)**: **bitácora append-only** del envío en `chequera_envio_evento`. `EnvioEvento`/`EnvioEventoTipo` (`SOLICITUD`, `REENVIO`, `ENVIADO`, `FALLIDO`, `OMITIDO`) registra cada transición con solicitud, chequera, lectivo, job, origen, estado, intento, operador y mensaje; `EnvioSolicitudService` escribe el evento en las mismas transacciones que ya actualizaban el ledger, y el adaptador `JpaEnvioEventoRepositoryAdapter` lo persiste sin actualizar ni borrar eventos anteriores ([EnvioEvento.java], [EnvioEventoTipo.java], [EnvioEventoEntity.java], [EnvioEventoMapper.java], [JpaEnvioEventoRepository.java], [JpaEnvioEventoRepositoryAdapter.java])
+- **feat(chequera/envio)**: **reenvío manual** de una chequera, aunque el ledger la tenga como `ENVIADO`. `EnvioReenvioController` (`POST /envio/chequera/reenvio` + ruta larga, permiso `chequeras.envio.ejecutar`) y `POST /api/tesoreria/core/envio/chequera/auditoria/reenviar` delegan en `ReenviarChequeraService`: crea la solicitud si no existe, la reactiva si ya estaba enviada o agotó los intentos, refresca los códigos de barras con `UpdateBarrasUseCase` y publica por el método nuevo `EnvioChequeraGateway.enviarChequeraIndividual` ([EnvioReenvioController.java], [ReenviarChequeraService.java], [ReenviarChequeraUseCase.java], [EnvioReenvioRequest.java], [ReenvioChequeraRequest.java], [ReenvioChequeraResponse.java])
+- **feat(usuarios/permisos)**: clave nueva `chequeras.auditoria.consultar` en `permisos.yaml`, separada de `chequeras.envio.ejecutar` para que ver la auditoría no habilite a reenviar ([permisos.yaml])
+- La auditoría combina en una sola lectura la bitácora, el ledger, las tareas históricas de `MAILING` de los jobs sin bitácora, las confirmaciones de `chequera_message_check` agrupadas por día y las impresiones de `chequera_c_impresion`/`chequera_d_impresion`; el adaptador resuelve todo en bloque con consultas derivadas y sin N+1 ([JpaAuditoriaEnvioReaderAdapter.java], [JpaEnvioJobRepository.java], [JpaEnvioJobTareaRepository.java], [ChequeraMessageCheckRepository.kt], [ChequeraImpresionDetalleRepository.java])
+
+### Changed
+
+- `EnvioChequeraGateway.enviarChequera` pasa a devolver `EnvioPublicacion` (`ENCOLADA`, `YA_ENVIADA`, `EN_CURSO`); `EnvioChequerasService` registra las dos últimas como `OMITIDA` en lugar de dejar la tarea `ENCOLADA` esperando un acuse que nunca va a llegar ([EnvioPublicacion.java], [EnvioChequeraGateway.java], [EnvioChequeraGatewayAdapter.java], [EnvioChequerasService.java])
+- `MailChequeraService` expone como `public` sus mensajes de respuesta (`MENSAJE_ENVIO`, `MENSAJE_YA_ENVIADA`, `MENSAJE_EN_CURSO`, `MENSAJE_SIN_CORREOS`) para que el adaptador distinga los resultados sin duplicar textos; `EnvioExceptionHandler` traduce el código nuevo `ENVIO_EN_CURSO` a `409` ([MailChequeraService.java], [EnvioExceptionHandler.java])
+- La solicitud del ledger conserva su único registro por chequera: el reenvío limpia lock, error e intentos y mantiene `enviadoAt` como fecha del último envío; la bitácora es la que conserva el historial completo ([EnvioSolicitudService.java])
+- Tests nuevos: `ReenviarChequeraServiceTest`, `JpaAuditoriaEnvioReaderAdapterTest`, `EnvioEventoRepositoryTest` y `EnvioReenvioControllerTest`; ampliados `EnvioChequerasServiceTest` y `EnvioSolicitudServiceTest`
+
+### Notes
+
+- **DDL externo** (`ddl-auto: none`): `docs/sql/V449__chequera_envio_evento.sql` crea `chequera_envio_evento` (con índices por chequera, solicitud y job) y, una sola vez, cierra como `OMITIDA`/`YA_ENVIADA` las tareas del masivo que quedaron `ENCOLADA` con el ledger ya `ENVIADO` ([V449__chequera_envio_evento.sql])
+- Sin dependencias nuevas, sin `@Query`, sin `@RequestParam` y sin SQL escrito a mano en el código: las lecturas usan consultas derivadas y servicios de aplicación existentes. Todo lo nuevo es aditivo (slice de auditoría, bitácora, reenvío, permiso y tabla) y el ajuste del masivo sólo evita tareas colgadas ⇒ **minor** (`13.4.0` → `13.5.0`)
+- Diagrama: `docs/hexagonal-chequeraEnvio.mmd` suma la bitácora, la auditoría y el reenvío, y el visor `docs/script.js` actualiza el título del módulo; el workflow `generate-docs.yml` descubre los `.mmd` por glob
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: las pruebas fueron realizadas previamente por el usuario. El diagrama se validó por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones y estereotipos con espacios, subgrafos no vacíos, genéricos con `~T~`)
+
+> Based on `git diff HEAD` (staged, 2026-12-02): 47 archivos, +2085/−17 antes de esta documentación —slice de auditoría de envíos (`AuditoriaEnvioController`, `AuditoriaEnvioService`, `JpaAuditoriaEnvioReaderAdapter`), bitácora `chequera_envio_evento` (`EnvioEvento`, entidad, mapper, repositorio y adaptador), reenvío manual (`EnvioReenvioController`, `ReenviarChequeraService`, `enviarChequeraIndividual`), `EnvioPublicacion` en el gateway, ajuste de `EnvioChequerasService`, mensajes públicos de `MailChequeraService`, permiso `chequeras.auditoria.consultar`, SQL `V449` y cuatro suites de prueba nuevas más dos ampliadas—.
+
 ## [13.4.0] - 2026-12-01
 
 ### Added
