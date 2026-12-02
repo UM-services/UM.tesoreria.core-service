@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.5.0)
+title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.6.0)
 ---
 
 classDiagram
@@ -190,14 +190,17 @@ classDiagram
         class AuditoriaEnvio {
             +Long chequeraId
             +Integer facultadId
+            +String facultadNombre
             +Integer tipoChequeraId
             +Long chequeraSerieId
             +Integer lectivoId
+            +String lectivoNombre
             +Integer geograficaId
             +String tipoChequera
             +String personaNombre
             +boolean enviado
             +String estado
+            +String solicitudEstado
             +OffsetDateTime ultimoEnvio
             +List~String~ destinatarios
             +List~AuditoriaEvento~ eventos

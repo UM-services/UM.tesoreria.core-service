@@ -12,13 +12,21 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.5.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.6.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.5.0**
+**Versión actual (SemVer): 13.6.0**
+
+## Novedades 13.6.0 (verificado en código)
+
+- **feat(chequera/envio)**: la **auditoría de envíos** (`POST /api/tesoreria/core/envio/chequera/auditoria`, también `/envio/chequera/auditoria`) devuelve tres campos aditivos en `AuditoriaEnvioResponse`: `facultadNombre`, `lectivoNombre` y `solicitudEstado`. Los nombres se resuelven desde la serie (`serie.getFacultad().getNombre()` / `serie.getLectivo().getNombre()`) y quedan en `null` cuando la asociación no está cargada; `solicitudEstado` expone el nombre del estado del ledger `chequera_envio_solicitud` (`PENDIENTE`, `ENVIANDO`, `ENVIADO`, `FALLIDO`, `OMITIDA`, …) o `null` si la chequera todavía no tiene solicitud, para que la pantalla pueda hacer polling del envío en curso sin deducirlo del estado agregado.
+- **feat(chequera/envio)**: el modelo de dominio `AuditoriaEnvio`, el adaptador `JpaAuditoriaEnvioReaderAdapter`, el DTO `AuditoriaEnvioResponse` y el `AuditoriaEnvioDtoMapper` propagan los tres campos; `docs/hexagonal-chequeraEnvio.mmd` actualiza la clase `AuditoriaEnvio`.
+- Tests: tres casos nuevos en `JpaAuditoriaEnvioReaderAdapterTest` —nombres de facultad/lectivo/tipo de chequera, `solicitudEstado = ENVIADO` y `null` cuando la chequera no tiene ledger—.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 6 archivos, +61/−0 antes de esta documentación —`AuditoriaEnvio`, `JpaAuditoriaEnvioReaderAdapter`, `AuditoriaEnvioResponse`, `AuditoriaEnvioDtoMapper`, `JpaAuditoriaEnvioReaderAdapterTest` y `docs/hexagonal-chequeraEnvio.mmd`—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; sólo se agregan campos aditivos a un DTO de respuesta existente ⇒ **minor** (`13.5.0` → `13.6.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.5.0 (verificado en código)
 
