@@ -3,15 +3,19 @@ package um.tesoreria.core.hexagonal.chequera.envio.application.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEvento;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEventoTipo;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioEventoRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSolicitudRepository;
 import um.tesoreria.core.model.ChequeraMessageCheck;
 import um.tesoreria.core.service.ChequeraMessageCheckService;
@@ -38,6 +42,8 @@ class EnvioSolicitudServiceTest {
 
     @Mock
     private EnvioSolicitudRepository repository;
+    @Mock
+    private EnvioEventoRepository envioEventoRepository;
     @Mock
     private ChequeraSerieService chequeraSerieService;
     @Mock
@@ -217,6 +223,80 @@ class EnvioSolicitudServiceTest {
 
         verify(envioJobService).registrarAcuse(7L, 331541L, EnvioTareaEstado.SIN_CORREOS, false,
                 "Sin destinatarios");
+    }
+
+    @Test
+    void registraElAltaEnLaBitacora() {
+        when(repository.findByChequeraId(331541L)).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.crear(serie((byte) 0), null, "MANUAL", "vtorre");
+
+        EnvioEvento evento = capturarEvento();
+        assertThat(evento.getTipo()).isEqualTo(EnvioEventoTipo.SOLICITUD);
+        assertThat(evento.getEstado()).isEqualTo(EnvioSolicitudEstado.PENDIENTE);
+        assertThat(evento.getOperador()).isEqualTo("vtorre");
+        assertThat(evento.getChequeraId()).isEqualTo(331541L);
+    }
+
+    @Test
+    void noRegistraAltaCuandoLaSerieYaEstabaEnviada() {
+        when(repository.findByChequeraId(331541L)).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.crear(serie((byte) 1), null, "MANUAL", "vtorre");
+
+        verifyNoInteractions(envioEventoRepository);
+    }
+
+    @Test
+    void reactivarRegistraElReenvioConElOperador() {
+        when(repository.findBySolicitudIdForUpdate(SOLICITUD_ID))
+                .thenReturn(Optional.of(solicitud(EnvioSolicitudEstado.ENVIADO, 1, null)));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.reactivar(SOLICITUD_ID, "vtorre");
+
+        EnvioEvento evento = capturarEvento();
+        assertThat(evento.getTipo()).isEqualTo(EnvioEventoTipo.REENVIO);
+        assertThat(evento.getEstado()).isEqualTo(EnvioSolicitudEstado.PENDIENTE);
+        assertThat(evento.getOperador()).isEqualTo("vtorre");
+        assertThat(evento.getIntento()).isZero();
+    }
+
+    @Test
+    void confirmarRegistraElEventoEnviado() {
+        when(repository.findBySolicitudIdForUpdate(SOLICITUD_ID))
+                .thenReturn(Optional.of(solicitud(EnvioSolicitudEstado.ENVIANDO, 1, null)));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chequeraMessageCheckService.add(any(ChequeraMessageCheck.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.marcarEnviado(SOLICITUD_ID);
+
+        EnvioEvento evento = capturarEvento();
+        assertThat(evento.getTipo()).isEqualTo(EnvioEventoTipo.ENVIADO);
+        assertThat(evento.getEstado()).isEqualTo(EnvioSolicitudEstado.ENVIADO);
+    }
+
+    @Test
+    void omitirRegistraElEventoConElMotivo() {
+        when(repository.findBySolicitudIdForUpdate(SOLICITUD_ID))
+                .thenReturn(Optional.of(solicitud(EnvioSolicitudEstado.ENVIANDO, 1, null)));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.marcarOmitida(SOLICITUD_ID, EnvioSolicitudEstado.SIN_CUOTAS, "Sin cuotas para enviar");
+
+        EnvioEvento evento = capturarEvento();
+        assertThat(evento.getTipo()).isEqualTo(EnvioEventoTipo.OMITIDO);
+        assertThat(evento.getEstado()).isEqualTo(EnvioSolicitudEstado.SIN_CUOTAS);
+        assertThat(evento.getMensaje()).isEqualTo("Sin cuotas para enviar");
+    }
+
+    private EnvioEvento capturarEvento() {
+        ArgumentCaptor<EnvioEvento> captor = ArgumentCaptor.forClass(EnvioEvento.class);
+        verify(envioEventoRepository).save(captor.capture());
+        return captor.getValue();
     }
 
     private static ChequeraSerie serie(byte enviado) {

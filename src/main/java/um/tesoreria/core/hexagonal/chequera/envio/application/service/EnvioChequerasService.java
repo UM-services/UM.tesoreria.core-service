@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ChequeraEnvioAlta;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioPublicacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ResultadoEnvio;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.ChequeraEnvioAltaReader;
@@ -75,13 +76,20 @@ public class EnvioChequerasService {
                     "La chequera ya fue enviada");
         }
 
-        String respuesta = gateway.enviarChequera(alta.facultadId(), alta.tipoChequeraId(),
+        EnvioPublicacion publicacion = gateway.enviarChequera(alta.facultadId(), alta.tipoChequeraId(),
                 alta.chequeraSerieId(), alta.alternativaId(), job.isCodigoBarras(), job.getJobId());
+        if (publicacion.estado() == EnvioPublicacion.Estado.YA_ENVIADA) {
+            // El ledger no publicó nada: la tarea no puede quedar ENCOLADA esperando un acuse.
+            return ResultadoEnvio.de(EnvioTareaEstado.OMITIDA, "YA_ENVIADA", publicacion.mensaje());
+        }
+        if (publicacion.estado() == EnvioPublicacion.Estado.EN_CURSO) {
+            return ResultadoEnvio.de(EnvioTareaEstado.OMITIDA, "EN_CURSO", publicacion.mensaje());
+        }
         return ResultadoEnvio.builder()
                 .estado(EnvioTareaEstado.ENCOLADA)
                 .codigo("ENCOLADA")
-                .mensaje(respuesta)
-                .detalle(detalle(alta, respuesta))
+                .mensaje(publicacion.mensaje())
+                .detalle(detalle(alta, publicacion.mensaje()))
                 .retenida(false)
                 .enviado(false)
                 .build();
