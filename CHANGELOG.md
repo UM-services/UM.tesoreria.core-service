@@ -2,6 +2,24 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.6.2] - 2026-12-02
+
+### Fixed
+
+- **fix(contable/asiento)**: `ReservarOrdenContableUseCaseImpl.reservarEnTransaccion` contrasta **en cada reserva** la secuencia `contable_asiento_secuencia` con el máximo real de la fecha que devuelve `AsientoOrdenMaximoRepository.maxOrden` (`asiento`, `movcon`, `ingreso_asiento`, `valores` y los cierres del ejercicio) y reserva `Math.max(ultimoOrden, maximo) + 1`, en lugar de sembrar el máximo sólo al crear la fila y confiar después en el valor guardado. El legacy VB6 y los slices de compras escriben el orden en `movcon`/`asiento` sin registrarlo en la secuencia, así que la fila podía quedar atrás y entregar un número ya usado; ahora la reserva salta al máximo real, deja un `warn` con el atraso (`ultimo < máximo`) y nunca retrocede por debajo de `ultimoOrden`, para no pisar una reserva simultánea que todavía no escribió sus líneas ([ReservarOrdenContableUseCaseImpl.java])
+- **fix(contable/asientoIngreso)**: la regeneración decide **antes de abrir la transacción** si hay algo que generar: lee `ingreso_items` (tabla de sólo lectura) junto con los pagos y, si ambos están vacíos, `limpiarSinMovimientos` no reserva orden ni crea el mapa (el legacy sí gastaba un número) y omite las lecturas de catálogo (`resolverCuentasDebe`, `resolverLectivos`, `resolverCuentasImputacion`). Si ya existía un mapa, borra su asiento propio y el mapa cuando el orden no tiene líneas ajenas (`comprobanteId = 3`); si el orden lo ocupa otro comprobante, conserva el asiento y elimina sólo el mapa; en ambos casos limpia las líneas huérfanas de `chequera_pago_asiento` del día/tipo ([RegenerarAsientoIngresoUseCaseImpl.java])
+- **fix(contable/asientoIngreso)**: el orden recién reservado se valida con `ordenDisponible` y, si el legacy calculó el mismo número entre la reserva y la escritura, se **re-reserva** hasta 3 veces (`RESERVAS_ORDEN`) antes de fallar con `REGENERACION_FALLIDA`; un mapa con `ordenContable` nulo también se re-reserva en lugar de romper la regeneración. Los `ingreso_items` leídos al inicio se reutilizan para armar las líneas, sin repetir la consulta dentro de la transacción ([RegenerarAsientoIngresoUseCaseImpl.java])
+- Tests: `ReservarOrdenContableUseCaseImplTest` suma dos casos —la secuencia atrasada salta al máximo real y nunca retrocede por debajo de lo reservado— y ajusta los existentes al único `save` por reserva y a la lectura del máximo; `RegenerarAsientoIngresoUseCaseImplTest` agrega tres —sin pagos ni `ingreso_items` no reserva ni crea mapa, limpia el asiento y el mapa existentes, y re-reserva cuando el orden está ocupado— ([ReservarOrdenContableUseCaseImplTest.java], [RegenerarAsientoIngresoUseCaseImplTest.java])
+
+### Notes
+
+- **DDL externo** (`ddl-auto: none`): **sin cambios de esquema**. Sin dependencias nuevas, sin permisos nuevos, sin `@Query`, `@RequestParam` ni SQL escrito a mano, y sin rutas ni campos nuevos.
+- SemVer: **patch** (`13.6.1` → `13.6.2`). No hay API, contrato ni DTO nuevos: se corrigen la numeración de asientos (números reutilizados cuando la secuencia quedaba atrás de lo escrito por el legacy/compras) y la limpieza de la regeneración del asiento de ingreso. Cambios de comportamiento intencionales: una regeneración sin movimientos ya no consume un número de orden y la reserva consulta el máximo real en cada llamada.
+- Diagramas: `docs/hexagonal-asiento.mmd` documenta el contraste y la re-siembra en cada reserva; `docs/hexagonal-asientoIngreso.mmd` suma `reservarOrdenLibre` (3 intentos) y `limpiarSinMovimientos` (sin reserva). Ambos con el título a `v13.6.2`; `docs/README.md` actualiza la versión y sus dos líneas. El workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: las pruebas fueron realizadas previamente por el usuario. Los diagramas se validaron por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones y estereotipos con espacios, subgrafos no vacíos, genéricos con `~T~`).
+
+> Based on `git diff HEAD` (staged, 2026-12-02): 4 archivos, +202/−17 antes de esta documentación —`ReservarOrdenContableUseCaseImpl` (máximo real en cada reserva), `RegenerarAsientoIngresoUseCaseImpl` (corte sin movimientos sin reserva, `reservarOrdenLibre`, re-reserva de orden nulo/ocupado y reutilización de `ingreso_items`) y las suites `ReservarOrdenContableUseCaseImplTest` y `RegenerarAsientoIngresoUseCaseImplTest`—.
+
 ## [13.6.1] - 2026-12-02
 
 ### Fixed
