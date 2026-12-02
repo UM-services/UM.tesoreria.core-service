@@ -29,14 +29,17 @@ public class AuditoriaEnvioDtoMapper {
         return new AuditoriaEnvioResponse(
                 envio.getChequeraId(),
                 envio.getFacultadId(),
+                envio.getFacultadNombre(),
                 envio.getTipoChequeraId(),
                 envio.getChequeraSerieId(),
                 envio.getLectivoId(),
+                envio.getLectivoNombre(),
                 envio.getGeograficaId(),
                 envio.getTipoChequera(),
                 envio.getPersonaNombre(),
                 envio.isEnviado(),
                 envio.getEstado(),
+                envio.getSolicitudEstado(),
                 envio.getUltimoEnvio(),
                 envio.getDestinatarios() == null ? List.of() : envio.getDestinatarios(),
                 envio.getEventos() == null ? List.of() : envio.getEventos().stream().map(this::toResponse).toList());

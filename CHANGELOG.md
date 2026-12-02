@@ -2,6 +2,21 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.6.0] - 2026-12-02
+
+### Added
+
+- **feat(chequera/envio)**: la **auditoría de envíos** (`POST /api/tesoreria/core/envio/chequera/auditoria` + `/envio/chequera/auditoria`, permiso `chequeras.auditoria.consultar`) suma tres campos aditivos a `AuditoriaEnvioResponse`: `facultadNombre` y `lectivoNombre`, resueltos desde las asociaciones de la serie, y `solicitudEstado`, el nombre del estado del ledger `chequera_envio_solicitud` (`PENDIENTE`, `ENVIANDO`, `ENVIADO`, `FALLIDO`, `OMITIDA`, …). Los nombres quedan en `null` cuando la asociación no está cargada y `solicitudEstado` en `null` cuando la chequera todavía no tiene solicitud, para que la pantalla haga polling del envío en curso sin deducirlo del estado agregado ([AuditoriaEnvio.java], [AuditoriaEnvioResponse.java], [AuditoriaEnvioDtoMapper.java], [JpaAuditoriaEnvioReaderAdapter.java])
+- Tests: `JpaAuditoriaEnvioReaderAdapterTest` agrega tres casos —nombres de facultad, lectivo y tipo de chequera; `solicitudEstado = ENVIADO`; y `null` cuando la chequera no tiene ledger— ([JpaAuditoriaEnvioReaderAdapterTest.java])
+
+### Notes
+
+- **DDL externo** (`ddl-auto: none`): **sin cambios de esquema**. Sin dependencias, permisos, `@Query` ni `@RequestParam` nuevos: los tres campos son aditivos en un DTO de respuesta existente y se resuelven con las asociaciones de la serie y la solicitud ya leída ⇒ **minor** (`13.5.0` → `13.6.0`)
+- Diagrama: `docs/hexagonal-chequeraEnvio.mmd` actualiza la clase `AuditoriaEnvio` con los tres campos y el título a `v13.6.0`; el workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: las pruebas fueron realizadas previamente por el usuario. El diagrama se validó por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones con espacios, subgrafos no vacíos, genéricos con `~T~`)
+
+> Based on `git diff HEAD` (staged, 2026-12-02): 6 archivos, +61/−0 antes de esta documentación —`AuditoriaEnvio`, `JpaAuditoriaEnvioReaderAdapter`, `AuditoriaEnvioResponse`, `AuditoriaEnvioDtoMapper`, `JpaAuditoriaEnvioReaderAdapterTest` y `docs/hexagonal-chequeraEnvio.mmd`—.
+
 ## [13.5.0] - 2026-12-02
 
 ### Added
