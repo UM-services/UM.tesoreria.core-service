@@ -19,14 +19,17 @@ public class AuditoriaEnvio {
 
     private Long chequeraId;
     private Integer facultadId;
+    private String facultadNombre;
     private Integer tipoChequeraId;
     private Long chequeraSerieId;
     private Integer lectivoId;
+    private String lectivoNombre;
     private Integer geograficaId;
     private String tipoChequera;
     private String personaNombre;
     private boolean enviado;
     private String estado;
+    private String solicitudEstado;
     private OffsetDateTime ultimoEnvio;
     private List<String> destinatarios;
     private List<AuditoriaEvento> eventos;

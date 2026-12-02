@@ -8,6 +8,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
+import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.AuditoriaEnvio;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.AuditoriaEnvioFiltro;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.AuditoriaEvento;
@@ -130,6 +133,45 @@ class JpaAuditoriaEnvioReaderAdapterTest {
                 });
     }
 
+    @Test
+    void exponeLosNombresDeFacultadLectivoYTipoChequera() {
+        prepararBase();
+        when(eventoRepository.findAllByChequeraIdInOrderByCreatedAsc(List.of(CHEQUERA_ID)))
+                .thenReturn(List.of());
+
+        AuditoriaEnvio envio = unicoResultado();
+
+        assertThat(envio.getFacultadNombre()).isEqualTo("Facultad de Ingeniería");
+        assertThat(envio.getLectivoNombre()).isEqualTo("2026");
+        assertThat(envio.getTipoChequera()).isEqualTo("Matrícula");
+    }
+
+    @Test
+    void exponeElEstadoDeLaSolicitudParaElPolling() {
+        prepararBase();
+        when(eventoRepository.findAllByChequeraIdInOrderByCreatedAsc(List.of(CHEQUERA_ID)))
+                .thenReturn(List.of());
+        when(solicitudRepository.findAllByChequeraIdIn(List.of(CHEQUERA_ID)))
+                .thenReturn(List.of(solicitud()));
+
+        AuditoriaEnvio envio = unicoResultado();
+
+        assertThat(envio.getSolicitudEstado()).isEqualTo("ENVIADO");
+    }
+
+    @Test
+    void dejaLaSolicitudNulaCuandoLaChequeraNoTieneLedger() {
+        prepararBase();
+        when(eventoRepository.findAllByChequeraIdInOrderByCreatedAsc(List.of(CHEQUERA_ID)))
+                .thenReturn(List.of());
+        when(solicitudRepository.findAllByChequeraIdIn(List.of(CHEQUERA_ID)))
+                .thenReturn(List.of());
+
+        AuditoriaEnvio envio = unicoResultado();
+
+        assertThat(envio.getSolicitudEstado()).isNull();
+    }
+
     private void prepararBase() {
         when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(any(), anyInt(), any(Sort.class)))
                 .thenReturn(List.of(serie()));
@@ -149,9 +191,12 @@ class JpaAuditoriaEnvioReaderAdapterTest {
         return ChequeraSerie.builder()
                 .chequeraId(CHEQUERA_ID)
                 .facultadId(15)
+                .facultad(Facultad.builder().facultadId(15).nombre("Facultad de Ingeniería").build())
                 .tipoChequeraId(400)
+                .tipoChequera(TipoChequera.builder().tipoChequeraId(400).nombre("Matrícula").build())
                 .chequeraSerieId(SERIE_ID)
                 .lectivoId(37)
+                .lectivo(Lectivo.builder().lectivoId(37).nombre("2026").build())
                 .geograficaId(1)
                 .enviado((byte) 1)
                 .build();
