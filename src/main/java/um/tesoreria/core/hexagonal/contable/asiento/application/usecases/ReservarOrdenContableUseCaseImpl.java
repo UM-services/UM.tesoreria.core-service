@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.asiento.application.usecases;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -25,8 +26,15 @@ import java.util.Objects;
  * número queda tomado aunque el llamador tarde (o falle) y ningún otro proceso puede obtenerlo.
  * Si dos procesos reservan a la vez para una fecha nueva, uno gana el INSERT y el otro reintenta
  * con la fila ya creada; el lock pesimista serializa el resto.</p>
+ *
+ * <p>El valor guardado se contrasta en cada reserva con el máximo realmente usado en la fecha. El
+ * legacy (VB6) y los slices de compras escriben {@code movcon}/{@code asiento} sin registrar el
+ * número acá, así que la fila puede quedar atrás; en ese caso se re-siembra con el máximo real
+ * antes de incrementar. Nunca se retrocede por debajo de {@code ultimoOrden} para no pisar una
+ * reserva simultánea que todavía no escribió sus líneas.</p>
  */
 @Component
+@Slf4j
 public class ReservarOrdenContableUseCaseImpl implements ReservarOrdenContableUseCase {
 
     private static final int INTENTOS = 5;
@@ -67,11 +75,15 @@ public class ReservarOrdenContableUseCaseImpl implements ReservarOrdenContableUs
     }
 
     private Integer reservarEnTransaccion(OffsetDateTime fecha) {
-        AsientoSecuencia secuencia = secuenciaRepository.findWithLockByFecha(fecha)
-                .orElseGet(() -> secuenciaRepository.save(
-                        new AsientoSecuencia(fecha, maximoRepository.maxOrden(fecha))));
-        return secuenciaRepository.save(
-                new AsientoSecuencia(fecha, secuencia.ultimoOrden() + 1)).ultimoOrden();
+        int maximo = maximoRepository.maxOrden(fecha);
+        AsientoSecuencia secuencia = secuenciaRepository.findWithLockByFecha(fecha).orElse(null);
+        int ultimo = secuencia == null ? 0 : secuencia.ultimoOrden();
+        if (ultimo < maximo) {
+            log.warn("Secuencia de {} atrasada ({} < máximo real {}): se re-siembra desde el máximo",
+                    fecha.toLocalDate(), ultimo, maximo);
+        }
+        int siguiente = Math.max(ultimo, maximo) + 1;
+        return secuenciaRepository.save(new AsientoSecuencia(fecha, siguiente)).ultimoOrden();
     }
 
     /**

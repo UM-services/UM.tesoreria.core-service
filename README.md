@@ -12,13 +12,22 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.6.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.6.2-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.6.1**
+**Versión actual (SemVer): 13.6.2**
+
+## Novedades 13.6.2 (verificado en código)
+
+- **fix(contable/asiento)**: `ReservarOrdenContableUseCaseImpl` contrasta **en cada reserva** la secuencia `contable_asiento_secuencia` con el máximo real de la fecha (`asiento`, `movcon`, `ingreso_asiento`, `valores` y los cierres del ejercicio) y reserva `max(último, máximo) + 1`, en lugar de sembrar el máximo sólo al crear la fila. El legacy VB6 y los slices de compras escriben el orden sin registrar el número en la secuencia, así que el valor guardado podía quedar atrás y entregar un número ya usado; ahora la reserva salta al máximo real, registra un `warn` con el atraso y nunca retrocede por debajo de lo reservado, para no pisar una reserva simultánea que todavía no escribió sus líneas.
+- **fix(contable/asientoIngreso)**: la regeneración decide antes de abrir la transacción si hay algo que generar leyendo `ingreso_items` (sólo lectura) junto con los pagos; sin ambos no reserva orden ni crea el mapa (el legacy gastaba un número) y omite las lecturas de catálogo. Si existía un mapa, borra su asiento propio y el mapa cuando el orden no tiene líneas ajenas (`comprobanteId = 3`), o sólo el mapa si el orden lo ocupa otro comprobante, y siempre limpia las líneas huérfanas de `chequera_pago_asiento` del día/tipo.
+- **fix(contable/asientoIngreso)**: el orden reservado se valida con `ordenDisponible` y se re-reserva hasta 3 veces si el legacy calculó el mismo número entre la reserva y la escritura, antes de fallar con `REGENERACION_FALLIDA`; un mapa con `ordenContable` nulo también se re-reserva, y los `ingreso_items` se leen una sola vez antes de la transacción.
+- Tests: dos casos nuevos en `ReservarOrdenContableUseCaseImplTest` (atraso de la secuencia y no retroceso) y tres en `RegenerarAsientoIngresoUseCaseImplTest` (sin movimientos sin reserva, limpieza del asiento y mapa existentes, y re-reserva con orden ocupado).
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 4 archivos, +202/−17 antes de esta documentación —`ReservarOrdenContableUseCaseImpl`, `RegenerarAsientoIngresoUseCaseImpl` y sus dos suites de prueba—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas, DTOs ni campos nuevos ⇒ **patch** (`13.6.1` → `13.6.2`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.6.1 (verificado en código)
 
