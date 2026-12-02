@@ -23,7 +23,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoEmisio
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.NumeradorChequeraPort;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.service.CodigoI2of5;
+import um.tesoreria.core.util.CodigoI2of5;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;

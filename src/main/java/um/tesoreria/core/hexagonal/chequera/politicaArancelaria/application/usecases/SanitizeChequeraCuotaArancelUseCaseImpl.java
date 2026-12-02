@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.exception.ArancelPorcentajeException;
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
+import um.tesoreria.core.util.CodigoI2of5;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.SanitizeChequeraCuotaArancelUseCase;
@@ -29,6 +31,7 @@ public class SanitizeChequeraCuotaArancelUseCaseImpl implements SanitizeChequera
 
     private final ArancelPorcentajeService arancelPorcentajeService;
     private final LectivoCuotaService lectivoCuotaService;
+    private final UpdateBarrasUseCase updateBarrasUseCase;
 
     @Override
     public boolean sanitize(ChequeraCuota chequeraCuota, Integer serieArancelTipoId, Integer lectivoId) {
@@ -57,8 +60,28 @@ public class SanitizeChequeraCuotaArancelUseCaseImpl implements SanitizeChequera
                     importe1Anterior, importe2Anterior, importe3Anterior,
                     chequeraCuota.getImporte1(), chequeraCuota.getImporte2(), chequeraCuota.getImporte3());
         }
+        recalcularCodigoBarras(chequeraCuota);
 
         return corregida;
+    }
+
+    /**
+     * El código de barras se deriva de los importes y vencimientos. Cualquier saneamiento que los
+     * modifique debe dejarlo actualizado; si no, la cuota se persiste con un código viejo (o en
+     * cero) y la boleta se factura mal.
+     */
+    private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
+        if (chequeraCuota.getImporte1() == null || chequeraCuota.getImporte2() == null
+                || chequeraCuota.getImporte3() == null
+                || chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
+                || chequeraCuota.getVencimiento1() == null
+                || chequeraCuota.getVencimiento2() == null
+                || chequeraCuota.getVencimiento3() == null) {
+            return;
+        }
+        String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
+        chequeraCuota.setCodigoBarras(codigoBarras);
+        chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
     }
 
     private BigDecimal resolvePorcentaje(Integer arancelTipoId, Integer productoId) {

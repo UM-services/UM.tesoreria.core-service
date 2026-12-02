@@ -84,6 +84,23 @@ class ReenviarChequeraServiceTest {
         assertThat(resultado).isSameAs(pendiente);
         verify(envioSolicitudService, never()).reactivar(any(), any());
         verify(gateway).enviarChequeraIndividual(15, 400, 1567L, 1, false, false);
+        verify(updateBarrasUseCase, never()).updateBarras(any(), any(), any());
+    }
+
+    @Test
+    void noActualizaBarrasSiNoSePideImprimirConCodigoDeBarras() {
+        ChequeraSerie serie = serie();
+        EnvioSolicitud pendiente = solicitud(EnvioSolicitudEstado.PENDIENTE);
+        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L)).thenReturn(usuario());
+        when(envioSolicitudService.crear(serie, null, "MANUAL", "vtorre"))
+                .thenReturn(new EnvioSolicitudCreacion(pendiente, true));
+        when(envioSolicitudService.consultar(SOLICITUD_ID)).thenReturn(pendiente);
+
+        service.reenviar(CHEQUERA_ID, Boolean.TRUE, Boolean.FALSE, USER_ID);
+
+        verify(updateBarrasUseCase, never()).updateBarras(any(), any(), any());
+        verify(gateway).enviarChequeraIndividual(15, 400, 1567L, 1, true, false);
     }
 
     @Test

@@ -38,7 +38,7 @@ public class EnvioChequeraGatewayAdapter implements EnvioChequeraGateway {
     public EnvioPublicacion enviarChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                            Integer alternativaId, boolean codigoBarras, Long jobId) {
         String respuesta = mailChequeraService.sendChequera(facultadId, tipoChequeraId, chequeraSerieId,
-                alternativaId, false, false, codigoBarras, true, true, jobId);
+                alternativaId, false, false, codigoBarras, true, codigoBarras, jobId);
         if (MailChequeraService.MENSAJE_YA_ENVIADA.equals(respuesta)) {
             return new EnvioPublicacion(EnvioPublicacion.Estado.YA_ENVIADA, respuesta);
         }

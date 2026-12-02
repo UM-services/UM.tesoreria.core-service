@@ -47,8 +47,10 @@ public class ReenviarChequeraService implements ReenviarChequeraUseCase {
             envioSolicitudService.reactivar(creacion.solicitud().getSolicitudId(), operador);
         }
 
-        updateBarrasUseCase.updateBarras(serie.getFacultadId(), serie.getTipoChequeraId(),
-                serie.getChequeraSerieId());
+        if (Boolean.TRUE.equals(codigoBarras)) {
+            updateBarrasUseCase.updateBarras(serie.getFacultadId(), serie.getTipoChequeraId(),
+                    serie.getChequeraSerieId());
+        }
         gateway.enviarChequeraIndividual(serie.getFacultadId(), serie.getTipoChequeraId(),
                 serie.getChequeraSerieId(), serie.getAlternativaId(),
                 Boolean.TRUE.equals(copiaInformes), Boolean.TRUE.equals(codigoBarras));

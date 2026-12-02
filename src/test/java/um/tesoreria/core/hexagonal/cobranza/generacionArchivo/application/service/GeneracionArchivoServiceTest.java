@@ -15,6 +15,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaDeuda;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
@@ -32,6 +33,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -143,9 +145,93 @@ class GeneracionArchivoServiceTest {
         verify(debitoGeneracionRepository).actualizarFechaVencimiento(1L, nuevaFecha);
     }
 
+    @Test
+    void previewPmcReportaElCodigoDeBarrasEnCero() {
+        when(cuotaDeudaRepository.findAllByGrupoRango(eq(1), any(), any()))
+                .thenReturn(List.of(cuotaPmc59240("2550259200040912260600000001012202600000021000000310")));
+
+        var preview = service.preview(solicitudPmc());
+
+        assertThat(preview.registros()).isEqualTo(1);
+        assertThat(preview.inconsistencias())
+                .anySatisfy(inconsistencia -> assertThat(inconsistencia.descripcion())
+                        .contains("importe del 1er vencimiento"));
+    }
+
+    @Test
+    void generarPmcSeBloqueaSiElCodigoDeBarrasEsInconsistente() {
+        when(cuotaDeudaRepository.findAllByGrupoRango(eq(1), any(), any()))
+                .thenReturn(List.of(cuotaPmc59240("2550259200040912260600000001012202600000021000000310")));
+
+        assertThatThrownBy(() -> service.generar(solicitudPmc()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("código de barras inconsistente")
+                .hasMessageContaining("2-592-40-9-1-6");
+    }
+
+    @Test
+    void generaPmcConCodigoDeBarrasConsistente() {
+        String codigoBarras = "2550235902550312261003172501012202609518021095170315";
+        when(cuotaDeudaRepository.findAllByGrupoRango(eq(1), any(), any()))
+                .thenReturn(List.of(cuotaPmc3592550(codigoBarras)));
+
+        ResultadoGeneracion resultado = service.generar(solicitudPmc());
+
+        assertThat(resultado.registros()).isEqualTo(1);
+        assertThat(resultado.total()).isEqualByComparingTo("317250.0000");
+        assertThat(new String(resultado.bytes(), StandardCharsets.ISO_8859_1)).contains(codigoBarras);
+    }
+
     private SolicitudGeneracion solicitud(CanalGeneracion canal) {
         return new SolicitudGeneracion(canal, OffsetDateTime.parse("2026-03-01T00:00:00Z"),
                 OffsetDateTime.parse("2026-03-31T23:59:59Z"), null, false, false, BigDecimal.ZERO);
+    }
+
+    private SolicitudGeneracion solicitudPmc() {
+        return new SolicitudGeneracion(CanalGeneracion.PMC, OffsetDateTime.parse("2026-12-01T00:00:00Z"),
+                OffsetDateTime.parse("2026-12-31T23:59:59Z"), 1, false, false, null);
+    }
+
+    private CuotaDeuda cuotaPmc3592550(String codigoBarras) {
+        return CuotaDeuda.builder()
+                .chequeraCuotaId(77L)
+                .facultadId(2)
+                .tipoChequeraId(359)
+                .chequeraSerieId(2550L)
+                .productoId(3)
+                .alternativaId(1)
+                .cuotaId(10)
+                .mes(12)
+                .anho(2026)
+                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
+                .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
+                .importe1(new BigDecimal("317250.0000"))
+                .importe2(new BigDecimal("326767.5000"))
+                .importe3(new BigDecimal("336285.0000"))
+                .codigoBarras(codigoBarras)
+                .build();
+    }
+
+    private CuotaDeuda cuotaPmc59240(String codigoBarras) {
+        return CuotaDeuda.builder()
+                .chequeraCuotaId(77L)
+                .facultadId(2)
+                .tipoChequeraId(592)
+                .chequeraSerieId(40L)
+                .productoId(9)
+                .alternativaId(1)
+                .cuotaId(6)
+                .mes(12)
+                .anho(2026)
+                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
+                .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
+                .importe1(new BigDecimal("70000.0000"))
+                .importe2(new BigDecimal("77000.0000"))
+                .importe3(new BigDecimal("80500.0000"))
+                .codigoBarras(codigoBarras)
+                .build();
     }
 
     private DebitoPendiente debito(Long debitoId, Integer cuotaId, String cbu) {

@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.use
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
@@ -36,9 +37,11 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
     private final LectivoService lectivoService = mock(LectivoService.class);
     private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
     private final SanitizeChequeraCuotaArancelUseCase sanitizeUseCase = mock(SanitizeChequeraCuotaArancelUseCase.class);
+    private final UpdateBarrasUseCase updateBarrasUseCase = mock(UpdateBarrasUseCase.class);
 
     private final RecalculateCuotaByUniqueIndexUseCaseImpl useCase = new RecalculateCuotaByUniqueIndexUseCaseImpl(
-            chequeraCuotaService, lectivoCuotaService, lectivoService, chequeraSerieService, sanitizeUseCase);
+            chequeraCuotaService, lectivoCuotaService, lectivoService, chequeraSerieService, sanitizeUseCase,
+            updateBarrasUseCase);
 
     /** Snapshot (importe1/importe3) de cada cuota en el momento de persistirse. */
     private final List<ChequeraCuota> persistidos = new ArrayList<>();
@@ -114,6 +117,33 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
         // La respuesta devuelve el recálculo: referencia saneada 190000, revisión saneada 178750 -> max = 190000
         assertThat(result.getImporte3()).isEqualByComparingTo("190000.0000");
         assertThat(result.getVencimiento3()).isAfter(OffsetDateTime.now());
+    }
+
+    @Test
+    void devuelveElCodigoDeBarrasRecalculadoConElNuevoVencimiento() {
+        var revision = cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                .vencimiento1(OffsetDateTime.now().minusDays(60))
+                .vencimiento2(OffsetDateTime.now().minusDays(45))
+                .vencimiento3(OffsetDateTime.now().minusDays(30))
+                .build();
+        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(revision);
+        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+                        .vencimiento1(OffsetDateTime.now().minusDays(30))
+                        .vencimiento2(OffsetDateTime.now().minusDays(15))
+                        .vencimiento3(OffsetDateTime.now().plusDays(30))
+                        .build());
+        stubSerie();
+        stubSaneamientoSinCambios();
+        String codigoBarras = "2550235902550312261003172501012202609517021095170315";
+        when(updateBarrasUseCase.calculateCodigoBarras(revision)).thenReturn(codigoBarras);
+
+        var result = useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID,
+                ALTERNATIVA_ID, CUOTA_ID, 10);
+
+        assertThat(result.getCodigoBarras()).isEqualTo(codigoBarras);
+        verify(updateBarrasUseCase).calculateCodigoBarras(revision);
     }
 
     @Test
