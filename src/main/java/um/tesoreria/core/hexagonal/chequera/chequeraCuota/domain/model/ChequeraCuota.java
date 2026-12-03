@@ -65,7 +65,38 @@ public class ChequeraCuota implements Jsonifyable {
     }
 
     /**
-     * Sanea los importes aplicando el porcentaje de arancel sobre el importe original:
+     * Producto 2 (matrícula) no admite beca. Misma regla que
+     * {@code ReglasEmision.PRODUCTO_SIN_BECA_ID} de la emisión; mantenerlas sincronizadas.
+     */
+    public static final int PRODUCTO_SIN_BECA_ID = 2;
+
+    /**
+     * Sanea los importes aplicando la beca y el porcentaje de arancel sobre el importe original:
+     * {@code importeN = importe{N}Original * (1 - beca) * porcentaje / 100}, con el mismo redondeo
+     * que la emisión ({@code HALF_UP} a 2 decimales).
+     *
+     * <p>{@code beca} es una fracción ({@code 0.50} = 50 %), igual que
+     * {@code chequera_serie.beca_porcentaje}. El producto 2 (matrícula) nunca lleva beca.
+     * No modifica {@code importe{N}Original} ni los vencimientos.</p>
+     */
+    public void aplicarBecaYPorcentajeArancel(BigDecimal becaPorcentaje, BigDecimal porcentaje) {
+        if (porcentaje == null) {
+            return;
+        }
+        BigDecimal factorBeca = BigDecimal.ONE.subtract(becaAplicable(becaPorcentaje));
+        if (importe1Original != null) {
+            this.importe1 = calcularImporteBecaArancel(importe1Original, factorBeca, porcentaje);
+        }
+        if (importe2Original != null) {
+            this.importe2 = calcularImporteBecaArancel(importe2Original, factorBeca, porcentaje);
+        }
+        if (importe3Original != null) {
+            this.importe3 = calcularImporteBecaArancel(importe3Original, factorBeca, porcentaje);
+        }
+    }
+
+    /**
+     * Sanea los importes aplicando el porcentaje de arancel sobre el importe original (sin beca):
      * {@code importeN = importe{N}Original * porcentaje / 100} (escala 4, HALF_UP).
      * No modifica {@code importe{N}Original} ni los vencimientos.
      */
@@ -82,6 +113,23 @@ public class ChequeraCuota implements Jsonifyable {
         if (importe3Original != null) {
             this.importe3 = calcularImporteArancel(importe3Original, porcentaje);
         }
+    }
+
+    private BigDecimal becaAplicable(BigDecimal becaPorcentaje) {
+        if (productoId != null && productoId == PRODUCTO_SIN_BECA_ID) {
+            return BigDecimal.ZERO;
+        }
+        if (becaPorcentaje == null || becaPorcentaje.compareTo(BigDecimal.ZERO) < 0) {
+            return BigDecimal.ZERO;
+        }
+        return becaPorcentaje;
+    }
+
+    private static BigDecimal calcularImporteBecaArancel(BigDecimal importeOriginal, BigDecimal factorBeca,
+                                                         BigDecimal porcentaje) {
+        return importeOriginal.multiply(factorBeca).multiply(porcentaje)
+                .divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal calcularImporteArancel(BigDecimal importeOriginal, BigDecimal porcentaje) {

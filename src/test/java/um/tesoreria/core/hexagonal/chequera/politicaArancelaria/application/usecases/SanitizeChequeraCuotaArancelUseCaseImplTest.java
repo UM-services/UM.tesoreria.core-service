@@ -75,7 +75,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
         diseno("325000.0000", "341250.0000", "357500.0000");
         var cuota = cuotaCompleta().build();
 
-        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
@@ -94,7 +94,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
                 .importe3(new BigDecimal("178750.0000"))
                 .build();
 
-        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isFalse();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
@@ -107,7 +107,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
         diseno("325000.0000", "341250.0000", "357500.0000");
         var cuota = cuotaCompleta().build();
 
-        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isFalse();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("325000.0000");
@@ -119,7 +119,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
         diseno("325000.0000", "341250.0000", "357500.0000");
         var cuota = cuotaCompleta().arancelTipoId(null).build();
 
-        var corregida = useCase.sanitize(cuota, 99, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, 99, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
@@ -132,7 +132,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
                 .thenThrow(new LectivoCuotaException(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID));
         var cuota = cuotaCompleta().build();
 
-        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
@@ -151,7 +151,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
                 .build();
         when(updateBarrasUseCase.calculateCodigoBarras(cuota)).thenReturn(codigoBarras);
 
-        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID);
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getCodigoBarras()).isEqualTo(codigoBarras);
@@ -159,8 +159,83 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
     }
 
     @Test
+    void respetaLaBecaRegistradaYNoCorrigeUnaCuotaYaSaneada() {
+        porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "100.00");
+        diseno("385000.0000", "404250.0000", "423500.0000");
+        var cuota = cuotaCompleta()
+                .importe1(new BigDecimal("192500.0000"))
+                .importe2(new BigDecimal("202125.0000"))
+                .importe3(new BigDecimal("211750.0000"))
+                .importe1Original(new BigDecimal("385000.0000"))
+                .importe2Original(new BigDecimal("404250.0000"))
+                .importe3Original(new BigDecimal("423500.0000"))
+                .build();
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, new BigDecimal("0.50"));
+
+        assertThat(corregida).isFalse();
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("192500.0000");
+        assertThat(cuota.getImporte2()).isEqualByComparingTo("202125.0000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("211750.0000");
+    }
+
+    @Test
+    void corrigeUnaCuotaSinBecaAplicandoLaBecaYElArancel() {
+        porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "100.00");
+        diseno("385000.0000", "404250.0000", "423500.0000");
+        var cuota = cuotaCompleta()
+                .importe1(new BigDecimal("385000.0000"))
+                .importe2(new BigDecimal("404250.0000"))
+                .importe3(new BigDecimal("423500.0000"))
+                .importe1Original(new BigDecimal("385000.0000"))
+                .importe2Original(new BigDecimal("404250.0000"))
+                .importe3Original(new BigDecimal("423500.0000"))
+                .build();
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, new BigDecimal("0.50"));
+
+        assertThat(corregida).isTrue();
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("192500.0000");
+        assertThat(cuota.getImporte2()).isEqualByComparingTo("202125.0000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("211750.0000");
+    }
+
+    @Test
+    void componeLaBecaConUnArancelParcial() {
+        porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "50.00");
+        diseno("325000.0000", "341250.0000", "357500.0000");
+        var cuota = cuotaCompleta().build();
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, new BigDecimal("0.50"));
+
+        assertThat(corregida).isTrue();
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("81250.0000");
+        assertThat(cuota.getImporte2()).isEqualByComparingTo("85312.5000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("89375.0000");
+    }
+
+    @Test
+    void noAplicaBecaAlProductoMatricula() {
+        porcentaje(ARANCEL_TIPO_ID, 2, "100.00");
+        var cuota = cuotaCompleta()
+                .productoId(2)
+                .importe1(new BigDecimal("192500.0000"))
+                .importe2(new BigDecimal("202125.0000"))
+                .importe3(new BigDecimal("211750.0000"))
+                .importe1Original(new BigDecimal("192500.0000"))
+                .importe2Original(new BigDecimal("202125.0000"))
+                .importe3Original(new BigDecimal("211750.0000"))
+                .build();
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, new BigDecimal("0.50"));
+
+        assertThat(corregida).isFalse();
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("192500.0000");
+    }
+
+    @Test
     void noRompeSiLaCuotaEsNula() {
-        assertThat(useCase.sanitize(null, ARANCEL_TIPO_ID, LECTIVO_ID)).isFalse();
+        assertThat(useCase.sanitize(null, ARANCEL_TIPO_ID, LECTIVO_ID, new BigDecimal("0.50"))).isFalse();
     }
 
 }

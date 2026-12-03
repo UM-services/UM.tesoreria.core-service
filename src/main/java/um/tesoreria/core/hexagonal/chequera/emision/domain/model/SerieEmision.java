@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 @Data
@@ -26,6 +27,9 @@ public class SerieEmision {
     private String arancelTipoDescripcion;
     private Integer alternativaId;
     private Integer cursoId;
+    private BigDecimal becaPorcentaje;
+    private String becaResolucion;
+    private OffsetDateTime becaFecha;
     private OffsetDateTime fecha;
     private OffsetDateTime ultimoEnvio;
     private Byte enviado;
