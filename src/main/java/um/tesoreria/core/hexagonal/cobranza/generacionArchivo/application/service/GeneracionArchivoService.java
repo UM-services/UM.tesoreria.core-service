@@ -15,9 +15,11 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.DebitoVisaLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.LayoutFormat;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.PmcLayout;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.SantanderEfectivoLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaDeuda;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.InconsistenciaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.LineaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
@@ -30,6 +32,8 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.C
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.DebitoGeneracionRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PagarFileGenerator;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PayPerTicFileGenerator;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.SantanderEfectivoFileGenerator;
+import um.tesoreria.core.util.CuitTool;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +64,7 @@ public class GeneracionArchivoService {
     private final DebitoGeneracionRepository debitoGeneracionRepository;
     private final PagarFileGenerator pagarFileGenerator;
     private final PayPerTicFileGenerator payPerTicFileGenerator;
+    private final SantanderEfectivoFileGenerator santanderEfectivoFileGenerator;
     private final ChequeraCuotaService chequeraCuotaService;
     private final ChequeraSerieService chequeraSerieService;
     private final ChequeraPagoService chequeraPagoService;
@@ -76,6 +81,7 @@ public class GeneracionArchivoService {
                     solicitud.desde(), solicitud.hasta()));
             case DEBITO_DIRECTO -> previewDebitoDirecto(solicitud);
             case DEBITO_VISA -> previewVisa(solicitud);
+            case SANTANDER_EFECTIVO -> previewSantanderEfectivo(solicitud);
         };
     }
 
@@ -92,6 +98,7 @@ public class GeneracionArchivoService {
                     preview(solicitud));
             case PAY_PER_TIC -> completarConteos(payPerTicFileGenerator.generar(solicitud.desde(), solicitud.hasta()),
                     preview(solicitud));
+            case SANTANDER_EFECTIVO -> generarSantanderEfectivo(solicitud);
         };
     }
 
@@ -242,6 +249,112 @@ public class GeneracionArchivoService {
                 : ClickPagosLayout.trailer(hoy, cuotas.size(), total));
         String filename = (pmc ? "PMC_" : "ClickDePagos_") + hoy.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")) + ".txt";
         return new ResultadoGeneracion(filename, "text/plain", bytes(lineas), cuotas.size(), total);
+    }
+
+    private PreviewGeneracion previewSantanderEfectivo(SolicitudGeneracion solicitud) {
+        SeleccionSantander seleccion = seleccionarSantanderEfectivo(solicitud);
+        List<LineaGeneracion> lineas = seleccion.cuotas().stream().map(this::linea).toList();
+        return new PreviewGeneracion(solicitud.canal(), lineas.size(), total(seleccion.cuotas()),
+                seleccion.excluidos(), resumirPorMotivo(seleccion.inconsistencias()), lineas);
+    }
+
+    /** Cantidad máxima de cuotas que se detallan por motivo en la vista previa. */
+    static final int MAX_DETALLE_POR_MOTIVO = 20;
+
+    /**
+     * Agrupa las exclusiones por motivo. Cuando un motivo reúne más de {@link #MAX_DETALLE_POR_MOTIVO}
+     * cuotas, informa primero el total ("1200 cuotas: La cuota está pagada") y detalla sólo las primeras.
+     * Los motivos con pocas cuotas se informan completos, como vienen.
+     */
+    private List<InconsistenciaGeneracion> resumirPorMotivo(List<InconsistenciaGeneracion> inconsistencias) {
+        java.util.Map<String, List<InconsistenciaGeneracion>> porMotivo = new java.util.LinkedHashMap<>();
+        for (InconsistenciaGeneracion inconsistencia : inconsistencias) {
+            String descripcion = inconsistencia.descripcion() == null ? "" : inconsistencia.descripcion();
+            int dosPuntos = descripcion.indexOf(':');
+            String motivo = dosPuntos < 0 ? descripcion : descripcion.substring(0, dosPuntos);
+            porMotivo.computeIfAbsent(motivo, k -> new ArrayList<>()).add(inconsistencia);
+        }
+        List<InconsistenciaGeneracion> resultado = new ArrayList<>();
+        porMotivo.forEach((motivo, grupo) -> {
+            if (grupo.size() > MAX_DETALLE_POR_MOTIVO) {
+                resultado.add(new InconsistenciaGeneracion(null, null, grupo.size() + " cuotas: " + motivo
+                        + " (se detallan las primeras " + MAX_DETALLE_POR_MOTIVO + ")"));
+            }
+            resultado.addAll(grupo.subList(0, Math.min(grupo.size(), MAX_DETALLE_POR_MOTIVO)));
+        });
+        return resultado;
+    }
+
+    private ResultadoGeneracion generarSantanderEfectivo(SolicitudGeneracion solicitud) {
+        SeleccionSantander seleccion = seleccionarSantanderEfectivo(solicitud);
+        byte[] planilla = santanderEfectivoFileGenerator.generar(seleccion.filas());
+        return new ResultadoGeneracion(SantanderEfectivoLayout.filename(hoy()),
+                SantanderEfectivoLayout.CONTENT_TYPE_XLSX, planilla, seleccion.filas().size(),
+                total(seleccion.cuotas()));
+    }
+
+    /**
+     * Cuotas que se publican en Santander efectivo (las mismas que PMC) y las que se excluyen con su
+     * motivo: pagadas, dadas de baja, sin importe o sin primer vencimiento. No se descartan los períodos
+     * pasados. Santander exige además que la persona tenga un CUIT/CUIL de 11 dígitos y un número de cliente de hasta 15. Los datos de
+     * la persona vienen con la cuota (sin consultar cada chequera), para no frenar la vista previa.
+     * Con el DNI o legajo de una persona (número y tipo de documento) sólo se toman sus cuotas.
+     */
+    private SeleccionSantander seleccionarSantanderEfectivo(SolicitudGeneracion solicitud) {
+        validarFiltroPersona(solicitud);
+        List<CuotaDeuda> cuotas = new ArrayList<>();
+        List<FilaPublicacionSantander> filas = new ArrayList<>();
+        List<InconsistenciaGeneracion> inconsistencias = new ArrayList<>();
+        int excluidos = 0;
+        for (CuotaDeuda cuota : cuotasPmc(solicitud)) {
+            if (!coincideConLaPersona(cuota, solicitud)) {
+                continue;
+            }
+            String motivo = SantanderEfectivoLayout.motivoExclusion(cuota);
+            String numeroCliente = null;
+            String cuit = null;
+            if (motivo == null && cuota.getPersonaId() == null) {
+                motivo = "No se encontró la persona de la chequera";
+            }
+            if (motivo == null) {
+                numeroCliente = cuota.getPersonaId().toBigInteger().toString();
+                cuit = CuitTool.paraArchivo(cuota.getPersonaCuit(), cuota.getPersonaId().toPlainString(),
+                        cuota.getPersonaSexo());
+                if (numeroCliente.length() > 15) {
+                    motivo = "El número de cliente supera los 15 caracteres";
+                } else if (cuit.length() != 11) {
+                    motivo = "CUIT/CUIL inválido: " + cuit;
+                }
+            }
+            if (motivo != null) {
+                inconsistencias.add(new InconsistenciaGeneracion(cuota.getChequeraCuotaId(), null, motivo));
+                excluidos++;
+                continue;
+            }
+            cuotas.add(cuota);
+            filas.add(SantanderEfectivoLayout.fila(cuota, cuit, numeroCliente));
+        }
+        return new SeleccionSantander(cuotas, filas, inconsistencias, excluidos);
+    }
+
+    private void validarFiltroPersona(SolicitudGeneracion solicitud) {
+        if ((solicitud.personaId() == null) != (solicitud.documentoId() == null)) {
+            throw new IllegalArgumentException(
+                    "Para elegir una persona hay que indicar el número (DNI o legajo) y el tipo de documento");
+        }
+    }
+
+    private boolean coincideConLaPersona(CuotaDeuda cuota, SolicitudGeneracion solicitud) {
+        if (solicitud.personaId() == null) {
+            return true;
+        }
+        return cuota.getPersonaId() != null
+                && cuota.getPersonaId().compareTo(solicitud.personaId()) == 0
+                && solicitud.documentoId().equals(cuota.getDocumentoId());
+    }
+
+    private record SeleccionSantander(List<CuotaDeuda> cuotas, List<FilaPublicacionSantander> filas,
+                                      List<InconsistenciaGeneracion> inconsistencias, int excluidos) {
     }
 
     private ResultadoGeneracion generarDebitoDirecto(SolicitudGeneracion solicitud) {

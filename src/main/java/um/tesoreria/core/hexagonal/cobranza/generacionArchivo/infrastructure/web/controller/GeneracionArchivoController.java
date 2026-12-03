@@ -134,7 +134,8 @@ public class GeneracionArchivoController {
                 request.grupo(),
                 Boolean.TRUE.equals(request.soloSantander()),
                 Boolean.TRUE.equals(request.soloOtrosBancos()),
-                request.descuento());
+                request.descuento(),
+                request.personaId(), request.documentoId());
     }
 
     private OffsetDateTime fecha(String value, boolean finDeDia) {

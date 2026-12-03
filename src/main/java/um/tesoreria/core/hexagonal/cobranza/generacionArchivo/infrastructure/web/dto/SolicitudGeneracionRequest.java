@@ -8,5 +8,7 @@ public record SolicitudGeneracionRequest(
         Integer grupo,
         Boolean soloSantander,
         Boolean soloOtrosBancos,
-        BigDecimal descuento) {
+        BigDecimal descuento,
+        BigDecimal personaId,
+        Integer documentoId) {
 }

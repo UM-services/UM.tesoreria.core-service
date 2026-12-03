@@ -45,5 +45,9 @@ public class CuotaDeuda {
     private String personaNombre;
     private String productoNombre;
     private String lectivoNombre;
+    private BigDecimal personaId;
+    private Integer documentoId;
+    private String personaCuit;
+    private String personaSexo;
 
 }

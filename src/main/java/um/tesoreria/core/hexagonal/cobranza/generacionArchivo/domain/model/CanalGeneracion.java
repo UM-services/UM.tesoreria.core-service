@@ -10,7 +10,8 @@ public enum CanalGeneracion {
     DEBITO_DIRECTO("debito-directo"),
     DEBITO_VISA("debito-visa"),
     PAGAR("pagar"),
-    PAY_PER_TIC("pay-per-tic");
+    PAY_PER_TIC("pay-per-tic"),
+    SANTANDER_EFECTIVO("santander-efectivo");
 
     private final String slug;
 
@@ -38,6 +39,7 @@ public enum CanalGeneracion {
             case "debito-visa", "visa" -> DEBITO_VISA;
             case "pagar" -> PAGAR;
             case "pay-per-tic", "paypertic", "ppt" -> PAY_PER_TIC;
+            case "santander-efectivo", "santander-cobros" -> SANTANDER_EFECTIVO;
             default -> throw new IllegalArgumentException("Canal de generación desconocido: " + value);
         };
     }

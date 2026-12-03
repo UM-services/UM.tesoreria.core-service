@@ -1,9 +1,11 @@
 package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.controller;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -11,6 +13,7 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Canal
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.AnularEnvioDebitoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.GenerarArchivoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.PreviewGeneracionUseCase;
@@ -45,11 +48,14 @@ class GeneracionArchivoControllerTest {
     private ReprogramarVencimientoDebitoUseCase reprogramarVencimientoDebitoUseCase;
 
     @Test
-    void canalesDevuelveLosSeisCanales() {
+    void canalesDevuelveLosSieteCanales() {
         var respuesta = mockMvc.get().uri(BASE + "/canal").exchange();
 
         assertThat(respuesta).hasStatusOk();
-        assertThat(respuesta).bodyJson().extractingPath("$.length()").isEqualTo(6);
+        assertThat(respuesta).bodyJson().extractingPath("$.length()").isEqualTo(7);
+        assertThat(respuesta).bodyJson().extractingPath("$[6].codigo").isEqualTo("SANTANDER_EFECTIVO");
+        assertThat(respuesta).bodyJson().extractingPath("$[6].slug").isEqualTo("santander-efectivo");
+        assertThat(respuesta).bodyJson().extractingPath("$[6].nombre").isEqualTo("Santander Efectivo");
     }
 
     @Test
@@ -83,6 +89,61 @@ class GeneracionArchivoControllerTest {
                 .contains("PMC_20260315.txt");
         assertThat(respuesta.getResponse().getContentType()).contains("text/plain");
         assertThat(respuesta.getResponse().getContentAsString()).isEqualTo("abc");
+    }
+
+    @Test
+    void generarSantanderEfectivoDevuelveLaPlanillaXlsx() throws Exception {
+        when(generarArchivoUseCase.generar(any())).thenReturn(new ResultadoGeneracion(
+                "SantanderEfectivo_20260315.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                new byte[]{1, 2, 3}, 1, new BigDecimal("123.45")));
+
+        var respuesta = mockMvc.post().uri(BASE + "/santander-efectivo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\"}")
+                .exchange();
+
+        assertThat(respuesta).hasStatusOk();
+        assertThat(respuesta.getResponse().getHeader("Content-Disposition"))
+                .contains("SantanderEfectivo_20260315.xlsx");
+        assertThat(respuesta.getResponse().getContentType()).contains("spreadsheetml");
+        ArgumentCaptor<SolicitudGeneracion> solicitud = ArgumentCaptor.forClass(SolicitudGeneracion.class);
+        verify(generarArchivoUseCase).generar(solicitud.capture());
+        assertThat(solicitud.getValue().canal()).isEqualTo(CanalGeneracion.SANTANDER_EFECTIVO);
+        assertThat(solicitud.getValue().personaId()).isNull();
+        assertThat(solicitud.getValue().documentoId()).isNull();
+    }
+
+    @Test
+    void previewDeSantanderEfectivoPasaElFiltroDePersona() {
+        when(previewGeneracionUseCase.preview(any())).thenReturn(new PreviewGeneracion(
+                CanalGeneracion.SANTANDER_EFECTIVO, 1, new BigDecimal("123.45"), 0, List.of(), List.of()));
+
+        var respuesta = mockMvc.post().uri(BASE + "/santander-efectivo/preview")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\","
+                        + "\"personaId\":45719365,\"documentoId\":1}")
+                .exchange();
+
+        assertThat(respuesta).hasStatusOk();
+        assertThat(respuesta).bodyJson().extractingPath("$.canal").isEqualTo("SANTANDER_EFECTIVO");
+        ArgumentCaptor<SolicitudGeneracion> solicitud = ArgumentCaptor.forClass(SolicitudGeneracion.class);
+        verify(previewGeneracionUseCase).preview(solicitud.capture());
+        assertThat(solicitud.getValue().personaId()).isEqualByComparingTo("45719365");
+        assertThat(solicitud.getValue().documentoId()).isEqualTo(1);
+    }
+
+    @Test
+    void unFiltroDePersonaIncompletoSeRechazaConBadRequest() {
+        when(previewGeneracionUseCase.preview(any()))
+                .thenThrow(new IllegalArgumentException("falta el tipo de documento"));
+
+        var respuesta = mockMvc.post().uri(BASE + "/santander-efectivo/preview")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\",\"personaId\":45719365}")
+                .exchange();
+
+        assertThat(respuesta).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test
