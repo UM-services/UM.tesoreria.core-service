@@ -11,4 +11,6 @@ public interface JpaValorMovimientoRepository extends JpaRepository<ValorMovimie
 
     List<ValorMovimientoEntity> findAllByValorMovimientoIdInOrderByValorMovimientoIdAsc(
             List<Long> valorMovimientoIds);
+
+    boolean existsByValorIdAndNumeroAndBancariaIdOrigen(Integer valorId, Long numero, Long bancariaIdOrigen);
 }

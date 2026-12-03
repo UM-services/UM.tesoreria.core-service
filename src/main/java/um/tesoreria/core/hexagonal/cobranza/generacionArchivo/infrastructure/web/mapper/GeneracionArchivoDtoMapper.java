@@ -73,6 +73,7 @@ public class GeneracionArchivoDtoMapper {
             case DEBITO_VISA -> "Débito VISA";
             case PAGAR -> "PAGAR";
             case PAY_PER_TIC -> "PayPerTIC";
+            case SANTANDER_EFECTIVO -> "Santander Efectivo";
         };
     }
 

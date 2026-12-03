@@ -81,6 +81,10 @@ public class JpaCuotaDeudaRepositoryAdapter implements CuotaDeudaRepository {
                 .personaNombre(nombrePersona(serie))
                 .productoNombre(nombreProducto(cuota))
                 .lectivoNombre(nombreLectivo(serie))
+                .personaId(serie == null ? null : serie.getPersonaId())
+                .documentoId(serie == null ? null : serie.getDocumentoId())
+                .personaCuit(serie == null || serie.getPersona() == null ? null : serie.getPersona().getCuit())
+                .personaSexo(serie == null || serie.getPersona() == null ? null : serie.getPersona().getSexo())
                 .build();
     }
 

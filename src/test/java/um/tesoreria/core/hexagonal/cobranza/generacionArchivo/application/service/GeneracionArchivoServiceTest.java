@@ -17,15 +17,20 @@ import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoCheque
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaDeuda;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudAnulacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudReprogramacion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.CuotaDeudaRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.DebitoGeneracionRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PagarFileGenerator;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PayPerTicFileGenerator;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.SantanderEfectivoFileGenerator;
+import um.tesoreria.core.util.CuitTool;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,6 +60,8 @@ class GeneracionArchivoServiceTest {
     @Mock
     private PayPerTicFileGenerator payPerTicFileGenerator;
     @Mock
+    private SantanderEfectivoFileGenerator santanderEfectivoFileGenerator;
+    @Mock
     private ChequeraCuotaService chequeraCuotaService;
     @Mock
     private ChequeraSerieService chequeraSerieService;
@@ -65,8 +73,8 @@ class GeneracionArchivoServiceTest {
     @BeforeEach
     void setUp() {
         service = new GeneracionArchivoService(cuotaDeudaRepository, debitoGeneracionRepository,
-                pagarFileGenerator, payPerTicFileGenerator, chequeraCuotaService, chequeraSerieService,
-                chequeraPagoService);
+                pagarFileGenerator, payPerTicFileGenerator, santanderEfectivoFileGenerator, chequeraCuotaService,
+                chequeraSerieService, chequeraPagoService);
         when(chequeraSerieService.findByUnique(any(), any(), any())).thenReturn(ChequeraSerie.builder()
                 .documentoId(12345678)
                 .personaId(new BigDecimal("45719365"))
@@ -104,6 +112,197 @@ class GeneracionArchivoServiceTest {
         verify(debitoGeneracionRepository).marcarFechaEnvio(eq(1L), any());
         verify(debitoGeneracionRepository, never()).marcarFechaEnvio(eq(2L), any());
         verify(debitoGeneracionRepository).actualizarCbu(eq(1L), eq("0721234567890123456789"));
+    }
+
+    @Test
+    void generaSantanderEfectivoSoloConLasCuotasPublicables() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, futuro, new BigDecimal("123.45")),
+                cuotaPagada(2, futuro),
+                cuotaSantander(3, futuro, BigDecimal.ZERO)));
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1, 2, 3});
+
+        ResultadoGeneracion resultado = service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(resultado.registros()).isEqualTo(1);
+        assertThat(resultado.total()).isEqualByComparingTo("123.45");
+        assertThat(resultado.filename()).startsWith("SantanderEfectivo_").endsWith(".xlsx");
+        assertThat(resultado.contentType()).contains("spreadsheetml");
+        assertThat(resultado.bytes()).containsExactly(1, 2, 3);
+        ArgumentCaptor<List<FilaPublicacionSantander>> filas = ArgumentCaptor.forClass(List.class);
+        verify(santanderEfectivoFileGenerator).generar(filas.capture(), any());
+        assertThat(filas.getValue()).hasSize(1);
+        FilaPublicacionSantander fila = filas.getValue().get(0);
+        assertThat(fila.nombre()).isEqualTo("PEREZ JUAN");
+        assertThat(fila.numeroCliente()).isEqualTo("45719365");
+        assertThat(fila.cuit()).isEqualTo(CuitTool.generar("45719365", null));
+        assertThat(fila.tipoDocumento()).isEqualTo("FC");
+        assertThat(fila.operacion()).isEqualTo("Alta");
+    }
+
+    @Test
+    void santanderEfectivoIncluyeLasCuotasDePeriodosPasadosMientrasNoEstenPagadasNiDeBaja() {
+        OffsetDateTime pasado = OffsetDateTime.now().minusMonths(6);
+        CuotaDeuda deBaja = cuotaSantander(3, pasado, new BigDecimal("30.00"));
+        deBaja.setBaja((byte) 1);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, pasado, new BigDecimal("10.00")),
+                cuotaPagada(2, pasado),
+                deBaja));
+
+        PreviewGeneracion preview = service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(preview.registros()).isEqualTo(1);
+        assertThat(preview.total()).isEqualByComparingTo("10.00");
+        assertThat(preview.excluidos()).isEqualTo(2);
+        assertThat(preview.inconsistencias()).extracting("descripcion")
+                .containsExactlyInAnyOrder("La cuota está pagada", "La cuota está dada de baja");
+    }
+
+    @Test
+    void santanderEfectivoNoConsultaCadaChequeraPorSeparado() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, futuro, new BigDecimal("10.00")),
+                cuotaSantander(2, futuro, new BigDecimal("20.00"))));
+
+        service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        verify(chequeraSerieService, never()).findByUnique(any(), any(), any());
+    }
+
+    @Test
+    void santanderEfectivoSinFiltroGeneraTodasLasPersonasDelRango() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, futuro, new BigDecimal("10.00")),
+                cuotaSantander(2, futuro, new BigDecimal("20.00")),
+                cuotaDePersona(1, new BigDecimal("111"), 1, futuro, new BigDecimal("30.00"))));
+
+        PreviewGeneracion preview = service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(preview.registros()).isEqualTo(3);
+        assertThat(preview.total()).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    void santanderEfectivoConFiltroDePersonaGeneraSoloSusCuotas() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, futuro, new BigDecimal("10.00")),
+                cuotaSantander(2, futuro, new BigDecimal("20.00")),
+                cuotaDePersona(1, new BigDecimal("111"), 1, futuro, new BigDecimal("30.00")),
+                cuotaDePersona(1, new BigDecimal("45719365"), 2, futuro, new BigDecimal("40.00"))));
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1});
+
+        ResultadoGeneracion resultado = service.generar(
+                solicitudConFiltro(new BigDecimal("45719365"), 1));
+
+        assertThat(resultado.registros()).isEqualTo(2);
+        assertThat(resultado.total()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    void santanderEfectivoConFiltroDePersonaSinCuotasNoGeneraFilas() {
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, OffsetDateTime.now().plusDays(15), new BigDecimal("10.00"))));
+
+        PreviewGeneracion preview = service.preview(solicitudConFiltro(new BigDecimal("1"), 1));
+
+        assertThat(preview.registros()).isZero();
+        assertThat(preview.excluidos()).isZero();
+    }
+
+    @Test
+    void santanderEfectivoExigeElTipoDeDocumentoJuntoConElNumeroDePersona() {
+        assertThatThrownBy(() -> service.preview(solicitudConFiltro(new BigDecimal("45719365"), null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("tipo de documento");
+    }
+
+    @Test
+    void previewDeSantanderEfectivoInformaLasCuotasExcluidasConSuMotivo() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, futuro, new BigDecimal("123.45")),
+                cuotaPagada(2, futuro)));
+
+        PreviewGeneracion preview = service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(preview.registros()).isEqualTo(1);
+        assertThat(preview.excluidos()).isEqualTo(1);
+        assertThat(preview.total()).isEqualByComparingTo("123.45");
+        assertThat(preview.inconsistencias()).hasSize(1);
+        assertThat(preview.inconsistencias().get(0).descripcion()).contains("pagada");
+        verify(santanderEfectivoFileGenerator, never()).generar(any(), any());
+    }
+
+    @Test
+    void previewDeSantanderEfectivoResumeLosMotivosConMuchasCuotasYDetallaSoloLasPrimeras() {
+        OffsetDateTime futuro = OffsetDateTime.now().plusDays(15);
+        List<CuotaDeuda> cuotas = new java.util.ArrayList<>();
+        cuotas.add(cuotaSantander(1, futuro, new BigDecimal("10.00")));
+        for (int i = 2; i <= 31; i++) {
+            cuotas.add(cuotaPagada(i, futuro));
+        }
+        CuotaDeuda deBaja = cuotaSantander(40, futuro, new BigDecimal("10.00"));
+        deBaja.setBaja((byte) 1);
+        cuotas.add(deBaja);
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(cuotas);
+
+        PreviewGeneracion preview = service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(preview.registros()).isEqualTo(1);
+        assertThat(preview.excluidos()).isEqualTo(31);
+        // 1 resumen + 20 detalles de pagadas, y la única de baja sin resumen
+        assertThat(preview.inconsistencias()).hasSize(22);
+        assertThat(preview.inconsistencias().get(0).descripcion()).startsWith("30 cuotas: La cuota está pagada");
+        assertThat(preview.inconsistencias().get(0).chequeraCuotaId()).isNull();
+        assertThat(preview.inconsistencias().get(21).descripcion()).isEqualTo("La cuota está dada de baja");
+    }
+
+    @Test
+    void santanderEfectivoGeneraConElTipoDePublicacionPedidoYOnlineSiNoSeIndica() {
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, OffsetDateTime.now().plusDays(15), new BigDecimal("10.00"))));
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1});
+
+        service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+        service.generar(new SolicitudGeneracion(CanalGeneracion.SANTANDER_EFECTIVO,
+                OffsetDateTime.parse("2026-03-01T00:00:00Z"), OffsetDateTime.parse("2026-03-31T23:59:59Z"),
+                null, false, false, BigDecimal.ZERO, null, null, TipoPublicacionSantander.BATCH));
+
+        ArgumentCaptor<TipoPublicacionSantander> tipo = ArgumentCaptor.forClass(TipoPublicacionSantander.class);
+        verify(santanderEfectivoFileGenerator, times(2)).generar(any(), tipo.capture());
+        assertThat(tipo.getAllValues()).containsExactly(TipoPublicacionSantander.ONLINE,
+                TipoPublicacionSantander.BATCH);
+    }
+
+    @Test
+    void santanderEfectivoUsaElCuitDeLaPersonaYElSexoParaGenerarlo() {
+        CuotaDeuda cuota = cuotaSantander(1, OffsetDateTime.now().plusDays(15), new BigDecimal("50.00"));
+        cuota.setPersonaCuit("20-45719365-4");
+        cuota.setPersonaSexo("M");
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(cuota));
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[0]);
+
+        service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        ArgumentCaptor<List<FilaPublicacionSantander>> filas = ArgumentCaptor.forClass(List.class);
+        verify(santanderEfectivoFileGenerator).generar(filas.capture(), any());
+        assertThat(filas.getValue().get(0).cuit()).isEqualTo("20457193654");
+    }
+
+    @Test
+    void santanderEfectivoExcluyeLaCuotaSiNoSeEncuentraLaPersona() {
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaDePersona(1, null, null, OffsetDateTime.now().plusDays(15), new BigDecimal("50.00"))));
+
+        PreviewGeneracion preview = service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+
+        assertThat(preview.registros()).isZero();
+        assertThat(preview.inconsistencias().get(0).descripcion()).contains("persona");
     }
 
     @Test
@@ -185,6 +384,42 @@ class GeneracionArchivoServiceTest {
     private SolicitudGeneracion solicitud(CanalGeneracion canal) {
         return new SolicitudGeneracion(canal, OffsetDateTime.parse("2026-03-01T00:00:00Z"),
                 OffsetDateTime.parse("2026-03-31T23:59:59Z"), null, false, false, BigDecimal.ZERO);
+    }
+
+    private SolicitudGeneracion solicitudConFiltro(BigDecimal personaId, Integer documentoId) {
+        return new SolicitudGeneracion(CanalGeneracion.SANTANDER_EFECTIVO,
+                OffsetDateTime.parse("2026-03-01T00:00:00Z"), OffsetDateTime.parse("2026-03-31T23:59:59Z"),
+                null, false, false, BigDecimal.ZERO, personaId, documentoId);
+    }
+
+    private CuotaDeuda cuotaSantander(Integer cuotaId, OffsetDateTime vencimiento1, BigDecimal importe1) {
+        return cuotaDePersona(cuotaId, new BigDecimal("45719365"), 1, vencimiento1, importe1);
+    }
+
+    private CuotaDeuda cuotaPagada(Integer cuotaId, OffsetDateTime vencimiento1) {
+        CuotaDeuda cuota = cuotaSantander(cuotaId, vencimiento1, new BigDecimal("100.00"));
+        cuota.setPagado((byte) 1);
+        return cuota;
+    }
+
+    private CuotaDeuda cuotaDePersona(Integer cuotaId, BigDecimal personaId, Integer documentoId,
+                                      OffsetDateTime vencimiento1, BigDecimal importe1) {
+        return CuotaDeuda.builder()
+                .chequeraCuotaId(100L + cuotaId)
+                .facultadId(6)
+                .tipoChequeraId(2)
+                .chequeraSerieId(123L)
+                .productoId(1)
+                .alternativaId(1)
+                .cuotaId(cuotaId)
+                .mes(3)
+                .anho(2026)
+                .personaNombre("Pérez, Juan")
+                .personaId(personaId)
+                .documentoId(documentoId)
+                .vencimiento1(vencimiento1)
+                .importe1(importe1)
+                .build();
     }
 
     private SolicitudGeneracion solicitudPmc() {

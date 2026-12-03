@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -349,6 +350,7 @@ public class OrdenPagoPreparador {
         }
         List<ContextoValor> contexto = new ArrayList<>();
         int posicion = 0;
+        Set<String> valoresVistos = new java.util.HashSet<>();
         for (OrdenPagoValor valorSolicitud : valores) {
             OffsetDateTime fechaEmision = normalizar(valorSolicitud.fechaEmision());
             if (fechaEmision == null) {
@@ -358,6 +360,15 @@ public class OrdenPagoPreparador {
             if (valorSolicitud.importe() == null || valorSolicitud.importe().signum() == 0) {
                 errores.add("ERROR: Importe de Valor NO Válido");
                 continue;
+            }
+            if (valorSolicitud.valorId() != null && valorSolicitud.bancariaIdOrigen() != null
+                    && valorSolicitud.numero() != null && valorSolicitud.numero() > 0) {
+                String clave = valorSolicitud.valorId() + "/" + valorSolicitud.numero() + "/"
+                        + valorSolicitud.bancariaIdOrigen();
+                if (!valoresVistos.add(clave) || valorMovimientoService.existsByBanco(
+                        valorSolicitud.valorId(), valorSolicitud.numero(), valorSolicitud.bancariaIdOrigen())) {
+                    errores.add("ERROR: Valor YA Emitido (" + valorSolicitud.numero() + ")");
+                }
             }
             Valor valor = valorService.getValorById(valorSolicitud.valorId());
             BigDecimal contrapartida = valor.numeroCuenta();
