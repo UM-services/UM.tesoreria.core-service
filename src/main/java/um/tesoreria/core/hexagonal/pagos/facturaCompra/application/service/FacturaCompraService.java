@@ -189,7 +189,22 @@ public class FacturaCompraService implements FacturaCompraUseCase {
 
     @Override
     public FacturaCompraDetalle consultar(Long proveedorMovimientoId) {
-        ProveedorMovimiento movimiento = proveedorMovimientoService.findByProveedorMovimientoId(proveedorMovimientoId);
+        return detalle(proveedorMovimientoService.findByProveedorMovimientoId(proveedorMovimientoId));
+    }
+
+    @Override
+    public FacturaCompraDetalle consultarPorComprobante(Integer proveedorId, Integer comprobanteId,
+                                                       Integer prefijo, Long numeroComprobante) {
+        ProveedorMovimiento movimiento = proveedorMovimientoService
+                .findByComprobante(proveedorId, comprobanteId, prefijo, numeroComprobante)
+                .orElseThrow(() -> new FacturaCompraException(Codigo.FACTURA_INEXISTENTE,
+                        "No existe la factura " + prefijo + "-" + numeroComprobante
+                                + " del proveedor " + proveedorId));
+        return detalle(movimiento);
+    }
+
+    private FacturaCompraDetalle detalle(ProveedorMovimiento movimiento) {
+        Long proveedorMovimientoId = movimiento.getProveedorMovimientoId();
         List<ProveedorArticulo> articulos = proveedorArticuloService
                 .findAllByProveedorMovimientoId(proveedorMovimientoId, false);
         List<CuentaMovimiento> lineas = movimiento.getFechaContable() == null

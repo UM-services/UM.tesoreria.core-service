@@ -22,7 +22,7 @@ final class FacturacionLayout {
         Integer cuotaId = nvl(cuota.getCuotaId());
 
         String nroReferencia = String.format("%02d%03d%05d", facultadId, tipoChequeraId, chequeraSerieId);
-        String idFactura = nroReferencia + String.format("%02d%01d%02d", alternativaId, productoId, cuotaId);
+        String idFactura = idFactura(cuota);
         String mensajeTicket = facultadId + "-" + tipoChequeraId + "-" + chequeraSerieId + "-"
                 + alternativaId + "-" + productoId + "-" + cuotaId + " - "
                 + String.format("%02d/%d", nvl(cuota.getMes()), nvl(cuota.getAnho()));
@@ -38,8 +38,8 @@ final class FacturacionLayout {
                 + LayoutFormat.fecha(cuota.getVencimiento2(), cuota.getVencimiento1(), "yyyyMMdd")
                 + LayoutFormat.importe(cuota.getImporte2(), 9, 2)
                 + LayoutFormat.fecha(cuota.getVencimiento3(),
-                        cuota.getVencimiento2() == null ? cuota.getVencimiento1() : cuota.getVencimiento2(),
-                        "yyyyMMdd")
+                cuota.getVencimiento2() == null ? cuota.getVencimiento1() : cuota.getVencimiento2(),
+                "yyyyMMdd")
                 + LayoutFormat.importe(cuota.getImporte3(), 9, 2)
                 + "0".repeat(19)
                 + LayoutFormat.left(nroReferencia, 19)
@@ -47,6 +47,19 @@ final class FacturacionLayout {
                 + LayoutFormat.left(mensajePantalla, 15)
                 + codigoBarras
                 + "0".repeat(29);
+    }
+
+    /**
+     * Identificador de factura de 15 posiciones (facultad, tipo, serie, alternativa, producto y
+     * cuota). Lo comparten PMC, Click de Pagos y la publicación de Santander efectivo.
+     */
+    static String idFactura(CuotaDeuda cuota) {
+        Integer facultadId = nvl(cuota.getFacultadId());
+        Integer tipoChequeraId = nvl(cuota.getTipoChequeraId());
+        Long chequeraSerieId = cuota.getChequeraSerieId() == null ? 0L : cuota.getChequeraSerieId();
+        String nroReferencia = String.format("%02d%03d%05d", facultadId, tipoChequeraId, chequeraSerieId);
+        return nroReferencia + String.format("%02d%01d%02d", nvl(cuota.getAlternativaId()),
+                nvl(cuota.getProductoId()), nvl(cuota.getCuotaId()));
     }
 
     private static Integer nvl(Integer value) {

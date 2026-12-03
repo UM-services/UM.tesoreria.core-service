@@ -46,6 +46,7 @@ public class OrdenPagoDirectaPreparador {
     private final EjercicioService ejercicioService;
     private final ValorService valorService;
     private final GetBancariaByIdUseCase getBancariaByIdUseCase;
+    private final um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService valorMovimientoService;
 
     public OrdenPagoDirectaPreparado preparar(OrdenPagoDirectaSolicitud solicitud) {
         if (solicitud == null) {
@@ -105,6 +106,7 @@ public class OrdenPagoDirectaPreparador {
         }
         List<ContextoValor> contexto = new ArrayList<>();
         int posicion = 0;
+        java.util.Set<String> valoresVistos = new java.util.HashSet<>();
         for (OrdenPagoValor valorSolicitud : valores) {
             OffsetDateTime fechaEmision = normalizar(valorSolicitud.fechaEmision());
             if (fechaEmision == null) {
@@ -114,6 +116,15 @@ public class OrdenPagoDirectaPreparador {
             if (valorSolicitud.importe() == null || valorSolicitud.importe().signum() == 0) {
                 errores.add("ERROR: Importe de Valor NO Válido");
                 continue;
+            }
+            if (valorSolicitud.valorId() != null && valorSolicitud.bancariaIdOrigen() != null
+                    && valorSolicitud.numero() != null && valorSolicitud.numero() > 0) {
+                String clave = valorSolicitud.valorId() + "/" + valorSolicitud.numero() + "/"
+                        + valorSolicitud.bancariaIdOrigen();
+                if (!valoresVistos.add(clave) || valorMovimientoService.existsByBanco(
+                        valorSolicitud.valorId(), valorSolicitud.numero(), valorSolicitud.bancariaIdOrigen())) {
+                    errores.add("ERROR: Valor YA Emitido (" + valorSolicitud.numero() + ")");
+                }
             }
             Valor valor = valorService.getValorById(valorSolicitud.valorId());
             BigDecimal contrapartida = valor.numeroCuenta();

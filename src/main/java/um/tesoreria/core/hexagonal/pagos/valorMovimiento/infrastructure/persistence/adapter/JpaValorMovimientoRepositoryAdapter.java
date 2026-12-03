@@ -33,6 +33,11 @@ public class JpaValorMovimientoRepositoryAdapter implements ValorMovimientoRepos
     }
 
     @Override
+    public boolean existsByValorIdAndNumeroAndBancariaIdOrigen(Integer valorId, Long numero, Long bancariaIdOrigen) {
+        return jpaRepository.existsByValorIdAndNumeroAndBancariaIdOrigen(valorId, numero, bancariaIdOrigen);
+    }
+
+    @Override
     public ValorMovimiento save(ValorMovimiento valorMovimiento) {
         return mapper.toDomain(jpaRepository.save(mapper.toEntity(valorMovimiento)));
     }

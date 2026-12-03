@@ -13,7 +13,7 @@ flowchart TD
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        P["OrdenPagoPreparador<br/>resuelve comprobante, facturas,<br/>artículos, entregas, valores y numeración"]
+        P["OrdenPagoPreparador<br/>resuelve comprobante, facturas,<br/>artículos, entregas, valores y numeración<br/>rechaza valores repetidos o ya emitidos<br/>(valor/número/banco)"]
         U1["PreviewOrdenPagoUseCaseImpl"]
         U2["CreateOrdenPagoUseCaseImpl<br/>@Transactional"]
         U3["GetOrdenPagoDetalleUseCaseImpl"]
@@ -49,6 +49,8 @@ flowchart TD
     subgraph Legacy ["Capa legacy"]
         N["OrdenPagoNotificacionAdapter"]
         NS["NotificacionService"]
+        PVAL["PagosValoresController<br/>POST /pagos/ordenPago/.../valores/preview<br/>POST /pagos/ordenPago/.../valores<br/>permiso pagos.valores.editar"]
+        CS["CompraService.addValores<br/>cascada de asiento"]
     end
 
     C --> S
@@ -88,6 +90,14 @@ flowchart TD
     U2 --> EN
     N --> OUT
     N --> NS
+    PVAL --> PMV
+    PVAL --> CP
+    PVAL --> PR
+    PVAL --> VM
+    PVAL --> PV
+    PVAL --> CS
+    CS --> VM
+    CS --> PV
     U1 --> E
     U2 --> E
     U3 --> E

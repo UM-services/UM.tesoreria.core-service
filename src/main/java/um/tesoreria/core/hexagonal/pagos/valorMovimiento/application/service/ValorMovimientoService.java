@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.CreateV
 import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientoByIdUseCase;
 import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
 import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.UpdateValorMovimientoAsientoUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.out.ValorMovimientoRepository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -20,6 +21,7 @@ public class ValorMovimientoService {
     private final GetValorMovimientoByIdUseCase getValorMovimientoByIdUseCase;
     private final GetValorMovimientosByIdInUseCase getValorMovimientosByIdInUseCase;
     private final UpdateValorMovimientoAsientoUseCase updateValorMovimientoAsientoUseCase;
+    private final ValorMovimientoRepository valorMovimientoRepository;
 
     public ValorMovimiento create(ValorMovimiento valorMovimiento) {
         return createValorMovimientoUseCase.createValorMovimiento(valorMovimiento);
@@ -32,6 +34,11 @@ public class ValorMovimientoService {
 
     public List<ValorMovimiento> findAllByIdIn(List<Long> valorMovimientoIds) {
         return getValorMovimientosByIdInUseCase.getValorMovimientos(valorMovimientoIds);
+    }
+
+    public boolean existsByBanco(Integer valorId, Long numero, Long bancariaIdOrigen) {
+        return valorMovimientoRepository.existsByValorIdAndNumeroAndBancariaIdOrigen(
+                valorId, numero, bancariaIdOrigen);
     }
 
     public ValorMovimiento updateAsiento(Long valorMovimientoId, OffsetDateTime fechaContable, Integer ordenContable) {

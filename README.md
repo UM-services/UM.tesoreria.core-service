@@ -12,13 +12,24 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.7.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.8.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.7.0**
+**Versión actual (SemVer): 13.8.0**
+
+## Novedades 13.8.0 (verificado en código)
+
+- **feat(pagos/valores)**: `PagosValoresController` (facade legacy, migración de `frmProvValor`) agrega `POST /pagos/ordenPago/{proveedorMovimientoId}/valores/preview` y `POST .../valores` con el alias largo `/api/tesoreria/core/pagos/ordenPago` y permiso `pagos.valores.editar`: el preview devuelve las líneas Debe/Haber y el cuadre sin persistir y el alta delega el asiento en `CompraService.addValores`. Valida el comprobante como OP, la cuenta del proveedor, la cuenta del valor/bancaria y del banco, el importe distinto de cero, el total contra el importe de la OP (tolerancia `0.005`) y los valores repetidos o ya emitidos; responde `422 {error: "VALIDACION", errores[]}` y `404` si la OP no existe.
+- **feat(pagos/facturaCompra)**: `GET /api/tesoreria/core/pagos/factura/comprobante/{proveedorId}/{comprobanteId}/{prefijo}/{numeroComprobante}` (ruta corta `/pagos/factura`, permiso `pagos.factura.consultar`) resuelve la factura por su clave de unicidad con `ProveedorMovimientoService.findByComprobante` y comparte el detalle de `consultar(Long)`; sin coincidencia responde `FACTURA_INEXISTENTE`.
+- **feat(pagos/valorMovimiento)**: `ValorMovimientoService.existsByBanco(valorId, numero, bancariaIdOrigen)` sobre el nuevo derivado `existsByValorIdAndNumeroAndBancariaIdOrigen` del puerto, repositorio y adaptador.
+- **feat(pagos/ordenPago)**: `OrdenPagoPreparador` y `OrdenPagoDirectaPreparador` rechazan con `ERROR: Valor YA Emitido (n)` los valores repetidos en el request y los ya existentes con la misma tripleta valor/número/banco, antes de persistir.
+- **feat(pagos/ordenPago)**: el `nombreTitular` del valor se completa cuando llega vacío: en la OP de proveedor desde `ordenCheque` (o `razonSocial`); en la OP directa desde el `nombreBeneficiario` de la solicitud. Un titular informado sigue teniendo prioridad.
+- Tests: `PagosValoresControllerTest` (alta con titular del proveedor y `422` sin persistir), `FacturaCompraServiceTest` (consulta por comprobante e inexistente) y `BorradorFactoryTest` (`chequeraCuotaId` de la cuota persistida).
+
+> Basado en `git diff HEAD` (staged, 2026-12-03): 15 archivos, +574/−3 antes de esta documentación —`PagosValoresController`, consulta de `facturaCompra` por comprobante, derivado `existsByValorIdAndNumeroAndBancariaIdOrigen` con `ValorMovimientoService.existsByBanco`, validación de valores ya emitidos en `OrdenPagoPreparador`/`OrdenPagoDirectaPreparador`, titular por defecto en los dos `CreateOrdenPago*UseCaseImpl` y tres suites de prueba—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; hay tres rutas nuevas y capacidad nueva ⇒ **minor** (`13.7.0` → `13.8.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.7.0 (verificado en código)
 

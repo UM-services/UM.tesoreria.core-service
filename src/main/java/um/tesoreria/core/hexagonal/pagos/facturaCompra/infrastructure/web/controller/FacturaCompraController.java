@@ -56,4 +56,15 @@ public class FacturaCompraController {
         return ResponseEntity.ok(service.existe(proveedorId, comprobanteId, prefijo, numeroComprobante));
     }
 
+    @GetMapping("/comprobante/{proveedorId}/{comprobanteId}/{prefijo}/{numeroComprobante}")
+    @RequierePermiso("pagos.factura.consultar")
+    public ResponseEntity<FacturaCompraDetalleResponse> consultarPorComprobante(
+            @PathVariable Integer proveedorId,
+            @PathVariable Integer comprobanteId,
+            @PathVariable Integer prefijo,
+            @PathVariable Long numeroComprobante) {
+        return ResponseEntity.ok(mapper.toResponse(
+                service.consultarPorComprobante(proveedorId, comprobanteId, prefijo, numeroComprobante)));
+    }
+
 }
