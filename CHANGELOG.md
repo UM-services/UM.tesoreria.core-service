@@ -2,6 +2,29 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.8.0] - 2026-12-03
+
+### Added
+
+- **feat(pagos/valores)**: `PagosValoresController` (facade legacy, migración de `frmProvValor`) expone `POST /pagos/ordenPago/{proveedorMovimientoId}/valores/preview` y `POST /pagos/ordenPago/{proveedorMovimientoId}/valores` con el alias largo `/api/tesoreria/core/pagos/ordenPago` y el permiso `pagos.valores.editar`. El preview devuelve las líneas Debe/Haber y su cuadre sin persistir; el alta delega el asiento en la cascada `CompraService.addValores`. Ambos validan en el servidor que el comprobante sea una orden de pago, que el proveedor tenga cuenta contable, que el valor y su cuenta bancaria de origen tengan cuenta, que el importe no sea cero y que el total (valores existentes + nuevos) no exceda el importe de la OP con tolerancia `0.005`, y rechazan valores repetidos en el request o ya emitidos por la tripleta valor/número/banco. Los errores de validación responden `422` con `{status, error: "VALIDACION", message, errores[]}` y la OP inexistente responde `404` ([PagosValoresController.java])
+- **feat(pagos/facturaCompra)**: `FacturaCompraUseCase.consultarPorComprobante(proveedorId, comprobanteId, prefijo, numeroComprobante)` y `GET /api/tesoreria/core/pagos/factura/comprobante/{proveedorId}/{comprobanteId}/{prefijo}/{numeroComprobante}` (ruta corta `/pagos/factura`, permiso `pagos.factura.consultar`) resuelven la factura por su clave de unicidad con `ProveedorMovimientoService.findByComprobante` y reutilizan el mismo `detalle(...)` que `consultar(Long)`; si no existe lanzan `FacturaCompraException` con código `FACTURA_INEXISTENTE` ([FacturaCompraService.java], [FacturaCompraUseCase.java], [FacturaCompraController.java])
+- **feat(pagos/valorMovimiento)**: nuevo método derivado `existsByValorIdAndNumeroAndBancariaIdOrigen` en `JpaValorMovimientoRepository`, su contrato en el puerto `ValorMovimientoRepository`, el adaptador `JpaValorMovimientoRepositoryAdapter` y `ValorMovimientoService.existsByBanco(valorId, numero, bancariaIdOrigen)` para desambiguar valores ya emitidos ([ValorMovimientoRepository.java], [JpaValorMovimientoRepository.java], [JpaValorMovimientoRepositoryAdapter.java], [ValorMovimientoService.java])
+
+### Changed
+
+- **feat(pagos/ordenPago)**: `OrdenPagoPreparador` y `OrdenPagoDirectaPreparador` rechazan con `ERROR: Valor YA Emitido (n)` los valores repetidos dentro del request y los que ya existen en `valores` con la misma tripleta valor/número/banco, antes de armar el contexto y persistir la orden ([OrdenPagoPreparador.java], [OrdenPagoDirectaPreparador.java])
+- **feat(pagos/ordenPago)**: `CreateOrdenPagoUseCaseImpl` y `CreateOrdenPagoDirectaUseCaseImpl` completan `nombreTitular` del `ValorMovimiento` cuando el valor llega sin titular: en la OP de proveedor toman `proveedor.ordenCheque` y, si está vacío, `razonSocial`; en la OP directa toman el `nombreBeneficiario` de la solicitud. Un titular informado en el request sigue teniendo prioridad ([CreateOrdenPagoUseCaseImpl.java], [CreateOrdenPagoDirectaUseCaseImpl.java])
+- Tests: `PagosValoresControllerTest` cubre el alta con titular del proveedor y el rechazo `422` de un valor ya emitido sin persistir; `FacturaCompraServiceTest` agrega la consulta por comprobante y el `FACTURA_INEXISTENTE`; `BorradorFactoryTest` fija la conservación del `chequeraCuotaId` de la cuota persistida ([PagosValoresControllerTest.java], [FacturaCompraServiceTest.java], [BorradorFactoryTest.java])
+
+### Notes
+
+- **DDL externo** (`ddl-auto: none`): **sin cambios de esquema**. Sin dependencias nuevas, sin permisos nuevos (las claves `pagos.valores.editar` y `pagos.factura.consultar` ya estaban declaradas en `permisos.yaml`), sin `@Query`, `@RequestParam` ni SQL escrito a mano.
+- SemVer: **minor** (`13.7.0` → `13.8.0`). Se agregan tres rutas públicas (dos del alta de valores sobre una OP emitida y una de consulta de factura por comprobante) y una capacidad nueva (validación de valores duplicados y titular por defecto); no hay cambios incompatibles. Cambios de comportamiento intencionales: una OP con un valor repetido o ya emitido ahora se rechaza con `422`/error de validación en lugar de persistirse, y el valor sin titular deja de guardarse vacío.
+- Diagramas: `docs/hexagonal-ordenPago.mmd` (facade `PagosValoresController`, `CompraService.addValores` y validación de valor duplicado en el preparador) y `docs/hexagonal-ordenPagoDirecta.mmd` (rechazo de valores repetidos/ya emitidos y titular por defecto). `docs/README.md` actualiza la versión y sus dos líneas. El workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob; no hay diagrama para el slice `pagos/facturaCompra`.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los diagramas se validaron por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones y estereotipos con espacios, subgrafos no vacíos, genéricos con `~T~`).
+
+> Based on `git diff HEAD` (staged, 2026-12-03): 15 archivos, +574/−3 antes de esta documentación —`PagosValoresController` (nuevo, preview/alta de valores con validaciones), `FacturaCompraService`/`FacturaCompraUseCase`/`FacturaCompraController` (consulta por comprobante), derivado `existsByValorIdAndNumeroAndBancariaIdOrigen` en `valorMovimiento` (puerto, repositorio, adaptador y servicio), validación de valores ya emitidos en `OrdenPagoPreparador`/`OrdenPagoDirectaPreparador`, titular por defecto en `CreateOrdenPagoUseCaseImpl`/`CreateOrdenPagoDirectaUseCaseImpl`, y tres suites de prueba (`PagosValoresControllerTest`, `FacturaCompraServiceTest`, `BorradorFactoryTest`)—.
+
 ## [13.5.0] - 2026-12-03
 
 ### Added

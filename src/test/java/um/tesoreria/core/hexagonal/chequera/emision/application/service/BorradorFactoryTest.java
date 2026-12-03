@@ -189,6 +189,13 @@ class BorradorFactoryTest {
     }
 
     @Test
+    void conservaElChequeraCuotaIdDeLaCuotaPersistida() {
+        List<BorradorCuota> cuotas = factory.construir(List.of(persistida()), datos(BigDecimal.ZERO, false, 1));
+
+        assertEquals(1L, cuotas.get(0).getChequeraCuotaId());
+    }
+
+    @Test
     void refrescaLosImportesDesdeElDisenoCuandoSePide() {
         BorradorCuota existente = cuotaBorrador((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
         existente.setImporte1Original(new BigDecimal("900"));

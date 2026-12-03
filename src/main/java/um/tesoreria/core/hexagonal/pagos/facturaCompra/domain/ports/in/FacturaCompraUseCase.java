@@ -10,6 +10,9 @@ public interface FacturaCompraUseCase {
 
     FacturaCompraDetalle consultar(Long proveedorMovimientoId);
 
+    FacturaCompraDetalle consultarPorComprobante(Integer proveedorId, Integer comprobanteId,
+                                                 Integer prefijo, Long numeroComprobante);
+
     boolean existe(Integer proveedorId, Integer comprobanteId, Integer prefijo, Long numeroComprobante);
 
 }

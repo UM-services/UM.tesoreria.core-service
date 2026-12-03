@@ -13,9 +13,9 @@ flowchart TD
     end
 
     subgraph Aplicacion
-        PP["OrdenPagoDirectaPreparador<br/>valida, numera, arma el contexto"]
+        PP["OrdenPagoDirectaPreparador<br/>valida, numera, arma el contexto<br/>rechaza valores repetidos o ya emitidos"]
         PV["PreviewOrdenPagoDirectaUseCaseImpl"]
-        CR["CreateOrdenPagoDirectaUseCaseImpl<br/>@Transactional"]
+        CR["CreateOrdenPagoDirectaUseCaseImpl<br/>@Transactional<br/>titular por defecto = nombreBeneficiario"]
         SV["OrdenPagoService<br/>previewDirecta / createDirecta"]
     end
 
@@ -57,6 +57,7 @@ flowchart TD
     PP --> PM
     PP --> EJ
     PP --> VA
+    PP --> VM
     CR --> PM
     CR --> AS
     CR --> CM
