@@ -16,6 +16,7 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Canal
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudAnulacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudGeneracion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudReprogramacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.AnularEnvioDebitoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.GenerarArchivoUseCase;
@@ -134,7 +135,10 @@ public class GeneracionArchivoController {
                 request.grupo(),
                 Boolean.TRUE.equals(request.soloSantander()),
                 Boolean.TRUE.equals(request.soloOtrosBancos()),
-                request.descuento());
+                request.descuento(),
+                request.personaId(), request.documentoId(),
+                canalGeneracion == CanalGeneracion.SANTANDER_EFECTIVO
+                        ? TipoPublicacionSantander.desdeTexto(request.tipoPublicacion()) : null);
     }
 
     private OffsetDateTime fecha(String value, boolean finDeDia) {
