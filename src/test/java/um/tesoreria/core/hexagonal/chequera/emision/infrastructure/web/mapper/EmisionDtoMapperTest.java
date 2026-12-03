@@ -3,9 +3,12 @@ package um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.mapper;
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ContextoEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorResponse;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +51,25 @@ class EmisionDtoMapperTest {
         assertFalse(response.getCuotas().get(2).isEditable());
         assertFalse(response.getCuotas().get(3).isEditable());
         assertFalse(response.getCuotas().get(4).isEditable());
+    }
+
+    @Test
+    void exponeLaBecaDeLaSerieEnElContexto() {
+        ContextoEmision contexto = ContextoEmision.builder()
+                .lectivoId(37)
+                .series(List.of(SerieEmision.builder()
+                        .chequeraSerieId(31001L)
+                        .becaPorcentaje(new BigDecimal("0.25"))
+                        .becaResolucion("Resol 120/26. FAUD")
+                        .becaFecha(OffsetDateTime.parse("2026-06-01T00:00:00Z"))
+                        .build()))
+                .build();
+
+        var serie = mapper.toResponse(contexto).getSeries().get(0);
+
+        assertEquals(new BigDecimal("0.25"), serie.getBecaPorcentaje());
+        assertEquals("Resol 120/26. FAUD", serie.getBecaResolucion());
+        assertEquals(OffsetDateTime.parse("2026-06-01T00:00:00Z"), serie.getBecaFecha());
     }
 
     private BorradorCuota cuota(byte pagado, byte baja, byte manual, byte compensada, byte bloqueado) {

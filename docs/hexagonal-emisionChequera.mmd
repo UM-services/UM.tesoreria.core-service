@@ -1,12 +1,12 @@
 ---
-title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.6.1)
+title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.7.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["BorradorChequera<br/>BorradorCuota<br/>BorradorImpresion<br/>BorradorSede<br/>EstadoBorrador<br/>ContextoEmision<br/>SolicitudEmision<br/>ResultadoEmision"]
         MI["IncompletasJob<br/>IncompletasJobTarea<br/>IncompletasJobDetalle<br/>IncompletasEtapa<br/>IncompletasJobEstado<br/>IncompletasTareaEstado<br/>FiltroIncompletas<br/>ResultadoIncompleta"]
         MG["GeneracionJob<br/>GeneracionJobTarea<br/>GeneracionJobDetalle<br/>GeneracionEtapa<br/>GeneracionJobEstado<br/>GeneracionTareaEstado<br/>FiltroGeneracion<br/>GeneracionPadronItem<br/>PaginaBorradores<br/>ResultadoGeneracionFila"]
-        DS["ReglasEmision<br/>(dominio puro)"]
+        DS["ReglasEmision<br/>arancel y beca<br/>(dominio puro)"]
         IN["EmisionChequeraUseCase<br/>IncompletasChequerasUseCase<br/>GeneracionBorradoresUseCase<br/>ObtenerBorradorImpresionUseCase<br/>ResumenBorradoresLectivoUseCase<br/>ListarBorradoresSedeUseCase<br/>(Puertos de Entrada)"]
         OUT["BorradorChequeraRepository<br/>IncompletasJobRepository<br/>GeneracionJobRepository<br/>NumeradorChequeraPort<br/>(Puertos de Salida)"]
     end
@@ -15,7 +15,7 @@ flowchart TD
         Facade["EmisionChequeraFacade<br/>(implementa el puerto)"]
         FacadeInc["IncompletasChequerasFacade<br/>alta, emisión, consulta y cancelación del job"]
         FacadeGen["GeneracionBorradoresFacade<br/>padrón de altas, borradores, emisión<br/>desde el job o directa (envío)"]
-        Borrador["BorradorEmisionService<br/>contexto, borrador, cuotas, política<br/>hereda y repara el arancel de la serie"]
+        Borrador["BorradorEmisionService<br/>contexto, borrador, cuotas, política<br/>hereda y repara el arancel y la beca<br/>de la serie"]
         Emision["EmisionChequeraService<br/>emisión transaccional<br/>valida arancel (SIN_ARANCEL_TIPO)"]
         Completar["CompletarChequerasIncompletasService<br/>padrón, prepararBorrador, emitir"]
         GenService["GeneracionBorradoresService<br/>padrón de altas, prepararBorrador, emitir"]
@@ -23,7 +23,7 @@ flowchart TD
         GenJobSvc["GeneracionJobService<br/>reclamar, registrar tarea, cerrar"]
         Impresion["ObtenerBorradorImpresionUseCaseImpl<br/>snapshot para el sender"]
         Consulta["BorradorConsultaService<br/>resumen y listado paginado por sede<br/>sede derivada del tipo de chequera"]
-        Factory["BorradorFactory<br/>paridad con el legacy"]
+        Factory["BorradorFactory<br/>paridad con el legacy<br/>refresco desde el diseño (PLANTILLA)"]
         Exc["EmisionException<br/>codigo + mensaje"]
     end
 
@@ -33,7 +33,7 @@ flowchart TD
         CtrlGen["GeneracionBorradoresController<br/>/api/tesoreria/core/emision/chequera/generacion<br/>preview, borradores, emision, job, cancelar, pendientes"]
         CtrlCons["BorradorConsultaController<br/>/api/tesoreria/core/emision/chequera/borradores<br/>resumen, listado liviano y count"]
         Handler["EmisionExceptionHandler<br/>404 / 409 / 422 con codigo"]
-        DTO["CrearBorradorRequest<br/>ActualizarBorradorRequest<br/>CompletarBorradorRequest<br/>EmitirBorradorRequest<br/>BorradorResponse<br/>BorradorImpresion<br/>FacultadSedeBorradorResponse<br/>IncompletasJobRequest<br/>IncompletasEmisionRequest<br/>IncompletasJobResponse<br/>IncompletasJobDetalleResponse"]
+        DTO["CrearBorradorRequest<br/>ActualizarBorradorRequest<br/>CompletarBorradorRequest<br/>EmitirBorradorRequest<br/>BorradorResponse<br/>ContextoEmisionResponse<br/>BorradorImpresion<br/>FacultadSedeBorradorResponse<br/>IncompletasJobRequest<br/>IncompletasEmisionRequest<br/>IncompletasJobResponse<br/>IncompletasJobDetalleResponse"]
         DTOGen["GeneracionFiltroRequest<br/>GeneracionEmisionRequest<br/>GeneracionPadronResponse<br/>GeneracionJobResponse<br/>GeneracionJobDetalleResponse"]
         DtoMap["EmisionDtoMapper<br/>IncompletasDtoMapper<br/>GeneracionDtoMapper"]
         Adp["JpaBorradorChequeraRepositoryAdapter"]

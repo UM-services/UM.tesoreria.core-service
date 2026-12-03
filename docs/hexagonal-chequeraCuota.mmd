@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.6.1)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.7.0)
 ---
 
 classDiagram
@@ -33,6 +33,7 @@ classDiagram
             +Byte compensada
             +Integer tramoId
             +cuotaKey() String
+            +aplicarBecaYPorcentajeArancel(BigDecimal, BigDecimal) void
             +jsonify() String
         }
 

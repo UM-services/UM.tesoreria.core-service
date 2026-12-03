@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception.AsientoIngresoException;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJob;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobDetalle;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoResumen;
@@ -20,7 +21,8 @@ import java.time.OffsetDateTime;
 /**
  * Fachada del slice. La regeneración se reintenta una vez cuando la carrera por el alta de
  * {@code ingreso_asiento} choca con la clave única: el segundo intento encuentra la fila y la
- * bloquea. Un error de negocio no se reintenta.
+ * bloquea. Un duplicado en {@code chequera_pago_asiento} no se reintenta: es un problema de los
+ * pagos del día y se informa como {@code REGENERACION_FALLIDA}.
  */
 @Service
 @Slf4j
@@ -40,7 +42,16 @@ public class AsientoIngresoService {
     public AsientoIngresoResultado regenerar(OffsetDateTime fecha, Integer tipoPagoId) {
         try {
             return regenerarUseCase.regenerar(fecha, tipoPagoId);
-        } catch (DataIntegrityViolationException | PessimisticLockingFailureException e) {
+        } catch (DataIntegrityViolationException e) {
+            if (ClavesDuplicadas.es(e) && ClavesDuplicadas.enChequeraPagoAsiento(e)) {
+                throw new AsientoIngresoException(AsientoIngresoException.Codigo.REGENERACION_FALLIDA,
+                        "La regeneración de " + fecha.toLocalDate() + " tipo " + tipoPagoId
+                                + " chocó con una clave duplicada en chequera_pago_asiento; "
+                                + "revisar los pagos duplicados del día");
+            }
+            log.warn("Asiento ingreso: reintento por concurrencia en {} tipo {}", fecha, tipoPagoId);
+            return regenerarUseCase.regenerar(fecha, tipoPagoId);
+        } catch (PessimisticLockingFailureException e) {
             log.warn("Asiento ingreso: reintento por concurrencia en {} tipo {}", fecha, tipoPagoId);
             return regenerarUseCase.regenerar(fecha, tipoPagoId);
         }

@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.usecases;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
@@ -64,7 +65,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
 
     /** Simula el saneamiento: aplica 50% y reporta corrección. */
     private void stubSaneamientoCorrige() {
-        when(sanitizeUseCase.sanitize(any(), any(), any())).thenAnswer(invocation -> {
+        when(sanitizeUseCase.sanitize(any(), any(), any(), any())).thenAnswer(invocation -> {
             ChequeraCuota cuota = invocation.getArgument(0);
             cuota.aplicarPorcentajeArancel(new BigDecimal("50"));
             return true;
@@ -73,7 +74,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
 
     /** Simula un saneamiento que no encuentra diferencias. */
     private void stubSaneamientoSinCambios() {
-        when(sanitizeUseCase.sanitize(any(), any(), any())).thenAnswer(invocation -> false);
+        when(sanitizeUseCase.sanitize(any(), any(), any(), any())).thenAnswer(invocation -> false);
     }
 
     private void stubPersistencia() {
@@ -185,7 +186,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
         var result = useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
 
         assertThat(result.getImporte1()).isEqualByComparingTo("325000.0000");
-        verify(sanitizeUseCase, never()).sanitize(any(), any(), any());
+        verify(sanitizeUseCase, never()).sanitize(any(), any(), any(), any());
         verify(chequeraCuotaService, never()).saveAll(any());
     }
 
@@ -206,11 +207,44 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
     }
 
     @Test
+    void noPersisteCuotasDeBajaAunqueHayaCorreccion() {
+        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                        .vencimiento3(OffsetDateTime.now().minusDays(30)).baja((byte) 1).build());
+        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+                        .vencimiento3(OffsetDateTime.now().plusDays(30)).baja((byte) 1).build());
+        stubSerie();
+        stubSaneamientoCorrige();
+
+        useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
+
+        verify(chequeraCuotaService, never()).saveAll(any());
+    }
+
+    @Test
+    void pasaLaBecaDeLaSerieAlSaneamiento() {
+        stubCuotas();
+        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(ChequeraSerie.builder()
+                        .facultadId(FACULTAD_ID).tipoChequeraId(TIPO_CHEQUERA_ID).chequeraSerieId(CHEQUERA_SERIE_ID)
+                        .arancelTipoId(46).lectivoId(37).becaPorcentaje(new BigDecimal("0.50")).build());
+        stubSaneamientoSinCambios();
+        var captor = ArgumentCaptor.forClass(BigDecimal.class);
+
+        useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID,
+                CUOTA_ID, 10);
+
+        verify(sanitizeUseCase, times(2)).sanitize(any(), any(), any(), captor.capture());
+        assertThat(captor.getAllValues()).allMatch(beca -> beca.compareTo(new BigDecimal("0.50")) == 0);
+    }
+
+    @Test
     void persisteSoloLaReferenciaSiLaRevisionYaEstaSaneada() {
         stubCuotas();
         stubSerie();
         // La revisión ya está bien; la referencia no.
-        when(sanitizeUseCase.sanitize(any(), any(), any())).thenAnswer(invocation -> {
+        when(sanitizeUseCase.sanitize(any(), any(), any(), any())).thenAnswer(invocation -> {
             ChequeraCuota cuota = invocation.getArgument(0);
             if (cuota.getCuotaId() == 8) {
                 cuota.aplicarPorcentajeArancel(new BigDecimal("50"));

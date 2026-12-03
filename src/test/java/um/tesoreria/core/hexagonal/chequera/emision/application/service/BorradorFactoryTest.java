@@ -189,6 +189,54 @@ class BorradorFactoryTest {
     }
 
     @Test
+    void refrescaLosImportesDesdeElDisenoCuandoSePide() {
+        BorradorCuota existente = cuotaBorrador((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        existente.setImporte1Original(new BigDecimal("900"));
+        existente.setImporte2Original(new BigDecimal("900"));
+        existente.setImporte3Original(new BigDecimal("900"));
+        DatosConstruccion datos = datosDe(disenoDiciembre());
+        datos.setBecaPorcentaje(new BigDecimal("0.50"));
+        datos.setRefrescarImportes(true);
+
+        List<BorradorCuota> cuotas = factory.construirDesdeBorrador(
+                new java.util.ArrayList<>(List.of(existente)), datos);
+
+        assertEquals(new BigDecimal("313000.00"), cuotas.get(0).getImporte1Original());
+        assertEquals(new BigDecimal("156500.00"), cuotas.get(0).getImporte1Borrador());
+    }
+
+    @Test
+    void conservaLaBaseOriginalCuandoNoSePideRefrescar() {
+        BorradorCuota existente = cuotaBorrador((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        existente.setImporte1Original(new BigDecimal("900"));
+        existente.setImporte2Original(new BigDecimal("900"));
+        existente.setImporte3Original(new BigDecimal("900"));
+        DatosConstruccion datos = datosDe(disenoDiciembre());
+        datos.setBecaPorcentaje(new BigDecimal("0.50"));
+
+        List<BorradorCuota> cuotas = factory.construirDesdeBorrador(
+                new java.util.ArrayList<>(List.of(existente)), datos);
+
+        assertEquals(new BigDecimal("900"), cuotas.get(0).getImporte1Original());
+        assertEquals(new BigDecimal("450.00"), cuotas.get(0).getImporte1Borrador());
+    }
+
+    @Test
+    void noRefrescaUnaCuotaManualAunqueSePida() {
+        BorradorCuota existente = cuotaBorrador((byte) 0, (byte) 0, (byte) 1, (byte) 0, (byte) 0);
+        existente.setImporte1Original(new BigDecimal("900"));
+        DatosConstruccion datos = datosDe(disenoDiciembre());
+        datos.setBecaPorcentaje(new BigDecimal("0.50"));
+        datos.setRefrescarImportes(true);
+
+        List<BorradorCuota> cuotas = factory.construirDesdeBorrador(
+                new java.util.ArrayList<>(List.of(existente)), datos);
+
+        assertEquals(new BigDecimal("900"), cuotas.get(0).getImporte1Original());
+        assertEquals(new BigDecimal("1000.00"), cuotas.get(0).getImporte1Borrador());
+    }
+
+    @Test
     void completaFaltantesDelDisenoYConservaLasPersistidas() {
         ChequeraCuota persistida = persistida();
         BorradorCuota extra = BorradorCuota.builder()

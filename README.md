@@ -12,13 +12,26 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.6.2-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.7.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.6.2**
+**Versión actual (SemVer): 13.7.0**
+
+## Novedades 13.7.0 (verificado en código)
+
+- **feat(chequera/emision)**: `ContextoEmisionResponse.Serie` suma tres campos aditivos de la beca de la serie —`becaPorcentaje`, `becaResolucion` y `becaFecha`— que `SerieEmision` y `EmisionDtoMapper` propagan desde `chequera_serie`; se exponen en `null` cuando la serie no tiene beca.
+- **feat(chequera/emision)**: la fuente `PLANTILLA` refresca los importes originales de las cuotas existentes desde el diseño vigente y marca `modificado = 1` (las protegidas y las manuales no se tocan); las demás fuentes conservan la base original y sólo completan los ceros. Las cuotas faltantes de la plantilla pasan por `nuevaDesdePlantilla` y aplican la beca con `ReglasEmision.aplicarBecaYArancel`.
+- **feat(chequera/chequeraCuota)**: `ChequeraCuota.aplicarBecaYPorcentajeArancel` compone beca y arancel (`importeN = original * (1 - beca) * porcentaje / 100`, `HALF_UP` a 2 decimales); el producto 2 (matrícula) nunca lleva beca y una beca negativa equivale a cero.
+- **fix(chequera/politicaArancelaria)**: el saneamiento de arancel recibe la beca de la serie y la aplica junto con el porcentaje parcial; antes una cuota con beca parecía "importe completo" y quedaba a precio de lista.
+- **fix(chequera/emision)**: el `becaPorcentaje = 0` del request se interpreta como "no informado" cuando la serie ya tiene beca (el cliente web viejo mandaba `0` y la resolución se heredaba); un valor explícito distinto de cero sigue teniendo prioridad.
+- **fix(chequera/chequeraPago)**: las consultas por día usan tope exclusivo en la medianoche siguiente (`GreaterThanEqual`/`LessThan`) en lugar de `23:59:59.999999999` con `Between`, para no incluir los pagos de las 00:00 del día siguiente al redondear a `DATETIME(0)`.
+- **fix(contable/asientoIngreso)**: un duplicado en `chequera_pago_asiento` (`CPA_Fac_ID`) ya no se reintenta; `ClavesDuplicadas` lo distingue y la API responde `409 REGENERACION_FALLIDA` (también en el job), mientras los demás errores de integridad y los bloqueos pesimistas se siguen reintentando una vez.
+- Tests: cuatro casos de beca en `ChequeraCuotaTest`, saneamiento con beca en `SanitizeChequeraCuotaArancelUseCaseImplTest`/`RecalculateCuotaByUniqueIndexUseCaseImplTest`, herencia y plantilla en `BorradorEmisionServiceTest`, refresco/protección en `BorradorFactoryTest`, campos de contexto en `EmisionDtoMapperTest`, tope exclusivo en las dos suites de `chequeraPago` y duplicados en `AsientoIngresoServiceTest`/`AsientoIngresoExceptionAdviceTest`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-03): 30 archivos, +849/−71 antes de esta documentación —método de beca en `ChequeraCuota`, saneamiento/recálculo con `becaPorcentaje`, herencia y plantilla con beca en `BorradorEmisionService`, refresco en `BorradorFactory`/`DatosConstruccion`, campos aditivos en `SerieEmision`/`ContextoEmisionResponse`/`EmisionDtoMapper`, tope exclusivo en las consultas de `chequeraPago` y `ClavesDuplicadas` en `asientoIngreso`—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas nuevas y los campos de contexto son aditivos ⇒ **minor** (`13.6.2` → `13.7.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.6.2 (verificado en código)
 

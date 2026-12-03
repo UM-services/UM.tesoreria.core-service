@@ -4,10 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception.AsientoIngresoException;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.AsientoIngresoJobService;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.ClavesDuplicadas;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJob;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTarea;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.in.RegenerarAsientoIngresoUseCase;
@@ -100,6 +102,18 @@ public class AsientoIngresoJobWorker {
                 jobService.registrarTareaOk(jobId, tarea, resultado);
             } catch (AsientoIngresoException e) {
                 jobService.registrarTareaError(jobId, tarea, e.getCodigo().name(), e.getMessage());
+            } catch (DataIntegrityViolationException e) {
+                if (ClavesDuplicadas.es(e) && ClavesDuplicadas.enChequeraPagoAsiento(e)) {
+                    jobService.registrarTareaError(jobId, tarea,
+                            AsientoIngresoException.Codigo.REGENERACION_FALLIDA.name(),
+                            "Clave duplicada en chequera_pago_asiento para la fecha "
+                                    + tarea.getFechaContable().toLocalDate() + " tipo "
+                                    + tarea.getTipoPagoId() + "; revisar los pagos duplicados del día");
+                } else {
+                    log.error("Asiento ingreso: tarea {} tipo {} falló", tarea.getFechaContable(),
+                            tarea.getTipoPagoId(), e);
+                    jobService.registrarTareaError(jobId, tarea, "ERROR_INTERNO", e.getMessage());
+                }
             } catch (RuntimeException e) {
                 log.error("Asiento ingreso: tarea {} tipo {} falló", tarea.getFechaContable(),
                         tarea.getTipoPagoId(), e);
