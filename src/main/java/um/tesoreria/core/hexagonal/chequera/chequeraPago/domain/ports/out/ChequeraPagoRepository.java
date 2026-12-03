@@ -11,7 +11,14 @@ public interface ChequeraPagoRepository {
 
     List<ChequeraPago> findAllByTipoPagoAndAcreditacion(Integer tipoPagoId, OffsetDateTime fechaAcreditacion);
 
-    List<ChequeraPago> findAllByTipoPagoAndFechaBetween(Integer tipoPagoId, OffsetDateTime fechaInicio, OffsetDateTime fechaFin);
+    /**
+     * Pagos del tipo entre {@code fechaInicio} (inclusive) y {@code fechaFin} (exclusivo). El tope
+     * exclusivo evita que el redondeo de {@code 23:59:59.999999999} a {@code DATETIME(0)} incluya
+     * los pagos de las 00:00 del día siguiente.
+     */
+    List<ChequeraPago> findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer tipoPagoId,
+                                                                                 OffsetDateTime fechaInicio,
+                                                                                 OffsetDateTime fechaFin);
 
     List<ChequeraPago> findAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
@@ -20,6 +27,7 @@ public interface ChequeraPagoRepository {
     List<ChequeraPago> findAllByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                        Integer productoId, Integer alternativaId, Integer cuotaId);
 
+    /** Pendientes de factura en {@code [fechaInicio, fechaFin)}; el tope es exclusivo. */
     List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold);
 
     List<ChequeraPago> findAllByFacultadAndTipoChequeraAndLectivo(Integer facultadId, Integer tipoChequeraId, Integer lectivoId);

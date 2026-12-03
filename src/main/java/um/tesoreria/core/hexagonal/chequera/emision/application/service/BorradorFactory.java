@@ -73,7 +73,7 @@ public class BorradorFactory {
                     cuotas.put(key, cuota);
                 } else {
                     refrescarDesdeDiseno(cuota, diseno, datos.isEnTerminoAnterior(), hoy, puntosDescuento,
-                            multiplicador);
+                            multiplicador, datos.isRefrescarImportes());
                 }
 
                 // Regla temporal heredada (clsCtlChequera 451-456). Las cuotas pagadas, de baja
@@ -214,19 +214,25 @@ public class BorradorFactory {
     }
 
     private void refrescarDesdeDiseno(BorradorCuota cuota, LectivoCuota diseno, boolean enTerminoAnterior,
-                                      OffsetDateTime hoy, int puntosDescuento, BigDecimal multiplicador) {
+                                      OffsetDateTime hoy, int puntosDescuento, BigDecimal multiplicador,
+                                      boolean refrescarImportes) {
         // Las cuotas pagadas, de baja o compensadas no se tocan; las editadas a mano tampoco.
         if (cuota.protegida() || BorradorCuota.esVerdadero(cuota.getManual())) {
             return;
         }
 
-        if (cero(cuota.getImporte1Original()) && positivo(diseno.getImporte1())) {
+        // Origen "plantilla": el objetivo es refrescar los importes si el diseño cambió. En los
+        // demás orígenes se conserva la base original y sólo se completa si está en cero.
+        if ((refrescarImportes || cero(cuota.getImporte1Original())) && positivo(diseno.getImporte1())) {
             cuota.setImporte1Original(ReglasEmision.redondear2(diseno.getImporte1()));
             cuota.setImporte2Original(ReglasEmision.redondear2(diseno.getImporte2()));
             cuota.setImporte3Original(ReglasEmision.redondear2(diseno.getImporte3()));
             cuota.setImporte1Borrador(ReglasEmision.redondear2(diseno.getImporte1()));
             cuota.setImporte2Borrador(ReglasEmision.redondear2(diseno.getImporte2()));
             cuota.setImporte3Borrador(ReglasEmision.redondear2(diseno.getImporte3()));
+            if (refrescarImportes) {
+                cuota.setModificado((byte) 1);
+            }
         }
 
         // Las fechas del diseño son la referencia: el borrador se alinea con el diseño vigente

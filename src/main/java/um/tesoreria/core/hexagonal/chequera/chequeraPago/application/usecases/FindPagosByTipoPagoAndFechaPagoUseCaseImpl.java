@@ -18,8 +18,11 @@ public class FindPagosByTipoPagoAndFechaPagoUseCaseImpl implements FindPagosByTi
     @Override
     public List<ChequeraPago> findPagosByTipoPagoAndFechaPago(Integer tipoPagoId, OffsetDateTime fechaPago) {
         OffsetDateTime fechaInicio = fechaPago.withHour(0).withMinute(0).withSecond(0).withNano(0);
-        OffsetDateTime fechaFin = fechaPago.withHour(23).withMinute(59).withSecond(59).withNano(999999999);
-        return repository.findAllByTipoPagoAndFechaBetween(tipoPagoId, fechaInicio, fechaFin);
+        // Tope exclusivo: el día siguiente a las 00:00. Evita que el redondeo de
+        // 23:59:59.999999999 a DATETIME(0) incluya los pagos de la medianoche siguiente.
+        OffsetDateTime fechaFin = fechaInicio.plusDays(1);
+        return repository.findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(
+                tipoPagoId, fechaInicio, fechaFin);
     }
 
 }

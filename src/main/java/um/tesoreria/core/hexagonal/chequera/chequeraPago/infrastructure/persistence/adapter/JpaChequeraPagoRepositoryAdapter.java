@@ -33,8 +33,11 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
     }
 
     @Override
-    public List<ChequeraPago> findAllByTipoPagoAndFechaBetween(Integer tipoPagoId, OffsetDateTime fechaInicio, OffsetDateTime fechaFin) {
-        return jpaChequeraPagoRepository.findAllByTipoPagoIdAndFechaBetween(tipoPagoId, fechaInicio, fechaFin).stream()
+    public List<ChequeraPago> findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer tipoPagoId,
+                                                                                       OffsetDateTime fechaInicio,
+                                                                                       OffsetDateTime fechaFin) {
+        return jpaChequeraPagoRepository
+                .findAllByTipoPagoIdAndFechaGreaterThanEqualAndFechaLessThan(tipoPagoId, fechaInicio, fechaFin).stream()
                 .map(chequeraPagoMapper::toDomain)
                 .collect(Collectors.toList());
     }
@@ -70,7 +73,8 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
     @Override
     public List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold) {
         List<ChequeraPagoEntity> pagos = jpaChequeraPagoRepository
-                .findAllByFechaBetweenAndTipoPagoIdGreaterThan(fechaInicio, fechaFin, tipoPagoThreshold);
+                .findAllByFechaGreaterThanEqualAndFechaLessThanAndTipoPagoIdGreaterThan(
+                        fechaInicio, fechaFin, tipoPagoThreshold);
         pagos.forEach(this::fillChequeraCuotaId);
         jpaChequeraPagoRepository.saveAll(pagos);
 

@@ -16,6 +16,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequer
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ArancelTipoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
@@ -32,6 +33,7 @@ import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.ports.in.GetPermisosEfectivosUseCase;
 import um.tesoreria.core.service.LectivoAlternativaService;
 import um.tesoreria.core.service.view.PlantillaArancelService;
+import um.tesoreria.core.model.dto.PlantillaArancelDto;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -187,6 +189,76 @@ class BorradorEmisionServiceTest {
         assertEquals(77L, borrador.getBecaUserId());
         assertEquals((byte) 5, borrador.getHpum());
         assertEquals(2, borrador.getAlternativaId());
+    }
+
+    @Test
+    void heredaLaBecaDeLaSerieAunqueElRequestMandeCero() {
+        ChequeraSerie serie = serieConBeca();
+        stubCreacion(serie);
+
+        BorradorChequera borrador = service.crearBorrador(CrearBorradorData.builder()
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .arancelTipoId(3)
+                .becaPorcentaje(BigDecimal.ZERO)
+                .build(), "tester");
+
+        assertEquals(new BigDecimal("0.30"), borrador.getBecaPorcentaje());
+        assertEquals("RES-2026-001", borrador.getBecaResolucion());
+        assertEquals(OffsetDateTime.parse("2026-03-01T00:00:00-03:00"), borrador.getBecaFecha());
+        assertEquals(77L, borrador.getBecaUserId());
+    }
+
+    @Test
+    void respetaLaBecaExplicitaDelRequest() {
+        ChequeraSerie serie = serieConBeca();
+        stubCreacion(serie);
+
+        BorradorChequera borrador = service.crearBorrador(CrearBorradorData.builder()
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .arancelTipoId(3)
+                .becaPorcentaje(new BigDecimal("0.10"))
+                .build(), "tester");
+
+        assertEquals(new BigDecimal("0.10"), borrador.getBecaPorcentaje());
+    }
+
+    private ChequeraSerie serieConBeca() {
+        return ChequeraSerie.builder()
+                .chequeraId(1L)
+                .facultadId(5)
+                .tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .personaId(new BigDecimal("49024730"))
+                .documentoId(1)
+                .lectivoId(38)
+                .arancelTipoId(3)
+                .alternativaId(2)
+                .cursoId(7)
+                .hpum((byte) 5)
+                .becaPorcentaje(new BigDecimal("0.30"))
+                .becaResolucion("RES-2026-001")
+                .becaFecha(OffsetDateTime.parse("2026-03-01T00:00:00-03:00"))
+                .becaUserId(77L)
+                .build();
+    }
+
+    private void stubCreacion(ChequeraSerie serie) {
+        when(personaService.findByUnique(any(), any()))
+                .thenReturn(Persona.builder().personaId(new BigDecimal("49024730")).documentoId(1)
+                        .apellido("Pérez").nombre("Ana").hpum((byte) 9).build());
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), eq(38))).thenReturn(List.of(serie));
+        when(domicilioService.findByUnique(any(), any())).thenThrow(new RuntimeException("sin domicilio"));
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of());
+        when(chequeraCuotaService.findAllByChequera(5, 2, 10L)).thenReturn(List.of());
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(facultadService.findByFacultadId(5)).thenThrow(new RuntimeException("sin facultad"));
+        when(arancelTipoService.findAllHabilitados()).thenReturn(List.of());
     }
 
     @Test
@@ -368,5 +440,48 @@ class BorradorEmisionServiceTest {
         assertEquals(9, resultado.getArancelTipoId());
         assertEquals(9, resultado.getCuotas().get(0).getArancelTipoId());
         verify(borradorRepository, atLeastOnce()).save(any());
+    }
+
+    @Test
+    void laCuotaDePlantillaAplicaLaBecaDeLaSerie() {
+        var fila = new PlantillaArancelDto();
+        fila.setProductoId(3);
+        fila.setAlternativaId(1);
+        fila.setCuotaId(6);
+        fila.setPorcentaje(new BigDecimal("100"));
+        fila.setImporte1original(new BigDecimal("385000"));
+        fila.setImporte2original(new BigDecimal("404250"));
+        fila.setImporte3original(new BigDecimal("423500"));
+        fila.setImporte1(new BigDecimal("385000"));
+        fila.setImporte2(new BigDecimal("404250"));
+        fila.setImporte3(new BigDecimal("423500"));
+        var datos = DatosConstruccion.builder().becaPorcentaje(new BigDecimal("0.50")).build();
+
+        var cuota = service.nuevaDesdePlantilla(fila, datos, null, 1);
+
+        assertEquals(0, cuota.getImporte1Borrador().compareTo(new BigDecimal("192500")));
+        assertEquals(0, cuota.getImporte2Borrador().compareTo(new BigDecimal("202125")));
+        assertEquals(0, cuota.getImporte3Borrador().compareTo(new BigDecimal("211750")));
+        assertEquals(0, cuota.getImporte1Original().compareTo(new BigDecimal("385000")));
+    }
+
+    @Test
+    void laCuotaDePlantillaNoAplicaBecaAMatricula() {
+        var fila = new PlantillaArancelDto();
+        fila.setProductoId(2);
+        fila.setAlternativaId(1);
+        fila.setCuotaId(1);
+        fila.setPorcentaje(new BigDecimal("100"));
+        fila.setImporte1original(new BigDecimal("192500"));
+        fila.setImporte2original(new BigDecimal("202125"));
+        fila.setImporte3original(new BigDecimal("211750"));
+        fila.setImporte1(new BigDecimal("192500"));
+        fila.setImporte2(new BigDecimal("202125"));
+        fila.setImporte3(new BigDecimal("211750"));
+        var datos = DatosConstruccion.builder().becaPorcentaje(new BigDecimal("0.50")).build();
+
+        var cuota = service.nuevaDesdePlantilla(fila, datos, null, 1);
+
+        assertEquals(0, cuota.getImporte1Borrador().compareTo(new BigDecimal("192500")));
     }
 }
