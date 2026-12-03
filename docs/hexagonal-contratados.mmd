@@ -1,5 +1,5 @@
 ---
-title: Contratados — ajuste, planilla Río y archivo Santander (v13.4.0)
+title: Contratados — catálogo Haberes, ajuste, planilla Río y archivo Santander (v13.9.0)
 ---
 
 flowchart TD
@@ -8,6 +8,7 @@ flowchart TD
         CF["ContratoFacturaController<br/>GET .../contratofactura/envios/{desde}/{hasta}<br/>GET .../contratofactura/envio/{fecha}/{envio}"]
         CC["ContratoController<br/>GET /contrato/facultad/{facultadId}/{geograficaId}"]
         CMP["ComprobanteController<br/>GET /comprobante/tipoTransaccion/{tipoTransaccionId}"]
+        CAT["ContratadoCatalogoController<br/>GET /api/tesoreria/core/contratado/catalogo/cargotipo<br/>GET .../curso/{facultadId}/{geograficaId}<br/>POST .../curso/{facultadId}/{geograficaId}/buscar"]
     end
 
     subgraph Aplicacion
@@ -17,6 +18,14 @@ flowchart TD
         CFS["ContratoFacturaService<br/>findAllPendiente / findAllEnvios / findAllByEnvio"]
         CMPS["ComprobanteService<br/>findAllByTipoTransaccionIdSinOrdenPago"]
         AJ["AjusteContrato<br/>(contrato/domain/model)"]
+        CATS["ContratadoCatalogoService<br/>cargos / cursos / buscarCursos<br/>recorta términos y lista todo si quedan vacíos"]
+    end
+
+    subgraph "Catálogo de Haberes"
+        PORT["CatalogoHaberesPort<br/>puerto de salida (interfaz)<br/>cargos / cursos / buscarCursos"]
+        FEIGN["FeignCatalogoHaberesAdapter<br/>CargoTipoClient.findAll<br/>CursoClient por facultad/sede y búsqueda<br/>FeignException → CatalogoNoDisponibleException"]
+        CATM["ContratadoCatalogoDtoMapper<br/>CargoTipoContratadoResponse<br/>CursoContratadoResponse"]
+        CATERR["CatalogoNoDisponibleException<br/>→ 503 con detail"]
     end
 
     subgraph Util
@@ -45,6 +54,13 @@ flowchart TD
     CF --> CFS
     CC --> CS
     CMP --> CMPS
+    CAT --> CATS
+    CAT --> CATM
+    CAT --> CATERR
+    CATS --> PORT
+    CATS --> CATERR
+    FEIGN --> PORT
+    FEIGN --> CATERR
 
     CTS --> AJ
     CTS --> CS
