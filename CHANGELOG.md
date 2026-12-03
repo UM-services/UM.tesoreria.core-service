@@ -2,6 +2,46 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.9.0] - 2026-12-03
+
+### Added
+
+- **feat(contratos/cursoCargoContratado)**: **catálogo de cursos y tipos de cargo** para la asignación de contratados. El core resuelve el catálogo de `haberes-core-service` y el navegador de Tesorería lo lee desde acá, bajo `/api/tesoreria/core/contratado/catalogo`:
+  - `GET /cargotipo`: tipos de cargo con `cargoTipoId`, `nombre` y `aCargo`.
+  - `GET /curso/{facultadId}/{geograficaId}`: cursos de la facultad y la sede con `cursoId`, `nombre`, `facultadId`, `geograficaId`, `anual`, `semestre1` y `semestre2`.
+  - `POST /curso/{facultadId}/{geograficaId}/buscar`: cuerpo JSON opcional con las palabras a buscar; recorta espacios y descarta términos vacíos, y si no queda ninguno devuelve el catálogo completo de la sede.
+- Slice `contratos/cursoCargoContratado` con el puerto de salida `CatalogoHaberesPort`, el servicio de aplicación `ContratadoCatalogoService`, el adaptador `FeignCatalogoHaberesAdapter`, los DTOs `CargoTipoContratadoResponse`/`CursoContratadoResponse` (contrato propio, independiente de los modelos de Haberes, que no expone `precedencia` ni `nivelId`) y `ContratadoCatalogoDtoMapper`. `CargoTipoClient` suma `findAll()` y `CursoClient` suma la lectura por facultad/sede y la búsqueda por condiciones.
+- **Errores**: cualquier `FeignException` de Haberes (incluidos sus `401`/`403`) se traduce a `CatalogoNoDisponibleException` y el controller responde `503` con `{"detail": "..."}`; el frontend nunca recibe el `401`/`403` del otro servicio para no confundirlo con una sesión de Tesorería vencida.
+
+### Tests
+
+- test(contratos/cursoCargoContratado): `ContratadoCatalogoServiceTest` (4: cargos, cursos, normalización de términos y catálogo completo sin términos), `FeignCatalogoHaberesAdapterTest` (4: cargos y cursos, y traducción de `FeignException` a `CatalogoNoDisponibleException`) y `ContratadoCatalogoControllerTest` (4: `@WebMvcTest` + `MockMvcTester` para los tres endpoints y el `503` con `detail`).
+
+### Notes
+
+- **Sin DDL ni permisos nuevos**: no hay tablas ni scripts, no se agregan claves a `permisos.yaml` y los endpoints no llevan `@RequierePermiso`, igual que las lecturas de contratados. Sin dependencias nuevas (OpenFeign ya estaba), sin `@Query`, sin SQL escrito a mano y sin `@RequestParam` (path variables y body).
+- SemVer: **minor** (`13.8.0` → `13.9.0`). Se agregan tres rutas públicas de lectura y la capacidad de resolver el catálogo de Haberes desde el core; ninguna ruta, DTO o respuesta existente cambia.
+- Diagramas: `docs/hexagonal-contratados.mmd` suma el catálogo (`ContratadoCatalogoController`, `ContratadoCatalogoService`, `CatalogoHaberesPort`, `FeignCatalogoHaberesAdapter`) y su título pasa a v13.9.0; `docs/README.md` actualiza la versión y la línea del diagrama. El workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los diagramas se validaron por inspección contra el código y con las reglas de la skill de Mermaid (anotaciones con espacios, subgrafos no vacíos, genéricos con `~T~`).
+
+> Based on `git diff HEAD` (staged, 2026-12-03): 13 archivos, +528/−0 —`CargoTipoClient` y `CursoClient` (lecturas nuevas), `CatalogoHaberesPort`, `ContratadoCatalogoService`, `FeignCatalogoHaberesAdapter`, `ContratadoCatalogoController`, `CatalogoNoDisponibleException`, `CargoTipoContratadoResponse`, `CursoContratadoResponse`, `ContratadoCatalogoDtoMapper` y tres suites de prueba— más `pom.xml` (13.9.0) en esta preparación. Todo es aditivo ⇒ **minor**.
+
+## [13.6.0] - 2026-12-03
+
+### Added
+
+- **feat(contable/mayorFavorito)**: grupos de cuentas **favoritos del Mayor**. Cada usuario guarda con un nombre las cuentas que elige en "Cuentas elegidas" y las vuelve a cargar después. Slice nuevo `contable/mayorFavorito` (domain / application / infrastructure) con tres casos de uso y estos endpoints, junto a la consulta del Mayor (`/balance/mayor`, también por `/api/tesoreria/core/balance/mayor`):
+  - `GET /balance/mayor/favorito`: los favoritos del usuario, ordenados por nombre.
+  - `POST /balance/mayor/favorito` con `{ nombre, cuentas }`: crea uno (201). Nombre obligatorio de hasta 80 caracteres, único por usuario sin distinguir mayúsculas (409 si ya existe), al menos una cuenta de 11 dígitos; las repetidas se quitan y se conserva el orden (400 si algo es inválido).
+  - `DELETE /balance/mayor/favorito/{favoritoId}`: lo borra (204); si no existe o es de otro usuario, 404.
+- Los favoritos son **de cada usuario**: se identifican con el header `X-User-Id` (el mismo transitorio que usa el resto del core hasta que haya JWT); sin él responde 403. Los endpoints no llevan `@RequierePermiso`, igual que la consulta del Mayor.
+- **Base de datos**: script `docs/sql/V449__contable_mayor_favorito.sql` con las tablas `mayor_favorito` (nombre único por usuario) y `mayor_favorito_cuenta` (cuentas con su orden, borrado en cascada). Idempotente y con rollback documentado. Hay que correrlo antes de levantar esta versión (`ddl-auto: none`).
+
+### Tests
+
+- test(contable/mayorFavorito): `CreateMayorFavoritoUseCaseImplTest` (8), `DeleteMayorFavoritoUseCaseImplTest` (3), `ListMayorFavoritosUseCaseImplTest` (2) y `MayorFavoritoControllerTest` (7).
+- No hay test de persistencia: el mapeo JPA (entidad con `@ElementCollection`) se verifica al correr el script y levantar la aplicación.
+
 ## [13.8.0] - 2026-12-03
 
 ### Added

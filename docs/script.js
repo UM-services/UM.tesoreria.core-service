@@ -92,7 +92,7 @@ const diagrams = [
   { id: 'hexagonal-facturaPendiente', file: 'hexagonal-facturaPendiente.mmd', title: 'Arquitectura Hexagonal - Factura Pendiente' },
   { id: 'hexagonal-facultad', file: 'hexagonal-facultad.mmd', title: 'Arquitectura Hexagonal - Facultad' },
   { id: 'hexagonal-contrato', file: 'hexagonal-contrato.mmd', title: 'Arquitectura Hexagonal - Contrato' },
-  { id: 'hexagonal-contratados', file: 'hexagonal-contratados.mmd', title: 'Arquitectura Hexagonal - Contratados (ajuste, Río y Santander)' },
+  { id: 'hexagonal-contratados', file: 'hexagonal-contratados.mmd', title: 'Arquitectura Hexagonal - Contratados (catálogo, ajuste, Río y Santander)' },
   { id: 'hexagonal-chequeraSerie', file: 'hexagonal-chequeraSerie.mmd', title: 'Arquitectura Hexagonal - ChequeraSerie' },
   { id: 'hexagonal-emisionChequera', file: 'hexagonal-emisionChequera.mmd', title: 'Arquitectura Hexagonal - EmisionChequera' },
   { id: 'hexagonal-chequeraEnvio', file: 'hexagonal-chequeraEnvio.mmd', title: 'Arquitectura Hexagonal - EnvioChequeras (masivo, auditoría y reenvío)' },
