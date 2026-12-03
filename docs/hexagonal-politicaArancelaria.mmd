@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v9.4.0)
+title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.7.0)
 ---
 
 classDiagram
@@ -19,8 +19,10 @@ classDiagram
                 -LectivoService lectivoService
                 -ChequeraSerieService chequeraSerieService
                 -SanitizeChequeraCuotaArancelUseCase sanitizeChequeraCuotaArancelUseCase
+                -UpdateBarrasUseCase updateBarrasUseCase
                 +recalculateCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) ChequeraCuota
                 -sanitize(ChequeraCuota, ChequeraSerie) boolean
+                -recalcularCodigoBarras(ChequeraCuota) void
                 -persistirSiCorregida(ChequeraCuota, boolean) void
                 -esPersistible(ChequeraCuota) boolean
                 -activo(Byte) boolean
@@ -34,7 +36,9 @@ classDiagram
             class SanitizeChequeraCuotaArancelUseCaseImpl {
                 -ArancelPorcentajeService arancelPorcentajeService
                 -LectivoCuotaService lectivoCuotaService
-                +sanitize(ChequeraCuota, Integer, Integer) boolean
+                -UpdateBarrasUseCase updateBarrasUseCase
+                +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
+                -recalcularCodigoBarras(ChequeraCuota) void
                 -resolvePorcentaje(Integer, Integer) BigDecimal
                 -diagnosticar(ChequeraCuota, Integer) void
                 -compararBase(ChequeraCuota, int, BigDecimal, BigDecimal) void
@@ -47,7 +51,13 @@ classDiagram
 
         class SanitizeChequeraCuotaArancelUseCase {
             << interface >>
-            +sanitize(ChequeraCuota, Integer, Integer) boolean
+            +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
+        }
+
+        class UpdateBarrasUseCase {
+            << interface >>
+            +updateBarras(Integer, Integer, Long) List~ChequeraCuota~
+            +calculateCodigoBarras(ChequeraCuota) String
         }
     }
 
@@ -106,6 +116,8 @@ classDiagram
 
     SanitizeChequeraCuotaArancelUseCaseImpl --> ArancelPorcentajeService : uses
     SanitizeChequeraCuotaArancelUseCaseImpl --> LectivoCuotaService : uses
+    SanitizeChequeraCuotaArancelUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
+    RecalculateCuotaByUniqueIndexUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
     SanitizeChequeraCuotaArancelUseCaseImpl --> ChequeraCuota : uses
 
     PoliticaArancelariaController --> PoliticaArancelariaService : calls
@@ -122,6 +134,7 @@ classDiagram
     class ChequeraCuota {
         << external >>
         +aplicarPorcentajeArancel(BigDecimal) void
+        +aplicarBecaYPorcentajeArancel(BigDecimal, BigDecimal) void
     }
 
     class ChequeraSerieService {

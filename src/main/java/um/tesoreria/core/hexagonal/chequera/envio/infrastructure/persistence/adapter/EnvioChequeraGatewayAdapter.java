@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.ad
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioPublicacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
 import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
 import um.tesoreria.core.service.facade.ChequeraService;
@@ -34,9 +35,25 @@ public class EnvioChequeraGatewayAdapter implements EnvioChequeraGateway {
     }
 
     @Override
-    public String enviarChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                                 Integer alternativaId, boolean codigoBarras, Long jobId) {
+    public EnvioPublicacion enviarChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                           Integer alternativaId, boolean codigoBarras, Long jobId) {
+        String respuesta = mailChequeraService.sendChequera(facultadId, tipoChequeraId, chequeraSerieId,
+                alternativaId, false, false, codigoBarras, true, codigoBarras, jobId);
+        if (MailChequeraService.MENSAJE_YA_ENVIADA.equals(respuesta)) {
+            return new EnvioPublicacion(EnvioPublicacion.Estado.YA_ENVIADA, respuesta);
+        }
+        if (MailChequeraService.MENSAJE_EN_CURSO.equals(respuesta)) {
+            return new EnvioPublicacion(EnvioPublicacion.Estado.EN_CURSO, respuesta);
+        }
+        return new EnvioPublicacion(EnvioPublicacion.Estado.ENCOLADA, respuesta);
+    }
+
+    @Override
+    public String enviarChequeraIndividual(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                           Integer alternativaId, boolean copiaInformes, boolean codigoBarras) {
+        // Mismo contrato que usaba la pantalla de emisión individual contra el sender: contexto
+        // MercadoPago bulk y códigos de barras ya refrescados por el core antes de publicar.
         return mailChequeraService.sendChequera(facultadId, tipoChequeraId, chequeraSerieId, alternativaId,
-                false, false, codigoBarras, true, true, jobId);
+                copiaInformes, false, codigoBarras, true, false, null);
     }
 }

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.3.0)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.7.0)
 ---
 
 classDiagram
@@ -33,6 +33,7 @@ classDiagram
             +Byte compensada
             +Integer tramoId
             +cuotaKey() String
+            +aplicarBecaYPorcentajeArancel(BigDecimal, BigDecimal) void
             +jsonify() String
         }
 
@@ -293,6 +294,7 @@ classDiagram
     SaveAllChequeraCuotasUseCaseImpl ..|> SaveAllChequeraCuotasUseCase : implements
     UpdateBarrasUseCaseImpl ..|> UpdateBarrasUseCase : implements
     UpdateChequeraCuotaUseCaseImpl ..|> UpdateChequeraCuotaUseCase : implements
+    UpdateChequeraCuotaUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
 
     CalculateDeudaUseCaseImpl --> ChequeraCuotaRepository : uses
     CalculateTotalCuotasActivasUseCaseImpl --> ChequeraCuotaRepository : uses

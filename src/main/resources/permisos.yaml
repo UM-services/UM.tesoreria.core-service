@@ -237,6 +237,13 @@ permisos:
     descripcion: "Ejecutar operaciones masivas: capturar correos, extender débitos y enviar chequeras"
     activo: true
 
+  # --- Chequeras: auditoría de envíos por documento ---
+  - aplicacion: TESORERIA
+    clave: chequeras.auditoria.consultar
+    modulo: chequeras
+    descripcion: "Consultar la auditoría de envíos e impresiones de las chequeras de un documento"
+    activo: true
+
   # --- Chequeras: generación masiva de borradores (previa al envío) ---
   - aplicacion: TESORERIA
     clave: chequeras.generacion.borradores

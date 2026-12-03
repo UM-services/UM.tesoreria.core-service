@@ -179,6 +179,21 @@ class GeneracionArchivoControllerTest {
     }
 
     @Test
+    void generarExponeElMotivoCuandoSeBloquea() {
+        when(generarArchivoUseCase.generar(any()))
+                .thenThrow(new IllegalStateException("No se puede generar: código de barras inconsistente"));
+
+        var respuesta = mockMvc.post().uri(BASE + "/pmc")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\"}")
+                .exchange();
+
+        assertThat(respuesta).hasStatus(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(respuesta).bodyJson().extractingPath("$.message").asString()
+                .contains("código de barras inconsistente");
+    }
+
+    @Test
     void anulacionDeDebitoDirectoDevuelveElConteo() {
         when(anularEnvioDebitoUseCase.anular(any()))
                 .thenReturn(new ResultadoOperacionDebito("ANULACION", 1, 0));

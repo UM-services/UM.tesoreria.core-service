@@ -11,4 +11,7 @@ interface ChequeraMessageCheckRepository : JpaRepository<ChequeraMessageCheck, L
 
     fun findByChequeraMessageCheckId(chequeraMessageCheckId: UUID): Optional<ChequeraMessageCheck?>?
 
+    /** Auditoría por documento: marcas de confirmación de esas series. */
+    fun findAllByChequeraSerieIdIn(chequeraSerieIds: Collection<Long>): List<ChequeraMessageCheck>
+
 }

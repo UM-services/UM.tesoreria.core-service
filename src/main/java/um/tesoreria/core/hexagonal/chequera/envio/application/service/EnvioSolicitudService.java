@@ -8,12 +8,15 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEvento;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEventoTipo;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudClaim;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudCreacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioSolicitudUseCase;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioEventoRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSolicitudRepository;
 import um.tesoreria.core.model.ChequeraMessageCheck;
 import um.tesoreria.core.service.ChequeraMessageCheckService;
@@ -38,6 +41,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
     private static final String PREFIJO_DEDUPE = "CHEQUERA:";
 
     private final EnvioSolicitudRepository repository;
+    private final EnvioEventoRepository envioEventoRepository;
     private final ChequeraSerieService chequeraSerieService;
     private final ChequeraMessageCheckService chequeraMessageCheckService;
     private final EnvioJobService envioJobService;
@@ -59,6 +63,15 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
     /** Variante para quien ya tiene la serie leída (envío individual y job). */
     @Transactional
     public EnvioSolicitudCreacion crear(ChequeraSerie serie, Long jobId, String origen) {
+        return crear(serie, jobId, origen, null);
+    }
+
+    /**
+     * Variante con operador: registra en la bitácora quién pidió el envío cuando lo dispara una
+     * persona (auditoría o emisión individual).
+     */
+    @Transactional
+    public EnvioSolicitudCreacion crear(ChequeraSerie serie, Long jobId, String origen, String operador) {
         var existente = repository.findByChequeraId(serie.getChequeraId());
         if (existente.isPresent()) {
             EnvioSolicitud solicitud = existente.get();
@@ -81,6 +94,10 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
                 .enviadoAt(yaEnviada ? ahora() : null)
                 .build();
         EnvioSolicitud creada = repository.save(solicitud);
+        // Si nace ENVIADO es porque la serie ya lo estaba antes del ledger: no es un intento real.
+        if (!yaEnviada) {
+            registrarEvento(creada, EnvioEventoTipo.SOLICITUD, null, operador);
+        }
         log.info("Envío chequera: solicitud {} creada para chequera {} en estado {}",
                 creada.getSolicitudId(), creada.getChequeraId(), creada.getEstado());
         return new EnvioSolicitudCreacion(creada, !yaEnviada);
@@ -113,6 +130,41 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
         return new EnvioSolicitudClaim(reclamada, true, null);
     }
 
+    /**
+     * Reactiva una solicitud para un reenvío deliberado (auditoría o envío individual).
+     *
+     * <p>El ledger tiene una sola solicitud por chequera: si ya está ENVIADO (o agotó los intentos)
+     * no se puede publicar de nuevo sin este paso. Conserva {@code enviadoAt} (última vez enviada)
+     * y el origen/job originales; limpia lock, error e intentos.</p>
+     */
+    @Transactional
+    public EnvioSolicitud reactivar(UUID solicitudId) {
+        return reactivar(solicitudId, null);
+    }
+
+    /**
+     * Reactivación con operador: la bitácora registra quién pidió el reenvío.
+     */
+    @Transactional
+    public EnvioSolicitud reactivar(UUID solicitudId, String operador) {
+        EnvioSolicitud solicitud = buscarParaActualizar(solicitudId);
+        OffsetDateTime ahora = ahora();
+        if (solicitud.getEstado() == EnvioSolicitudEstado.ENVIANDO
+                && solicitud.getLockHasta() != null
+                && solicitud.getLockHasta().isAfter(ahora)) {
+            throw new EnvioException("ENVIO_EN_CURSO",
+                    "El envío está en curso; espere a que termine antes de reenviar");
+        }
+        solicitud.setEstado(EnvioSolicitudEstado.PENDIENTE);
+        solicitud.setLockHasta(null);
+        solicitud.setUltimoError(null);
+        solicitud.setIntentos(0);
+        EnvioSolicitud reactivada = repository.save(solicitud);
+        registrarEvento(reactivada, EnvioEventoTipo.REENVIO, null, operador);
+        log.info("Envío chequera: solicitud {} reactivada para reenvío", solicitudId);
+        return reactivada;
+    }
+
     @Override
     @Transactional
     public EnvioSolicitud marcarEnviado(UUID solicitudId) {
@@ -126,6 +178,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
         solicitud.setLockHasta(null);
         solicitud.setUltimoError(null);
         EnvioSolicitud enviada = repository.save(solicitud);
+        registrarEvento(enviada, EnvioEventoTipo.ENVIADO, null, null);
 
         chequeraSerieService.markSent(solicitud.getFacultadId(), solicitud.getTipoChequeraId(),
                 solicitud.getChequeraSerieId());
@@ -157,6 +210,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
         solicitud.setUltimoError(recortar(mensaje));
         solicitud.setLockHasta(null);
         EnvioSolicitud fallida = repository.save(solicitud);
+        registrarEvento(fallida, EnvioEventoTipo.FALLIDO, mensaje, null);
 
         if (solicitud.getJobId() != null && solicitud.getIntentos() >= maxIntentos) {
             envioJobService.registrarAcuse(solicitud.getJobId(), solicitud.getChequeraId(),
@@ -182,6 +236,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
         solicitud.setUltimoError(recortar(mensaje));
         solicitud.setLockHasta(null);
         EnvioSolicitud omitida = repository.save(solicitud);
+        registrarEvento(omitida, EnvioEventoTipo.OMITIDO, mensaje, null);
 
         if (solicitud.getJobId() != null) {
             envioJobService.registrarAcuse(solicitud.getJobId(), solicitud.getChequeraId(),
@@ -240,6 +295,27 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
             return null;
         }
         return texto.length() <= 500 ? texto : texto.substring(0, 500);
+    }
+
+    /** Agrega una fila a la bitácora append-only: nunca actualiza ni borra eventos anteriores. */
+    private void registrarEvento(EnvioSolicitud solicitud, EnvioEventoTipo tipo, String mensaje,
+                                 String operador) {
+        envioEventoRepository.save(EnvioEvento.builder()
+                .eventoId(UUID.randomUUID())
+                .solicitudId(solicitud.getSolicitudId())
+                .chequeraId(solicitud.getChequeraId())
+                .facultadId(solicitud.getFacultadId())
+                .tipoChequeraId(solicitud.getTipoChequeraId())
+                .chequeraSerieId(solicitud.getChequeraSerieId())
+                .lectivoId(solicitud.getLectivoId())
+                .jobId(solicitud.getJobId())
+                .origen(solicitud.getOrigen())
+                .tipo(tipo)
+                .estado(solicitud.getEstado())
+                .intento(solicitud.getIntentos())
+                .operador(operador)
+                .mensaje(recortar(mensaje))
+                .build());
     }
 
     private static OffsetDateTime ahora() {

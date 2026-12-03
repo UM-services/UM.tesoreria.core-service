@@ -68,6 +68,7 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
     private static final DateTimeFormatter FECHA_CONCEPTO = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int COMPROBANTE_INGRESO = 3;
     private static final String VINCULO = "Asiento Ingreso";
+    private static final int RESERVAS_ORDEN = 3;
 
     private final IngresoAsientoMapaRepository mapaRepository;
     private final IngresoItemRepository ingresoItemRepository;
@@ -89,17 +90,30 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
         OffsetDateTime normalizada = FechasContables.normalizar(fecha);
         validarEjercicio(normalizada);
         List<PagoIngreso> pagos = cargarPagos(normalizada, tipoPagoId);
+        // ingreso_items es de sólo lectura y no depende de la regeneración: se lee antes para
+        // decidir si hay algo que generar sin reservar un orden.
+        List<AsientoIngresoLinea> ingresoItems =
+                ingresoItemRepository.findAllByFechaAndTipoPago(normalizada, tipoPagoId);
+        boolean sinMovimientos = pagos.isEmpty() && ingresoItems.isEmpty();
         // Las referencias se resuelven antes y en bloque: son lecturas de catálogo y no deben
         // estirar la transacción que bloquea el asiento.
-        Map<Integer, BigDecimal> cuentasDebe = resolverCuentasDebe(pagos, tipoPagoId);
-        Map<ClaveSerie, Integer> lectivos = resolverLectivos(pagos);
-        Map<ClaveImputacion, BigDecimal> cuentasImputacion = resolverCuentasImputacion(pagos);
+        Map<Integer, BigDecimal> cuentasDebe = sinMovimientos
+                ? Map.of()
+                : resolverCuentasDebe(pagos, tipoPagoId);
+        Map<ClaveSerie, Integer> lectivos = sinMovimientos ? Map.of() : resolverLectivos(pagos);
+        Map<ClaveImputacion, BigDecimal> cuentasImputacion = sinMovimientos
+                ? Map.of()
+                : resolverCuentasImputacion(pagos);
 
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
                 try (AuditBulkScope ignored = auditBulkService.begin(
                         BulkContext.of("asiento-ingreso", null, null, null))) {
-                    return ejecutar(normalizada, tipoPagoId, pagos, cuentasDebe, lectivos, cuentasImputacion);
+                    if (sinMovimientos) {
+                        return limpiarSinMovimientos(normalizada, tipoPagoId);
+                    }
+                    return ejecutar(normalizada, tipoPagoId, pagos, cuentasDebe, lectivos,
+                            cuentasImputacion, ingresoItems);
                 }
             }));
         } catch (EjercicioBloqueadoException e) {
@@ -189,17 +203,19 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
     private AsientoIngresoResultado ejecutar(OffsetDateTime fecha, Integer tipoPagoId,
                                              List<PagoIngreso> pagos, Map<Integer, BigDecimal> cuentasDebe,
                                              Map<ClaveSerie, Integer> lectivos,
-                                             Map<ClaveImputacion, BigDecimal> cuentasImputacion) {
+                                             Map<ClaveImputacion, BigDecimal> cuentasImputacion,
+                                             List<AsientoIngresoLinea> ingresoItems) {
         AsientoIngresoRegistro registro = mapaRepository.findWithLockByFechaAndTipoPago(fecha, tipoPagoId)
                 .orElse(null);
         if (registro == null) {
-            registro = mapaRepository.create(fecha, tipoPagoId, reservarOrdenContable.reservar(fecha));
-        } else if (!ordenDisponible(fecha, tipoPagoId, registro.getOrdenContable())) {
+            registro = mapaRepository.create(fecha, tipoPagoId, reservarOrdenLibre(fecha, tipoPagoId));
+        } else if (registro.getOrdenContable() == null
+                || !ordenDisponible(fecha, tipoPagoId, registro.getOrdenContable())) {
             // El orden reservado por el legacy quedó compartido con una OP/factura: se re-reserva
             // para no pisar ni borrar líneas ajenas.
             log.warn("Orden {} de {} tipo {} ocupado por otro comprobante: se re-reserva",
                     registro.getOrdenContable(), fecha.toLocalDate(), tipoPagoId);
-            registro = mapaRepository.updateOrden(registro, reservarOrdenContable.reservar(fecha));
+            registro = mapaRepository.updateOrden(registro, reservarOrdenLibre(fecha, tipoPagoId));
         }
         Integer orden = registro.getOrdenContable();
 
@@ -235,7 +251,7 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
         for (ItemAsientoDto item : pagoService.getItems(tipoPagoId, fecha)) {
             movimientos.add(movimiento(item.getNumeroCuenta(), item.getDebita(), item.getImporte(), concepto));
         }
-        for (AsientoIngresoLinea item : ingresoItemRepository.findAllByFechaAndTipoPago(fecha, tipoPagoId)) {
+        for (AsientoIngresoLinea item : ingresoItems) {
             movimientos.add(movimiento(item.getNumeroCuenta(), item.getDebita(), item.getImporte(), concepto));
         }
 
@@ -257,6 +273,57 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
                 .accion(AsientoIngresoAccion.GENERADO)
                 .faltantes(faltantesLista)
                 .build();
+    }
+
+    /**
+     * Sin pagos ni {@code ingreso_items} no hay nada que regenerar: no se reserva orden ni se crea
+     * el mapa (el legacy sí gastaba un número). Si ya existía un mapa, se borra su asiento propio
+     * y el mapa; si el orden estuviera ocupado por otro comprobante, se deja intacto y sólo se
+     * elimina el mapa, que quedó apuntando a un asiento que no es de ingreso.
+     */
+    private AsientoIngresoResultado limpiarSinMovimientos(OffsetDateTime fecha, Integer tipoPagoId) {
+        AsientoIngresoRegistro registro = mapaRepository.findWithLockByFechaAndTipoPago(fecha, tipoPagoId)
+                .orElse(null);
+        if (registro != null) {
+            Integer orden = registro.getOrdenContable();
+            if (orden != null && sinLineasAjenas(fecha, orden)) {
+                borrarAsientoPropio(fecha, orden);
+            } else if (orden != null) {
+                log.warn("Asiento ingreso: el mapa de {} tipo {} apunta al orden {} ocupado por "
+                                + "otro comprobante; se elimina sólo el mapa",
+                        fecha.toLocalDate(), tipoPagoId, orden);
+            }
+            mapaRepository.delete(registro);
+        }
+        // Igual que el camino con movimientos, se limpian líneas huérfanas de una regeneración
+        // anterior (pagos eliminados). La tabla es derivada de los pagos del día/tipo.
+        chequeraPagoAsientoRepository.deleteAllByFechaAndTipoPago(fecha, tipoPagoId);
+        log.debug("Asiento ingreso sin movimientos: {} tipo {}", fecha, tipoPagoId);
+        return AsientoIngresoResultado.builder()
+                .resumen(resumenBuilder.build(fecha, tipoPagoId, null))
+                .accion(AsientoIngresoAccion.SIN_MOVIMIENTOS)
+                .faltantes(List.of())
+                .build();
+    }
+
+    /**
+     * Un orden recién reservado puede quedar ocupado si el legacy calculó el mismo número entre la
+     * reserva y la escritura. Se re-reserva de forma acotada: la regeneración no debe abortar por
+     * una carrera que se resuelve sola con el siguiente número.
+     */
+    private Integer reservarOrdenLibre(OffsetDateTime fecha, Integer tipoPagoId) {
+        for (int intento = 1; intento <= RESERVAS_ORDEN; intento++) {
+            Integer candidato = reservarOrdenContable.reservar(fecha);
+            if (ordenDisponible(fecha, tipoPagoId, candidato)) {
+                return candidato;
+            }
+            log.warn("Asiento ingreso: el orden {} reservado para {} tipo {} ya está ocupado; "
+                            + "se re-reserva (intento {}/{})", candidato, fecha.toLocalDate(),
+                    tipoPagoId, intento, RESERVAS_ORDEN);
+        }
+        throw new AsientoIngresoException(Codigo.REGENERACION_FALLIDA,
+                "No se pudo reservar un orden libre para " + fecha.toLocalDate()
+                        + " tipo " + tipoPagoId);
     }
 
     /**
@@ -318,6 +385,12 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
 
     private boolean esLineaIngreso(CuentaMovimiento movimiento) {
         return movimiento.getComprobanteId() != null && movimiento.getComprobanteId() == COMPROBANTE_INGRESO;
+    }
+
+    /** Sin líneas de otro comprobante: el asiento (si existe) es del ingreso y se puede borrar. */
+    private boolean sinLineasAjenas(OffsetDateTime fecha, Integer orden) {
+        return cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2).stream()
+                .allMatch(this::esLineaIngreso);
     }
 
     private PagoIngreso toPago(PagoDto pago) {

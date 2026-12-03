@@ -28,11 +28,11 @@ public interface JpaChequeraPagoRepository extends JpaRepository<ChequeraPagoEnt
 
 	List<ChequeraPagoEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId);
 
-	List<ChequeraPagoEntity> findAllByFechaBetweenAndTipoPagoIdGreaterThan(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold);
+	List<ChequeraPagoEntity> findAllByFechaGreaterThanEqualAndFechaLessThanAndTipoPagoIdGreaterThan(OffsetDateTime fechaInicio, OffsetDateTime fechaFin, Integer tipoPagoThreshold);
 
 	List<ChequeraPagoEntity> findAllByTipoPagoIdAndAcreditacion(Integer tipoPagoId, OffsetDateTime fechaAcreditacion);
 
-	List<ChequeraPagoEntity> findAllByTipoPagoIdAndFechaBetween(Integer tipoPagoId, OffsetDateTime fechaInicio, OffsetDateTime fechaFin);
+	List<ChequeraPagoEntity> findAllByTipoPagoIdAndFechaGreaterThanEqualAndFechaLessThan(Integer tipoPagoId, OffsetDateTime fechaInicio, OffsetDateTime fechaFin);
 
     @EntityGraph(attributePaths = {
             "chequeraCuota",

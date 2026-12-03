@@ -19,6 +19,8 @@ public interface ChequeraImpresionDetalleRepository extends JpaRepository<Cheque
 
     List<ChequeraImpresionDetalle> findAllByChequeraImpresionCabeceraId(Long chequeraImpresionCabeceraId);
 
+    List<ChequeraImpresionDetalle> findAllByChequeraImpresionCabeceraIdIn(Collection<Long> chequeraImpresionCabeceraIds);
+
     void deleteAllByChequeraImpresionCabeceraIdIn(Collection<Long> chequeraImpresionCabeceraIds);
 
 }

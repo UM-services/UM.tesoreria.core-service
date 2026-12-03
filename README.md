@@ -12,13 +12,64 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.4.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.7.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.4.0**
+**Versión actual (SemVer): 13.7.0**
+
+## Novedades 13.7.0 (verificado en código)
+
+- **feat(chequera/emision)**: `ContextoEmisionResponse.Serie` suma tres campos aditivos de la beca de la serie —`becaPorcentaje`, `becaResolucion` y `becaFecha`— que `SerieEmision` y `EmisionDtoMapper` propagan desde `chequera_serie`; se exponen en `null` cuando la serie no tiene beca.
+- **feat(chequera/emision)**: la fuente `PLANTILLA` refresca los importes originales de las cuotas existentes desde el diseño vigente y marca `modificado = 1` (las protegidas y las manuales no se tocan); las demás fuentes conservan la base original y sólo completan los ceros. Las cuotas faltantes de la plantilla pasan por `nuevaDesdePlantilla` y aplican la beca con `ReglasEmision.aplicarBecaYArancel`.
+- **feat(chequera/chequeraCuota)**: `ChequeraCuota.aplicarBecaYPorcentajeArancel` compone beca y arancel (`importeN = original * (1 - beca) * porcentaje / 100`, `HALF_UP` a 2 decimales); el producto 2 (matrícula) nunca lleva beca y una beca negativa equivale a cero.
+- **fix(chequera/politicaArancelaria)**: el saneamiento de arancel recibe la beca de la serie y la aplica junto con el porcentaje parcial; antes una cuota con beca parecía "importe completo" y quedaba a precio de lista.
+- **fix(chequera/emision)**: el `becaPorcentaje = 0` del request se interpreta como "no informado" cuando la serie ya tiene beca (el cliente web viejo mandaba `0` y la resolución se heredaba); un valor explícito distinto de cero sigue teniendo prioridad.
+- **fix(chequera/chequeraPago)**: las consultas por día usan tope exclusivo en la medianoche siguiente (`GreaterThanEqual`/`LessThan`) en lugar de `23:59:59.999999999` con `Between`, para no incluir los pagos de las 00:00 del día siguiente al redondear a `DATETIME(0)`.
+- **fix(contable/asientoIngreso)**: un duplicado en `chequera_pago_asiento` (`CPA_Fac_ID`) ya no se reintenta; `ClavesDuplicadas` lo distingue y la API responde `409 REGENERACION_FALLIDA` (también en el job), mientras los demás errores de integridad y los bloqueos pesimistas se siguen reintentando una vez.
+- Tests: cuatro casos de beca en `ChequeraCuotaTest`, saneamiento con beca en `SanitizeChequeraCuotaArancelUseCaseImplTest`/`RecalculateCuotaByUniqueIndexUseCaseImplTest`, herencia y plantilla en `BorradorEmisionServiceTest`, refresco/protección en `BorradorFactoryTest`, campos de contexto en `EmisionDtoMapperTest`, tope exclusivo en las dos suites de `chequeraPago` y duplicados en `AsientoIngresoServiceTest`/`AsientoIngresoExceptionAdviceTest`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-03): 30 archivos, +849/−71 antes de esta documentación —método de beca en `ChequeraCuota`, saneamiento/recálculo con `becaPorcentaje`, herencia y plantilla con beca en `BorradorEmisionService`, refresco en `BorradorFactory`/`DatosConstruccion`, campos aditivos en `SerieEmision`/`ContextoEmisionResponse`/`EmisionDtoMapper`, tope exclusivo en las consultas de `chequeraPago` y `ClavesDuplicadas` en `asientoIngreso`—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas nuevas y los campos de contexto son aditivos ⇒ **minor** (`13.6.2` → `13.7.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
+
+## Novedades 13.6.2 (verificado en código)
+
+- **fix(contable/asiento)**: `ReservarOrdenContableUseCaseImpl` contrasta **en cada reserva** la secuencia `contable_asiento_secuencia` con el máximo real de la fecha (`asiento`, `movcon`, `ingreso_asiento`, `valores` y los cierres del ejercicio) y reserva `max(último, máximo) + 1`, en lugar de sembrar el máximo sólo al crear la fila. El legacy VB6 y los slices de compras escriben el orden sin registrar el número en la secuencia, así que el valor guardado podía quedar atrás y entregar un número ya usado; ahora la reserva salta al máximo real, registra un `warn` con el atraso y nunca retrocede por debajo de lo reservado, para no pisar una reserva simultánea que todavía no escribió sus líneas.
+- **fix(contable/asientoIngreso)**: la regeneración decide antes de abrir la transacción si hay algo que generar leyendo `ingreso_items` (sólo lectura) junto con los pagos; sin ambos no reserva orden ni crea el mapa (el legacy gastaba un número) y omite las lecturas de catálogo. Si existía un mapa, borra su asiento propio y el mapa cuando el orden no tiene líneas ajenas (`comprobanteId = 3`), o sólo el mapa si el orden lo ocupa otro comprobante, y siempre limpia las líneas huérfanas de `chequera_pago_asiento` del día/tipo.
+- **fix(contable/asientoIngreso)**: el orden reservado se valida con `ordenDisponible` y se re-reserva hasta 3 veces si el legacy calculó el mismo número entre la reserva y la escritura, antes de fallar con `REGENERACION_FALLIDA`; un mapa con `ordenContable` nulo también se re-reserva, y los `ingreso_items` se leen una sola vez antes de la transacción.
+- Tests: dos casos nuevos en `ReservarOrdenContableUseCaseImplTest` (atraso de la secuencia y no retroceso) y tres en `RegenerarAsientoIngresoUseCaseImplTest` (sin movimientos sin reserva, limpieza del asiento y mapa existentes, y re-reserva con orden ocupado).
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 4 archivos, +202/−17 antes de esta documentación —`ReservarOrdenContableUseCaseImpl`, `RegenerarAsientoIngresoUseCaseImpl` y sus dos suites de prueba—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas, DTOs ni campos nuevos ⇒ **patch** (`13.6.1` → `13.6.2`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
+
+## Novedades 13.6.1 (verificado en código)
+
+- **fix(chequera/chequeraCuota)**: `calculateCodigoBarras` redondea cada importe con la semántica de `CLng` (al par más cercano) antes de formatear y de restar, en lugar de redondear la diferencia: el 2do y 3er importe del código pasan a ser `CLng(importeN) − CLng(importeN−1)`, con paridad para 2-359-2550 (`09517`) y 2-519-367 (`343762`). `updateBarras` calcula además `i2Of5` junto con `codigoBarras`.
+- **fix(chequera/chequeraCuota)**: `UpdateChequeraCuotaUseCaseImpl` recalcula código de barras e `i2Of5` al actualizar la cuota (con importes, `importe1 > 0` y los tres vencimientos) y descarta el código que venga en el request: es un dato derivado.
+- **fix(chequera/politicaArancelaria)**: el saneamiento de arancel y el recálculo por índice único recalculan el código de barras después de modificar importes o vencimientos, para no persistir o devolver un código viejo.
+- **fix(chequera/envio)**: el reenvío manual refresca los códigos de barras sólo cuando se pide imprimir con código, y el gateway pasa ese flag como `actualizarCodigosBarras` al sender (antes iba fijo en `true`). El `ChequeraController` legacy deja de llamar a `updateBarras` antes de `sendChequera`/`sendCuota`.
+- **feat(cobranza/generacionArchivo)**: `FacturacionBarcodeValidator` compara el código de barras persistido (52 dígitos, prefijo GIRE `255`) con facultad, tipo, serie, producto, mes, año, cuota, importes, diferencias y vencimientos; la previsualización de PMC/Click de Pagos informa las inconsistencias y la generación se bloquea con `422` si alguna boleta lo tiene inválido. `GeneracionArchivoExceptionHandler` expone `status` y `message` en el cuerpo del error.
+- `CodigoI2of5` pasa de `hexagonal/chequera/emision/domain/service` a `core/util` porque ahora también lo usa `chequeraCuota`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 20 archivos, +630/−28 antes de esta documentación —redondeo `CLng` e `i2Of5`, recálculo del código al actualizar/sanear/recalcular cuotas, refresco condicional en el reenvío y su gateway, retiro del refresco anticipado en el facade legacy, validador de códigos de barras, handler de errores del slice y siete suites de prueba nuevas o ampliadas—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; no hay rutas ni campos nuevos ⇒ **patch** (`13.6.0` → `13.6.1`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
+
+## Novedades 13.6.0 (verificado en código)
+
+- **feat(chequera/envio)**: la **auditoría de envíos** (`POST /api/tesoreria/core/envio/chequera/auditoria`, también `/envio/chequera/auditoria`) devuelve tres campos aditivos en `AuditoriaEnvioResponse`: `facultadNombre`, `lectivoNombre` y `solicitudEstado`. Los nombres se resuelven desde la serie (`serie.getFacultad().getNombre()` / `serie.getLectivo().getNombre()`) y quedan en `null` cuando la asociación no está cargada; `solicitudEstado` expone el nombre del estado del ledger `chequera_envio_solicitud` (`PENDIENTE`, `ENVIANDO`, `ENVIADO`, `FALLIDO`, `OMITIDA`, …) o `null` si la chequera todavía no tiene solicitud, para que la pantalla pueda hacer polling del envío en curso sin deducirlo del estado agregado.
+- **feat(chequera/envio)**: el modelo de dominio `AuditoriaEnvio`, el adaptador `JpaAuditoriaEnvioReaderAdapter`, el DTO `AuditoriaEnvioResponse` y el `AuditoriaEnvioDtoMapper` propagan los tres campos; `docs/hexagonal-chequeraEnvio.mmd` actualiza la clase `AuditoriaEnvio`.
+- Tests: tres casos nuevos en `JpaAuditoriaEnvioReaderAdapterTest` —nombres de facultad/lectivo/tipo de chequera, `solicitudEstado = ENVIADO` y `null` cuando la chequera no tiene ledger—.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 6 archivos, +61/−0 antes de esta documentación —`AuditoriaEnvio`, `JpaAuditoriaEnvioReaderAdapter`, `AuditoriaEnvioResponse`, `AuditoriaEnvioDtoMapper`, `JpaAuditoriaEnvioReaderAdapterTest` y `docs/hexagonal-chequeraEnvio.mmd`—. Sin dependencias, DDL, permisos, `@Query` ni `@RequestParam` nuevos; sólo se agregan campos aditivos a un DTO de respuesta existente ⇒ **minor** (`13.5.0` → `13.6.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
+
+## Novedades 13.5.0 (verificado en código)
+
+- **feat(chequera/envio)**: **auditoría de envíos por documento** en `POST /api/tesoreria/core/envio/chequera/auditoria` (también `/envio/chequera/auditoria`), con el permiso `chequeras.auditoria.consultar`. Recibe `{personaId, documentoId, lectivoId, geograficaId}` y devuelve una fila por chequera del documento con `enviado`, estado, último envío, destinatarios y la lista de eventos; combina la bitácora nueva, el ledger, las tareas del masivo, las confirmaciones del sender agrupadas por día y las impresiones. La sede la acota `SedeAccessValidator`.
+- **feat(chequera/envio)**: **bitácora append-only `chequera_envio_evento`** con cada transición del envío (`SOLICITUD`, `REENVIO`, `ENVIADO`, `FALLIDO`, `OMITIDO`), el operador y el intento; el ledger conserva una solicitud por chequera y la bitácora el historial completo.
+- **feat(chequera/envio)**: **reenvío manual** en `POST /envio/chequera/reenvio` y `POST /api/tesoreria/core/envio/chequera/auditoria/reenviar` (permiso `chequeras.envio.ejecutar`): crea o reactiva la solicitud aunque figure `ENVIADO`, refresca los códigos de barras y publica el envío individual; es también el camino del botón de envío de la emisión individual.
+- **fix(chequera/envio)**: si el ledger ya tenía la chequera como enviada o el envío está en curso, la tarea del masivo se cierra como `OMITIDA` (`YA_ENVIADA`/`EN_CURSO`) en lugar de quedar `ENCOLADA` esperando un acuse que nunca llega; `ENVIO_EN_CURSO` responde `409`.
+- **feat(usuarios/permisos)**: clave nueva `chequeras.auditoria.consultar`, separada de `chequeras.envio.ejecutar` para que consultar no habilite a reenviar. El gating sigue siendo opt-in con `APP_PERMISSIONS_ENFORCE` e identidad transitoria por `X-User-Id`, y los endpoints legacy no cambian.
+
+> Basado en `git diff HEAD` (staged, 2026-12-02): 47 archivos, +2085/−17 antes de esta documentación —slice de auditoría de envíos, bitácora `chequera_envio_evento`, reenvío manual, `EnvioPublicacion` en el gateway, ajuste del masivo, permiso `chequeras.auditoria.consultar`, SQL `V449` y cuatro suites de prueba nuevas más dos ampliadas—. Sin dependencias, `@Query`, `@RequestParam` ni SQL a mano nuevos; todo lo nuevo es aditivo ⇒ **minor** (`13.4.0` → `13.5.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.4.0 (verificado en código)
 

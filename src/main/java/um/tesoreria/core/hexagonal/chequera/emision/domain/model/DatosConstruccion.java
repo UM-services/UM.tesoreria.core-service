@@ -28,6 +28,12 @@ public class DatosConstruccion {
     private BigDecimal personaId;
     private Integer documentoId;
     private boolean enTerminoAnterior;
+    /**
+     * Si es {@code true}, al construir desde el diseño se refrescan los importes originales de las
+     * cuotas ya existentes (no manuales ni protegidas) aunque tengan valor, en lugar de conservarlos.
+     * Lo usa la fuente "plantilla": su objetivo es actualizar los importes si el diseño cambió.
+     */
+    private boolean refrescarImportes;
     private List<LectivoCuota> diseno;
     private List<AlternativaEmision> alternativas;
 }

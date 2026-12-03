@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.exception.ArancelPorcentajeException;
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
+import um.tesoreria.core.util.CodigoI2of5;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.SanitizeChequeraCuotaArancelUseCase;
@@ -13,12 +15,13 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.
 import java.math.BigDecimal;
 
 /**
- * Sanea los importes de una {@link ChequeraCuota} aplicando el porcentaje de arancel parcial y emite el
- * diagnóstico de consistencia contra el diseño ({@code lectivo_cuota}).
+ * Sanea los importes de una {@link ChequeraCuota} aplicando la beca de la serie y el porcentaje de arancel
+ * parcial, y emite el diagnóstico de consistencia contra el diseño ({@code lectivo_cuota}).
  *
- * <p>Este saneamiento compensa el hecho de que algunos generadores escriben el importe completo
- * ({@code importeN == importeN_original}); ver {@code docs/plan-sanitizacion-arancel-parcial-v2.md}.
- * Es idempotente: si el importe ya está parcial, el resultado no cambia.
+ * <p>La composición es la misma que usa la emisión ({@code ReglasEmision.aplicarBecaYArancel}):
+ * {@code importeN = importeN_original * (1 - beca) * porcentaje / 100}. Sin la beca, una cuota con beca
+ * parecía "importe completo" y el saneamiento la dejaba a precio de lista. Es idempotente: si el importe
+ * ya corresponde, el resultado no cambia.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -29,9 +32,11 @@ public class SanitizeChequeraCuotaArancelUseCaseImpl implements SanitizeChequera
 
     private final ArancelPorcentajeService arancelPorcentajeService;
     private final LectivoCuotaService lectivoCuotaService;
+    private final UpdateBarrasUseCase updateBarrasUseCase;
 
     @Override
-    public boolean sanitize(ChequeraCuota chequeraCuota, Integer serieArancelTipoId, Integer lectivoId) {
+    public boolean sanitize(ChequeraCuota chequeraCuota, Integer serieArancelTipoId, Integer lectivoId,
+                            BigDecimal becaPorcentaje) {
         if (chequeraCuota == null) {
             return false;
         }
@@ -46,19 +51,39 @@ public class SanitizeChequeraCuotaArancelUseCaseImpl implements SanitizeChequera
         var importe2Anterior = chequeraCuota.getImporte2();
         var importe3Anterior = chequeraCuota.getImporte3();
 
-        chequeraCuota.aplicarPorcentajeArancel(porcentaje);
+        chequeraCuota.aplicarBecaYPorcentajeArancel(becaPorcentaje, porcentaje);
 
         var corregida = cambio(importe1Anterior, chequeraCuota.getImporte1())
                 || cambio(importe2Anterior, chequeraCuota.getImporte2())
                 || cambio(importe3Anterior, chequeraCuota.getImporte3());
         if (corregida) {
-            log.warn("Sanitize - cuota {} corregida: arancelTipoId={} porcentaje={} importes=[{}, {}, {}] -> [{}, {}, {}]",
-                    chequeraCuota.cuotaKey(), arancelTipoId, porcentaje,
+            log.warn("Sanitize - cuota {} corregida: arancelTipoId={} porcentaje={} beca={} importes=[{}, {}, {}] -> [{}, {}, {}]",
+                    chequeraCuota.cuotaKey(), arancelTipoId, porcentaje, becaPorcentaje,
                     importe1Anterior, importe2Anterior, importe3Anterior,
                     chequeraCuota.getImporte1(), chequeraCuota.getImporte2(), chequeraCuota.getImporte3());
         }
+        recalcularCodigoBarras(chequeraCuota);
 
         return corregida;
+    }
+
+    /**
+     * El código de barras se deriva de los importes y vencimientos. Cualquier saneamiento que los
+     * modifique debe dejarlo actualizado; si no, la cuota se persiste con un código viejo (o en
+     * cero) y la boleta se factura mal.
+     */
+    private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
+        if (chequeraCuota.getImporte1() == null || chequeraCuota.getImporte2() == null
+                || chequeraCuota.getImporte3() == null
+                || chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
+                || chequeraCuota.getVencimiento1() == null
+                || chequeraCuota.getVencimiento2() == null
+                || chequeraCuota.getVencimiento3() == null) {
+            return;
+        }
+        String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
+        chequeraCuota.setCodigoBarras(codigoBarras);
+        chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
     }
 
     private BigDecimal resolvePorcentaje(Integer arancelTipoId, Integer productoId) {

@@ -6,11 +6,13 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
+import um.tesoreria.core.util.CodigoI2of5;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.RecalculateCuotaByUniqueIndexUseCase;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.SanitizeChequeraCuotaArancelUseCase;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
@@ -30,6 +32,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
     private final LectivoService lectivoService;
     private final ChequeraSerieService chequeraSerieService;
     private final SanitizeChequeraCuotaArancelUseCase sanitizeChequeraCuotaArancelUseCase;
+    private final UpdateBarrasUseCase updateBarrasUseCase;
 
     @Override
     public ChequeraCuota recalculateCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId, Integer plazo) {
@@ -56,15 +59,34 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         var fechaReferencia = Tool.firstTime(ahora).plusDays(plazo);
         cuotaEnRevision.setImporte3(importeReferencia);
         cuotaEnRevision.setVencimiento3(fechaReferencia);
+        recalcularCodigoBarras(cuotaEnRevision);
         log.debug("Cuota nueva: {}", cuotaEnRevision.jsonify());
 
         // El resultado del recálculo (importe3/vencimiento3) NO se persiste acá: lo guarda el cliente/otro proceso.
         return cuotaEnRevision;
     }
 
+    /**
+     * El resultado del recálculo se devuelve al cliente para que lo guarde; el código de barras
+     * tiene que viajar ya consistente con el nuevo importe3/vencimiento3.
+     */
+    private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
+        if (chequeraCuota.getImporte1() == null || chequeraCuota.getImporte2() == null
+                || chequeraCuota.getImporte3() == null
+                || chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
+                || chequeraCuota.getVencimiento1() == null
+                || chequeraCuota.getVencimiento2() == null
+                || chequeraCuota.getVencimiento3() == null) {
+            return;
+        }
+        String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
+        chequeraCuota.setCodigoBarras(codigoBarras);
+        chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
+    }
+
     private boolean sanitize(ChequeraCuota chequeraCuota, ChequeraSerie chequeraSerie) {
         return sanitizeChequeraCuotaArancelUseCase.sanitize(chequeraCuota, chequeraSerie.getArancelTipoId(),
-                chequeraSerie.getLectivoId());
+                chequeraSerie.getLectivoId(), chequeraSerie.getBecaPorcentaje());
     }
 
     private void persistirSiCorregida(ChequeraCuota chequeraCuota, boolean corregida) {

@@ -9,6 +9,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ChequeraEnvioAlta
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioPublicacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.ChequeraEnvioAltaReader;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
@@ -74,7 +75,8 @@ class EnvioChequerasServiceTest {
     @Test
     void enviaLaChequeraAunqueLaPersonaTengaCuotasImpagas() {
         when(reader.findByChequeraId(342038L)).thenReturn(Optional.of(alta(true, false)));
-        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L)).thenReturn(RESPUESTA_ENVIO);
+        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L))
+                .thenReturn(new EnvioPublicacion(EnvioPublicacion.Estado.ENCOLADA, RESPUESTA_ENVIO));
 
         var resultado = service.ejecutar(tarea(), job());
 
@@ -86,7 +88,8 @@ class EnvioChequerasServiceTest {
     @Test
     void enviaConBulkYCodigosDeBarras() {
         when(reader.findByChequeraId(342038L)).thenReturn(Optional.of(alta(true, true)));
-        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L)).thenReturn(RESPUESTA_ENVIO);
+        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L))
+                .thenReturn(new EnvioPublicacion(EnvioPublicacion.Estado.ENCOLADA, RESPUESTA_ENVIO));
 
         var resultado = service.ejecutar(tarea(), job());
 
@@ -115,6 +118,30 @@ class EnvioChequerasServiceTest {
         assertThat(resultado.getEstado()).isEqualTo(EnvioTareaEstado.OMITIDA);
         assertThat(resultado.getCodigo()).isEqualTo("NO_ENCONTRADA");
         verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void omiteCuandoElLedgerNoPublicaPorqueYaFueEnviada() {
+        when(reader.findByChequeraId(342038L)).thenReturn(Optional.of(alta(true, true)));
+        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L))
+                .thenReturn(new EnvioPublicacion(EnvioPublicacion.Estado.YA_ENVIADA, "Chequera ya enviada"));
+
+        var resultado = service.ejecutar(tarea(), job());
+
+        assertThat(resultado.getEstado()).isEqualTo(EnvioTareaEstado.OMITIDA);
+        assertThat(resultado.getCodigo()).isEqualTo("YA_ENVIADA");
+    }
+
+    @Test
+    void omiteCuandoElLedgerTieneUnEnvioEnCurso() {
+        when(reader.findByChequeraId(342038L)).thenReturn(Optional.of(alta(true, true)));
+        when(gateway.enviarChequera(2, 520, 446L, 1, true, 1L))
+                .thenReturn(new EnvioPublicacion(EnvioPublicacion.Estado.EN_CURSO, "Envío de chequera en curso"));
+
+        var resultado = service.ejecutar(tarea(), job());
+
+        assertThat(resultado.getEstado()).isEqualTo(EnvioTareaEstado.OMITIDA);
+        assertThat(resultado.getCodigo()).isEqualTo("EN_CURSO");
     }
 
     @Test

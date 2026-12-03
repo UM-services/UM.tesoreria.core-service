@@ -1,4 +1,4 @@
-package um.tesoreria.core.hexagonal.chequera.emision.domain.service;
+package um.tesoreria.core.util;
 
 import org.junit.jupiter.api.Test;
 

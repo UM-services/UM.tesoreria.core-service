@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos
+title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos (v13.6.1)
 ---
 
 classDiagram
@@ -142,6 +142,9 @@ classDiagram
         class DebitoDirectoLayout
         class DebitoVisaLayout
         class FacturacionLayout
+        class FacturacionBarcodeValidator {
+            +inconsistencias(CuotaDeuda) List~String~
+        }
     }
 
     namespace application {
@@ -181,6 +184,9 @@ classDiagram
             +reprogramar(SolicitudReprogramacionRequest) ResponseEntity~ResultadoOperacionDebitoResponse~
         }
         class GeneracionArchivoDtoMapper
+        class GeneracionArchivoExceptionHandler {
+            +handle(ResponseStatusException) ResponseEntity
+        }
     }
 
     GeneracionArchivoService --> CuotaDeudaRepository : consulta deuda
@@ -192,6 +198,7 @@ classDiagram
     GeneracionArchivoService --> DebitoDirectoLayout : arma lineas
     GeneracionArchivoService --> DebitoVisaLayout : arma lineas
     GeneracionArchivoService --> FacturacionLayout : arma lineas
+    GeneracionArchivoService --> FacturacionBarcodeValidator : valida codigo de barras
 
     PreviewGeneracionUseCaseImpl ..|> PreviewGeneracionUseCase : implements
     GenerarArchivoUseCaseImpl ..|> GenerarArchivoUseCase : implements
@@ -210,6 +217,7 @@ classDiagram
 
     GeneracionArchivoController --> GeneracionArchivoService : calls
     GeneracionArchivoController --> GeneracionArchivoDtoMapper : uses
+    GeneracionArchivoExceptionHandler ..> GeneracionArchivoController : 422 con motivo
 
     class CuotaDeudaView {
         << external >>
