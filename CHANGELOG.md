@@ -2,6 +2,22 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.6.0] - 2026-12-03
+
+### Added
+
+- **feat(contable/mayorFavorito)**: grupos de cuentas **favoritos del Mayor**. Cada usuario guarda con un nombre las cuentas que elige en "Cuentas elegidas" y las vuelve a cargar después. Slice nuevo `contable/mayorFavorito` (domain / application / infrastructure) con tres casos de uso y estos endpoints, junto a la consulta del Mayor (`/balance/mayor`, también por `/api/tesoreria/core/balance/mayor`):
+  - `GET /balance/mayor/favorito`: los favoritos del usuario, ordenados por nombre.
+  - `POST /balance/mayor/favorito` con `{ nombre, cuentas }`: crea uno (201). Nombre obligatorio de hasta 80 caracteres, único por usuario sin distinguir mayúsculas (409 si ya existe), al menos una cuenta de 11 dígitos; las repetidas se quitan y se conserva el orden (400 si algo es inválido).
+  - `DELETE /balance/mayor/favorito/{favoritoId}`: lo borra (204); si no existe o es de otro usuario, 404.
+- Los favoritos son **de cada usuario**: se identifican con el header `X-User-Id` (el mismo transitorio que usa el resto del core hasta que haya JWT); sin él responde 403. Los endpoints no llevan `@RequierePermiso`, igual que la consulta del Mayor.
+- **Base de datos**: script `docs/sql/V449__contable_mayor_favorito.sql` con las tablas `mayor_favorito` (nombre único por usuario) y `mayor_favorito_cuenta` (cuentas con su orden, borrado en cascada). Idempotente y con rollback documentado. Hay que correrlo antes de levantar esta versión (`ddl-auto: none`).
+
+### Tests
+
+- test(contable/mayorFavorito): `CreateMayorFavoritoUseCaseImplTest` (8), `DeleteMayorFavoritoUseCaseImplTest` (3), `ListMayorFavoritosUseCaseImplTest` (2) y `MayorFavoritoControllerTest` (7).
+- No hay test de persistencia: el mapeo JPA (entidad con `@ElementCollection`) se verifica al correr el script y levantar la aplicación.
+
 ## [13.8.0] - 2026-12-03
 
 ### Added
