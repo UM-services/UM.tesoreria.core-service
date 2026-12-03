@@ -219,6 +219,43 @@ class FacturaCompraServiceTest {
     }
 
     @Test
+    void consultaPorComprobanteConLaClaveDeUnicidad() {
+        ProveedorMovimiento movimiento = ProveedorMovimiento.builder()
+                .proveedorMovimientoId(101L)
+                .proveedorId(1)
+                .nombreBeneficiario("Proveedor Test")
+                .comprobanteId(4)
+                .prefijo(1)
+                .numeroComprobante(1L)
+                .fechaComprobante(FECHA)
+                .fechaVencimiento(FECHA)
+                .neto(new BigDecimal("100.00"))
+                .importe(new BigDecimal("100.00"))
+                .concepto("Compra")
+                .build();
+        when(proveedorMovimientoService.findByComprobante(1, 4, 1, 1L))
+                .thenReturn(Optional.of(movimiento));
+        when(proveedorArticuloService.findAllByProveedorMovimientoId(101L, false)).thenReturn(List.of());
+        when(comprobanteService.findByComprobanteId(4)).thenReturn(comprobante((byte) 1));
+
+        FacturaCompraDetalle detalle = service.consultarPorComprobante(1, 4, 1, 1L);
+
+        assertThat(detalle.proveedorMovimientoId()).isEqualTo(101L);
+        assertThat(detalle.prefijo()).isEqualTo(1);
+        assertThat(detalle.numeroComprobante()).isEqualTo(1L);
+        assertThat(detalle.articulos()).isEmpty();
+    }
+
+    @Test
+    void consultaPorComprobanteInexistenteDevuelveNotFound() {
+        when(proveedorMovimientoService.findByComprobante(1, 4, 1, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.consultarPorComprobante(1, 4, 1, 1L))
+                .isInstanceOf(FacturaCompraException.class)
+                .hasMessageContaining("No existe la factura");
+    }
+
+    @Test
     void existeDelegaEnLaClaveDeUnicidad() {
         when(proveedorMovimientoService.findByComprobante(1, 4, 1, 1L))
                 .thenReturn(Optional.of(ProveedorMovimiento.builder().proveedorMovimientoId(99L).build()));

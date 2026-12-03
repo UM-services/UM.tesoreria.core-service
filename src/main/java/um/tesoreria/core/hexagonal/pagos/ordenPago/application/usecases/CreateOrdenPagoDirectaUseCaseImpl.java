@@ -147,7 +147,7 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
                     valor.numero() == null ? 0L : valor.numero(),
                     valor.bancariaIdOrigen(), valor.fechaEfectivizacion(),
                     valorAbsoluto(valor.importe()), "Emitido",
-                    texto(valor.nombreTitular()), texto(valor.cuitTitular()),
+                    nombreTitular(valor, solicitud.nombreBeneficiario()), texto(valor.cuitTitular()),
                     0L, fechaValor, orden, texto(valor.letras())));
             valorMovimientoIds.add(valorMovimiento.valorMovimientoId());
 
@@ -217,6 +217,13 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
 
     private String texto(String valor) {
         return valor == null ? "" : valor;
+    }
+
+    private String nombreTitular(OrdenPagoValor valor, String beneficiario) {
+        if (valor.nombreTitular() != null && !valor.nombreTitular().isBlank()) {
+            return valor.nombreTitular().trim();
+        }
+        return beneficiario == null ? "" : beneficiario.trim();
     }
 
     private OffsetDateTime normalizar(OffsetDateTime fecha) {

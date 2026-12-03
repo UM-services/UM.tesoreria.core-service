@@ -11,5 +11,7 @@ public interface ValorMovimientoRepository {
 
     List<ValorMovimiento> findAllByIdIn(List<Long> valorMovimientoIds);
 
+    boolean existsByValorIdAndNumeroAndBancariaIdOrigen(Integer valorId, Long numero, Long bancariaIdOrigen);
+
     ValorMovimiento save(ValorMovimiento valorMovimiento);
 }

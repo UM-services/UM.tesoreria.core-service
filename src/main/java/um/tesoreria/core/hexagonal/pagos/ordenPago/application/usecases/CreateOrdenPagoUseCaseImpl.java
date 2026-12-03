@@ -146,7 +146,8 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
                     valor.fechaEfectivizacion(),
                     valor.importe().abs(),
                     "Emitido",
-                    valor.nombreTitular() == null ? "" : valor.nombreTitular(),
+                    nombreTitular(valor, preparado.proveedor().getOrdenCheque(),
+                            preparado.proveedor().getRazonSocial()),
                     valor.cuitTitular() == null ? "" : valor.cuitTitular(),
                     0L,
                     fechaValor,
@@ -306,6 +307,16 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
             return null;
         }
         return "Transferencia".equalsIgnoreCase(categoria) ? "Transferencias" : categoria;
+    }
+
+    private String nombreTitular(OrdenPagoValor valor, String ordenCheque, String razonSocial) {
+        if (valor.nombreTitular() != null && !valor.nombreTitular().isBlank()) {
+            return valor.nombreTitular().trim();
+        }
+        if (ordenCheque != null && !ordenCheque.isBlank()) {
+            return ordenCheque.trim();
+        }
+        return razonSocial == null ? "" : razonSocial.trim();
     }
 
     private BigDecimal valorAbsoluto(BigDecimal valor) {
