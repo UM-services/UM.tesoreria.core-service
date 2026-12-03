@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.6.1)
+title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.7.0)
 ---
 
 classDiagram
@@ -37,7 +37,7 @@ classDiagram
                 -ArancelPorcentajeService arancelPorcentajeService
                 -LectivoCuotaService lectivoCuotaService
                 -UpdateBarrasUseCase updateBarrasUseCase
-                +sanitize(ChequeraCuota, Integer, Integer) boolean
+                +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
                 -recalcularCodigoBarras(ChequeraCuota) void
                 -resolvePorcentaje(Integer, Integer) BigDecimal
                 -diagnosticar(ChequeraCuota, Integer) void
@@ -51,7 +51,7 @@ classDiagram
 
         class SanitizeChequeraCuotaArancelUseCase {
             << interface >>
-            +sanitize(ChequeraCuota, Integer, Integer) boolean
+            +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
         }
 
         class UpdateBarrasUseCase {
@@ -134,6 +134,7 @@ classDiagram
     class ChequeraCuota {
         << external >>
         +aplicarPorcentajeArancel(BigDecimal) void
+        +aplicarBecaYPorcentajeArancel(BigDecimal, BigDecimal) void
     }
 
     class ChequeraSerieService {

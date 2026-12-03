@@ -102,4 +102,47 @@ class ChequeraCuotaTest {
         assertThat(cuota.getImporte1().scale()).isEqualTo(4);
     }
 
+    @Test
+    void aplicaBecaYArancelSobreElOriginal() {
+        var cuota = cuotaConImportes("385000.0000", "404250.0000", "423500.0000").build();
+
+        cuota.aplicarBecaYPorcentajeArancel(new BigDecimal("0.50"), new BigDecimal("100.00"));
+
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("192500.0000");
+        assertThat(cuota.getImporte2()).isEqualByComparingTo("202125.0000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("211750.0000");
+        assertThat(cuota.getImporte1Original()).isEqualByComparingTo("385000.0000");
+    }
+
+    @Test
+    void componeBecaYArancelParcial() {
+        var cuota = cuotaConImportes("325000.0000", "341250.0000", "357500.0000").build();
+
+        cuota.aplicarBecaYPorcentajeArancel(new BigDecimal("0.50"), new BigDecimal("50.00"));
+
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("81250.0000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("89375.0000");
+    }
+
+    @Test
+    void noAplicaBecaAlProductoMatricula() {
+        var cuota = cuotaConImportes("192500.0000", "202125.0000", "211750.0000")
+                .productoId(ChequeraCuota.PRODUCTO_SIN_BECA_ID)
+                .build();
+
+        cuota.aplicarBecaYPorcentajeArancel(new BigDecimal("0.50"), new BigDecimal("100.00"));
+
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("192500.0000");
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("211750.0000");
+    }
+
+    @Test
+    void becaNegativaSeTrataComoSinBeca() {
+        var cuota = cuotaConImportes("325000.0000", "341250.0000", "357500.0000").build();
+
+        cuota.aplicarBecaYPorcentajeArancel(new BigDecimal("-0.10"), new BigDecimal("100.00"));
+
+        assertThat(cuota.getImporte1()).isEqualByComparingTo("325000.0000");
+    }
+
 }

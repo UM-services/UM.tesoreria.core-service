@@ -86,7 +86,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
 
     private boolean sanitize(ChequeraCuota chequeraCuota, ChequeraSerie chequeraSerie) {
         return sanitizeChequeraCuotaArancelUseCase.sanitize(chequeraCuota, chequeraSerie.getArancelTipoId(),
-                chequeraSerie.getLectivoId());
+                chequeraSerie.getLectivoId(), chequeraSerie.getBecaPorcentaje());
     }
 
     private void persistirSiCorregida(ChequeraCuota chequeraCuota, boolean corregida) {

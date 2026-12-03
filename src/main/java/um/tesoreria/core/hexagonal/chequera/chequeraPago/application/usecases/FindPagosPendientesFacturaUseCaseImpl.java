@@ -28,7 +28,8 @@ public class FindPagosPendientesFacturaUseCaseImpl implements FindPagosPendiente
     @Override
     public List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaPago) {
         OffsetDateTime fechaInicio = fechaPago.withHour(0).withMinute(0).withSecond(0).withNano(0);
-        OffsetDateTime fechaFin = fechaPago.withHour(23).withMinute(59).withSecond(59).withNano(999999999);
+        // Tope exclusivo para no incluir los pagos de las 00:00 del día siguiente.
+        OffsetDateTime fechaFin = fechaInicio.plusDays(1);
 
         List<ChequeraPago> pagos = repository.findPendientesFactura(fechaInicio, fechaFin, TIPO_PAGO_THRESHOLD);
 

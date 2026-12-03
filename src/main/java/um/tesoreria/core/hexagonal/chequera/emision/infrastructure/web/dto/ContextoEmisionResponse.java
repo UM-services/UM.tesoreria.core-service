@@ -87,6 +87,9 @@ public class ContextoEmisionResponse {
         private String arancelTipoDescripcion;
         private Integer alternativaId;
         private Integer cursoId;
+        private BigDecimal becaPorcentaje;
+        private String becaResolucion;
+        private OffsetDateTime becaFecha;
         private OffsetDateTime fecha;
         private OffsetDateTime ultimoEnvio;
         private Byte enviado;

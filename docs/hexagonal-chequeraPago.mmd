@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.3.0)
+title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.7.0)
 ---
 
 classDiagram
@@ -62,7 +62,7 @@ classDiagram
         class ChequeraPagoRepository {
             << interface >>
             +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
-            +findAllByTipoPagoAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
+            +findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
             +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
             +existsByChequera(Integer, Integer, Long) boolean
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
@@ -203,9 +203,9 @@ classDiagram
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) List~ChequeraPagoEntity~
                 +existsByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) boolean
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPagoEntity~
-                +findAllByFechaBetweenAndTipoPagoIdGreaterThan(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPagoEntity~
+                +findAllByFechaGreaterThanEqualAndFechaLessThanAndTipoPagoIdGreaterThan(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPagoEntity~
                 +findAllByTipoPagoIdAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPagoEntity~
-                +findAllByTipoPagoIdAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPagoEntity~
+                +findAllByTipoPagoIdAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPagoEntity~
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(Integer, Integer, Integer) List~ChequeraPagoEntity~
                 +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(Integer, Integer, Integer, Integer) List~ChequeraPagoEntity~
                 +findByChequeraPagoId(Long) Optional~ChequeraPagoEntity~
@@ -223,7 +223,7 @@ classDiagram
                 -fillChequeraCuotaId(ChequeraPagoEntity)
                 -isValidChequeraPago(ChequeraPagoEntity) boolean
                 +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
-                +findAllByTipoPagoAndFechaBetween(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
+                +findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
                 +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
                 +existsByChequera(Integer, Integer, Long) boolean
                 +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~

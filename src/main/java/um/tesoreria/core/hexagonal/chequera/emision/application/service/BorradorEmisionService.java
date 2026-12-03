@@ -172,9 +172,16 @@ public class BorradorEmisionService {
 
         // Beca y hpum son atributos de la serie: si el request no los trae se preservan. Una
         // reparación de una chequera existente no debe borrarlos (ni recalcular sin beca).
-        BigDecimal becaPorcentaje = data.getBecaPorcentaje() != null ? data.getBecaPorcentaje()
-                : serie != null && serie.getBecaPorcentaje() != null ? serie.getBecaPorcentaje()
-                : BigDecimal.ZERO;
+        // El 0 del request se trata como "no informado" cuando la serie ya tiene beca: el cliente
+        // web viejo mandaba 0 y la resolución sí se heredaba, dejando la beca sin porcentaje.
+        BigDecimal becaPorcentaje = data.getBecaPorcentaje();
+        if ((becaPorcentaje == null || becaPorcentaje.signum() == 0)
+                && serie != null && serie.getBecaPorcentaje() != null) {
+            becaPorcentaje = serie.getBecaPorcentaje();
+        }
+        if (becaPorcentaje == null) {
+            becaPorcentaje = BigDecimal.ZERO;
+        }
         String becaResolucion = primeroNoVacio(data.getBecaResolucion(),
                 serie == null ? null : serie.getBecaResolucion());
         OffsetDateTime becaFecha = data.getBecaFecha() != null ? data.getBecaFecha()
@@ -196,6 +203,7 @@ public class BorradorEmisionService {
                 .documentoId(data.getDocumentoId())
                 .enTerminoAnterior(enTerminoAnterior(data.getPersonaId(), data.getDocumentoId(),
                         data.getLectivoId() - 1))
+                .refrescarImportes(data.getFuente() == FuenteCompletado.PLANTILLA)
                 .diseno(diseno)
                 .alternativas(alternativas)
                 .build();
@@ -306,6 +314,9 @@ public class BorradorEmisionService {
         BorradorChequera borrador = cargarAbierto(borradorId);
         FuenteCompletado origen = fuente == null ? FuenteCompletado.DISENO : fuente;
         DatosConstruccion datos = datosConstruccion(borrador);
+        // "Plantilla" refresca los importes de las cuotas existentes si el diseño cambió; las
+        // demás fuentes conservan la base original.
+        datos.setRefrescarImportes(origen == FuenteCompletado.PLANTILLA);
 
         List<BorradorCuota> base = switch (origen) {
             case DISENO -> borrador.getCuotas().stream().filter(BorradorCuota::bloqueada).toList();
@@ -494,32 +505,46 @@ public class BorradorEmisionService {
                             && Objects.equals(cuota.getCuotaId(), fila.getCuotaId()))
                     .map(LectivoCuota::getTramoId)
                     .findFirst().orElse(null);
-            cuotas.add(BorradorCuota.builder()
-                    .productoId(fila.getProductoId())
-                    .alternativaId(fila.getAlternativaId())
-                    .cuotaId(fila.getCuotaId())
-                    .mes(fila.getMes())
-                    .anio(fila.getAnho())
-                    .vencimiento1(fila.getVencimiento1())
-                    .vencimiento2(fila.getVencimiento2())
-                    .vencimiento3(fila.getVencimiento3())
-                    .importe1Original(ReglasEmision.redondear2(fila.getImporte1original()))
-                    .importe2Original(ReglasEmision.redondear2(fila.getImporte2original()))
-                    .importe3Original(ReglasEmision.redondear2(fila.getImporte3original()))
-                    .importe1Borrador(ReglasEmision.redondear2(fila.getImporte1()))
-                    .importe2Borrador(ReglasEmision.redondear2(fila.getImporte2()))
-                    .importe3Borrador(ReglasEmision.redondear2(fila.getImporte3()))
-                    .arancelTipoId(arancelTipoId)
-                    .tramoId(tramoId)
-                    .descuentoPagoTermino(BigDecimal.ZERO)
-                    .pagado((byte) 0)
-                    .baja((byte) 0)
-                    .manual((byte) 0)
-                    .compensada((byte) 0)
-                    .modificado((byte) 1)
-                    .bloqueado((byte) 0)
-                    .build());
+            cuotas.add(nuevaDesdePlantilla(fila, datos, tramoId, arancelTipoId));
         }
+    }
+
+    /**
+     * Convierte una fila de la plantilla de arancel en una cuota del borrador aplicando la beca de
+     * la serie. La plantilla sólo trae el arancel; sin este paso las cuotas faltantes quedaban a
+     * precio de lista aunque la chequera tuviera beca.
+     */
+    BorradorCuota nuevaDesdePlantilla(PlantillaArancelDto fila, DatosConstruccion datos, Integer tramoId,
+                                      Integer arancelTipoId) {
+        BigDecimal beca = ReglasEmision.becaAplicable(datos.getBecaPorcentaje(), fila.getProductoId());
+        return BorradorCuota.builder()
+                .productoId(fila.getProductoId())
+                .alternativaId(fila.getAlternativaId())
+                .cuotaId(fila.getCuotaId())
+                .mes(fila.getMes())
+                .anio(fila.getAnho())
+                .vencimiento1(fila.getVencimiento1())
+                .vencimiento2(fila.getVencimiento2())
+                .vencimiento3(fila.getVencimiento3())
+                .importe1Original(ReglasEmision.redondear2(fila.getImporte1original()))
+                .importe2Original(ReglasEmision.redondear2(fila.getImporte2original()))
+                .importe3Original(ReglasEmision.redondear2(fila.getImporte3original()))
+                .importe1Borrador(ReglasEmision.aplicarBecaYArancel(fila.getImporte1original(), beca,
+                        fila.getPorcentaje()))
+                .importe2Borrador(ReglasEmision.aplicarBecaYArancel(fila.getImporte2original(), beca,
+                        fila.getPorcentaje()))
+                .importe3Borrador(ReglasEmision.aplicarBecaYArancel(fila.getImporte3original(), beca,
+                        fila.getPorcentaje()))
+                .arancelTipoId(arancelTipoId)
+                .tramoId(tramoId)
+                .descuentoPagoTermino(BigDecimal.ZERO)
+                .pagado((byte) 0)
+                .baja((byte) 0)
+                .manual((byte) 0)
+                .compensada((byte) 0)
+                .modificado((byte) 1)
+                .bloqueado((byte) 0)
+                .build();
     }
 
     private void aplicarCabecera(BorradorChequera borrador, ActualizarBorradorData data) {
@@ -700,6 +725,9 @@ public class BorradorEmisionService {
                         ? serie.getArancelTipo().getDescripcion() : null)
                 .alternativaId(serie.getAlternativaId())
                 .cursoId(serie.getCursoId())
+                .becaPorcentaje(serie.getBecaPorcentaje())
+                .becaResolucion(serie.getBecaResolucion())
+                .becaFecha(serie.getBecaFecha())
                 .fecha(serie.getFecha())
                 .ultimoEnvio(serie.getUltimoEnvio())
                 .enviado(serie.getEnviado())
