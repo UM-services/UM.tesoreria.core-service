@@ -12,13 +12,21 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.8.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.9.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.8.0**
+**Versión actual (SemVer): 13.9.0**
+
+## Novedades 13.9.0 (verificado en código)
+
+- **feat(contratos/cursoCargoContratado)**: **catálogo de cursos y tipos de cargo** para la asignación de contratados en `/api/tesoreria/core/contratado/catalogo` (sólo ruta larga): `GET /cargotipo` (`cargoTipoId`, `nombre`, `aCargo`), `GET /curso/{facultadId}/{geograficaId}` (`cursoId`, `nombre`, `facultadId`, `geograficaId`, `anual`, `semestre1`, `semestre2`) y `POST /curso/{facultadId}/{geograficaId}/buscar` con un array JSON opcional de palabras. El core resuelve el catálogo contra `haberes-core-service` a través del puerto `CatalogoHaberesPort` y el adaptador `FeignCatalogoHaberesAdapter`; `CargoTipoClient` suma `findAll()` y `CursoClient` las dos lecturas nuevas.
+- La búsqueda recorta espacios y descarta términos vacíos; sin términos devuelve el catálogo completo de la sede. Un `FeignException` de Haberes (incluidos sus `401`/`403`) se traduce a `503 {"detail": "..."}` con `CatalogoNoDisponibleException`, para que el navegador no lo confunda con una sesión vencida.
+- Tests: `ContratadoCatalogoServiceTest` (4), `FeignCatalogoHaberesAdapterTest` (4) y `ContratadoCatalogoControllerTest` (4, `@WebMvcTest` + `MockMvcTester`).
+
+> Basado en `git diff HEAD` (staged, 2026-12-03): 13 archivos, +528/−0 antes de esta documentación —clientes de Haberes, puerto, servicio, adaptador, controller, excepción, dos DTOs, mapper y tres suites de prueba— más `pom.xml` en esta preparación. Sin dependencias, DDL, permisos, `@Query`, SQL ni `@RequestParam` nuevos; tres rutas de lectura nuevas ⇒ **minor** (`13.8.0` → `13.9.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.8.0 (verificado en código)
 
