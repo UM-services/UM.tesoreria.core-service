@@ -287,7 +287,7 @@ public class GeneracionArchivoService {
 
     private ResultadoGeneracion generarSantanderEfectivo(SolicitudGeneracion solicitud) {
         SeleccionSantander seleccion = seleccionarSantanderEfectivo(solicitud);
-        byte[] planilla = santanderEfectivoFileGenerator.generar(seleccion.filas());
+        byte[] planilla = santanderEfectivoFileGenerator.generar(seleccion.filas(), solicitud.tipoPublicacionConDefault());
         return new ResultadoGeneracion(SantanderEfectivoLayout.filename(hoy()),
                 SantanderEfectivoLayout.CONTENT_TYPE_XLSX, planilla, seleccion.filas().size(),
                 total(seleccion.cuotas()));

@@ -24,6 +24,7 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Resul
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudAnulacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudReprogramacion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.CuotaDeudaRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.DebitoGeneracionRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PagarFileGenerator;
@@ -42,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -119,7 +121,7 @@ class GeneracionArchivoServiceTest {
                 cuotaSantander(1, futuro, new BigDecimal("123.45")),
                 cuotaPagada(2, futuro),
                 cuotaSantander(3, futuro, BigDecimal.ZERO)));
-        when(santanderEfectivoFileGenerator.generar(any())).thenReturn(new byte[]{1, 2, 3});
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1, 2, 3});
 
         ResultadoGeneracion resultado = service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
 
@@ -129,7 +131,7 @@ class GeneracionArchivoServiceTest {
         assertThat(resultado.contentType()).contains("spreadsheetml");
         assertThat(resultado.bytes()).containsExactly(1, 2, 3);
         ArgumentCaptor<List<FilaPublicacionSantander>> filas = ArgumentCaptor.forClass(List.class);
-        verify(santanderEfectivoFileGenerator).generar(filas.capture());
+        verify(santanderEfectivoFileGenerator).generar(filas.capture(), any());
         assertThat(filas.getValue()).hasSize(1);
         FilaPublicacionSantander fila = filas.getValue().get(0);
         assertThat(fila.nombre()).isEqualTo("PEREZ JUAN");
@@ -192,7 +194,7 @@ class GeneracionArchivoServiceTest {
                 cuotaSantander(2, futuro, new BigDecimal("20.00")),
                 cuotaDePersona(1, new BigDecimal("111"), 1, futuro, new BigDecimal("30.00")),
                 cuotaDePersona(1, new BigDecimal("45719365"), 2, futuro, new BigDecimal("40.00"))));
-        when(santanderEfectivoFileGenerator.generar(any())).thenReturn(new byte[]{1});
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1});
 
         ResultadoGeneracion resultado = service.generar(
                 solicitudConFiltro(new BigDecimal("45719365"), 1));
@@ -233,7 +235,7 @@ class GeneracionArchivoServiceTest {
         assertThat(preview.total()).isEqualByComparingTo("123.45");
         assertThat(preview.inconsistencias()).hasSize(1);
         assertThat(preview.inconsistencias().get(0).descripcion()).contains("pagada");
-        verify(santanderEfectivoFileGenerator, never()).generar(any());
+        verify(santanderEfectivoFileGenerator, never()).generar(any(), any());
     }
 
     @Test
@@ -261,17 +263,34 @@ class GeneracionArchivoServiceTest {
     }
 
     @Test
+    void santanderEfectivoGeneraConElTipoDePublicacionPedidoYOnlineSiNoSeIndica() {
+        when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(
+                cuotaSantander(1, OffsetDateTime.now().plusDays(15), new BigDecimal("10.00"))));
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[]{1});
+
+        service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
+        service.generar(new SolicitudGeneracion(CanalGeneracion.SANTANDER_EFECTIVO,
+                OffsetDateTime.parse("2026-03-01T00:00:00Z"), OffsetDateTime.parse("2026-03-31T23:59:59Z"),
+                null, false, false, BigDecimal.ZERO, null, null, TipoPublicacionSantander.BATCH));
+
+        ArgumentCaptor<TipoPublicacionSantander> tipo = ArgumentCaptor.forClass(TipoPublicacionSantander.class);
+        verify(santanderEfectivoFileGenerator, times(2)).generar(any(), tipo.capture());
+        assertThat(tipo.getAllValues()).containsExactly(TipoPublicacionSantander.ONLINE,
+                TipoPublicacionSantander.BATCH);
+    }
+
+    @Test
     void santanderEfectivoUsaElCuitDeLaPersonaYElSexoParaGenerarlo() {
         CuotaDeuda cuota = cuotaSantander(1, OffsetDateTime.now().plusDays(15), new BigDecimal("50.00"));
         cuota.setPersonaCuit("20-45719365-4");
         cuota.setPersonaSexo("M");
         when(cuotaDeudaRepository.findAllByRango(any(), any())).thenReturn(List.of(cuota));
-        when(santanderEfectivoFileGenerator.generar(any())).thenReturn(new byte[0]);
+        when(santanderEfectivoFileGenerator.generar(any(), any())).thenReturn(new byte[0]);
 
         service.generar(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
 
         ArgumentCaptor<List<FilaPublicacionSantander>> filas = ArgumentCaptor.forClass(List.class);
-        verify(santanderEfectivoFileGenerator).generar(filas.capture());
+        verify(santanderEfectivoFileGenerator).generar(filas.capture(), any());
         assertThat(filas.getValue().get(0).cuit()).isEqualTo("20457193654");
     }
 

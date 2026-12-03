@@ -2,9 +2,6 @@ package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.ge
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.DataValidation;
-import org.apache.poi.ss.usermodel.DataValidationConstraint;
-import org.apache.poi.ss.usermodel.DataValidationHelper;
 import org.apache.poi.ss.usermodel.DataFormat;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -14,13 +11,13 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.SantanderEfectivoFileGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -31,7 +28,8 @@ import java.util.List;
 
 /**
  * Arma desde cero la hoja "Publicación" de la "Guía de Cobros Simple v3" de Santander, con las
- * mismas posiciones: en la fila 11 el tipo de publicación (B11) y el acuerdo de recaudación (E11),
+ * mismas posiciones: en la fila 11 el tipo de publicación elegido (B11, ONLINE o BATCH, como texto
+ * fijo y sin lista desplegable) y el acuerdo de recaudación (E11),
  * en la fila 13 los encabezados y desde la fila 14 una fila por cuota (columnas A a L). No lleva el
  * logo ni la hoja de ayuda. Copia el aspecto de la guía: encabezados en rojo Santander con letra
  * blanca y las mismas alineaciones.
@@ -49,9 +47,6 @@ public class SantanderEfectivoXlsxAdapter implements SantanderEfectivoFileGenera
             "Observaciones", "Email", "Tipo de operación"};
     private static final int[] ANCHOS = {30, 26, 20, 28, 36, 28, 28, 28, 28, 22, 30, 20};
 
-    /** Tipo de publicación con que se propone cargar el archivo (se puede cambiar en la planilla). */
-    static final String TIPO_PUBLICACION = "ONLINE";
-    private static final String[] TIPOS_PUBLICACION = {"ONLINE", "BATCH", "NUEVA DEUDA BATCH"};
     /** Acuerdo de recaudación de la Universidad de Mendoza: siempre 2. */
     static final int ACUERDO_RECAUDACION = 2;
 
@@ -61,7 +56,7 @@ public class SantanderEfectivoXlsxAdapter implements SantanderEfectivoFileGenera
     private static final int PRIMERA_FILA_DATOS = 13;
 
     @Override
-    public byte[] generar(List<FilaPublicacionSantander> filas) {
+    public byte[] generar(List<FilaPublicacionSantander> filas, TipoPublicacionSantander tipoPublicacion) {
         try (Workbook libro = new XSSFWorkbook(); ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             Sheet hoja = libro.createSheet(HOJA);
             for (int columna = 0; columna < ANCHOS.length; columna++) {
@@ -70,7 +65,7 @@ public class SantanderEfectivoXlsxAdapter implements SantanderEfectivoFileGenera
             Estilos estilos = new Estilos((XSSFWorkbook) libro);
             Row encabezados = hoja.createRow(FILA_ENCABEZADOS);
             encabezados.setHeightInPoints(32);
-            escribirCabecera(hoja, estilos);
+            escribirCabecera(hoja, tipoPublicacion == null ? TipoPublicacionSantander.ONLINE : tipoPublicacion, estilos);
             for (int columna = 0; columna < ENCABEZADOS.length; columna++) {
                 celdaTexto(encabezados, columna, ENCABEZADOS[columna], estilos.encabezado);
             }
@@ -84,25 +79,18 @@ public class SantanderEfectivoXlsxAdapter implements SantanderEfectivoFileGenera
         }
     }
 
-    /** Fila 11 de la guía: tipo de publicación (con lista desplegable) y acuerdo de recaudación. */
-    private void escribirCabecera(Sheet hoja, Estilos estilos) {
+    /** Fila 11 de la guía: tipo de publicación elegido y acuerdo de recaudación. */
+    private void escribirCabecera(Sheet hoja, TipoPublicacionSantander tipoPublicacion, Estilos estilos) {
         Row fila = hoja.createRow(FILA_CABECERA);
         fila.setHeightInPoints(22);
         celdaTexto(fila, 0, "Tipo de publicación", estilos.etiqueta);
-        celdaTexto(fila, 1, TIPO_PUBLICACION, estilos.valorCabecera);
+        celdaTexto(fila, 1, tipoPublicacion.etiqueta(), estilos.valorCabecera);
         celdaTexto(fila, 2, null, estilos.valorCabecera);
         hoja.addMergedRegion(new CellRangeAddress(FILA_CABECERA, FILA_CABECERA, 1, 2));
         celdaTexto(fila, 3, "Acuerdo de Recaudación", estilos.etiqueta);
         Cell acuerdo = fila.createCell(4);
         acuerdo.setCellValue(ACUERDO_RECAUDACION);
         acuerdo.setCellStyle(estilos.valorCabecera);
-
-        DataValidationHelper ayudante = hoja.getDataValidationHelper();
-        DataValidationConstraint lista = ayudante.createExplicitListConstraint(TIPOS_PUBLICACION);
-        DataValidation validacion = ayudante.createValidation(lista,
-                new CellRangeAddressList(FILA_CABECERA, FILA_CABECERA, 1, 1));
-        validacion.setShowErrorBox(true);
-        hoja.addValidationData(validacion);
     }
 
     private void escribirFila(Row fila, FilaPublicacionSantander datos, Estilos estilos) {

@@ -6,6 +6,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,8 +27,9 @@ class SantanderEfectivoXlsxAdapterTest {
     @Test
     void armaElEncabezadoYUnaFilaPorCuota() throws IOException {
         byte[] bytes = adapter.generar(List.of(
-                fila("PEREZ JUAN", "060020012301101", "15/03/2026", "123.45", "25/03/2026", "150.00"),
-                fila("GOMEZ ANA", "060020012401101", "15/03/2026", "200.00", null, null)));
+                        fila("PEREZ JUAN", "060020012301101", "15/03/2026", "123.45", "25/03/2026", "150.00"),
+                        fila("GOMEZ ANA", "060020012401101", "15/03/2026", "200.00", null, null)),
+                TipoPublicacionSantander.ONLINE);
 
         try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet hoja = libro.getSheet("Publicación");
@@ -35,7 +37,7 @@ class SantanderEfectivoXlsxAdapterTest {
             assertThat(formato.formatCellValue(hoja.getRow(10).getCell(1))).isEqualTo("ONLINE");
             assertThat(formato.formatCellValue(hoja.getRow(10).getCell(3))).isEqualTo("Acuerdo de Recaudación");
             assertThat(hoja.getRow(10).getCell(4).getNumericCellValue()).isEqualTo(2.0);
-            assertThat(hoja.getDataValidations()).hasSize(1);
+            assertThat(hoja.getDataValidations()).isEmpty();
 
             assertThat(formato.formatCellValue(hoja.getRow(12).getCell(0))).isEqualTo("Nombre del cliente");
             assertThat(formato.formatCellValue(hoja.getRow(12).getCell(11))).isEqualTo("Tipo de operación");
@@ -65,7 +67,7 @@ class SantanderEfectivoXlsxAdapterTest {
 
     @Test
     void sinFilasDejaLaCabeceraYElEncabezado() throws IOException {
-        byte[] bytes = adapter.generar(List.of());
+        byte[] bytes = adapter.generar(List.of(), TipoPublicacionSantander.ONLINE);
 
         try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet hoja = libro.getSheet("Publicación");
@@ -73,6 +75,27 @@ class SantanderEfectivoXlsxAdapterTest {
             assertThat(hoja.getRow(13)).isNull();
             assertThat(formato.formatCellValue(hoja.getRow(12).getCell(11))).isEqualTo("Tipo de operación");
             assertThat(formato.formatCellValue(hoja.getRow(10).getCell(1))).isEqualTo("ONLINE");
+        }
+    }
+
+    @Test
+    void escribeElTipoDePublicacionElegidoSinListaDesplegable() throws IOException {
+        byte[] bytes = adapter.generar(List.of(), TipoPublicacionSantander.BATCH);
+
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            Sheet hoja = libro.getSheet("Publicación");
+            assertThat(formato.formatCellValue(hoja.getRow(10).getCell(1))).isEqualTo("BATCH");
+            assertThat(hoja.getDataValidations()).isEmpty();
+        }
+    }
+
+    @Test
+    void sinTipoDePublicacionEscribeOnline() throws IOException {
+        byte[] bytes = adapter.generar(List.of(), null);
+
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertThat(formato.formatCellValue(libro.getSheet("Publicación").getRow(10).getCell(1)))
+                    .isEqualTo("ONLINE");
         }
     }
 
