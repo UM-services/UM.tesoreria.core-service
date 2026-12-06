@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.7.0)
+title: Arquitectura Hexagonal - Módulo EmisionChequera (v13.10.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -24,6 +24,7 @@ flowchart TD
         Impresion["ObtenerBorradorImpresionUseCaseImpl<br/>snapshot para el sender"]
         Consulta["BorradorConsultaService<br/>resumen y listado paginado por sede<br/>sede derivada del tipo de chequera"]
         Factory["BorradorFactory<br/>paridad con el legacy<br/>refresco desde el diseño (PLANTILLA)"]
+        Politica["PoliticaArancelariaBorradorService<br/>Aplicar P.A.: saneamiento desde el diseño,<br/>referencia del período y max(importe3, referencia)<br/>CUOTA_NO_APLICA_POLITICA"]
         Exc["EmisionException<br/>codigo + mensaje"]
     end
 
@@ -56,7 +57,7 @@ flowchart TD
     end
 
     subgraph Reuso ["Slices y legacy reutilizados"]
-        Slices["ChequeraSerie / ChequeraCuota / ChequeraPago<br/>ChequeraTotal / TipoChequera / ArancelTipo<br/>Baja / Persona / Domicilio / Facultad<br/>Lectivo / Geografica / Setup / PermisoEfectivo"]
+        Slices["ChequeraSerie / ChequeraCuota / ChequeraPago<br/>ChequeraTotal / TipoChequera / ArancelTipo<br/>ArancelPorcentaje / Baja / Persona / Domicilio<br/>Facultad / Lectivo / Geografica / Setup / PermisoEfectivo"]
         Legacy["ChequeraSerieControlRepository @Lock<br/>ChequeraAlternativa / Debito<br/>LectivoTotal / PlantillaArancel<br/>ChequeraIncompletaService (vw_chequera_incompleta)<br/>PersonaSuspendido / LectivoCuota"]
         Arancel["ArancelTipoService<br/>findAllHabilitados / findByArancelTipoId"]
         Util["CodigoI2of5<br/>(core.util, compartido con chequeraCuota)"]
@@ -95,6 +96,9 @@ flowchart TD
     Consulta --> OUT
     Consulta --> Slices
     Borrador --> Factory
+    Borrador --> Politica
+    Politica --> DS
+    Politica --> Slices
     Borrador --> DS
     Emision --> DS
     Completar --> Borrador

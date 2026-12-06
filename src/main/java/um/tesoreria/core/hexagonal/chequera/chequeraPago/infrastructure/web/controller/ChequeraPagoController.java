@@ -17,6 +17,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPa
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.dto.ChequeraPagoRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.dto.ChequeraPagoResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.dto.PendientesFacturaRangoRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.mapper.ChequeraPagoDtoMapper;
 
 import java.time.OffsetDateTime;
@@ -35,6 +36,24 @@ public class ChequeraPagoController {
     public ResponseEntity<List<ChequeraPagoResponse>> pendientesFactura(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaPago) {
         List<ChequeraPagoResponse> responses = chequeraPagoService.pendientesFactura(fechaPago).stream()
+                .map(chequeraPagoDtoMapper::toResponse)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(responses);
+    }
+
+    /**
+     * Pagos pendientes de factura en un rango. El emisor lo usa para no recorrer 90 días
+     * con 90 requests; el filtro compuesto va en el cuerpo (no en query params).
+     */
+    @PostMapping("/pendientesFactura/rango")
+    public ResponseEntity<List<ChequeraPagoResponse>> pendientesFacturaRango(
+            @RequestBody PendientesFacturaRangoRequest request) {
+        if (request == null || request.getFechaDesde() == null || request.getFechaHasta() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "fechaDesde y fechaHasta son obligatorios");
+        }
+        List<ChequeraPagoResponse> responses = chequeraPagoService
+                .pendientesFactura(request.getFechaDesde(), request.getFechaHasta()).stream()
                 .map(chequeraPagoDtoMapper::toResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);

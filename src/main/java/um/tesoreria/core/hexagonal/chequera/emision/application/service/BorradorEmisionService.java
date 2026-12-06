@@ -84,6 +84,7 @@ public class BorradorEmisionService {
     private final PlantillaArancelService plantillaArancelService;
     private final GetPermisosEfectivosUseCase getPermisosEfectivosUseCase;
     private final BorradorFactory borradorFactory;
+    private final PoliticaArancelariaBorradorService politicaArancelariaBorradorService;
     private final BorradorChequeraRepository borradorRepository;
 
     // ------------------------------------------------------------------
@@ -343,15 +344,22 @@ public class BorradorEmisionService {
             throw new EmisionException(ReglasEmision.SIN_CUOTAS,
                     "No existe la cuota " + productoId + "." + alternativaId + "." + cuotaId + " en el borrador");
         }
-        BigDecimal importeReferencia = nz(cuota.getImporte1Borrador());
-        BigDecimal importeActual = nz(cuota.getImporte3Borrador());
-        cuota.setImporte3Borrador(ReglasEmision.redondear2(importeActual.compareTo(importeReferencia) > 0
-                ? importeActual : importeReferencia));
-        cuota.setVencimiento3(OffsetDateTime.now().toLocalDate().atStartOfDay().atOffset(OffsetDateTime.now().getOffset())
+        if (!cuota.politicaAplicable()) {
+            throw new EmisionException(ReglasEmision.CUOTA_NO_APLICA_POLITICA,
+                    "La cuota " + cuota.key() + " está pagada, de baja o compensada y no admite Aplicar P.A.");
+        }
+
+        var resultado = politicaArancelariaBorradorService.calcular(borrador, cuota);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        cuota.setVencimiento3(ahora.toLocalDate().atStartOfDay().atOffset(ahora.getOffset())
                 .plusDays(ReglasEmision.PLAZO_POLITICA_DIAS));
         cuota.setManual((byte) 1);
         cuota.setModificado((byte) 1);
         cuota.setBloqueado((byte) 1);
+        log.info("Politica - cuota {} importe3={} referencia={} valorReferencia={} regla={}",
+                cuota.key(), resultado.importe3(),
+                resultado.referencia() == null ? "sin referencia" : resultado.referencia().key(),
+                resultado.valorReferencia(), resultado.regla());
         return enriquecer(borradorRepository.save(borrador));
     }
 

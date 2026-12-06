@@ -6,5 +6,10 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface FindPagosPendientesFacturaUseCase {
+
     List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaPago);
+
+    /** Pagos del rango {@code [fechaDesde, fechaHasta)} que todavía no tienen factura. */
+    List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta);
+
 }

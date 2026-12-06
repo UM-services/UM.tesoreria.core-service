@@ -90,6 +90,8 @@ public class BorradorResponse {
         private Byte modificado;
         private Byte bloqueado;
         private boolean editable;
+        private boolean politicaAplicable;
+        private boolean politicaRequiereConfirmacion;
     }
 
     @Data

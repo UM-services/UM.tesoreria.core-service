@@ -13,6 +13,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persiste
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -75,8 +76,19 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
         List<ChequeraPagoEntity> pagos = jpaChequeraPagoRepository
                 .findAllByFechaGreaterThanEqualAndFechaLessThanAndTipoPagoIdGreaterThan(
                         fechaInicio, fechaFin, tipoPagoThreshold);
-        pagos.forEach(this::fillChequeraCuotaId);
-        jpaChequeraPagoRepository.saveAll(pagos);
+
+        // Sólo se persisten las filas legacy a las que les faltaba el vínculo con la cuota.
+        // Antes se hacía saveAll(pagos) sobre todo el resultado, lo que re-mergeaba cada pago
+        // del período en cada corrida sin escribir nada.
+        List<ChequeraPagoEntity> rellenados = new ArrayList<>();
+        for (ChequeraPagoEntity pago : pagos) {
+            if (fillChequeraCuotaId(pago)) {
+                rellenados.add(pago);
+            }
+        }
+        if (!rellenados.isEmpty()) {
+            jpaChequeraPagoRepository.saveAll(rellenados);
+        }
 
         List<ChequeraPagoEntity> validPagos = pagos.stream()
                 .filter(this::isValidChequeraPago)
@@ -211,7 +223,7 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
                 .collect(Collectors.toList());
     }
 
-    private void fillChequeraCuotaId(ChequeraPagoEntity pago) {
+    private boolean fillChequeraCuotaId(ChequeraPagoEntity pago) {
         if (pago.getChequeraCuotaId() == null) {
             pago.setChequeraCuotaId(chequeraCuotaService.findByUnique(
                     pago.getFacultadId(),
@@ -221,7 +233,9 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
                     pago.getAlternativaId(),
                     pago.getCuotaId()
             ).getChequeraCuotaId());
+            return true;
         }
+        return false;
     }
 
     private boolean isValidChequeraPago(ChequeraPagoEntity pago) {

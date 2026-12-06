@@ -22,4 +22,6 @@ public interface FacturacionElectronicaRepository extends JpaRepository<Facturac
 
     Optional<FacturacionElectronica> findByChequeraPagoId(Long chequeraPagoId);
 
+    boolean existsByChequeraPagoId(Long chequeraPagoId);
+
 }

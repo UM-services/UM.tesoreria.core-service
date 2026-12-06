@@ -70,6 +70,7 @@ public final class ReglasEmision {
     public static final String MOTIVO_OVERRIDE_REQUERIDO = "MOTIVO_OVERRIDE_REQUERIDO";
     public static final String CUOTA_INCONSISTENTE = "CUOTA_INCONSISTENTE";
     public static final String CUOTA_INMUTABLE = "CUOTA_INMUTABLE";
+    public static final String CUOTA_NO_APLICA_POLITICA = "CUOTA_NO_APLICA_POLITICA";
     public static final String BORRADOR_DESACTUALIZADO = "BORRADOR_DESACTUALIZADO";
     public static final String BORRADOR_NO_ABIERTO = "BORRADOR_NO_ABIERTO";
     public static final String CHEQUERA_PAGADA = "CHEQUERA_PAGADA";

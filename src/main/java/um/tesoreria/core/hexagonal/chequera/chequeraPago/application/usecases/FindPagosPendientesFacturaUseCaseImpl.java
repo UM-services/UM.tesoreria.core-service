@@ -6,13 +6,12 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.FindPagosPendientesFacturaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoRepository;
-import um.tesoreria.core.model.FacturacionElectronica;
 import um.tesoreria.core.service.FacturacionElectronicaService;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -22,6 +21,12 @@ public class FindPagosPendientesFacturaUseCaseImpl implements FindPagosPendiente
 
     private static final int TIPO_PAGO_THRESHOLD = 2;
 
+    /**
+     * Tamaño del IN contra {@code facturacion_electronica}. Con 90 días de pagos el IN
+     * completo puede ser enorme; se consulta en bloques acotados.
+     */
+    private static final int FACTURAS_CHUNK = 1000;
+
     private final ChequeraPagoRepository repository;
     private final FacturacionElectronicaService facturacionElectronicaService;
 
@@ -29,25 +34,33 @@ public class FindPagosPendientesFacturaUseCaseImpl implements FindPagosPendiente
     public List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaPago) {
         OffsetDateTime fechaInicio = fechaPago.withHour(0).withMinute(0).withSecond(0).withNano(0);
         // Tope exclusivo para no incluir los pagos de las 00:00 del día siguiente.
-        OffsetDateTime fechaFin = fechaInicio.plusDays(1);
+        return findPagosPendientesFactura(fechaInicio, fechaInicio.plusDays(1));
+    }
 
-        List<ChequeraPago> pagos = repository.findPendientesFactura(fechaInicio, fechaFin, TIPO_PAGO_THRESHOLD);
+    @Override
+    public List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        if (fechaDesde == null || fechaHasta == null || !fechaHasta.isAfter(fechaDesde)) {
+            throw new IllegalArgumentException("fechaHasta debe ser posterior a fechaDesde");
+        }
+
+        List<ChequeraPago> pagos = repository.findPendientesFactura(fechaDesde, fechaHasta, TIPO_PAGO_THRESHOLD);
+        if (pagos.isEmpty()) {
+            return List.of();
+        }
 
         List<Long> pagoIds = pagos.stream()
                 .map(ChequeraPago::getChequeraPagoId)
                 .collect(Collectors.toList());
 
-        Map<Long, FacturacionElectronica> electronicas = facturacionElectronicaService
-                .findAllByChequeraPagoIds(pagoIds)
-                .stream()
-                .collect(Collectors.toMap(
-                        FacturacionElectronica::getChequeraPagoId,
-                        Function.identity(),
-                        (existing, replacement) -> existing
-                ));
+        Set<Long> yaFacturados = new HashSet<>();
+        for (int inicio = 0; inicio < pagoIds.size(); inicio += FACTURAS_CHUNK) {
+            int fin = Math.min(inicio + FACTURAS_CHUNK, pagoIds.size());
+            facturacionElectronicaService.findAllByChequeraPagoIds(pagoIds.subList(inicio, fin))
+                    .forEach(factura -> yaFacturados.add(factura.getChequeraPagoId()));
+        }
 
         return pagos.stream()
-                .filter(pago -> !electronicas.containsKey(pago.getChequeraPagoId()))
+                .filter(pago -> !yaFacturados.contains(pago.getChequeraPagoId()))
                 .collect(Collectors.toList());
     }
 

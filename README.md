@@ -12,13 +12,27 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.9.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.10.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.9.0**
+**Versión actual (SemVer): 13.10.0**
+
+## Novedades 13.10.0 (verificado en código)
+
+- **feat(chequera/chequeraCuota)**: **recálculo de códigos de barras**. `POST /api/tesoreria/core/chequeraCuota/{chequeraCuotaId}/recalcular-barras` (alias corto `/chequeraCuota/...`) recalcula `codigoBarras` e `i2Of5` sin mover fechas ni importes; exige importe y los tres vencimientos y responde `422` con el motivo si están desordenados. `POST /recalcular-barras/lote` con `{chequeraCuotaIds}` procesa hasta 2000 cuotas, continúa ante fallas y devuelve `{procesadas, recalculadas, omitidas[]}`. `PUT /{chequeraCuotaId}` actualiza la cuota completa validando el orden de vencimientos e importes y recalcula el código (`400`/`404` con `{status, message}` vía `ChequeraCuotaExceptionHandler`).
+- **feat(chequera/chequeraCuota)**: la consulta de inconsistencias por período evalúa las reglas legacy sobre una proyección liviana y sólo carga las cuotas afectadas (sin el N+1 de las asociaciones EAGER); el contrato de `GET .../inconsistencias/{desde}/{hasta}` no cambia.
+- **feat(chequera/chequeraPago)**: `POST /api/tesoreria/core/chequeraPago/pendientesFactura/rango` (alias corto) recibe `{fechaDesde, fechaHasta}` y devuelve en una sola llamada los pagos sin factura del rango, reemplazando el recorrido día por día del facturador; consulta las facturas en bloques de 1000 y rechaza un rango invertido.
+- **feat(cobranza/generacionArchivo)**: `GET /api/tesoreria/core/cobranza/generacion/inconsistencias/{desde}/{hasta}` devuelve las inconsistencias de un período sin previsualizar un canal, con `severidad`, `causa` y la `referencia` identificatoria (facultad, tipo, chequera, sede, lectivo, persona, producto, cuota, vencimiento e importe) y la regla de 49× el importe original. El bloqueo por código de barras responde `422` con `{status, message, total, truncado, inconsistencias[]}` (hasta 500) en lugar de un texto plano.
+- **feat(chequera/emision)**: **Aplicar P.A.** replica la regla del legacy sobre el borrador (`PoliticaArancelariaBorradorService`): sanea desde el diseño con beca y arancel, toma una cuota de referencia del mismo período, aplica la regla Matrícula/Arancel al 50 % del `importe1Original` y deja `importe3 = max(saneado, referencia)`. Las cuotas pagadas, de baja o compensadas se rechazan con `CUOTA_NO_APLICA_POLITICA`; `BorradorResponse.Cuota` suma `politicaAplicable` y `politicaRequiereConfirmacion`.
+- **feat(facturacionElectronica)**: `GET /api/tesoreria/core/facturacionElectronica/pago/{chequeraPagoId}/existe` (idempotencia) y `POST .../lote` (hasta 500 comprobantes en una transacción con un único evento de auditoría `SUMMARY/BULK`).
+- **perf(audit)**: `skip-request-when-change` (default `true`) evita el `REQUEST` redundante cuando la request ya dejó eventos `CHANGE`; el sender usa `batch-size` 200 cada 500 ms y `FacturacionElectronica` se resume en `summary-entities`.
+- **Base de datos**: `docs/sql/V450__uk_facturacion_electronica_chequera_pago.sql` agrega la clave única de `facturacion_electronica.chequera_pago_id` contra la doble emisión; es DDL externo (`ddl-auto: none`) y el script explica cómo verificar duplicados antes de aplicarlo.
+- Tests: `RecalcularBarrasUseCaseImplTest` (2), `RecalcularBarrasLoteUseCaseImplTest` (2), `PoliticaArancelariaBorradorServiceTest` (7), `BorradorCuotaTest` (6), `FacturacionElectronicaServiceTest` (3) y ampliaciones en `BorradorEmisionServiceTest`, `EmisionDtoMapperTest`, `FindPagosPendientesFacturaUseCaseImplTest`, `GeneracionArchivoServiceTest`, `GeneracionArchivoControllerTest` y `AuditRequestFilterConsultaTest`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-06): 62 archivos, +2315/−93 antes de esta documentación —recálculo de barras y proyección de inconsistencias en `chequeraCuota`, pendientes de factura por rango en `chequeraPago`, política arancelaria completa en `emision`, inconsistencias enriquecidas en `cobranza/generacionArchivo`, idempotencia y alta masiva en `facturacionElectronica`, ajustes de auditoría, `V450`, dos diagramas y once suites de prueba— más `pom.xml` en esta preparación. Sin dependencias, permisos, `@Query`, SQL ni `@RequestParam` nuevos; rutas y campos aditivos ⇒ **minor** (`13.9.0` → `13.10.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.9.0 (verificado en código)
 

@@ -49,6 +49,20 @@ public class FacturacionElectronicaController {
         }
     }
 
+    /**
+     * Chequeo de idempotencia para el emisor: no usa excepciones para distinguir
+     * "no existe" de "core no disponible".
+     */
+    @GetMapping("/pago/{chequeraPagoId}/existe")
+    public ResponseEntity<Boolean> existsByChequeraPagoId(@PathVariable Long chequeraPagoId) {
+        return ResponseEntity.ok(service.existsByChequeraPagoId(chequeraPagoId));
+    }
+
+    @PostMapping("/lote")
+    public ResponseEntity<List<FacturacionElectronica>> addAll(@RequestBody List<FacturacionElectronica> facturaciones) {
+        return ResponseEntity.ok(service.addAll(facturaciones));
+    }
+
     @GetMapping("/periodo")
     public ResponseEntity<List<FacturacionElectronica>> findAllByPeriodo(@RequestParam OffsetDateTime fechaDesde, @RequestParam OffsetDateTime fechaHasta) {
         return ResponseEntity.ok(service.findAllByPeriodo(fechaDesde, fechaHasta));
