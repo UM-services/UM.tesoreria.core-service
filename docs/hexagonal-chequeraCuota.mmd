@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.7.0)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.10.0)
 ---
 
 classDiagram
@@ -89,6 +89,8 @@ classDiagram
         class SaveAllChequeraCuotasUseCase { << interface >> }
         class UpdateBarrasUseCase { << interface >> }
         class UpdateChequeraCuotaUseCase { << interface >> }
+        class RecalcularBarrasUseCase { << interface >> }
+        class RecalcularBarrasLoteUseCase { << interface >> }
     }
 
     namespace application {
@@ -111,6 +113,9 @@ classDiagram
             +saveAll(List~ChequeraCuota~) List~ChequeraCuota~
             +update(ChequeraCuota) ChequeraCuota
             +updateBarras(...) void
+            +recalcularBarras(Long) ChequeraCuota
+            +recalcularBarrasLote(List~Long~) RecalcularBarrasLoteResultado
+            +findAllInconsistenciasResumen(...) List~ChequeraCuotaInconsistencia~
             +deleteAllByChequera(...) void
             +calculateTotalCuotasActivas(...) BigDecimal
             +calculateTotalCuotasPagadas(...) BigDecimal
@@ -200,9 +205,15 @@ classDiagram
                 +findAllInconsistencias() ResponseEntity
                 +findById(Long) ResponseEntity
                 +calculateDeuda(...) ResponseEntity
-                +update(...) ResponseEntity
+                +update(Long, ChequeraCuotaRequest) ResponseEntity
                 +updateBarras(...) ResponseEntity
+                +recalcularBarras(Long) ResponseEntity
+                +recalcularBarrasLote(RecalcularBarrasLoteRequest) ResponseEntity
                 +getCuotaActual(Integer, Integer, Long, Integer, Integer) ResponseEntity
+            }
+
+            class ChequeraCuotaExceptionHandler {
+                +handle(ResponseStatusException) ResponseEntity
             }
 
             class ChequeraCuotaRequest {

@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,10 +20,12 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Solic
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudReprogramacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.AnularEnvioDebitoUseCase;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.ConsultarInconsistenciasGeneracionUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.GenerarArchivoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.PreviewGeneracionUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.ReprogramarVencimientoDebitoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.CanalGeneracionResponse;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.InconsistenciaGeneracionResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.PreviewGeneracionResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.ResultadoOperacionDebitoResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.SolicitudAnulacionRequest;
@@ -46,11 +49,20 @@ public class GeneracionArchivoController {
     private final GenerarArchivoUseCase generarArchivoUseCase;
     private final AnularEnvioDebitoUseCase anularEnvioDebitoUseCase;
     private final ReprogramarVencimientoDebitoUseCase reprogramarVencimientoDebitoUseCase;
+    private final ConsultarInconsistenciasGeneracionUseCase consultarInconsistenciasGeneracionUseCase;
     private final GeneracionArchivoDtoMapper mapper;
 
     @GetMapping("/canal")
     public ResponseEntity<List<CanalGeneracionResponse>> canales() {
         return ResponseEntity.ok(Arrays.stream(CanalGeneracion.values()).map(mapper::toResponse).toList());
+    }
+
+    @GetMapping("/inconsistencias/{desde}/{hasta}")
+    public ResponseEntity<List<InconsistenciaGeneracionResponse>> inconsistencias(
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
+        return ResponseEntity.ok(consultarInconsistenciasGeneracionUseCase.inconsistencias(desde, hasta)
+                .stream().map(mapper::toResponse).toList());
     }
 
     @PostMapping("/{canal}/preview")

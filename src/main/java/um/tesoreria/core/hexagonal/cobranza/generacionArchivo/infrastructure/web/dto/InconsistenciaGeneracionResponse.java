@@ -3,5 +3,8 @@ package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.we
 public record InconsistenciaGeneracionResponse(
         Long chequeraCuotaId,
         Long debitoId,
-        String descripcion) {
+        String descripcion,
+        String severidad,
+        String causa,
+        CuotaReferenciaResponse referencia) {
 }

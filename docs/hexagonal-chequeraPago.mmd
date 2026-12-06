@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.7.0)
+title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.10.0)
 ---
 
 classDiagram
@@ -114,6 +114,7 @@ classDiagram
             +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
             +pendientesFactura(OffsetDateTime) List~ChequeraPago~
+            +pendientesFactura(OffsetDateTime, OffsetDateTime) List~ChequeraPago~
             +findAllByFacultadIdAndTipoChequeraIdAndLectivoId(Integer, Integer, Integer) List~ChequeraPago~
             +findPlanilla(Integer, Integer, Integer, Integer) List~ChequeraPagoPlanilla~
             +findByChequeraPagoId(Long) ChequeraPago
@@ -254,6 +255,7 @@ classDiagram
                 -ChequeraPagoService service
                 -ChequeraPagoDtoMapper dtoMapper
                 +pendientesFactura(OffsetDateTime) ResponseEntity~List~ChequeraPagoResponse~~
+                +pendientesFacturaRango(PendientesFacturaRangoRequest) ResponseEntity~List~ChequeraPagoResponse~~
                 +findAllByChequera(Integer, Integer, Long) ResponseEntity~List~ChequeraPagoResponse~~
                 +findAllByTipoPagoIdAndFechaAcreditacion(Integer, OffsetDateTime) ResponseEntity~List~ChequeraPagoResponse~~
                 +findAllByTipoPagoIdAndFechaPago(Integer, OffsetDateTime) ResponseEntity~List~ChequeraPagoResponse~~
@@ -285,6 +287,10 @@ classDiagram
                 +Integer verificador
                 +Integer tipoPagoId
                 +String idMercadoPago
+            }
+            class PendientesFacturaRangoRequest {
+                +OffsetDateTime fechaDesde
+                +OffsetDateTime fechaHasta
             }
             class ChequeraPagoResponse {
                 +Long chequeraPagoId

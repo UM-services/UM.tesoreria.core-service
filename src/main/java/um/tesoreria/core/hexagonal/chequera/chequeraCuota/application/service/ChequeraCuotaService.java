@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.RecalcularBarrasLoteResultado;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.*;
 import um.tesoreria.core.model.internal.CuotaPeriodoDto;
 
@@ -37,6 +39,8 @@ public class ChequeraCuotaService {
     private final FindAllByChequeraIdsUseCase findAllByChequeraIdsUseCase;
     private final FindAllByFacultadTipoChequeraSerieIdsUseCase findAllByFacultadTipoChequeraSerieIdsUseCase;
     private final GetCuotaActualUseCase getCuotaActualUseCase;
+    private final RecalcularBarrasUseCase recalcularBarrasUseCase;
+    private final RecalcularBarrasLoteUseCase recalcularBarrasLoteUseCase;
 
     public List<ChequeraCuota> findAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
         return findAllByChequeraUseCase.findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId);
@@ -71,6 +75,14 @@ public class ChequeraCuotaService {
 
     public List<ChequeraCuota> findAllInconsistencias(OffsetDateTime desde, OffsetDateTime hasta, Boolean reduced) {
         return findAllInconsistenciasUseCase.findAllInconsistencias(desde, hasta, reduced);
+    }
+
+    public List<ChequeraCuotaInconsistencia> findAllInconsistenciasResumen(OffsetDateTime desde, OffsetDateTime hasta) {
+        return findAllInconsistenciasUseCase.findAllInconsistenciasResumen(desde, hasta);
+    }
+
+    public List<ChequeraCuota> findAllById(List<Long> chequeraCuotaIds) {
+        return findAllInconsistenciasUseCase.findAllById(chequeraCuotaIds);
     }
 
     public List<ChequeraCuota> findAllPendientes(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
@@ -108,6 +120,14 @@ public class ChequeraCuotaService {
 
     public String calculateCodigoBarras(ChequeraCuota chequeraCuota) {
         return updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
+    }
+
+    public ChequeraCuota recalcularBarras(Long chequeraCuotaId) {
+        return recalcularBarrasUseCase.recalcularBarras(chequeraCuotaId);
+    }
+
+    public RecalcularBarrasLoteResultado recalcularBarrasLote(List<Long> chequeraCuotaIds) {
+        return recalcularBarrasLoteUseCase.recalcular(chequeraCuotaIds);
     }
 
     public void deleteAllByFacultadIdAndTipochequeraIdAndChequeraserieId(Integer facultadId, Integer tipoChequeraId,

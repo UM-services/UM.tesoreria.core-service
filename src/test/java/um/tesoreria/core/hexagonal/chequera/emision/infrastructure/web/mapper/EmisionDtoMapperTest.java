@@ -72,6 +72,30 @@ class EmisionDtoMapperTest {
         assertEquals(OffsetDateTime.parse("2026-06-01T00:00:00Z"), serie.getBecaFecha());
     }
 
+    @Test
+    void marcaPoliticaAplicableEnManualesYNoEnPagadasBajaOCompensadas() {
+        BorradorResponse response = mapper.toResponse(BorradorChequera.builder()
+                .borradorId(1L)
+                .cuotas(List.of(
+                        cuota((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0),
+                        cuota((byte) 0, (byte) 0, (byte) 1, (byte) 0, (byte) 1),
+                        cuota((byte) 1, (byte) 0, (byte) 0, (byte) 0, (byte) 1),
+                        cuota((byte) 0, (byte) 1, (byte) 0, (byte) 0, (byte) 1),
+                        cuota((byte) 0, (byte) 0, (byte) 0, (byte) 1, (byte) 1)))
+                .build());
+
+        assertTrue(response.getCuotas().get(0).isPoliticaAplicable());
+        assertFalse(response.getCuotas().get(0).isPoliticaRequiereConfirmacion());
+
+        assertTrue(response.getCuotas().get(1).isPoliticaAplicable());
+        assertTrue(response.getCuotas().get(1).isPoliticaRequiereConfirmacion());
+        assertFalse(response.getCuotas().get(1).isEditable());
+
+        assertFalse(response.getCuotas().get(2).isPoliticaAplicable());
+        assertFalse(response.getCuotas().get(3).isPoliticaAplicable());
+        assertFalse(response.getCuotas().get(4).isPoliticaAplicable());
+    }
+
     private BorradorCuota cuota(byte pagado, byte baja, byte manual, byte compensada, byte bloqueado) {
         return BorradorCuota.builder()
                 .productoId(1).alternativaId(1).cuotaId(1)
