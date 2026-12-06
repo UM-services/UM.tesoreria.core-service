@@ -13,10 +13,10 @@ No agrega ni cambia rutas REST, DTO ni permisos: el enforcement de permisos sigu
 | `SUMMARY` | `AuditBulkService` + `AuditBulkScope` | conteos por entidad y operación de una generación masiva, con `bulkId`/`label`/`anho`/`mes` |
 | `CHANGE` manual | `AuditManualChange.change(...)` | escrituras que no pasan por JPA |
 
-- El `REQUEST` se emite para toda operación mutante (`POST`/`PUT`/`PATCH`/`DELETE`) y también para un `GET` que haya cambiado filas, incluso si la operación falló o hizo rollback. Excepción (12.12.0): las consultas que usan `POST` para mandar el filtro (`/balance/mayor/consulta`, `/balance/sumasysaldos/consulta`, `/movimientoConsulta/libroDiario`, `/movimientoConsulta/movimientos` y `/movimientoConsulta/noCuadrados`, rutas exactas cortas y largas) no emiten `REQUEST` si no cambiaron filas. Si cambian alguna, o si `change-events` está apagado y no se pueden contar, se auditan como cualquier `POST`. Se excluyen `/actuator`, `/error` y cualquier ruta que contenga `/search`.
+- El `REQUEST` se emite para toda operación mutante (`POST`/`PUT`/`PATCH`/`DELETE`) y también para un `GET` que haya cambiado filas, incluso si la operación falló o hizo rollback. Excepción (12.12.0): las consultas que usan `POST` para mandar el filtro (`/balance/mayor/consulta`, `/balance/sumasysaldos/consulta`, `/movimientoConsulta/libroDiario`, `/movimientoConsulta/movimientos` y `/movimientoConsulta/noCuadrados`, rutas exactas cortas y largas) no emiten `REQUEST` si no cambiaron filas. Si cambian alguna, o si `change-events` está apagado y no se pueden contar, se auditan como cualquier `POST`. Desde 13.10.0, con `skip-request-when-change` en `true` (default), una request mutante que dejó eventos `CHANGE` tampoco emite el `REQUEST` redundante; se sigue emitiendo cuando no hubo cambios o cuando el pedido terminó en error. Se excluyen `/actuator`, `/error` y cualquier ruta que contenga `/search`.
 - El diff sólo mira propiedades escalares: ignora asociaciones, colecciones y las columnas `created`/`updated`. Un update que no cambia campos no emite evento.
 - En una operación masiva, las entidades de `summary-entities` se cuentan y **no** emiten un `CHANGE` por fila. Las bajas nunca se resumen: necesitan `beforeData` por fila.
-- Hoy el resumen está cableado en `JpaChequeraCuotaRepositoryAdapter.saveAll` (etiqueta `alta-cuotas`), sólo cuando la cantidad de cuotas alcanza `bulk-min-rows` y hay transacción activa.
+- Hoy el resumen está cableado en `JpaChequeraCuotaRepositoryAdapter.saveAll` (etiqueta `alta-cuotas`) y en `FacturacionElectronicaService.addAll` (etiqueta `facturacion-electronica-lote`), sólo cuando la cantidad de filas alcanza `bulk-min-rows` y hay transacción activa.
 
 ## Modos
 
@@ -36,11 +36,12 @@ El default es `SEND`. **Si la tabla `audit_outbox` no existe, usar `LOG` u `OFF`
 |---|---|---|
 | `tesoreria.audit.mode` | `TESORERIA_AUDIT_MODE` | `SEND` |
 | `tesoreria.audit.request-events` | `TESORERIA_AUDIT_REQUEST_EVENTS` | `true` |
+| `tesoreria.audit.skip-request-when-change` | `TESORERIA_AUDIT_SKIP_REQUEST_WHEN_CHANGE` | `true` |
 | `tesoreria.audit.change-events` | `TESORERIA_AUDIT_CHANGE_EVENTS` | `true` |
 | `tesoreria.audit.url` | `TESORERIA_AUDIT_URL` | `http://localhost:8211` |
 | `tesoreria.audit.api-key` | `TESORERIA_AUDIT_API_KEY` | vacío |
 | `tesoreria.audit.batch-size` | `TESORERIA_AUDIT_BATCH_SIZE` | `200` |
-| `tesoreria.audit.sender-delay-ms` | `TESORERIA_AUDIT_SENDER_DELAY_MS` | `2000` |
+| `tesoreria.audit.sender-delay-ms` | `TESORERIA_AUDIT_SENDER_DELAY_MS` | `500` |
 | `tesoreria.audit.sender-initial-delay-ms` | `TESORERIA_AUDIT_SENDER_INITIAL_DELAY_MS` | `5000` |
 | `tesoreria.audit.max-attempts` | `TESORERIA_AUDIT_MAX_ATTEMPTS` | `10` |
 | `tesoreria.audit.max-payload-chars` | `TESORERIA_AUDIT_MAX_PAYLOAD_CHARS` | `32768` |
@@ -52,7 +53,7 @@ El default es `SEND`. **Si la tabla `audit_outbox` no existe, usar `LOG` u `OFF`
 | `tesoreria.audit.mask-fields` | `TESORERIA_AUDIT_MASK_FIELDS` | `password,token,cbu,documento,tarjeta` |
 | `tesoreria.audit.bulk-enabled` | `TESORERIA_AUDIT_BULK_ENABLED` | `true` |
 | `tesoreria.audit.bulk-min-rows` | `TESORERIA_AUDIT_BULK_MIN_ROWS` | `20` |
-| `tesoreria.audit.summary-entities` | `TESORERIA_AUDIT_SUMMARY_ENTITIES` | `ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity` |
+| `tesoreria.audit.summary-entities` | `TESORERIA_AUDIT_SUMMARY_ENTITIES` | `ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity,CuentaMovimientoEntity,AsientoEntity,ChequeraPagoAsiento,FacturacionElectronica` |
 | `tesoreria.audit.excluded-entities` | — (sólo por archivo de configuración) | vacío |
 
 `bulk-enabled: false` es el kill switch del resumen: los scopes quedan inertes y todo se audita fila por fila, sin deploy.

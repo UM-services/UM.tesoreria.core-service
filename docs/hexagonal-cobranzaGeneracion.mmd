@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos (v13.6.1)
+title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos (v13.10.0)
 ---
 
 classDiagram
@@ -69,6 +69,43 @@ classDiagram
             +Long chequeraCuotaId
             +Long debitoId
             +String descripcion
+            +SeveridadInconsistencia severidad
+            +CausaInconsistencia causa
+            +CuotaReferencia referencia
+            +esBloqueante() boolean
+        }
+        class CausaInconsistencia {
+            << enum >>
+            CODIGO_BARRAS
+            DATOS_CUOTA
+            EXCLUSION
+        }
+        class CuotaReferencia {
+            +Long chequeraId
+            +Integer facultadId
+            +String facultadNombre
+            +Integer tipoChequeraId
+            +String tipoChequeraNombre
+            +Long chequeraSerieId
+            +String geograficaNombre
+            +String lectivoNombre
+            +BigDecimal personaId
+            +Integer documentoId
+            +String personaNombre
+            +Integer productoId
+            +String productoNombre
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+            +String codigoBarras
+        }
+        class SeveridadInconsistencia {
+            << enum >>
+            BLOQUEANTE
+            ADVERTENCIA
         }
         class CuotaDeuda {
             +Long chequeraCuotaId
@@ -123,6 +160,7 @@ classDiagram
         class GenerarArchivoUseCase { << interface >> }
         class AnularEnvioDebitoUseCase { << interface >> }
         class ReprogramarVencimientoDebitoUseCase { << interface >> }
+        class ConsultarInconsistenciasGeneracionUseCase { << interface >> }
     }
 
     namespace domain_ports_out {
@@ -157,11 +195,13 @@ classDiagram
             +generar(SolicitudGeneracion) ResultadoGeneracion
             +anular(SolicitudAnulacion) ResultadoOperacionDebito
             +reprogramar(SolicitudReprogramacion) ResultadoOperacionDebito
+            +inconsistenciasPeriodo(OffsetDateTime, OffsetDateTime) List~InconsistenciaGeneracion~
         }
         class PreviewGeneracionUseCaseImpl
         class GenerarArchivoUseCaseImpl
         class AnularEnvioDebitoUseCaseImpl
         class ReprogramarVencimientoDebitoUseCaseImpl
+        class ConsultarInconsistenciasGeneracionUseCaseImpl
     }
 
     namespace infrastructure_generator {
@@ -182,9 +222,11 @@ classDiagram
             +anularDebitoDirecto(SolicitudAnulacionRequest) ResponseEntity~ResultadoOperacionDebitoResponse~
             +anularVisa(SolicitudAnulacionRequest) ResponseEntity~ResultadoOperacionDebitoResponse~
             +reprogramar(SolicitudReprogramacionRequest) ResponseEntity~ResultadoOperacionDebitoResponse~
+            +inconsistencias(OffsetDateTime, OffsetDateTime) ResponseEntity~List~InconsistenciaGeneracionResponse~~
         }
         class GeneracionArchivoDtoMapper
         class GeneracionArchivoExceptionHandler {
+            +handle(CodigosBarrasInconsistentesException) ResponseEntity
             +handle(ResponseStatusException) ResponseEntity
         }
     }
@@ -204,11 +246,13 @@ classDiagram
     GenerarArchivoUseCaseImpl ..|> GenerarArchivoUseCase : implements
     AnularEnvioDebitoUseCaseImpl ..|> AnularEnvioDebitoUseCase : implements
     ReprogramarVencimientoDebitoUseCaseImpl ..|> ReprogramarVencimientoDebitoUseCase : implements
+    ConsultarInconsistenciasGeneracionUseCaseImpl ..|> ConsultarInconsistenciasGeneracionUseCase : implements
 
     PreviewGeneracionUseCaseImpl --> GeneracionArchivoService : delegates
     GenerarArchivoUseCaseImpl --> GeneracionArchivoService : delegates
     AnularEnvioDebitoUseCaseImpl --> GeneracionArchivoService : delegates
     ReprogramarVencimientoDebitoUseCaseImpl --> GeneracionArchivoService : delegates
+    ConsultarInconsistenciasGeneracionUseCaseImpl --> GeneracionArchivoService : delegates
 
     PagarFileGeneratorAdapter ..|> PagarFileGenerator : implements
     PayPerTicFileGeneratorAdapter ..|> PayPerTicFileGenerator : implements
@@ -217,7 +261,7 @@ classDiagram
 
     GeneracionArchivoController --> GeneracionArchivoService : calls
     GeneracionArchivoController --> GeneracionArchivoDtoMapper : uses
-    GeneracionArchivoExceptionHandler ..> GeneracionArchivoController : 422 con motivo
+    GeneracionArchivoExceptionHandler ..> GeneracionArchivoController : 422 con boletas identificadas
 
     class CuotaDeudaView {
         << external >>

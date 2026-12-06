@@ -8,6 +8,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -45,15 +46,39 @@ class AuditRequestFilterConsultaTest {
     }
 
     @Test
-    void consultaQueCambiaFilasSeAuditaConSuActor() throws Exception {
+    void consultaQueCambiaFilasDejaElChangeSinDuplicarElRequest() throws Exception {
         String[] actor = new String[1];
         ejecutar("POST", "/balance/sumasysaldos/consulta", (req, res) -> {
             AuditContext.incrementChanges();
             actor[0] = AuditContext.actorType();
         });
 
+        // El evento CHANGE ya describe la operación: el REQUEST redundante no se emite.
+        verify(writer, never()).writeInNewTransaction(anyList());
+        assertThat(actor[0]).as("el contexto de auditoría existe durante el pedido").isEqualTo("USER");
+    }
+
+    @Test
+    void conSkipRequestWhenChangeFalseSeMantieneElRequestAunqueHayaCambios() throws Exception {
+        AuditProperties properties = new AuditProperties();
+        properties.setSkipRequestWhenChange(false);
+        AuditOutboxWriter otroWriter = mock(AuditOutboxWriter.class);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/balance/sumasysaldos/consulta");
+
+        new AuditRequestFilter(properties, otroWriter).doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> AuditContext.incrementChanges());
+
+        verify(otroWriter).writeInNewTransaction(anyList());
+    }
+
+    @Test
+    void unCambioQueTerminaEnErrorSiDejaRequest() throws Exception {
+        assertThatThrownBy(() -> ejecutar("POST", "/balance/sumasysaldos/consulta", (req, res) -> {
+            AuditContext.incrementChanges();
+            throw new IllegalStateException("boom");
+        })).isInstanceOf(IllegalStateException.class);
+
         verify(writer).writeInNewTransaction(anyList());
-        assertThat(actor[0]).isEqualTo("USER");
     }
 
     @ParameterizedTest

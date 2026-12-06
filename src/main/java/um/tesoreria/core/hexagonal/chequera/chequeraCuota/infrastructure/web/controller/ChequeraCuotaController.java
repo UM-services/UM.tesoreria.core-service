@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,7 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaDeudaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteRequest;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.mapper.ChequeraCuotaDtoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
@@ -58,6 +65,11 @@ public class ChequeraCuotaController {
         return ResponseEntity.ok(responses);
     }
 
+    /**
+     * Reglas legacy de importes y vencimientos. El modelo unificado (código de barras, importes y
+     * vencimientos, con los datos del dueño de la chequera) se expone en
+     * {@code GET /api/tesoreria/core/cobranza/generacion/inconsistencias/{desde}/{hasta}}.
+     */
     @GetMapping("/inconsistencias/{desde}/{hasta}")
     public ResponseEntity<List<ChequeraCuotaResponse>> findAllInconsistencias(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
         List<ChequeraCuotaResponse> responses = service.findAllInconsistencias(desde, hasta, false).stream()
@@ -127,6 +139,85 @@ public class ChequeraCuotaController {
                 .map(chequeraCuotaDtoMapper::toResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responses);
+    }
+
+    /**
+     * Recalcula el código de barras de una cuota desde sus importes/vencimientos actuales.
+     * Rechaza la operación si los datos son incoherentes, para no mover fechas en silencio.
+     */
+    @PostMapping("/{chequeraCuotaId}/recalcular-barras")
+    public ResponseEntity<ChequeraCuotaResponse> recalcularBarras(@PathVariable Long chequeraCuotaId) {
+        try {
+            return ResponseEntity.ok(chequeraCuotaDtoMapper.toResponse(service.recalcularBarras(chequeraCuotaId)));
+        } catch (ChequeraCuotaException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe la cuota " + chequeraCuotaId);
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+        }
+    }
+
+    /**
+     * Recalcula en lote sólo las cuotas indicadas (las inconsistentes de un período). Las cuotas
+     * con datos incoherentes se omiten y se informan en {@code omitidas}.
+     */
+    @PostMapping("/recalcular-barras/lote")
+    public ResponseEntity<RecalcularBarrasLoteResponse> recalcularBarrasLote(
+            @RequestBody RecalcularBarrasLoteRequest request) {
+        try {
+            var resultado = service.recalcularBarrasLote(request.chequeraCuotaIds());
+            var response = new RecalcularBarrasLoteResponse(resultado.procesadas(), resultado.recalculadas(),
+                    resultado.omitidas().stream()
+                            .map(omitida -> new RecalcularBarrasLoteResponse.OmitidaResponse(
+                                    omitida.chequeraCuotaId(), omitida.motivo()))
+                            .toList());
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    /**
+     * Actualiza los importes/vencimientos de una cuota y recalcula el código de barras.
+     * El request debe traer la cuota completa (la pantalla la obtiene antes de editar).
+     */
+    @PutMapping("/{chequeraCuotaId}")
+    public ResponseEntity<ChequeraCuotaResponse> update(@PathVariable Long chequeraCuotaId,
+                                                        @RequestBody ChequeraCuotaRequest request) {
+        try {
+            ChequeraCuota cuota = chequeraCuotaDtoMapper.toDomain(request);
+            validarDatosCuota(cuota);
+            return ResponseEntity.ok(chequeraCuotaDtoMapper.toResponse(service.update(cuota, chequeraCuotaId)));
+        } catch (ChequeraCuotaException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe la cuota " + chequeraCuotaId);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    private void validarDatosCuota(ChequeraCuota cuota) {
+        if (cuota.getVencimiento1() == null || cuota.getVencimiento2() == null
+                || cuota.getVencimiento3() == null) {
+            throw new IllegalArgumentException("Faltan vencimientos: se requieren los tres");
+        }
+        if (cuota.getImporte1() == null || cuota.getImporte2() == null || cuota.getImporte3() == null) {
+            throw new IllegalArgumentException("Faltan importes: se requieren los tres");
+        }
+        if (cuota.getVencimiento1() != null && cuota.getVencimiento2() != null
+                && cuota.getVencimiento2().isBefore(cuota.getVencimiento1())) {
+            throw new IllegalArgumentException("El 2do vencimiento no puede ser anterior al 1ro");
+        }
+        if (cuota.getVencimiento2() != null && cuota.getVencimiento3() != null
+                && cuota.getVencimiento3().isBefore(cuota.getVencimiento2())) {
+            throw new IllegalArgumentException("El 3er vencimiento no puede ser anterior al 2do");
+        }
+        if (cuota.getImporte1() != null && cuota.getImporte2() != null
+                && cuota.getImporte2().compareTo(cuota.getImporte1()) < 0) {
+            throw new IllegalArgumentException("El 2do importe no puede ser menor que el 1ro");
+        }
+        if (cuota.getImporte2() != null && cuota.getImporte3() != null
+                && cuota.getImporte3().compareTo(cuota.getImporte2()) < 0) {
+            throw new IllegalArgumentException("El 3er importe no puede ser menor que el 2do");
+        }
     }
 
     @GetMapping("/periodos/lectivo/{lectivoId}")

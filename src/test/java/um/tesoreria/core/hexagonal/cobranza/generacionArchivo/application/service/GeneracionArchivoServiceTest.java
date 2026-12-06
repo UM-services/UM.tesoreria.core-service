@@ -10,15 +10,20 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.exception.CodigosBarrasInconsistentesException;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaDeuda;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.InconsistenciaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SeveridadInconsistencia;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudAnulacion;
@@ -363,9 +368,17 @@ class GeneracionArchivoServiceTest {
                 .thenReturn(List.of(cuotaPmc59240("2550259200040912260600000001012202600000021000000310")));
 
         assertThatThrownBy(() -> service.generar(solicitudPmc()))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("código de barras inconsistente")
-                .hasMessageContaining("2-592-40-9-1-6");
+                .isInstanceOfSatisfying(CodigosBarrasInconsistentesException.class, exception -> {
+                    assertThat(exception.getMessage())
+                            .contains("código de barras inconsistente")
+                            .contains("Chequera 40")
+                            .contains("Cuota 6");
+                    assertThat(exception.getInconsistencias()).isNotEmpty();
+                    assertThat(exception.getInconsistencias().get(0).referencia()).isNotNull();
+                    assertThat(exception.getInconsistencias().get(0).referencia().chequeraSerieId())
+                            .isEqualTo(40L);
+                    assertThat(exception.getInconsistencias().get(0).referencia().cuotaId()).isEqualTo(6);
+                });
     }
 
     @Test
@@ -379,6 +392,49 @@ class GeneracionArchivoServiceTest {
         assertThat(resultado.registros()).isEqualTo(1);
         assertThat(resultado.total()).isEqualByComparingTo("317250.0000");
         assertThat(new String(resultado.bytes(), StandardCharsets.ISO_8859_1)).contains(codigoBarras);
+    }
+
+    @Test
+    void inconsistenciasPeriodoInformaBarcodeYReglasLegacyConLaReferenciaDeLaCuota() {
+        ChequeraCuota conImporteExcedido = ChequeraCuota.builder()
+                .chequeraCuotaId(555L)
+                .facultadId(1).tipoChequeraId(2).chequeraSerieId(14160L)
+                .productoId(1).alternativaId(1).cuotaId(2)
+                .importe1(new BigDecimal("1000.00")).importe1Original(new BigDecimal("10.00"))
+                .importe2(new BigDecimal("1100.00")).importe2Original(new BigDecimal("11.00"))
+                .importe3(new BigDecimal("1200.00")).importe3Original(new BigDecimal("12.00"))
+                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
+                .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
+                .chequeraSerie(ChequeraSerie.builder()
+                        .personaId(new BigDecimal("45719365"))
+                        .documentoId(1)
+                        .persona(Persona.builder().apellido("Pérez").nombre("Juan").build())
+                        .build())
+                .build();
+        when(chequeraCuotaService.findAllInconsistenciasResumen(any(), any()))
+                .thenReturn(List.of(new ChequeraCuotaInconsistencia(
+                        555L, 1L, 1, 2, 14160L, 1, 1, 2, 11, 2026,
+                        OffsetDateTime.parse("2026-12-10T00:00:00Z"),
+                        OffsetDateTime.parse("2026-12-31T00:00:00Z"),
+                        OffsetDateTime.parse("2027-01-31T00:00:00Z"),
+                        new BigDecimal("1000.00"), new BigDecimal("1100.00"), new BigDecimal("1200.00"),
+                        new BigDecimal("10.00"), new BigDecimal("11.00"), new BigDecimal("12.00"),
+                        "2550259200040912260600000001012202600000021000000310")));
+        when(chequeraCuotaService.findAllById(any())).thenReturn(List.of(conImporteExcedido));
+
+        List<InconsistenciaGeneracion> resultado = service.inconsistenciasPeriodo(
+                OffsetDateTime.parse("2026-12-01T00:00:00Z"),
+                OffsetDateTime.parse("2026-12-31T23:59:59Z"));
+
+        assertThat(resultado).anySatisfy(inconsistencia -> {
+            assertThat(inconsistencia.descripcion()).contains("importe mayor a 49 veces el original");
+            assertThat(inconsistencia.referencia()).isNotNull();
+            assertThat(inconsistencia.referencia().personaNombre()).isEqualTo("Pérez, Juan");
+            assertThat(inconsistencia.referencia().chequeraSerieId()).isEqualTo(14160L);
+        });
+        assertThat(resultado).anySatisfy(inconsistencia ->
+                assertThat(inconsistencia.severidad()).isEqualTo(SeveridadInconsistencia.BLOQUEANTE));
     }
 
     private SolicitudGeneracion solicitud(CanalGeneracion canal) {

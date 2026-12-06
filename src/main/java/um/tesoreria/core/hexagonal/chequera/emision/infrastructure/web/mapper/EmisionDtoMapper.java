@@ -228,6 +228,8 @@ public class EmisionDtoMapper {
                 .modificado(cuota.getModificado())
                 .bloqueado(cuota.getBloqueado())
                 .editable(!cuota.inmutable())
+                .politicaAplicable(cuota.politicaAplicable())
+                .politicaRequiereConfirmacion(cuota.requiereConfirmacionPolitica())
                 .build();
     }
 

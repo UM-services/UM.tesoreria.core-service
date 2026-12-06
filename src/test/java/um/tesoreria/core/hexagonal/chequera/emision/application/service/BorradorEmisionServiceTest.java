@@ -18,6 +18,8 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ArancelTipoEmis
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
+import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
@@ -37,11 +39,14 @@ import um.tesoreria.core.model.dto.PlantillaArancelDto;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -87,6 +92,8 @@ class BorradorEmisionServiceTest {
     private GetPermisosEfectivosUseCase getPermisosEfectivosUseCase;
     @Mock
     private BorradorFactory borradorFactory;
+    @Mock
+    private PoliticaArancelariaBorradorService politicaArancelariaBorradorService;
     @Mock
     private BorradorChequeraRepository borradorRepository;
 
@@ -483,5 +490,110 @@ class BorradorEmisionServiceTest {
         var cuota = service.nuevaDesdePlantilla(fila, datos, null, 1);
 
         assertEquals(0, cuota.getImporte1Borrador().compareTo(new BigDecimal("192500")));
+    }
+
+    @Test
+    void aplicaPoliticaAUnaCuotaManual() {
+        BorradorCuota cuota = cuotaPolitica((byte) 0, (byte) 0, (byte) 1, (byte) 0, (byte) 1);
+        when(borradorRepository.findById(1L)).thenReturn(Optional.of(borradorConCuota(cuota)));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(politicaArancelariaBorradorService.calcular(any(), eq(cuota)))
+                .thenAnswer(invocation -> {
+                    cuota.setImporte3Borrador(new BigDecimal("176550.00"));
+                    return new PoliticaArancelariaBorradorService.ResultadoPoliticaArancelaria(
+                            new BigDecimal("176550.00"), null, new BigDecimal("176000.00"), "ARANCEL_50");
+                });
+
+        BorradorChequera resultado = service.aplicarPoliticaArancelaria(1L, 2, 1, 1);
+
+        BorradorCuota actualizada = resultado.getCuotas().get(0);
+        assertEquals(0, actualizada.getImporte3Borrador().compareTo(new BigDecimal("176550.00")));
+        assertTrue(actualizada.getVencimiento3().isAfter(OffsetDateTime.parse("2026-11-27T00:00:00-03:00")));
+        assertEquals((byte) 1, actualizada.getManual());
+        assertEquals((byte) 1, actualizada.getModificado());
+        assertEquals((byte) 1, actualizada.getBloqueado());
+        verify(borradorRepository).save(any());
+    }
+
+    @Test
+    void aplicaPoliticaAUnaCuotaNormal() {
+        BorradorCuota cuota = cuotaPolitica((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        when(borradorRepository.findById(1L)).thenReturn(Optional.of(borradorConCuota(cuota)));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(politicaArancelariaBorradorService.calcular(any(), eq(cuota)))
+                .thenReturn(new PoliticaArancelariaBorradorService.ResultadoPoliticaArancelaria(
+                        new BigDecimal("175615.00"), null, BigDecimal.ZERO, "SIN_REFERENCIA"));
+
+        BorradorChequera resultado = service.aplicarPoliticaArancelaria(1L, 2, 1, 1);
+
+        assertEquals((byte) 1, resultado.getCuotas().get(0).getManual());
+        verify(borradorRepository).save(any());
+    }
+
+    @Test
+    void rechazaPoliticaEnCuotasPagadasDeBajaOCompensadas() {
+        List<BorradorCuota> cuotas = List.of(
+                cuotaPolitica((byte) 1, (byte) 0, (byte) 0, (byte) 0, (byte) 1),
+                cuotaPolitica((byte) 0, (byte) 1, (byte) 0, (byte) 0, (byte) 1),
+                cuotaPolitica((byte) 0, (byte) 0, (byte) 0, (byte) 1, (byte) 1));
+
+        for (BorradorCuota cuota : cuotas) {
+            when(borradorRepository.findById(1L)).thenReturn(Optional.of(borradorConCuota(cuota)));
+
+            EmisionException exception = assertThrows(EmisionException.class,
+                    () -> service.aplicarPoliticaArancelaria(1L, 2, 1, 1));
+
+            assertEquals(ReglasEmision.CUOTA_NO_APLICA_POLITICA, exception.getCodigo());
+        }
+        verify(borradorRepository, never()).save(any());
+    }
+
+    @Test
+    void noAplicaPoliticaSiLaCuotaNoExisteEnElBorrador() {
+        when(borradorRepository.findById(1L)).thenReturn(Optional.of(
+                borradorConCuota(cuotaPolitica((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0))));
+
+        EmisionException exception = assertThrows(EmisionException.class,
+                () -> service.aplicarPoliticaArancelaria(1L, 2, 1, 2));
+
+        assertEquals(ReglasEmision.SIN_CUOTAS, exception.getCodigo());
+        verify(borradorRepository, never()).save(any());
+    }
+
+    private BorradorChequera borradorConCuota(BorradorCuota cuota) {
+        return BorradorChequera.builder()
+                .borradorId(1L)
+                .estado(EstadoBorrador.ABIERTO)
+                .personaId(new BigDecimal("49024730"))
+                .documentoId(1)
+                .facultadId(5)
+                .lectivoId(38)
+                .tipoChequeraId(2)
+                .alternativaId(2)
+                .emailPersonal("manuel.gonzalez@um.edu.ar")
+                .cuotas(new ArrayList<>(List.of(cuota)))
+                .build();
+    }
+
+    private BorradorCuota cuotaPolitica(byte pagado, byte baja, byte manual, byte compensada, byte bloqueado) {
+        return BorradorCuota.builder()
+                .productoId(2)
+                .alternativaId(1)
+                .cuotaId(1)
+                .mes(6)
+                .anio(2026)
+                .importe1Borrador(new BigDecimal("160500.00"))
+                .importe2Borrador(new BigDecimal("168525.00"))
+                .importe3Borrador(new BigDecimal("175615.00"))
+                .vencimiento1(OffsetDateTime.parse("2026-06-19T00:00:00-03:00"))
+                .vencimiento2(OffsetDateTime.parse("2026-06-30T00:00:00-03:00"))
+                .vencimiento3(OffsetDateTime.parse("2026-11-27T00:00:00-03:00"))
+                .pagado(pagado)
+                .baja(baja)
+                .manual(manual)
+                .compensada(compensada)
+                .modificado((byte) 0)
+                .bloqueado(bloqueado)
+                .build();
     }
 }

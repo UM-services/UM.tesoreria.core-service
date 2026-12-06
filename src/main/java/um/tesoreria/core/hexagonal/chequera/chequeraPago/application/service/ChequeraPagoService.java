@@ -103,6 +103,10 @@ public class ChequeraPagoService {
         return findPagosPendientesFacturaUseCase.findPagosPendientesFactura(fechaPago);
     }
 
+    public List<ChequeraPago> pendientesFactura(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        return findPagosPendientesFacturaUseCase.findPagosPendientesFactura(fechaDesde, fechaHasta);
+    }
+
     public List<ChequeraPago> findAllByFacultadIdAndTipoChequeraIdAndLectivoId(Integer facultadId, Integer tipoChequeraId, Integer lectivoId) {
         return findPagosByFacultadAndTipoChequeraAndLectivoUseCase.findPagosByFacultadAndTipoChequeraAndLectivo(facultadId, tipoChequeraId, lectivoId);
     }

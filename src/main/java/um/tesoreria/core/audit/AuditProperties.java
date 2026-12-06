@@ -27,6 +27,14 @@ public class AuditProperties {
 
     private boolean requestEvents = true;
 
+    /**
+     * Si una request mutante produjo cambios de negocio, el evento {@code CHANGE} ya describe
+     * la operación (actor, endpoint, correlación y diff) y el {@code REQUEST} es redundante.
+     * Con {@code true} se omite ese REQUEST; se sigue emitiendo cuando no hubo cambios o
+     * cuando la request terminó en error. Reduce a la mitad el volumen de las escrituras.
+     */
+    private boolean skipRequestWhenChange = true;
+
     private boolean changeEvents = true;
 
     private String url = "http://localhost:8211";
@@ -106,5 +114,6 @@ public class AuditProperties {
      * nada por sí sola.
      */
     private Set<String> summaryEntities = new HashSet<>(Set.of(
-            "ChequeraCuotaEntity", "ChequeraSerieEntity", "ChequeraTotalEntity"));
+            "ChequeraCuotaEntity", "ChequeraSerieEntity", "ChequeraTotalEntity",
+            "FacturacionElectronica"));
 }
