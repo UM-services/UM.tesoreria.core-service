@@ -118,6 +118,12 @@ public class AuditRequestFilter extends OncePerRequestFilter {
                 && CONSULTAS_POST.contains(path(request))) {
             return;
         }
+        // El CHANGE ya describe la operación; el REQUEST sólo agrega ruido. Se conserva
+        // cuando no hubo cambios (access puro) o cuando el pedido falló.
+        if (properties.isSkipRequestWhenChange() && mutating && changes > 0
+                && error == null && status < 400) {
+            return;
+        }
 
         String outcome = error != null || status >= 400 ? "ERROR" : "OK";
         Map<String, Object> metadata = new LinkedHashMap<>();

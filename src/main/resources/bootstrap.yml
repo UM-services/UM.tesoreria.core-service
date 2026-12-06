@@ -124,13 +124,18 @@ tesoreria:
     # Default SEND: la auditoría se registra desde el primer request.
     mode: ${TESORERIA_AUDIT_MODE:SEND}
     request-events: ${TESORERIA_AUDIT_REQUEST_EVENTS:true}
+    # Si la request mutante dejó eventos CHANGE, no se emite además el REQUEST (ya describe
+    # la operación). Se sigue emitiendo en lecturas y en pedidos fallidos. Poner en false
+    # para volver al comportamiento anterior (REQUEST siempre).
+    skip-request-when-change: ${TESORERIA_AUDIT_SKIP_REQUEST_WHEN_CHANGE:true}
     change-events: ${TESORERIA_AUDIT_CHANGE_EVENTS:true}
     url: ${TESORERIA_AUDIT_URL:http://localhost:8211}
     api-key: ${TESORERIA_AUDIT_API_KEY:}
-    # Lotes más chicos: menos filas por transacción en el servicio de auditoría y menos
-    # ventana de locks. El sender reclama el outbox con este límite.
-    batch-size: ${TESORERIA_AUDIT_BATCH_SIZE:50}
-    sender-delay-ms: ${TESORERIA_AUDIT_SENDER_DELAY_MS:2000}
+    # El sender reclama el outbox con este límite y lo envía al servicio de auditoría.
+    # 200 cada 500 ms drena una ráfaga de facturación ~16x más rápido que 50 cada 2 s,
+    # que era el cuello de botella durante las campañas nocturnas.
+    batch-size: ${TESORERIA_AUDIT_BATCH_SIZE:200}
+    sender-delay-ms: ${TESORERIA_AUDIT_SENDER_DELAY_MS:500}
     sender-initial-delay-ms: ${TESORERIA_AUDIT_SENDER_INITIAL_DELAY_MS:5000}
     max-attempts: ${TESORERIA_AUDIT_MAX_ATTEMPTS:10}
     max-payload-chars: ${TESORERIA_AUDIT_MAX_PAYLOAD_CHARS:32768}
@@ -154,7 +159,7 @@ tesoreria:
     bulk-enabled: ${TESORERIA_AUDIT_BULK_ENABLED:true}
     # Desde esta cantidad de filas una generación se resume (SUMMARY). Debajo, fila por fila.
     bulk-min-rows: ${TESORERIA_AUDIT_BULK_MIN_ROWS:20}
-    summary-entities: ${TESORERIA_AUDIT_SUMMARY_ENTITIES:ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity,CuentaMovimientoEntity,AsientoEntity,ChequeraPagoAsiento}
+    summary-entities: ${TESORERIA_AUDIT_SUMMARY_ENTITIES:ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity,CuentaMovimientoEntity,AsientoEntity,ChequeraPagoAsiento,FacturacionElectronica}
   mercadopago:
     # true = el GET de deuda sigue creando la preferencia (compatibilidad con el portal actual).
     # false = la deuda es sólo lectura; el cliente pide la preferencia con

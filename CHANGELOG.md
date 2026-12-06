@@ -2,6 +2,52 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.10.0] - 2026-12-06
+
+### Added
+
+- **feat(chequera/chequeraCuota)**: **recálculo de códigos de barras** desde los importes y vencimientos actuales, sin mover fechas ni importes:
+  - `POST /api/tesoreria/core/chequeraCuota/{chequeraCuotaId}/recalcular-barras` (alias corto `/chequeraCuota/...`): recalcula `codigoBarras` e `i2Of5`; exige `importe1 > 0` y los tres vencimientos y responde `422` con el motivo cuando la cuota tiene fechas o importes desordenados (no "corrige" en silencio), `404` si no existe. Nuevos puertos `RecalcularBarrasUseCase`/`RecalcularBarrasLoteUseCase` con sus implementaciones.
+  - `POST /recalcular-barras/lote` con `{chequeraCuotaIds}`: procesa sólo las cuotas indicadas (deduplica, descarta nulos, tope defensivo de 2000 → `400`), continúa aunque una cuota falle y devuelve `{procesadas, recalculadas, omitidas[{chequeraCuotaId, motivo}]}`.
+  - `PUT /{chequeraCuotaId}` con la cuota completa: valida los tres vencimientos y los tres importes y su orden (`400` con el motivo), recalcula el código de barras y responde `404` si la cuota no existe. El nuevo `ChequeraCuotaExceptionHandler` expone `{status, message}` en el cuerpo de los `ResponseStatusException` del slice.
+- **feat(chequera/chequeraCuota)**: la consulta de inconsistencias por período usa una **proyección liviana** (`ChequeraCuotaInconsistencia` y `findResumenByVencimiento1Between`) para evaluar las reglas del legacy —vencimientos, importes y el tope de 49× el importe original— y sólo carga las entidades completas de las cuotas afectadas; `GET .../inconsistencias/{desde}/{hasta}` conserva su contrato.
+- **feat(chequera/chequeraPago)**: `POST /api/tesoreria/core/chequeraPago/pendientesFactura/rango` (alias corto) recibe `{fechaDesde, fechaHasta}` y devuelve en una sola llamada los pagos del rango que todavía no tienen factura, para que el facturador deje de hacer 92 requests al recorrer 90 días; valida que `fechaHasta` sea posterior a `fechaDesde` y consulta las facturas existentes en bloques de 1000 contra `facturacion_electronica`.
+- **feat(cobranza/generacionArchivo)**: `GET /api/tesoreria/core/cobranza/generacion/inconsistencias/{desde}/{hasta}` expone el **modelo enriquecido de inconsistencias de un período** sin previsualizar un canal: `severidad` (`BLOQUEANTE`/`ADVERTENCIA`), `causa` (`CODIGO_BARRAS`, `DATOS_CUOTA`, `EXCLUSION`) y `referencia` con chequera, facultad, tipo, serie, sede, lectivo, persona (id, documento y nombre), producto, alternativa, cuota, mes/año, vencimiento e importe; incluye la regla legacy de 49× el importe original. Puerto `ConsultarInconsistenciasGeneracionUseCase` y modelos `CuotaReferencia`/`SeveridadInconsistencia`/`CausaInconsistencia`.
+- **feat(cobranza/generacionArchivo)**: el preview y la generación informan cada inconsistencia con severidad, causa y referencia identificatoria; el bloqueo por códigos de barras responde `422` con `{status, message, total, truncado, inconsistencias[]}` (hasta 500 boletas, `truncado` cuando hay más) en lugar de un texto plano, y el mensaje identifica hasta cinco boletas con persona, chequera y cuota (`CodigosBarrasInconsistentesException`).
+- **feat(chequera/emision)**: **Aplicar P.A. con paridad del legacy** sobre el borrador mediante `PoliticaArancelariaBorradorService`: sanea la cuota desde el diseño (`original × (1 − beca) × arancel% / 100`), busca una cuota de referencia del mismo período (primero del mismo producto y después de la misma alternativa), aplica la regla Matrícula (producto 2) contra Arancel (producto 3) sobre el `importe1Original × 50 %` y deja `importe3 = max(importe3 saneado, valor de referencia)`; valida el orden de importes y registra la regla aplicada. Una cuota pagada, de baja o compensada se rechaza con `CUOTA_NO_APLICA_POLITICA`. `BorradorResponse.Cuota` suma `politicaAplicable` y `politicaRequiereConfirmacion` (una cuota manual o bloqueada por origen manual admite la operación, pero la pantalla debe confirmarla).
+- **feat(facturacionElectronica)**: el emisor suma `GET /api/tesoreria/core/facturacionElectronica/pago/{chequeraPagoId}/existe` (idempotencia sin usar excepciones para distinguir "no existe" de "core no disponible") y `POST .../lote` (alta masiva de hasta 500 comprobantes en una transacción y con un único evento `SUMMARY/BULK` de auditoría, etiqueta `facturacion-electronica-lote`, en lugar de un `CHANGE` por factura).
+- **Base de datos**: `docs/sql/V450__uk_facturacion_electronica_chequera_pago.sql` agrega la clave única `uk_facturacion_electronica_chequera_pago` sobre `facturacion_electronica.chequera_pago_id` como defensa final contra la doble emisión cuando el chequeo de idempotencia corre en paralelo (cron más disparo manual, o dos instancias del facturador). Es DDL externo (`ddl-auto: none`): el script documenta la verificación del nombre real de la columna, la detección de duplicados previa y por qué no se borran comprobantes fiscales.
+
+### Changed
+
+- **perf(chequera/chequeraPago)**: `findPendientesFactura` sólo persiste los pagos legacy a los que les faltaba `chequeraCuotaId`; antes hacía `saveAll` sobre todo el resultado y re-mergeaba cada pago del período en cada corrida sin escribir nada.
+- **perf(audit)**: con `tesoreria.audit.skip-request-when-change` (default `true`) una request mutante que dejó eventos `CHANGE` ya no emite además el `REQUEST` redundante; se sigue emitiendo en lecturas, en pedidos fallidos y cuando no hubo cambios. El sender pasa a `batch-size` 200 cada 500 ms (antes 50 cada 2 s) para drenar las campañas nocturnas de facturación, y `FacturacionElectronica` se suma a `summary-entities`.
+- `InconsistenciaGeneracion` pasa a `(chequeraCuotaId, debitoId, descripcion, severidad, causa, referencia)` y `InconsistenciaGeneracionResponse` suma `severidad`, `causa` y `referencia`; se conservan constructores de compatibilidad con las firmas anteriores. `GeneracionArchivoService` y `GeneracionArchivoDtoMapper` propagan el modelo nuevo.
+- `ChequeraPagoService` y `FindPagosPendientesFacturaUseCase` suman la sobrecarga por rango conservando la consulta por día.
+
+### Fixed
+
+- La consulta de inconsistencias de `chequeraCuota` deja de cargar las asociaciones EAGER de todo el período (N+1) y sólo materializa las cuotas afectadas; el resultado es el mismo que el del filtro anterior.
+- Los rechazos de `chequeraCuota` y de generación ya no dependen del texto por defecto de `ResponseStatusException`: el cuerpo incluye `status` y `message` (y, en generación, el detalle de boletas) para que la pantalla muestre el motivo real.
+
+### Tests
+
+- test(chequera/chequeraCuota): `RecalcularBarrasUseCaseImplTest` (2), `RecalcularBarrasLoteUseCaseImplTest` (2) e `GeneracionArchivoServiceTest`/`GeneracionArchivoControllerTest` ampliados (2 + 2: bloqueo con referencia y período enriquecido).
+- test(chequera/chequeraPago): `FindPagosPendientesFacturaUseCaseImplTest` suma 3 casos (consulta única del rango, exclusión de ya facturados y rechazo de rango invertido) y el caso del día verifica que no consulta facturas cuando no hay pagos.
+- test(chequera/emision): `PoliticaArancelariaBorradorServiceTest` (7), `BorradorCuotaTest` (6), `BorradorEmisionServiceTest` (+4: cuota manual, cuota normal, cuotas protegidas y cuota inexistente) y `EmisionDtoMapperTest` (+1 sobre los dos campos nuevos).
+- test(facturacionElectronica): `FacturacionElectronicaServiceTest` (3: alta masiva con un solo evento de resumen, tope del lote y existencia por pago).
+- test(audit): `AuditRequestFilterConsultaTest` cubre el `REQUEST` omitido cuando hay cambios, el flag en `false` y el `REQUEST` que se conserva si el pedido falla.
+
+### Notes
+
+- **Sin dependencias nuevas, sin `@Query` y sin `@RequestParam`**: los endpoints nuevos usan path variables y body. Las rutas nuevas son aditivas y se publican también con el alias corto cuando el controller ya lo tenía (`chequeraCuota`, `chequeraPago`); `cobranza/generacion` y `facturacionElectronica` mantienen su prefijo largo.
+- **Sin permisos nuevos**: los endpoints agregados no llevan `@RequierePermiso`, igual que las rutas que los rodean; no se toca `permisos.yaml` ni el gating legacy.
+- SemVer: **minor** (`13.9.0` → `13.10.0`). Se agregan rutas y capacidades nuevas (recálculo de barras, pendientes de factura por rango, inconsistencias de período, alta masiva de facturas) y campos aditivos en respuestas; los cambios de comportamiento (P.A. con saneamiento completo, cobros de inconsistencias) están documentados y no eliminan rutas, campos ni contratos.
+- Diagramas: `docs/hexagonal-chequeraCuota.mmd` suma los dos puertos de recálculo, el handler y las firmas nuevas del controller; `docs/hexagonal-cobranzaGeneracion.mmd` suma el modelo enriquecido, el puerto de consulta y el handler de boletas; `docs/hexagonal-chequeraPago.mmd` suma la consulta por rango y `docs/hexagonal-emisionChequera.mmd` el servicio de política arancelaria. `docs/README.md` y `docs/auditoria.md` se actualizan con la versión y los nuevos defaults de auditoría. El workflow `generate-docs.yml` sigue descubriendo los `.mmd` por glob.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los diagramas se validaron por inspección contra el código y con las reglas de la skill de Mermaid; no se pudo correr el validador de CI porque requiere `npx`.
+
+> Based on `git diff HEAD` (staged, 2026-12-06): 62 archivos, +2315/−93 —recálculo de barras individual y por lote con proyección liviana de inconsistencias en `chequeraCuota`, consulta de pendientes de factura por rango en `chequeraPago`, política arancelaria de borrador con saneamiento en `emision`, modelo enriquecido y endpoint de inconsistencias de período en `cobranza/generacionArchivo`, idempotencia y alta masiva en `facturacionElectronica`, ajustes de auditoría en `core/audit`/`bootstrap.yml`, `docs/sql/V450`, dos diagramas y once suites de prueba nuevas o ampliadas— más `pom.xml` (13.10.0) en esta preparación. Todo lo nuevo es aditivo ⇒ **minor**.
+
 ## [13.9.0] - 2026-12-03
 
 ### Added

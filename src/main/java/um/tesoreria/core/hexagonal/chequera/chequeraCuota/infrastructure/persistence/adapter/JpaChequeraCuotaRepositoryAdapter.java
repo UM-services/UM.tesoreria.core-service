@@ -10,6 +10,7 @@ import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.AuditProperties;
 import um.tesoreria.core.audit.BulkContext;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
@@ -243,6 +244,35 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
                 .stream()
                 .filter(cuotaDeuda -> cuotaDeuda.getChequeraCuota() != null)
                 .map(cuotaDeuda -> mapper.toDomain(cuotaDeuda.getChequeraCuota()))
+                .toList();
+    }
+
+    @Override
+    public List<ChequeraCuotaInconsistencia> findAllInconsistenciasResumen(OffsetDateTime desde, OffsetDateTime hasta) {
+        return jpaChequeraCuotaRepository.findResumenByVencimiento1Between(desde, hasta)
+                .stream()
+                .map(proyeccion -> new ChequeraCuotaInconsistencia(
+                        proyeccion.getChequeraCuotaId(), proyeccion.getChequeraId(),
+                        proyeccion.getFacultadId(), proyeccion.getTipoChequeraId(),
+                        proyeccion.getChequeraSerieId(), proyeccion.getProductoId(),
+                        proyeccion.getAlternativaId(), proyeccion.getCuotaId(),
+                        proyeccion.getMes(), proyeccion.getAnho(),
+                        proyeccion.getVencimiento1(), proyeccion.getVencimiento2(),
+                        proyeccion.getVencimiento3(), proyeccion.getImporte1(),
+                        proyeccion.getImporte2(), proyeccion.getImporte3(),
+                        proyeccion.getImporte1Original(), proyeccion.getImporte2Original(),
+                        proyeccion.getImporte3Original(), proyeccion.getCodigoBarras()))
+                .toList();
+    }
+
+    @Override
+    public List<ChequeraCuota> findAllById(List<Long> chequeraCuotaIds) {
+        if (chequeraCuotaIds == null || chequeraCuotaIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaChequeraCuotaRepository.findAllById(chequeraCuotaIds)
+                .stream()
+                .map(mapper::toDomain)
                 .toList();
     }
 }

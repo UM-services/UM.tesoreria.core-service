@@ -26,6 +26,12 @@ public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaE
 
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
+	/**
+	 * Proyección liviana para evaluar inconsistencias sin cargar las asociaciones EAGER.
+	 * El texto "Resumen" sólo describe la consulta; el filtro real es por vencimiento1.
+	 */
+	List<ChequeraCuotaInconsistenciaProjection> findResumenByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta);
+
 	@EntityGraph(attributePaths = {
 		"producto", "facultad",
 		"tipoChequera", "tipoChequera.geografica", "tipoChequera.claseChequera",

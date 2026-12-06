@@ -9,13 +9,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.exception.CodigosBarrasInconsistentesException;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaReferencia;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.InconsistenciaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.TipoPublicacionSantander;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.AnularEnvioDebitoUseCase;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.ConsultarInconsistenciasGeneracionUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.GenerarArchivoUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.PreviewGeneracionUseCase;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.in.ReprogramarVencimientoDebitoUseCase;
@@ -48,6 +52,8 @@ class GeneracionArchivoControllerTest {
     private AnularEnvioDebitoUseCase anularEnvioDebitoUseCase;
     @MockitoBean
     private ReprogramarVencimientoDebitoUseCase reprogramarVencimientoDebitoUseCase;
+    @MockitoBean
+    private ConsultarInconsistenciasGeneracionUseCase consultarInconsistenciasGeneracionUseCase;
 
     @Test
     void canalesDevuelveLosSieteCanales() {
@@ -191,6 +197,51 @@ class GeneracionArchivoControllerTest {
         assertThat(respuesta).hasStatus(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(respuesta).bodyJson().extractingPath("$.message").asString()
                 .contains("código de barras inconsistente");
+    }
+
+    @Test
+    void generarExponeLasBoletasConDatosDelDuenioCuandoSeBloquea() {
+        CuotaReferencia referencia = new CuotaReferencia(null, 1, "Ingeniería", 2, "Pregrado",
+                14160L, "Centro", "2026", new BigDecimal("45719365"), 1, "Pérez, Juan",
+                1, "Matrícula", 1, 2, 11, 2026,
+                java.time.OffsetDateTime.parse("2026-12-26T00:00:00Z"), new BigDecimal("193000.00"),
+                "2550100214160211260201930001911202605790011057900310");
+        when(generarArchivoUseCase.generar(any())).thenThrow(new CodigosBarrasInconsistentesException(
+                "No se puede generar el archivo: 1 boleta(s) con código de barras inconsistente.",
+                List.of(InconsistenciaGeneracion.barcode(555L,
+                        "código de barras inconsistente: fecha del 1er vencimiento", referencia))));
+
+        var respuesta = mockMvc.post().uri(BASE + "/pmc")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"desde\":\"2026-12-01\",\"hasta\":\"2026-12-31\"}")
+                .exchange();
+
+        assertThat(respuesta).hasStatus(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(respuesta).bodyJson().extractingPath("$.total").isEqualTo(1);
+        assertThat(respuesta).bodyJson().extractingPath("$.truncado").isEqualTo(false);
+        assertThat(respuesta).bodyJson().extractingPath("$.inconsistencias[0].severidad")
+                .isEqualTo("BLOQUEANTE");
+        assertThat(respuesta).bodyJson().extractingPath("$.inconsistencias[0].causa")
+                .isEqualTo("CODIGO_BARRAS");
+        assertThat(respuesta).bodyJson().extractingPath("$.inconsistencias[0].referencia.personaNombre")
+                .isEqualTo("Pérez, Juan");
+        assertThat(respuesta).bodyJson().extractingPath("$.inconsistencias[0].referencia.chequeraSerieId")
+                .isEqualTo(14160);
+    }
+
+    @Test
+    void inconsistenciasDelPeriodoDevuelvenElModeloEnriquecido() {
+        when(consultarInconsistenciasGeneracionUseCase.inconsistencias(any(), any()))
+                .thenReturn(List.of(InconsistenciaGeneracion.barcode(555L,
+                        "código de barras vacío", null)));
+
+        var respuesta = mockMvc.get()
+                .uri(BASE + "/inconsistencias/2026-12-01T00:00:00Z/2026-12-31T23:59:59Z")
+                .exchange();
+
+        assertThat(respuesta).hasStatusOk();
+        assertThat(respuesta).bodyJson().extractingPath("$[0].chequeraCuotaId").isEqualTo(555);
+        assertThat(respuesta).bodyJson().extractingPath("$[0].severidad").isEqualTo("BLOQUEANTE");
     }
 
     @Test

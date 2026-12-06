@@ -2,11 +2,13 @@ package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.we
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaReferencia;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.InconsistenciaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.LineaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoOperacionDebito;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.CanalGeneracionResponse;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.CuotaReferenciaResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.InconsistenciaGeneracionResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.LineaGeneracionResponse;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.dto.PreviewGeneracionResponse;
@@ -54,7 +56,23 @@ public class GeneracionArchivoDtoMapper {
             return null;
         }
         return new InconsistenciaGeneracionResponse(inconsistencia.chequeraCuotaId(),
-                inconsistencia.debitoId(), inconsistencia.descripcion());
+                inconsistencia.debitoId(), inconsistencia.descripcion(),
+                inconsistencia.severidad() == null ? null : inconsistencia.severidad().name(),
+                inconsistencia.causa() == null ? null : inconsistencia.causa().name(),
+                toResponse(inconsistencia.referencia()));
+    }
+
+    public CuotaReferenciaResponse toResponse(CuotaReferencia referencia) {
+        if (referencia == null) {
+            return null;
+        }
+        return new CuotaReferenciaResponse(referencia.chequeraId(), referencia.facultadId(),
+                referencia.facultadNombre(), referencia.tipoChequeraId(), referencia.tipoChequeraNombre(),
+                referencia.chequeraSerieId(), referencia.geograficaNombre(), referencia.lectivoNombre(),
+                referencia.personaId(), referencia.documentoId(), referencia.personaNombre(),
+                referencia.productoId(), referencia.productoNombre(), referencia.alternativaId(),
+                referencia.cuotaId(), referencia.mes(), referencia.anho(), referencia.vencimiento1(),
+                referencia.importe1(), referencia.codigoBarras());
     }
 
     public ResultadoOperacionDebitoResponse toResponse(ResultadoOperacionDebito resultado) {

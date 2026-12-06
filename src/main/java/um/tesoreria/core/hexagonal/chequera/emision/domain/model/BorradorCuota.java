@@ -75,6 +75,22 @@ public class BorradorCuota {
         return esVerdadero(pagado) || esVerdadero(baja) || esVerdadero(compensada);
     }
 
+    /**
+     * P.A. se puede aplicar salvo que la cuota esté pagada, de baja o compensada.
+     * Las cuotas manuales o bloqueadas por origen manual sí la admiten.
+     */
+    public boolean politicaAplicable() {
+        return !protegida();
+    }
+
+    /**
+     * P.A. sobre una cuota manual o bloqueada por origen exige confirmación explícita
+     * en la pantalla. No bloquea la operación: sólo la condiciona a una confirmación.
+     */
+    public boolean requiereConfirmacionPolitica() {
+        return politicaAplicable() && (esVerdadero(manual) || esVerdadero(bloqueado));
+    }
+
     public static boolean esVerdadero(Byte valor) {
         return valor != null && valor != 0;
     }
