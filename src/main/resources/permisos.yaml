@@ -270,6 +270,19 @@ permisos:
     descripcion: "Ejecutar, cancelar y reanudar procesos de emisión y envío de chequeras por facultad y sede"
     activo: true
 
+  # --- Chequeras: P.A. automática sobre deuda vencida ---
+  - aplicacion: TESORERIA
+    clave: chequeras.politica.consultar
+    modulo: chequeras
+    descripcion: "Consultar corridas y detalle de P.A. masiva"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.politica.ejecutar
+    modulo: chequeras
+    descripcion: "Aplicar P.A. a un documento y ejecutar/cancelar corridas masivas"
+    activo: true
+
   # --- Compras: proceso de pedido ---
   - aplicacion: TESORERIA
     clave: compras.iniciar_pedido

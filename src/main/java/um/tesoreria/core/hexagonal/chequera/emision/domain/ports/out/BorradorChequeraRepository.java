@@ -62,6 +62,8 @@ public interface BorradorChequeraRepository {
      */
     Optional<BorradorChequera> findAbiertoBySerie(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
+    java.util.Set<Long> findSeriesConBorradorAbierto(Integer facultadId, java.util.Collection<Long> chequeraSerieIds);
+
     /**
      * Borrador abierto de una chequera que todavía no existe (sin número), para la misma persona,
      * lectivo, facultad y tipo. Evita duplicados al iniciar dos veces la emisión.

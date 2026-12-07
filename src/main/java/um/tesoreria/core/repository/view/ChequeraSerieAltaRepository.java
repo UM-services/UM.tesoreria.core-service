@@ -19,4 +19,6 @@ public interface ChequeraSerieAltaRepository extends JpaRepository<ChequeraSerie
 	public List<ChequeraSerieAlta> findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId, Integer facultadId,
 			Integer geograficaId);
 
+	List<ChequeraAltaResumenProjection> findAllByLectivoId(Integer lectivoId);
+
 }

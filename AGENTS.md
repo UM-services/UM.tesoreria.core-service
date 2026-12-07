@@ -110,7 +110,7 @@ Real state to keep in mind:
 | `chequera/` | `claseChequera` | `/clasechequera` + alias |
 | `chequera/` | `estadoChequera` | `/api/tesoreria/core/chequera` → only `/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}` (`report-service` contract, 6.0.0 removed `{debitoTipoId}`) |
 | `chequera/` | `lectivoCuota` | — no REST; internal port (consumed by `politicaArancelaria`) |
-| `chequera/` | `politicaArancelaria` | `/api/tesoreria/core/politicaArancelaria` (long only) |
+| `chequera/` | `politicaArancelaria` | `/api/tesoreria/core/politicaArancelaria` (long only): recálculo legacy por índice único y **P.A. automática** (`POST /persona/{personaId}`, `POST /masiva`, `GET /masiva/{jobId}`, `POST /masiva/{jobId}/detalle`, `POST /masiva/{jobId}/cancelar`, `GET /masiva/pendientes`; permisos `chequeras.politica.consultar`/`.ejecutar`; tablas de `docs/sql/V451__politica_arancelaria_masiva.sql`) |
 | `chequera/` | `producto` | `/producto` + alias |
 | `chequera/` | `tipoChequera` | `/tipoChequera` + alias |
 | `cobranza/` | `importacionPago` | `/api/tesoreria/core/cobranza/importacion` (long only): `GET /canal`, `POST /{canal}/preview` y `POST /{canal}` (multipart; PMC, PAGAR, Rapipago, Click de Pagos, Débito Directo, Débito VISA y PayPerTIC por período), `POST /pay-per-tic/archivo` (subida del XLSX), `POST /{canal}/{id}/reacreditar` (Rapipago), `POST /buscar`, `GET /{id}`, `GET /{id}/no-registrados`, `GET /{id}/rechazos`, `DELETE /{id}`. Sin cambios de esquema; compone los application services de `chequera/*` (patrón `estadoChequera`). Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` en el root del workspace |

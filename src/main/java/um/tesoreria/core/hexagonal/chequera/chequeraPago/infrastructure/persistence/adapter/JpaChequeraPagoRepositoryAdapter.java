@@ -16,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
@@ -51,6 +52,21 @@ public class JpaChequeraPagoRepositoryAdapter implements ChequeraPagoRepository 
         return jpaChequeraPagoRepository.saveAll(pagos).stream()
                 .map(chequeraPagoMapper::toDomain)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public Set<String> findCuotaKeysBySeries(Integer facultadId, Integer tipoChequeraId,
+                                             List<Long> chequeraSerieIds) {
+        if (chequeraSerieIds == null || chequeraSerieIds.isEmpty()) {
+            return Set.of();
+        }
+        return jpaChequeraPagoRepository
+                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(
+                        facultadId, tipoChequeraId, chequeraSerieIds).stream()
+                .map(pago -> pago.getFacultadId() + "." + pago.getTipoChequeraId() + "."
+                        + pago.getChequeraSerieId() + "." + pago.getProductoId() + "."
+                        + pago.getAlternativaId() + "." + pago.getCuotaId())
+                .collect(Collectors.toSet());
     }
 
     @Override

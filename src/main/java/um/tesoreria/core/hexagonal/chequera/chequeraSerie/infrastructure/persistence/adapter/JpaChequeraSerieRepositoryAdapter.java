@@ -34,6 +34,23 @@ public class JpaChequeraSerieRepositoryAdapter implements ChequeraSerieRepositor
     }
 
     @Override
+    public List<ChequeraSerie> findPoliticaByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId) {
+        return jpaRepository.findPoliticaByPersonaIdAndDocumentoIdOrderByLectivoIdDesc(personaId, documentoId)
+                .stream()
+                .map(projection -> ChequeraSerie.builder()
+                        .chequeraId(projection.getChequeraId())
+                        .facultadId(projection.getFacultadId())
+                        .tipoChequeraId(projection.getTipoChequeraId())
+                        .chequeraSerieId(projection.getChequeraSerieId())
+                        .lectivoId(projection.getLectivoId())
+                        .arancelTipoId(projection.getArancelTipoId())
+                        .alternativaId(projection.getAlternativaId())
+                        .becaPorcentaje(projection.getBecaPorcentaje())
+                        .build())
+                .toList();
+    }
+
+    @Override
     public List<ChequeraSerie> findAllByFacultadIdAndChequeraSerieId(Integer facultadId, Long chequeraSerieId, Sort sort) {
         return jpaRepository.findAllByFacultadIdAndChequeraSerieId(facultadId, chequeraSerieId, sort).stream()
                 .map(mapper::toDomainModel)
