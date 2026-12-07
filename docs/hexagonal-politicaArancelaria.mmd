@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.7.0)
+title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.11.0)
 ---
 
 classDiagram
@@ -174,3 +174,365 @@ classDiagram
     class LectivoCuota {
         << external >>
     }
+
+    namespace application_masiva {
+        class PoliticaArancelariaPersonaService {
+            -PersonaService personaService
+            -ChequeraSerieRepository chequeraSerieRepository
+            -ChequeraCuotaService chequeraCuotaService
+            -ChequeraCuotaRepository chequeraCuotaRepository
+            -ChequeraPagoRepository chequeraPagoRepository
+            -BajaService bajaService
+            -BorradorChequeraRepository borradorRepository
+            -PoliticaArancelariaCalculoService calculoService
+            -UpdateBarrasUseCase updateBarrasUseCase
+            -PoliticaArancelariaDetalleRepository detalleRepository
+            -AuditBulkService auditBulkService
+            +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaResultado
+            -procesarDocumento(BigDecimal, Integer, PoliticaArancelariaContexto, PoliticaArancelariaPersonaResultado) void
+            -procesarCuota(ChequeraSerie, ChequeraCuota, List~ChequeraCuota~, Set~String~, Integer, PoliticaArancelariaContexto, List~ChequeraCuota~) PoliticaArancelariaResultado
+            -persistirDetalles(PoliticaArancelariaPersonaResultado, PoliticaArancelariaContexto) void
+        }
+
+        class PoliticaArancelariaCalculoService {
+            -ArancelPorcentajeService arancelPorcentajeService
+            -PoliticaArancelariaReferenciaService referenciaService
+            +calcular(ChequeraCuota, ChequeraSerie, List~ChequeraCuota~, PoliticaArancelariaContexto) PoliticaArancelariaCalculo
+            -resolverReferencia(ChequeraCuota, ChequeraSerie, List~ChequeraCuota~, PoliticaArancelariaContexto, BigDecimal, BigDecimal) Referencia
+            +limpiarCache() void
+        }
+
+        class PoliticaArancelariaReferenciaService {
+            -LectivoCuotaService lectivoCuotaService
+            +mismoProducto(Integer, Integer, Integer, Integer, Integer, LocalDate) Optional~LectivoCuota~
+            +arancel(Integer, Integer, Integer, Integer, LocalDate) Optional~LectivoCuota~
+            +invalidar() void
+        }
+
+        class PoliticaArancelariaMasivaService {
+            -PoliticaArancelariaJobRepository jobRepository
+            -PoliticaArancelariaDetalleRepository detalleRepository
+            -ChequeraSerieAltaService chequeraSerieAltaService
+            -LectivoService lectivoService
+            -PoliticaArancelariaReferenciaService referenciaService
+            -PoliticaArancelariaCalculoService calculoService
+            -PoliticaArancelariaMasivaProperties properties
+            +iniciar(PoliticaArancelariaFiltro, Long, String) PoliticaArancelariaJob
+            +iniciarProgramada() void
+            +consultar(Long) PoliticaArancelariaJob
+            +cancelar(Long) PoliticaArancelariaJob
+            +detalle(Long, PoliticaArancelariaDetalleFiltro) PoliticaArancelariaDetallePage
+            +pendientes() List~PoliticaArancelariaJob~
+            +lectivoCorriente() Integer
+        }
+
+        class PoliticaArancelariaJobService {
+            -PoliticaArancelariaJobRepository repository
+            +reclamarSiguiente() Optional~PoliticaArancelariaJob~
+            +tareasPendientes(Long, Long, int) List~PoliticaArancelariaJobTarea~
+            +registrarTarea(Long, PoliticaArancelariaJobTarea, PoliticaArancelariaPersonaResultado) void
+            +completar(Long) void
+            +marcarCancelado(Long) void
+            +marcarError(Long, String) void
+            +recuperarVencidos(long) int
+            +purgar(long) int
+        }
+
+        class PoliticaArancelariaMasivaProperties {
+            +boolean enabled
+            +String cron
+            +String zone
+            +boolean dryRun
+            +int plazoDias
+            +int pageSize
+            +long throttleMs
+            +long staleMinutes
+            +long retentionDays
+            +long delayMs
+        }
+    }
+
+    namespace domain_masiva {
+        class PoliticaArancelariaElegibilidad {
+            << utility >>
+            +esCandidata(ChequeraCuota, LocalDate) boolean
+            +fechasOrdenadas(ChequeraCuota) boolean
+            +importesBaseOrdenados(ChequeraCuota) boolean
+            +esActual(OffsetDateTime, OffsetDateTime, LocalDate) boolean
+        }
+
+        class PoliticaArancelariaContexto {
+            +LocalDate hoy
+            +Integer lectivoId
+            +boolean dryRun
+            +int plazoDias
+            +boolean usarReferencia
+            +boolean marcarManual
+            +Long jobId
+            +Long tareaId
+        }
+
+        class PoliticaArancelariaCalculo {
+            +BigDecimal importe3Saneado
+            +BigDecimal valorReferencia
+            +BigDecimal importe3Propuesto
+            +OffsetDateTime vencimiento3Propuesto
+            +String referenciaKey
+            +String regla
+        }
+
+        class PoliticaArancelariaResultado {
+            +Long chequeraCuotaId
+            +String cuotaKey
+            +Integer documentoId
+            +PoliticaArancelariaTareaEstado estado
+            +PoliticaArancelariaMotivo motivo
+            +BigDecimal importe3Antes
+            +BigDecimal importe3Despues
+            +OffsetDateTime vencimiento3Antes
+            +OffsetDateTime vencimiento3Despues
+            +String regla
+            +String codigoBarras
+        }
+
+        class PoliticaArancelariaPersonaResultado {
+            +BigDecimal personaId
+            +Integer documentoId
+            +boolean dryRun
+            +int cuotasEvaluadas
+            +int cuotasActualizadas
+            +int cuotasOmitidas
+            +int cuotasError
+            +int seriesOmitidas
+            +BigDecimal importe3Incremento
+            +List~PoliticaArancelariaResultado~ detalles
+        }
+
+        class PoliticaArancelariaJob {
+            +Long jobId
+            +Integer lectivoId
+            +PoliticaArancelariaJobEstado estado
+            +boolean dryRun
+            +int plazoDias
+            +int totalTareas
+            +int tareasPendientes
+            +BigDecimal importe3Incremento
+        }
+
+        class PoliticaArancelariaMotivo {
+            << enum >>
+        }
+
+        class PoliticaArancelariaJobEstado {
+            << enum >>
+        }
+
+        class PoliticaArancelariaTareaEstado {
+            << enum >>
+        }
+    }
+
+    namespace domain_ports_masiva {
+        class AplicarPoliticaPersonaUseCase {
+            << interface >>
+            +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaResultado
+        }
+
+        class PoliticaArancelariaMasivaUseCase {
+            << interface >>
+            +iniciar(PoliticaArancelariaFiltro, Long, String) PoliticaArancelariaJob
+            +iniciarProgramada() void
+            +consultar(Long) PoliticaArancelariaJob
+            +cancelar(Long) PoliticaArancelariaJob
+            +detalle(Long, PoliticaArancelariaDetalleFiltro) PoliticaArancelariaDetallePage
+            +pendientes() List~PoliticaArancelariaJob~
+            +lectivoCorriente() Integer
+        }
+
+        class PoliticaArancelariaJobRepository {
+            << interface >>
+            +create(PoliticaArancelariaJob, List~PoliticaArancelariaJobTarea~) PoliticaArancelariaJob
+            +claimNextPending() Optional~PoliticaArancelariaJob~
+            +findPendingTareas(Long, Long, int) List~PoliticaArancelariaJobTarea~
+            +requeueStale(OffsetDateTime) int
+            +deleteFinalizedBefore(OffsetDateTime) int
+        }
+
+        class PoliticaArancelariaDetalleRepository {
+            << interface >>
+            +saveAll(List~PoliticaArancelariaDetalle~) void
+            +findPage(Long, PoliticaArancelariaDetalleFiltro) PoliticaArancelariaDetallePage
+        }
+    }
+
+    namespace infrastructure_job {
+        class PoliticaArancelariaJobWorker {
+            -PoliticaArancelariaJobService jobService
+            -AplicarPoliticaPersonaUseCase personaUseCase
+            -PoliticaArancelariaMasivaProperties properties
+            +despachar() void
+            +recuperarVencidos() void
+            +purgarFinalizados() void
+            -procesar(Long) void
+        }
+
+        class PoliticaArancelariaScheduler {
+            -PoliticaArancelariaMasivaUseCase masivaUseCase
+            -PoliticaArancelariaMasivaProperties properties
+            +programar() void
+        }
+
+        class PoliticaArancelariaJobConfiguration {
+            +politicaArancelariaJobExecutor() TaskExecutor
+        }
+    }
+
+    namespace infrastructure_web_masiva {
+        class PoliticaArancelariaMasivaController {
+            -AplicarPoliticaPersonaUseCase personaUseCase
+            -PoliticaArancelariaMasivaUseCase masivaUseCase
+            -PoliticaArancelariaMasivaDtoMapper mapper
+            -Clock clock
+            +aplicarPersona(BigDecimal, PoliticaArancelariaPersonaRequest) ResponseEntity
+            +iniciar(PoliticaArancelariaMasivaRequest) ResponseEntity
+            +consultar(Long) ResponseEntity
+            +detalle(Long, PoliticaArancelariaDetalleRequest) ResponseEntity
+            +cancelar(Long) ResponseEntity
+            +pendientes() ResponseEntity
+        }
+
+        class PoliticaArancelariaMasivaDtoMapper {
+            +toFiltro(PoliticaArancelariaMasivaRequest) PoliticaArancelariaFiltro
+            +toResponse(PoliticaArancelariaJob) PoliticaArancelariaJobResponse
+            +toResponse(PoliticaArancelariaPersonaResultado) PoliticaArancelariaPersonaResponse
+            +toResponse(PoliticaArancelariaDetallePage) PoliticaArancelariaDetallePageResponse
+        }
+
+        class PoliticaArancelariaExceptionHandler {
+            +negocio(PoliticaArancelariaException) ResponseEntity
+            +invalido(IllegalArgumentException) ResponseEntity
+        }
+
+        class PoliticaArancelariaJobResponse {
+            +Long jobId
+            +PoliticaArancelariaJobEstado estado
+            +boolean dryRun
+            +int totalTareas
+            +int tareasPendientes
+            +int cuotasActualizadas
+            +BigDecimal importe3Incremento
+        }
+
+        class PoliticaArancelariaPersonaResponse {
+            +BigDecimal personaId
+            +int cuotasEvaluadas
+            +int cuotasActualizadas
+            +int cuotasOmitidas
+            +BigDecimal importe3Incremento
+            +List~PoliticaArancelariaDetalleResponse~ detalles
+        }
+
+        class PoliticaArancelariaDetalleResponse {
+            +Long chequeraCuotaId
+            +PoliticaArancelariaTareaEstado estado
+            +PoliticaArancelariaMotivo motivo
+            +BigDecimal importe3Antes
+            +BigDecimal importe3Despues
+            +String regla
+        }
+    }
+
+    namespace infrastructure_persistence_masiva {
+        class JpaPoliticaArancelariaJobRepositoryAdapter {
+            -JpaPoliticaArancelariaJobRepository jobRepository
+            -JpaPoliticaArancelariaJobTareaRepository tareaRepository
+            -PoliticaArancelariaJobMapper mapper
+            +claimNextPending() Optional~PoliticaArancelariaJob~
+            +requeueStale(OffsetDateTime) int
+        }
+
+        class JpaPoliticaArancelariaDetalleRepositoryAdapter {
+            -JpaPoliticaArancelariaDetalleRepository repository
+            -PoliticaArancelariaJobMapper mapper
+            +saveAll(List~PoliticaArancelariaDetalle~) void
+            +findPage(Long, PoliticaArancelariaDetalleFiltro) PoliticaArancelariaDetallePage
+        }
+
+        class PoliticaArancelariaJobEntity {
+            << entity >>
+            +Long jobId
+            +PoliticaArancelariaJobEstado estado
+            +OffsetDateTime heartbeat
+        }
+
+        class PoliticaArancelariaJobTareaEntity {
+            << entity >>
+            +Long tareaId
+            +Long jobId
+            +PoliticaArancelariaTareaEstado estado
+        }
+
+        class PoliticaArancelariaDetalleEntity {
+            << entity >>
+            +Long detalleId
+            +Long jobId
+            +Long chequeraCuotaId
+        }
+
+        class ChequeraCuotaPoliticaProjection {
+            << projection >>
+            +Long getChequeraCuotaId()
+            +BigDecimal getImporte3Original()
+        }
+
+        class ChequeraSeriePoliticaProjection {
+            << projection >>
+            +Long getChequeraId()
+            +BigDecimal getBecaPorcentaje()
+        }
+
+        class ChequeraPagoCuotaKeyProjection {
+            << projection >>
+            +Integer getCuotaId()
+        }
+
+        class ChequeraAltaResumenProjection {
+            << projection >>
+            +BigDecimal getPersonaId()
+            +Integer getDocumentoId()
+        }
+    }
+
+    PoliticaArancelariaMasivaController --> AplicarPoliticaPersonaUseCase : calls
+    PoliticaArancelariaMasivaController --> PoliticaArancelariaMasivaUseCase : calls
+    PoliticaArancelariaMasivaController --> PoliticaArancelariaMasivaDtoMapper : uses
+    PoliticaArancelariaMasivaController ..> PoliticaArancelariaExceptionHandler : errors
+
+    PoliticaArancelariaPersonaService ..|> AplicarPoliticaPersonaUseCase : implements
+    PoliticaArancelariaMasivaService ..|> PoliticaArancelariaMasivaUseCase : implements
+
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaCalculoService : uses
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaElegibilidad : uses
+    PoliticaArancelariaPersonaService --> ChequeraCuotaRepository : uses
+    PoliticaArancelariaPersonaService --> ChequeraPagoRepository : uses
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaDetalleRepository : persists
+    PoliticaArancelariaPersonaService --> UpdateBarrasUseCase : recalcula código de barras
+    PoliticaArancelariaCalculoService --> PoliticaArancelariaReferenciaService : uses
+    PoliticaArancelariaCalculoService --> ArancelPorcentajeService : uses
+    PoliticaArancelariaReferenciaService --> LectivoCuotaService : uses
+    PoliticaArancelariaMasivaService --> PoliticaArancelariaJobRepository : uses
+    PoliticaArancelariaMasivaService --> PoliticaArancelariaDetalleRepository : uses
+    PoliticaArancelariaMasivaService --> ChequeraSerieAltaService : uses
+    PoliticaArancelariaMasivaService --> PoliticaArancelariaMasivaProperties : reads
+
+    PoliticaArancelariaScheduler --> PoliticaArancelariaMasivaUseCase : calls
+    PoliticaArancelariaJobWorker --> PoliticaArancelariaJobService : uses
+    PoliticaArancelariaJobWorker --> AplicarPoliticaPersonaUseCase : calls
+    PoliticaArancelariaJobService --> PoliticaArancelariaJobRepository : uses
+    PoliticaArancelariaJobConfiguration --> PoliticaArancelariaJobWorker : executor
+
+    JpaPoliticaArancelariaJobRepositoryAdapter ..|> PoliticaArancelariaJobRepository : implements
+    JpaPoliticaArancelariaDetalleRepositoryAdapter ..|> PoliticaArancelariaDetalleRepository : implements
+    JpaPoliticaArancelariaJobRepositoryAdapter --> PoliticaArancelariaJobEntity : persists
+    JpaPoliticaArancelariaJobRepositoryAdapter --> PoliticaArancelariaJobTareaEntity : persists
+    JpaPoliticaArancelariaDetalleRepositoryAdapter --> PoliticaArancelariaDetalleEntity : persists

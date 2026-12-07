@@ -25,6 +25,9 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
 
 	List<ChequeraSerieEntity> findAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort);
 
+	List<ChequeraSeriePoliticaProjection> findPoliticaByPersonaIdAndDocumentoIdOrderByLectivoIdDesc(
+			BigDecimal personaId, Integer documentoId);
+
 	List<ChequeraSerieEntity> findAllByFacultadIdAndChequeraSerieId(Integer facultadId, Long chequeraSerieId,
 	                                                                Sort sort);
 

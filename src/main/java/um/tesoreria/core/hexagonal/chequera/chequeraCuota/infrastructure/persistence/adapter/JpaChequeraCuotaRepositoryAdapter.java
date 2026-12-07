@@ -176,6 +176,58 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    public Optional<ChequeraCuota> findByChequeraCuotaIdForUpdate(Long chequeraCuotaId) {
+        return jpaChequeraCuotaRepository.findWithLockByChequeraCuotaId(chequeraCuotaId).map(mapper::toDomain);
+    }
+
+    @Override
+    public List<ChequeraCuota> findAllPoliticaBySeries(Integer facultadId, Integer tipoChequeraId,
+                                                       List<Long> chequeraSerieIds, Integer alternativaId) {
+        if (chequeraSerieIds == null || chequeraSerieIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaChequeraCuotaRepository
+                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdInAndAlternativaId(
+                        facultadId, tipoChequeraId, chequeraSerieIds, alternativaId).stream()
+                .map(this::toPoliticaDomain)
+                .toList();
+    }
+
+    private ChequeraCuota toPoliticaDomain(
+            um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.repository
+                    .ChequeraCuotaPoliticaProjection projection) {
+        return ChequeraCuota.builder()
+                .chequeraCuotaId(projection.getChequeraCuotaId())
+                .chequeraId(projection.getChequeraId())
+                .facultadId(projection.getFacultadId())
+                .tipoChequeraId(projection.getTipoChequeraId())
+                .chequeraSerieId(projection.getChequeraSerieId())
+                .productoId(projection.getProductoId())
+                .alternativaId(projection.getAlternativaId())
+                .cuotaId(projection.getCuotaId())
+                .mes(projection.getMes())
+                .anho(projection.getAnho())
+                .arancelTipoId(projection.getArancelTipoId())
+                .vencimiento1(projection.getVencimiento1())
+                .importe1(projection.getImporte1())
+                .importe1Original(projection.getImporte1Original())
+                .vencimiento2(projection.getVencimiento2())
+                .importe2(projection.getImporte2())
+                .importe2Original(projection.getImporte2Original())
+                .vencimiento3(projection.getVencimiento3())
+                .importe3(projection.getImporte3())
+                .importe3Original(projection.getImporte3Original())
+                .codigoBarras(projection.getCodigoBarras())
+                .i2Of5(projection.getI2Of5())
+                .pagado(projection.getPagado())
+                .baja(projection.getBaja())
+                .manual(projection.getManual())
+                .compensada(projection.getCompensada())
+                .tramoId(projection.getTramoId())
+                .build();
+    }
+
+    @Override
     public Optional<ChequeraCuota> findByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId) {
         return jpaChequeraCuotaRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
                 facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId
