@@ -57,6 +57,9 @@ classDiagram
             +findAllPeriodosLectivo(Integer, Integer, Long) List~Integer~
             +findAllByFacultadTipoChequeraSerieIds(List~Integer~, Integer, Long) List~ChequeraCuota~
             +findById(Long) Optional~ChequeraCuota~
+            +findByChequeraCuotaId(Long) Optional~ChequeraCuota~
+            +findByChequeraCuotaIdForUpdate(Long) Optional~ChequeraCuota~
+            +findAllPoliticaBySeries(Integer, Integer, List~Long~, Integer) List~ChequeraCuota~
             +findByUnique(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraCuota~
             +findOneActivaImpagaPrevia(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraCuota~
             +saveAll(List~ChequeraCuota~) List~ChequeraCuota~

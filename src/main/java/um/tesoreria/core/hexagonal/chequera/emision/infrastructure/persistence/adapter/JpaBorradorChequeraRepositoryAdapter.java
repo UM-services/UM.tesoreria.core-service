@@ -21,11 +21,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -99,6 +102,19 @@ public class JpaBorradorChequeraRepositoryAdapter implements BorradorChequeraRep
         }
         return repository.findFirstByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndEstadoOrderByBorradorIdDesc(
                 facultadId, tipoChequeraId, chequeraSerieId, EstadoBorrador.ABIERTO).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> findSeriesConBorradorAbierto(Integer facultadId, Collection<Long> chequeraSerieIds) {
+        if (facultadId == null || chequeraSerieIds == null || chequeraSerieIds.isEmpty()) {
+            return Set.of();
+        }
+        return repository.findAllByFacultadIdAndChequeraSerieIdInAndEstado(
+                        facultadId, chequeraSerieIds, EstadoBorrador.ABIERTO).stream()
+                .map(BorradorChequeraEntity::getChequeraSerieId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     @Override

@@ -74,6 +74,7 @@ classDiagram
         class ChequeraSerieRepository {
             << interface >>
             +findAllByPersonaIdAndDocumentoId(BigDecimal, Integer, Sort) List~ChequeraSerie~
+            +findPoliticaByPersonaIdAndDocumentoId(BigDecimal, Integer) List~ChequeraSerie~
             +findAllByFacultadIdAndChequeraSerieId(Integer, Long, Sort) List~ChequeraSerie~
             +findAllByPersonaIdAndDocumentoIdAndLectivoIdAndFacultadId(BigDecimal, Integer, Integer, Integer) List~ChequeraSerie~
             +findAllByLectivoIdAndFacultadId(Integer, Integer) List~ChequeraSerie~

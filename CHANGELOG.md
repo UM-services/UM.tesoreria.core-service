@@ -2,6 +2,39 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.11.0] - 2026-12-07
+
+### Added
+
+- **feat(chequera/politicaArancelaria)**: **P.A. automática sobre deuda vencida**, aplicación manual por persona y corrida masiva por lectivo, en `/api/tesoreria/core/politicaArancelaria` (sólo ruta larga):
+  - `POST /persona/{personaId}` con body opcional `{documentoId, dryRun}` aplica la P.A. a **todas las cuotas vencidas de la persona, de cualquier lectivo**, y devuelve los contadores (`cuotasEvaluadas`, `cuotasActualizadas`, `cuotasOmitidas`, `cuotasError`, `seriesOmitidas`, `importe3Incremento`) más el detalle antes/después por cuota. Sin `documentoId` recorre los documentos de la persona.
+  - `POST /masiva` con `{lectivoId, facultadId, geograficaId, dryRun}` responde `202` y crea la corrida sobre el padrón de altas del lectivo (`vw_chequera_alta`), con una tarea por persona + documento. Rechaza con `409 CORRIDA_EN_CURSO` si ya hay una corrida `PENDIENTE`/`EN_PROCESO`.
+  - `GET /masiva/{jobId}` devuelve estado, contadores y heartbeat de la corrida; `POST /masiva/{jobId}/detalle` con `{estado, afterDetalleId, size}` pagina el detalle antes/después por keyset; `POST /masiva/{jobId}/cancelar` cancela una corrida no terminal (`422 JOB_TERMINAL`); `GET /masiva/pendientes` lista las corridas activas.
+- **Cálculo de la P.A.**: sólo toca el **tercer importe**. Sanea `importe3` desde `importe3Original` con la beca de la serie y el porcentaje de `arancel_porcentaje` (100 % si falta el registro) y resuelve una referencia, en este orden: cuota actual del mismo producto de la serie, cuota actual de cualquier producto de la serie (paridad legacy), diseño del lectivo corriente del mismo producto y diseño de Arancel al 50 % para Matrícula (producto 2). Deja `importe3 = max(saneado, referencia)` y `vencimiento3 = hoy + plazoDias` (10 por defecto); si el saneado quedaría por debajo de `importe2` conserva el importe registrado cuando respeta el orden. Marca la cuota `manual = 1`, recalcula `codigoBarras`/`i2Of5` y omite la cuota con `CODIGO_BARRAS_INVALIDO` si el código no se puede recalcular.
+- **Elegibilidad**: sólo cuotas con `vencimiento3` ya pasado, no pagadas, de baja ni compensadas, con `importe1 > 0`; se omiten además las series de baja, de lectivo futuro, sin alternativa o con borrador abierto, las cuotas con pago registrado (`CON_PAGO_REGISTRADO`) y las que tienen fechas o importes base desordenados (`CUOTA_INCONSISTENTE`). Cada cuota se relee con **lock pesimista** y se revalida antes de escribir; el error de una cuota no aborta la persona (`PAGADA_ENTRE_SELECCION_Y_UPDATE`, `SIN_SERIE`, `ERROR_CALCULO`).
+- **Corrida masiva**: worker `@Scheduled` con reclamo del siguiente job `PENDIENTE` bajo `@Lock` pesimista, ejecutor propio de un hilo, páginas de 200 tareas, corte por cancelación entre personas, heartbeat, recuperación de jobs con heartbeat vencido (30 min), purga diaria de finalizados (90 días) y disparador diario a las 02:30 (`America/Argentina/Buenos_Aires`). El disparador no se registra con `app.testing=true` y está apagado por defecto (`tesoreria.politica-arancelaria.masiva.enabled=false`); una corrida programada no se crea si hay una activa ni si ya hubo una corrida **real** ese día para el lectivo.
+- **Performance**: proyecciones livianas para la P.A. (`ChequeraCuotaPoliticaProjection`, `ChequeraSeriePoliticaProjection`, `ChequeraPagoCuotaKeyProjection`, `ChequeraAltaResumenProjection`) que evitan las asociaciones EAGER y el N+1 al armar el padrón, leer series, cuotas y pagos; derivadas nuevas en los repositorios de `chequeraCuota`, `chequeraSerie`, `chequeraPago` y `emision` (sin `@Query` nuevos).
+- **Permisos**: claves `chequeras.politica.consultar` y `chequeras.politica.ejecutar` en `permisos.yaml`; los endpoints las declaran con `@RequierePermiso` y el gating sigue siendo opt-in (`APP_PERMISSIONS_ENFORCE`, off por defecto) con identidad transitoria por `X-User-Id`/`X-User-Login`.
+- **Base de datos**: `docs/sql/V451__politica_arancelaria_masiva.sql` crea `politica_arancelaria_job`, `politica_arancelaria_job_tarea` y `politica_arancelaria_detalle` (DDL externo, `CREATE TABLE IF NOT EXISTS`, rollback documentado) y siembra las dos claves de permiso y su asignación a `ADMIN_TESORERIA`, `OPERADOR_CHEQUERAS` y `OPERADOR_SEDE` como camino offline. No agrega índices sobre `chequera_cuota`.
+- **Auditoría**: `PoliticaArancelariaJobEntity`, `PoliticaArancelariaJobTareaEntity` y `PoliticaArancelariaDetalleEntity` se suman a `tesoreria.audit.excluded-entities` (son datos operativos del job, no de negocio) y cada tarea abre un `AuditBulkScope` con etiqueta `politica-arancelaria` para resumir los cambios de `chequera_cuota`.
+- **Configuración**: bloque `tesoreria.politica-arancelaria.masiva.*` en `bootstrap.yml` con env vars `TESORERIA_POLITICA_ARANCELARIA_MASIVA_*` (`enabled`, `cron`, `zone`, `dry-run`, `plazo-dias`, `page-size`, `throttle-ms`, `stale-minutes`, `retention-days`, `delay-ms`, `recovery-delay-ms`).
+
+### Fixed
+
+- Las lecturas de la P.A. no materializan las asociaciones EAGER de cuota y serie: el padrón y el detalle se arman con proyecciones escalares, con el mismo resultado que las consultas completas.
+
+### Tests
+
+- test(chequera/politicaArancelaria): `PoliticaArancelariaCalculoServiceTest` (7: referencia del mismo producto, conservación del tercer importe, beca + arancel, importe registrado, Matrícula → Arancel 50 %, sin referencia y referencia desactivable), `PoliticaArancelariaPersonaServiceTest` (5: aplicación real, dry-run, pago registrado, borrador abierto y pago entre selección y lock) y `PoliticaArancelariaElegibilidadTest` (7: vencida impaga, pagada/baja/compensada, vencimiento de hoy/futuro/nulo, sin importe, orden de fechas, orden de importes base y cuota actual).
+
+### Notes
+
+- **Sin dependencias nuevas, sin `@Query` y sin `@RequestParam`**: los filtros compuestos van por body (`POST`), los identificadores por path variable y las lecturas usan derivadas o proyecciones.
+- SemVer: **minor** (`13.10.0` → `13.11.0`). Se agrega una capacidad nueva con rutas, tablas, permisos y configuración aditivos; no se elimina ni cambia ningún contrato existente. El cambio de comportamiento (P.A. automática sobre deuda) queda apagado por defecto y se activa con `enabled=true`.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los diagramas se validaron por inspección contra el código y las reglas de la skill de Mermaid; el validador de CI requiere `npx` y no se ejecutó.
+
+> Based on `git diff HEAD` (staged, 2026-12-07): 71 archivos, +3924/−1 —padrón y job masivo de P.A. con worker, scheduler, heartbeat, reencolado y purga en `chequera/politicaArancelaria`, cálculo de referencia con beca/arancel, endpoint manual por persona y consulta paginada de detalle, proyecciones y derivadas en `chequeraCuota`/`chequeraSerie`/`chequeraPago`/`emision`/`vw_chequera_alta`, dos claves de permiso, tres entidades excluidas de auditoría, `docs/sql/V451`, el diagrama del módulo y tres suites de prueba— más `pom.xml` (13.11.0) en esta preparación. Todo lo nuevo es aditivo y con activación explícita ⇒ **minor**.
+
 ## [13.10.0] - 2026-12-06
 
 ### Added
