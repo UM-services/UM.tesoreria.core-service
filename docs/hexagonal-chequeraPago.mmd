@@ -64,6 +64,7 @@ classDiagram
             +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
             +findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
             +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
+            +findCuotaKeysBySeries(Integer, Integer, List~Long~) Set~String~
             +existsByChequera(Integer, Integer, Long) boolean
             +findAllByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~ChequeraPago~
             +findPendientesFactura(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPago~

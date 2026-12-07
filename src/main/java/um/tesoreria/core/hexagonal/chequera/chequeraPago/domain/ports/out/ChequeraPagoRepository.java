@@ -6,6 +6,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPa
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface ChequeraPagoRepository {
 
@@ -21,6 +22,8 @@ public interface ChequeraPagoRepository {
                                                                                  OffsetDateTime fechaFin);
 
     List<ChequeraPago> findAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    Set<String> findCuotaKeysBySeries(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds);
 
     boolean existsByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 

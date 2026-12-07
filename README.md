@@ -12,13 +12,25 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.10.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.11.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.10.0**
+**Versión actual (SemVer): 13.11.0**
+
+## Novedades 13.11.0 (verificado en código)
+
+- **feat(chequera/politicaArancelaria)**: **P.A. automática sobre deuda vencida** en `/api/tesoreria/core/politicaArancelaria` (sólo ruta larga). `POST /persona/{personaId}` con `{documentoId, dryRun}` opcional aplica la P.A. a todas las cuotas vencidas de la persona (cualquier lectivo) y devuelve contadores y detalle antes/después; `POST /masiva` con `{lectivoId, facultadId, geograficaId, dryRun}` responde `202` y crea una corrida sobre el padrón de altas (una tarea por persona + documento, `409 CORRIDA_EN_CURSO` si ya hay una activa); `GET /masiva/{jobId}`, `POST /masiva/{jobId}/detalle` (`{estado, afterDetalleId, size}`, paginado por keyset), `POST /masiva/{jobId}/cancelar` y `GET /masiva/pendientes` consultan y controlan la corrida.
+- **Cálculo**: sólo toca el tercer importe. Sanea `importe3` desde `importe3Original` con la beca de la serie y el porcentaje de `arancel_porcentaje` (100 % si falta) y toma como referencia la cuota actual del mismo producto, la de cualquier producto de la serie (paridad legacy), el diseño del lectivo corriente o el Arancel al 50 % para Matrícula; deja `importe3 = max(saneado, referencia)` y `vencimiento3 = hoy + 10 días`, marca la cuota `manual = 1` y recalcula `codigoBarras`/`i2Of5`. Se omiten las cuotas pagadas, de baja, compensadas, con pago registrado, con borrador abierto, de lectivo futuro o con fechas/importes base desordenados; cada cuota se relee con lock pesimista y se revalida.
+- **Corrida masiva**: worker `@Scheduled` con reclamo bajo `@Lock` pesimista, ejecutor de un hilo, páginas de 200, heartbeat, recuperación a los 30 minutos, purga a los 90 días y disparador diario a las 02:30 (`America/Argentina/Buenos_Aires`). El disparador no se registra con `app.testing=true` y queda apagado por defecto (`tesoreria.politica-arancelaria.masiva.enabled=false`); no duplica una corrida activa ni una real del mismo día.
+- **Performance y auditoría**: proyecciones livianas para cuota, serie, pago y padrón (sin EAGER ni N+1) con derivadas nuevas, sin `@Query`; las tres entidades `PoliticaArancelaria*` se excluyen de la auditoría como datos operativos del job y cada tarea resume sus cambios de `chequera_cuota` con un `AuditBulkScope` (`politica-arancelaria`).
+- **Permisos y DDL**: claves `chequeras.politica.consultar` y `chequeras.politica.ejecutar` en `permisos.yaml`, aplicadas con `@RequierePermiso` (gating opt-in, `APP_PERMISSIONS_ENFORCE` off por defecto). `docs/sql/V451__politica_arancelaria_masiva.sql` crea `politica_arancelaria_job`, `politica_arancelaria_job_tarea` y `politica_arancelaria_detalle` y siembra las claves y su asignación a `ADMIN_TESORERIA`, `OPERADOR_CHEQUERAS` y `OPERADOR_SEDE` (DDL externo, idempotente, con rollback documentado).
+- **Configuración**: `tesoreria.politica-arancelaria.masiva.*` (`enabled`, `cron`, `zone`, `dry-run`, `plazo-dias`, `page-size`, `throttle-ms`, `stale-minutes`, `retention-days`, `delay-ms`, `recovery-delay-ms`), cada una con su env var `TESORERIA_POLITICA_ARANCELARIA_MASIVA_*`.
+- Tests: `PoliticaArancelariaCalculoServiceTest` (7), `PoliticaArancelariaPersonaServiceTest` (5) y `PoliticaArancelariaElegibilidadTest` (7).
+
+> Basado en `git diff HEAD` (staged, 2026-12-07): 71 archivos, +3924/−1 antes de esta documentación —P.A. automática con job, worker, scheduler y detalle antes/después, cálculo con beca/arancel y referencia, proyecciones en `chequeraCuota`/`chequeraSerie`/`chequeraPago`/`vw_chequera_alta`, dos permisos, tres entidades excluidas de auditoría, `docs/sql/V451`, el diagrama del módulo y tres suites de prueba— más `pom.xml` en esta preparación. Sin dependencias, `@Query`, SQL manual ni `@RequestParam` nuevos; rutas, tablas, permisos y configuración aditivos, activados explícitamente ⇒ **minor** (`13.10.0` → `13.11.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.10.0 (verificado en código)
 

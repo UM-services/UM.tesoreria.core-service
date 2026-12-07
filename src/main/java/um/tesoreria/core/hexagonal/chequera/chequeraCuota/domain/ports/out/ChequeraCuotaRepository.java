@@ -42,6 +42,11 @@ public interface ChequeraCuotaRepository {
 
     Optional<ChequeraCuota> findByChequeraCuotaId(Long chequeraCuotaId);
 
+    Optional<ChequeraCuota> findByChequeraCuotaIdForUpdate(Long chequeraCuotaId);
+
+    List<ChequeraCuota> findAllPoliticaBySeries(Integer facultadId, Integer tipoChequeraId,
+                                                List<Long> chequeraSerieIds, Integer alternativaId);
+
     Optional<ChequeraCuota> findByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId);
 
     Optional<ChequeraCuota> findOneActivaImpagaPrevia(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, OffsetDateTime referencia);
