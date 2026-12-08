@@ -35,4 +35,13 @@ public interface JpaMercadoPagoContextRepositoryCustom {
      */
     List<Long> findChequeraCuotaIdsWithMultipleActiveContexts();
 
+    /**
+     * Cola del barrido diario: contextos activos con {@code changed = 1} cuya cuota sigue
+     * pendiente, ordenados por id (keyset).
+     */
+    List<MercadoPagoContextEntity> findPendientesCambio(Long afterId, int size);
+
+    /** Cantidad de contextos en la cola del barrido diario. */
+    long countPendientesCambio();
+
 }

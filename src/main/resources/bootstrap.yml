@@ -165,6 +165,16 @@ tesoreria:
     # false = la deuda es sólo lectura; el cliente pide la preferencia con
     # POST /api/tesoreria/core/mercadopago/preference/{chequeraCuotaId}.
     preference-on-deuda: ${TESORERIA_MERCADOPAGO_PREFERENCE_ON_DEUDA:true}
+    preferencias:
+      # Barrido diario de preferencias pendientes (cola changed=1). No corre con app.testing=true.
+      enabled: ${TESORERIA_PREFERENCIAS_SWEEP_ENABLED:false}
+      cron: ${TESORERIA_PREFERENCIAS_SWEEP_CRON:0 0 5 * * *}
+      zone: ${TESORERIA_PREFERENCIAS_SWEEP_ZONE:America/Argentina/Buenos_Aires}
+      page-size: ${TESORERIA_PREFERENCIAS_SWEEP_PAGE_SIZE:200}
+      throttle-ms: ${TESORERIA_PREFERENCIAS_SWEEP_THROTTLE_MS:200}
+      max-por-corrida: ${TESORERIA_PREFERENCIAS_SWEEP_MAX:20000}
+      timeout-ms: ${TESORERIA_PREFERENCIAS_SWEEP_TIMEOUT_MS:10800000}
+      max-errores-consecutivos: ${TESORERIA_PREFERENCIAS_SWEEP_MAX_ERRORES:20}
   politica-arancelaria:
     masiva:
       # El disparador diario está condicionado a app.testing=false (ver PoliticaArancelariaScheduler).
@@ -179,6 +189,10 @@ tesoreria:
       retention-days: ${TESORERIA_POLITICA_ARANCELARIA_MASIVA_RETENTION_DAYS:90}
       delay-ms: ${TESORERIA_POLITICA_ARANCELARIA_MASIVA_DELAY_MS:5000}
       recovery-delay-ms: ${TESORERIA_POLITICA_ARANCELARIA_MASIVA_RECOVERY_DELAY_MS:300000}
+    persona:
+      # Presupuesto del paso de preferencias de MP en el endpoint manual por persona.
+      # Al agotarse, las cuotas restantes se reportan como omitidas. 0 = sin límite.
+      preferencias-timeout-ms: ${TESORERIA_POLITICA_ARANCELARIA_PERSONA_PREFERENCIAS_TIMEOUT_MS:120000}
   chequera:
     impresion:
       # Snapshots de impresión que se conservan por chequera. 0 = sin límite.

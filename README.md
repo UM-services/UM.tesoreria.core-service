@@ -12,13 +12,25 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.11.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.12.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.11.0**
+**Versión actual (SemVer): 13.12.0**
+
+## Novedades 13.12.0 (verificado en código)
+
+- **feat(mercadoPagoContext)**: **consistencia entre la cuota y su contexto de Mercado Pago** en `/api/tesoreria/core/mercadoPagoContext`. `POST /consistencia/cuota/{chequeraCuotaId}` con `{dryRun}` opcional compara el par `(vencimiento, importe)` del contexto activo con el que corresponde publicar según `VencimientoMercadoPagoResolver`; si difiere y hay preferencia, la actualiza conservando el mismo `init_point` y, si no la hay, deja el contexto `changed = 1` para el barrido. Nunca crea preferencias y responde `404` si la cuota no existe. `POST /preferencias/pendientes/run` dispara el barrido a demanda y `GET /preferencias/pendientes` cuenta la cola.
+- **feat(mercadoPagoContext)**: **barrido diario de preferencias pendientes** (`PreferenciasPendientesSweepService`): consume la cola `changed = 1` con keyset, semáforo por instancia, `throttle`, máximo por corrida, presupuesto de tiempo y corte por errores consecutivos; es idempotente y lo fallido permanece para la próxima corrida. El `PreferenciasPendientesScheduler` corre a las 05:00 (`America/Argentina/Buenos_Aires`), no se registra con `app.testing=true` y está apagado por defecto (`tesoreria.mercadopago.preferencias.enabled=false`).
+- **Regla de consistencia**: `ConsistenciaCuotaContextoPolicy` compara la fecha por instante y el importe por `compareTo`, trata un `changed = 1` como inconsistente aunque los valores coincidan y no publica un destino con vencimiento pasado. `EstadoConsistencia` distingue `CONSISTENTE`, `INCONSISTENTE`, `ACTUALIZADO`, `CREADO`, `SIN_CONTEXTO`, `SIN_PREFERENCIA`, `SIN_VENCIMIENTO_VIGENTE`, `CUOTA_NO_APLICA`, `CUOTA_NO_ENCONTRADA`, `PREFERENCIA_NO_ENCONTRADA` y `ERROR`.
+- **feat(chequera/politicaArancelaria)**: el endpoint manual `POST /api/tesoreria/core/politicaArancelaria/persona/{personaId}` devuelve, además del resultado de la P.A., las preferencias verificadas: `preferenciasVerificadas`, `preferenciasActualizadas`, `preferenciasConsistentes`, `preferenciasOmitidas`, `preferenciasError` y `preferencias[]`. `PoliticaArancelariaPersonaCompletaService` corre después del commit con un presupuesto de 120 s (`tesoreria.politica-arancelaria.persona.preferencias-timeout-ms`); un fallo de una preferencia no revierte la P.A. y el `dryRun` no llama a Mercado Pago.
+- **feat(chequera/politicaArancelaria)**: la P.A. manual y masiva marca con `changed = 1` los contextos activos de las cuotas corregidas y crea un contexto pendiente cuando la cuota no tenía; el barrido diario es la red de reintento. El `dryRun` no marca contextos.
+- **Configuración**: `tesoreria.mercadopago.preferencias.*` (`enabled`, `cron`, `zone`, `page-size`, `throttle-ms`, `max-por-corrida`, `timeout-ms`, `max-errores-consecutivos`, con env vars `TESORERIA_PREFERENCIAS_SWEEP_*`) y `tesoreria.politica-arancelaria.persona.preferencias-timeout-ms` (`TESORERIA_POLITICA_ARANCELARIA_PERSONA_PREFERENCIAS_TIMEOUT_MS`).
+- Tests: `VerificarConsistenciaCuotaUseCaseImplTest` (15), `ConsistenciaCuotaContextoPolicyTest` (7), `PreferenciasPendientesSweepServiceTest` (8), `PreferenciasPendientesSchedulerTest` (2), `PoliticaArancelariaPersonaCompletaServiceTest` (5) y `PoliticaArancelariaPersonaServiceTest` ampliado (8 en total).
+
+> Basado en `git diff HEAD` (staged, 2026-12-08): 36 archivos, +2168/−6 antes de esta documentación —verificación de consistencia, cola con barrido diario y executor, endpoint manual de P.A. con preferencias, marcado de contextos pendientes, DTO/mappers y seis suites de prueba— más `pom.xml` en esta preparación. Sin dependencias, DDL, permisos, `@Query`, SQL ni `@RequestParam` nuevos; rutas, campos y configuración aditivos ⇒ **minor** (`13.11.0` → `13.12.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.11.0 (verificado en código)
 

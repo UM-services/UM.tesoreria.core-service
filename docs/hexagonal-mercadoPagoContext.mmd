@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo MercadoPagoContext (v13.0.0)
+title: Arquitectura Hexagonal - Módulo MercadoPagoContext (v13.12.0)
 ---
 
 classDiagram
@@ -65,6 +65,40 @@ classDiagram
             +BigDecimal importe
         }
 
+        class ConsistenciaContexto {
+            +Long chequeraCuotaId
+            +String cuotaKey
+            +Long mercadoPagoContextId
+            +String preferenceId
+            +String initPoint
+            +boolean consistente
+            +boolean actualizado
+            +boolean dryRun
+            +int contextosActivos
+            +EstadoConsistencia estado
+            +OffsetDateTime fechaVencimientoAntes
+            +OffsetDateTime fechaVencimientoDespues
+            +BigDecimal importeAntes
+            +BigDecimal importeDespues
+            +String error
+        }
+
+        class EstadoConsistencia {
+            << enum >>
+        }
+
+        class ResumenSweepPreferencias {
+            +boolean dryRun
+            +int procesadas
+            +int creadas
+            +int actualizadas
+            +int consistentes
+            +int omitidas
+            +int errores
+            +String motivoCorte
+            +long duracionMs
+        }
+
         class MercadoPagoContextRepository {
             << interface >>
             +findAllByChequeraCuotaIdAndActivo(Long, Byte) List~MercadoPagoContext~
@@ -76,6 +110,8 @@ classDiagram
             +findByChequeraCuotaIdAndActivo(Long, Byte) Optional~MercadoPagoContext~
             +findByReservaVacanteIdAndActivo(UUID, Byte) Optional~MercadoPagoContext~
             +findAllByStatusAndChequeraPagoIdIsNull(String) List~MercadoPagoContext~
+            +findPendientesCambio(Long, int) List~MercadoPagoContext~
+            +countPendientesCambio() long
             +save(MercadoPagoContext) MercadoPagoContext
             +saveAll(List~MercadoPagoContext~) List~MercadoPagoContext~
             +updatePreferencia(PreferenciaPatch, Long) Optional~MercadoPagoContext~
@@ -127,6 +163,32 @@ classDiagram
         }
 
         class MercadoPagoContextException
+
+        class ConsistenciaCuotaContextoPolicy {
+            +destinoVigente(VencimientoMercadoPago, OffsetDateTime) boolean
+            +esConsistente(MercadoPagoContext, VencimientoMercadoPago) boolean
+        }
+
+        class PreferenciasPendientesProperties {
+            +boolean enabled
+            +String cron
+            +String zone
+            +int pageSize
+            +long throttleMs
+            +int maxPorCorrida
+            +long timeoutMs
+            +int maxErroresConsecutivos
+        }
+
+        class PreferenciasPendientesSweepService {
+            -MercadoPagoContextRepository contextoRepository
+            -VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase
+            -PreferenciasPendientesProperties properties
+            +pendientes() long
+            +ejecutar(boolean) ResumenSweepPreferencias
+            -limiteAlcanzado(int, long) boolean
+            -dormir() boolean
+        }
     }
 
     namespace application_usecases {
@@ -144,6 +206,17 @@ classDiagram
         class SaveAllMercadoPagoContextsUseCaseImpl
         class UpdateMercadoPagoContextUseCaseImpl
         class UpdatePreferenciaContextUseCaseImpl
+        class VerificarConsistenciaCuotaUseCaseImpl {
+            -ChequeraCuotaService chequeraCuotaService
+            -MercadoPagoContextRepository contextoRepository
+            -VencimientoMercadoPagoResolver vencimientoResolver
+            -ConsistenciaCuotaContextoPolicy policy
+            -PreferenceClient preferenceClient
+            -CuotaLockRegistry cuotaLockRegistry
+            -Clock clock
+            +verificar(Long, boolean) ConsistenciaContexto
+            +verificar(Long, boolean, boolean) ConsistenciaContexto
+        }
     }
 
     namespace application_ports {
@@ -161,6 +234,24 @@ classDiagram
         class SaveAllMercadoPagoContextsUseCase { << interface >> }
         class UpdateMercadoPagoContextUseCase { << interface >> }
         class UpdatePreferenciaContextUseCase { << interface >> }
+        class VerificarConsistenciaCuotaUseCase {
+            << interface >>
+            +verificar(Long, boolean) ConsistenciaContexto
+            +verificar(Long, boolean, boolean) ConsistenciaContexto
+        }
+    }
+
+    namespace infrastructure_job {
+        class PreferenciasPendientesScheduler {
+            -PreferenciasPendientesSweepService sweepService
+            -PreferenciasPendientesProperties properties
+            -TaskExecutor executor
+            +programar() void
+        }
+
+        class PreferenciasPendientesConfiguration {
+            +preferenciasSweepExecutor() TaskExecutor
+        }
     }
 
     namespace infrastructure_persistence {
@@ -194,12 +285,16 @@ classDiagram
             << interface >>
             +findRenovaciones(OffsetDateTime, OffsetDateTime, boolean, OffsetDateTime, Long, int) List~MercadoPagoContextEntity~
             +findChequeraCuotaIdsWithMultipleActiveContexts() List~Long~
+            +findPendientesCambio(Long, int) List~MercadoPagoContextEntity~
+            +countPendientesCambio() long
         }
 
         class JpaMercadoPagoContextRepositoryCustomImpl {
             -EntityManager entityManager
             +findRenovaciones(OffsetDateTime, OffsetDateTime, boolean, OffsetDateTime, Long, int) List~MercadoPagoContextEntity~
             +findChequeraCuotaIdsWithMultipleActiveContexts() List~Long~
+            +findPendientesCambio(Long, int) List~MercadoPagoContextEntity~
+            +countPendientesCambio() long
         }
 
         class JpaMercadoPagoContextRepositoryAdapter {
@@ -207,6 +302,8 @@ classDiagram
             -MercadoPagoContextMapper mapper
             +findRenovaciones(OffsetDateTime, OffsetDateTime, boolean, OffsetDateTime, Long, int) List~MercadoPagoContext~
             +findChequeraCuotaIdsWithMultipleActiveContexts() List~Long~
+            +findPendientesCambio(Long, int) List~MercadoPagoContext~
+            +countPendientesCambio() long
             +updatePreferencia(PreferenciaPatch, Long) Optional~MercadoPagoContext~
         }
 
@@ -222,6 +319,13 @@ classDiagram
         class MercadoPagoContextController {
             -MercadoPagoContextService service
             -MercadoPagoContextDtoMapper dtoMapper
+            -VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase
+            -ConsistenciaContextoDtoMapper consistenciaContextoDtoMapper
+            -PreferenciasPendientesSweepService preferenciasPendientesSweepService
+            -PreferenciasSweepDtoMapper preferenciasSweepDtoMapper
+            +verificarConsistencia(Long, ConsistenciaContextoRequest) ResponseEntity~ConsistenciaContextoResponse~
+            +ejecutarBarrido(PreferenciasSweepRequest) ResponseEntity~PreferenciasSweepResponse~
+            +contarPendientes() ResponseEntity~Long~
             +findActivoByChequeraCuotaId(Long) ResponseEntity~MercadoPagoContextResponse~
             +findByMercadoPagoContextId(Long) ResponseEntity~MercadoPagoContextResponse~
             +findAllActiveToChange() ResponseEntity~List~Long~~
@@ -253,6 +357,52 @@ classDiagram
         class MercadoPagoContextDtoMapper {
             +toDomain(MercadoPagoContextRequest) MercadoPagoContext
             +toResponse(MercadoPagoContext) MercadoPagoContextResponse
+        }
+
+        class ConsistenciaContextoRequest {
+            +Boolean dryRun
+        }
+
+        class ConsistenciaContextoResponse {
+            +Long chequeraCuotaId
+            +String cuotaKey
+            +Long mercadoPagoContextId
+            +String preferenceId
+            +String initPoint
+            +boolean consistente
+            +boolean actualizado
+            +boolean dryRun
+            +int contextosActivos
+            +EstadoConsistencia estado
+            +OffsetDateTime fechaVencimientoAntes
+            +OffsetDateTime fechaVencimientoDespues
+            +BigDecimal importeAntes
+            +BigDecimal importeDespues
+            +String error
+        }
+
+        class PreferenciasSweepRequest {
+            +Boolean dryRun
+        }
+
+        class PreferenciasSweepResponse {
+            +boolean dryRun
+            +int procesadas
+            +int creadas
+            +int actualizadas
+            +int consistentes
+            +int omitidas
+            +int errores
+            +String motivoCorte
+            +long duracionMs
+        }
+
+        class ConsistenciaContextoDtoMapper {
+            +toResponse(ConsistenciaContexto) ConsistenciaContextoResponse
+        }
+
+        class PreferenciasSweepDtoMapper {
+            +toResponse(ResumenSweepPreferencias) PreferenciasSweepResponse
         }
     }
 
@@ -299,6 +449,22 @@ classDiagram
     SanitizeActiveContextsUseCaseImpl --> MercadoPagoContextRepository : uses
     UpdateMercadoPagoContextUseCaseImpl --> MercadoPagoContextRepository : uses
     UpdatePreferenciaContextUseCaseImpl --> MercadoPagoContextRepository : uses
+    VerificarConsistenciaCuotaUseCaseImpl ..|> VerificarConsistenciaCuotaUseCase : implements
+    VerificarConsistenciaCuotaUseCaseImpl --> MercadoPagoContextRepository : uses
+    VerificarConsistenciaCuotaUseCaseImpl --> ChequeraCuotaService : reads
+    VerificarConsistenciaCuotaUseCaseImpl --> VencimientoMercadoPagoResolver : uses
+    VerificarConsistenciaCuotaUseCaseImpl --> ConsistenciaCuotaContextoPolicy : uses
+    VerificarConsistenciaCuotaUseCaseImpl --> PreferenceClient : actualiza preferencia
+    VerificarConsistenciaCuotaUseCaseImpl ..> CuotaLockRegistry : serializa por cuota
+    VerificarConsistenciaCuotaUseCaseImpl --> ConsistenciaContexto : builds
+    ConsistenciaCuotaContextoPolicy --> VencimientoMercadoPago : compares
+    PreferenciasPendientesSweepService --> MercadoPagoContextRepository : reads queue
+    PreferenciasPendientesSweepService --> VerificarConsistenciaCuotaUseCase : verifies
+    PreferenciasPendientesSweepService --> PreferenciasPendientesProperties : reads
+    PreferenciasPendientesSweepService --> ResumenSweepPreferencias : builds
+    PreferenciasPendientesScheduler --> PreferenciasPendientesSweepService : calls
+    PreferenciasPendientesScheduler --> PreferenciasPendientesProperties : reads
+    PreferenciasPendientesConfiguration --> PreferenciasPendientesScheduler : executor
     ProcessPaymentEventUseCaseImpl --> UpdateMercadoPagoContextUseCase : uses
     ProcessPaymentEventUseCaseImpl --> FindByMercadoPagoContextIdUseCase : uses
     ProcessPaymentEventUseCaseImpl --> PagoService : registra el pago de cuota
@@ -322,6 +488,14 @@ classDiagram
 
     MercadoPagoContextController --> MercadoPagoContextService : calls
     MercadoPagoContextController --> MercadoPagoContextDtoMapper : uses
+    MercadoPagoContextController --> VerificarConsistenciaCuotaUseCase : calls
+    MercadoPagoContextController --> ConsistenciaContextoDtoMapper : uses
+    MercadoPagoContextController --> PreferenciasPendientesSweepService : calls
+    MercadoPagoContextController --> PreferenciasSweepDtoMapper : uses
+    ConsistenciaContextoDtoMapper --> ConsistenciaContextoResponse : maps
+    ConsistenciaContextoDtoMapper --> ConsistenciaContexto : maps
+    PreferenciasSweepDtoMapper --> PreferenciasSweepResponse : maps
+    PreferenciasSweepDtoMapper --> ResumenSweepPreferencias : maps
     MercadoPagoContextDtoMapper --> MercadoPagoContext : maps
     MercadoPagoContextDtoMapper --> MercadoPagoContextRequest : maps
     MercadoPagoContextDtoMapper --> MercadoPagoContextResponse : maps
@@ -342,6 +516,16 @@ classDiagram
         +BigDecimal importe2
         +OffsetDateTime vencimiento3
         +BigDecimal importe3
+    }
+
+    class ChequeraCuotaService {
+        << external >>
+        +findByChequeraCuotaId(Long) ChequeraCuota
+    }
+
+    class PreferenceClient {
+        << external >>
+        +createPreference(UMPreferenceMPDto) UMPreferenceMPDto
     }
 
     class ChequeraCuotaEntity {
