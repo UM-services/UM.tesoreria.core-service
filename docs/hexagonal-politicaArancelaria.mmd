@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.11.0)
+title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.12.0)
 ---
 
 classDiagram
@@ -175,6 +175,32 @@ classDiagram
         << external >>
     }
 
+    class MercadoPagoContextRepository {
+        << external >>
+        +findAllByChequeraCuotaIdInAndActivo(List~Long~, Byte) List~MercadoPagoContext~
+        +saveAll(List~MercadoPagoContext~) List~MercadoPagoContext~
+    }
+
+    class MercadoPagoContext {
+        << external >>
+        +Byte changed
+        +Byte activo
+    }
+
+    class VerificarConsistenciaCuotaUseCase {
+        << external >>
+        +verificar(Long, boolean) ConsistenciaContexto
+        +verificar(Long, boolean, boolean) ConsistenciaContexto
+    }
+
+    class ConsistenciaContexto {
+        << external >>
+    }
+
+    class EstadoConsistencia {
+        << enum >>
+    }
+
     namespace application_masiva {
         class PoliticaArancelariaPersonaService {
             -PersonaService personaService
@@ -188,10 +214,30 @@ classDiagram
             -UpdateBarrasUseCase updateBarrasUseCase
             -PoliticaArancelariaDetalleRepository detalleRepository
             -AuditBulkService auditBulkService
+            -MercadoPagoContextRepository mercadoPagoContextRepository
             +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaResultado
+            -marcarContextosPendientes(PoliticaArancelariaPersonaResultado, PoliticaArancelariaContexto) void
             -procesarDocumento(BigDecimal, Integer, PoliticaArancelariaContexto, PoliticaArancelariaPersonaResultado) void
             -procesarCuota(ChequeraSerie, ChequeraCuota, List~ChequeraCuota~, Set~String~, Integer, PoliticaArancelariaContexto, List~ChequeraCuota~) PoliticaArancelariaResultado
             -persistirDetalles(PoliticaArancelariaPersonaResultado, PoliticaArancelariaContexto) void
+        }
+
+        class PoliticaArancelariaPersonaCompletaService {
+            -AplicarPoliticaPersonaUseCase personaUseCase
+            -VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase
+            -PoliticaArancelariaPersonaProperties properties
+            +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaCompleta
+            -presupuestoAgotado(long, long) boolean
+        }
+
+        class PoliticaArancelariaPersonaProperties {
+            +long preferenciasTimeoutMs
+        }
+
+        class PoliticaArancelariaPersonaCompleta {
+            +PoliticaArancelariaPersonaResultado resultado
+            +List~ConsistenciaContexto~ preferencias
+            +int preferenciasOmitidasPorTiempo
         }
 
         class PoliticaArancelariaCalculoService {
@@ -389,10 +435,10 @@ classDiagram
 
     namespace infrastructure_web_masiva {
         class PoliticaArancelariaMasivaController {
-            -AplicarPoliticaPersonaUseCase personaUseCase
             -PoliticaArancelariaMasivaUseCase masivaUseCase
             -PoliticaArancelariaMasivaDtoMapper mapper
             -Clock clock
+            -PoliticaArancelariaPersonaCompletaService personaCompletaService
             +aplicarPersona(BigDecimal, PoliticaArancelariaPersonaRequest) ResponseEntity
             +iniciar(PoliticaArancelariaMasivaRequest) ResponseEntity
             +consultar(Long) ResponseEntity
@@ -404,7 +450,9 @@ classDiagram
         class PoliticaArancelariaMasivaDtoMapper {
             +toFiltro(PoliticaArancelariaMasivaRequest) PoliticaArancelariaFiltro
             +toResponse(PoliticaArancelariaJob) PoliticaArancelariaJobResponse
-            +toResponse(PoliticaArancelariaPersonaResultado) PoliticaArancelariaPersonaResponse
+            +toResponse(PoliticaArancelariaPersonaCompleta) PoliticaArancelariaPersonaResponse
+            +toResponse(ConsistenciaContexto) PoliticaArancelariaPreferenciaResponse
+            +contar(List~ConsistenciaContexto~, EstadoConsistencia) int
             +toResponse(PoliticaArancelariaDetallePage) PoliticaArancelariaDetallePageResponse
         }
 
@@ -430,6 +478,25 @@ classDiagram
             +int cuotasOmitidas
             +BigDecimal importe3Incremento
             +List~PoliticaArancelariaDetalleResponse~ detalles
+            +int preferenciasVerificadas
+            +int preferenciasActualizadas
+            +int preferenciasConsistentes
+            +int preferenciasOmitidas
+            +int preferenciasError
+            +List~PoliticaArancelariaPreferenciaResponse~ preferencias
+        }
+
+        class PoliticaArancelariaPreferenciaResponse {
+            +Long chequeraCuotaId
+            +String cuotaKey
+            +EstadoConsistencia estado
+            +String preferenceId
+            +String initPoint
+            +BigDecimal importeAntes
+            +BigDecimal importeDespues
+            +OffsetDateTime fechaVencimientoAntes
+            +OffsetDateTime fechaVencimientoDespues
+            +String error
         }
 
         class PoliticaArancelariaDetalleResponse {
@@ -503,10 +570,18 @@ classDiagram
         }
     }
 
-    PoliticaArancelariaMasivaController --> AplicarPoliticaPersonaUseCase : calls
+    PoliticaArancelariaMasivaController --> PoliticaArancelariaPersonaCompletaService : calls
     PoliticaArancelariaMasivaController --> PoliticaArancelariaMasivaUseCase : calls
     PoliticaArancelariaMasivaController --> PoliticaArancelariaMasivaDtoMapper : uses
     PoliticaArancelariaMasivaController ..> PoliticaArancelariaExceptionHandler : errors
+
+    PoliticaArancelariaPersonaCompletaService --> AplicarPoliticaPersonaUseCase : calls
+    PoliticaArancelariaPersonaCompletaService --> VerificarConsistenciaCuotaUseCase : verifica preferencias
+    PoliticaArancelariaPersonaCompletaService --> PoliticaArancelariaPersonaProperties : reads
+    PoliticaArancelariaPersonaCompletaService --> PoliticaArancelariaPersonaCompleta : builds
+    PoliticaArancelariaMasivaDtoMapper --> PoliticaArancelariaPersonaCompleta : maps
+    PoliticaArancelariaMasivaDtoMapper --> PoliticaArancelariaPreferenciaResponse : maps
+    PoliticaArancelariaPersonaService --> MercadoPagoContextRepository : marca contextos pendientes
 
     PoliticaArancelariaPersonaService ..|> AplicarPoliticaPersonaUseCase : implements
     PoliticaArancelariaMasivaService ..|> PoliticaArancelariaMasivaUseCase : implements

@@ -2,6 +2,38 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.12.0] - 2026-12-08
+
+### Added
+
+- **feat(mercadoPagoContext)**: **verificación de consistencia entre la cuota y su contexto de Mercado Pago**, en `/api/tesoreria/core/mercadoPagoContext` (sólo ruta larga):
+  - `POST /consistencia/cuota/{chequeraCuotaId}` con body opcional `{dryRun}` compara el par `(fecha_vencimiento, importe)` persistido en el contexto activo con el que corresponde publicar según `VencimientoMercadoPagoResolver`. Si difiere y existe preferencia emitida, la actualiza conservando el mismo `init_point`; si no hay preferencia, deja el contexto con el par vigente y `changed = 1` para que lo tome el barrido. Nunca crea una preferencia ni un contexto (`crearSiFalta = false`). Responde `404` si la cuota no existe.
+  - `POST /preferencias/pendientes/run` con body opcional `{dryRun}` dispara a demanda la misma corrida del barrido diario; `GET /preferencias/pendientes` devuelve la cantidad de contextos en la cola.
+  - Nuevo puerto `VerificarConsistenciaCuotaUseCase` (sobrecarga `verificar(chequeraCuotaId, dryRun, crearSiFalta)`), modelos `ConsistenciaContexto` y `EstadoConsistencia` (`CONSISTENTE`, `INCONSISTENTE`, `ACTUALIZADO`, `CREADO`, `SIN_CONTEXTO`, `SIN_PREFERENCIA`, `SIN_VENCIMIENTO_VIGENTE`, `CUOTA_NO_APLICA`, `CUOTA_NO_ENCONTRADA`, `PREFERENCIA_NO_ENCONTRADA`, `ERROR`), `ResumenSweepPreferencias`, sus DTO/mappers y la regla pura `ConsistenciaCuotaContextoPolicy`: compara la fecha por instante, el importe por `compareTo`, considera inconsistente un `changed = 1` y no publica un destino con vencimiento pasado.
+- **feat(mercadoPagoContext)**: **barrido diario de preferencias pendientes**. `PreferenciasPendientesSweepService` consume la cola `changed = 1` con paginación keyset, un semáforo por instancia, `throttle` entre cuotas, máximo por corrida, presupuesto de tiempo y corte por errores consecutivos; es idempotente (lo exitoso queda `changed = 0`, lo fallido permanece para la próxima corrida). `PreferenciasPendientesScheduler` lo despacha a un executor dedicado con cron a las 05:00 (`America/Argentina/Buenos_Aires`); no se registra con `app.testing=true` y está apagado por defecto (`tesoreria.mercadopago.preferencias.enabled=false`).
+- **feat(chequera/politicaArancelaria)**: el endpoint manual `POST /api/tesoreria/core/politicaArancelaria/persona/{personaId}` ahora verifica y actualiza las preferencias de Mercado Pago de las cuotas que la P.A. modificó, **después del commit**. El nuevo `PoliticaArancelariaPersonaCompletaService` (no transaccional) ejecuta la P.A., recorre las cuotas con estado `OK` y, con un presupuesto configurable (`tesoreria.politica-arancelaria.persona.preferencias-timeout-ms`, 120 000 ms por defecto), devuelve el conteo y el detalle por preferencia. Un fallo de una preferencia no revierte la P.A.; las cuotas no procesadas por tiempo se informan como omitidas. Un `dryRun` no llama a Mercado Pago.
+- **feat(chequera/politicaArancelaria)**: la aplicación de la P.A. (manual y masiva) marca con `changed = 1` los contextos activos de las cuotas corregidas y, si la cuota no tenía contexto, crea uno pendiente con el par nuevo; es la red de reintento del barrido cuando la actualización de la preferencia falla. El `dryRun` no marca contextos.
+- **Configuración**: bloque `tesoreria.mercadopago.preferencias.*` (`enabled`, `cron`, `zone`, `page-size`, `throttle-ms`, `max-por-corrida`, `timeout-ms`, `max-errores-consecutivos`) y `tesoreria.politica-arancelaria.persona.preferencias-timeout-ms` en `bootstrap.yml`, cada uno con su env var (`TESORERIA_PREFERENCIAS_SWEEP_*`, `TESORERIA_POLITICA_ARANCELARIA_PERSONA_PREFERENCIAS_TIMEOUT_MS`).
+
+### Changed
+
+- `PoliticaArancelariaPersonaResponse` suma campos aditivos: `preferenciasVerificadas`, `preferenciasActualizadas`, `preferenciasConsistentes`, `preferenciasOmitidas`, `preferenciasError` y `preferencias[]` (nuevo `PoliticaArancelariaPreferenciaResponse` con cuota, estado, `preferenceId`, `initPoint`, importes y vencimientos antes/después y error).
+- `PoliticaArancelariaMasivaController` delega el endpoint por persona en `PoliticaArancelariaPersonaCompletaService`; los endpoints de la corrida masiva conservan su contrato. `PoliticaArancelariaPersonaService` incorpora `MercadoPagoContextRepository` para marcar la cola.
+- `MercadoPagoContextRepository` suma `findPendientesCambio(afterId, size)` y `countPendientesCambio()`; el adaptador las resuelve con Criteria API y proyección de entidad (sin `@Query`), filtrando contexto activo con `changed = 1` de cuotas no pagadas, de baja ni compensadas.
+
+### Tests
+
+- test(mercadoPagoContext): `VerificarConsistenciaCuotaUseCaseImplTest` (15: cuota inexistente, pagada, sin contexto, consistente, inconsistente con mismo link, `changed` forzado, sin preferencia, creación con `crearSiFalta` con y sin contexto, dry-run, MP sin respuesta, fallo de MP, persistencia no confirmada, destino pasado y dry-run sin escritura), `ConsistenciaCuotaContextoPolicyTest` (7), `PreferenciasPendientesSweepServiceTest` (8: cola vacía, contadores, corte por errores/máximo/tiempo, excepción, dry-run y conteo) y `PreferenciasPendientesSchedulerTest` (2).
+- test(chequera/politicaArancelaria): `PoliticaArancelariaPersonaCompletaServiceTest` (5: sólo cuotas `OK` distintas, dry-run sin preferencias, sin cuotas `OK`, fallo de una cuota que no aborta el resto y presupuesto agotado) y `PoliticaArancelariaPersonaServiceTest` ampliado con 3 casos (marca `changed` en contextos activos, dry-run sin interacción y creación de contexto pendiente para cuota sin contexto).
+
+### Notes
+
+- **Sin dependencias nuevas, sin `@Query`, sin SQL manual y sin `@RequestParam`**: los endpoints nuevos usan path variables y body opcional. No se agregan permisos ni DDL: la columna `changed` de `mercado_pago_context` ya existía. Los endpoints nuevos no llevan `@RequierePermiso`, igual que las rutas que los rodean.
+- SemVer: **minor** (`13.11.0` → `13.12.0`). Se agregan rutas, modelos, configuración y campos de respuesta aditivos; el único cambio de comportamiento (la P.A. marca contextos y el endpoint manual actualiza preferencias) es explícito por invocación y no elimina ni cambia contratos existentes. El barrido queda apagado por defecto.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los dos diagramas modificados se validaron por inspección y con el `mmdc` global (sin `npx` ni instalación); el pipeline de CI no se ejecutó.
+
+> Based on `git diff HEAD` (staged, 2026-12-08): 36 archivos, +2168/−6 antes de esta documentación —verificación de consistencia cuota/contexto, cola `changed = 1` con barrido diario y scheduler, endpoint manual de P.A. enriquecido con preferencias, marcado de contextos pendientes en `politicaArancelaria`, DTO/mappers nuevos y seis suites de prueba— más `pom.xml` (13.12.0), `README.md`, `docs/README.md` y los dos diagramas en esta preparación. Todo lo nuevo es aditivo, sin DDL ni permisos, y el barrido se activa explícitamente ⇒ **minor**.
+
 ## [13.11.0] - 2026-12-07
 
 ### Added

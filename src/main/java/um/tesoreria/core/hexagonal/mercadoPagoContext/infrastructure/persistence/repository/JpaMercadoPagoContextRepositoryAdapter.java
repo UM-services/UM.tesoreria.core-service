@@ -59,6 +59,19 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
     }
 
     @Override
+    public List<MercadoPagoContext> findPendientesCambio(Long afterId, int size) {
+        return repository.findPendientesCambio(afterId, size)
+                .stream()
+                .map(mapper::toDomainModel)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public long countPendientesCambio() {
+        return repository.countPendientesCambio();
+    }
+
+    @Override
     public Optional<MercadoPagoContext> updatePreferencia(PreferenciaPatch datos, Long mercadoPagoContextId) {
         return repository.findByMercadoPagoContextId(mercadoPagoContextId)
                 .map(entity -> {

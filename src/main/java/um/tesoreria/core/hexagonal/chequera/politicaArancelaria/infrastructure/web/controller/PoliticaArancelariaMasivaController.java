@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.service.PoliticaArancelariaPersonaCompletaService;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContexto;
-import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.AplicarPoliticaPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.PoliticaArancelariaMasivaUseCase;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaDetallePageResponse;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaDetalleRequest;
@@ -34,10 +34,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PoliticaArancelariaMasivaController {
 
-    private final AplicarPoliticaPersonaUseCase personaUseCase;
     private final PoliticaArancelariaMasivaUseCase masivaUseCase;
     private final PoliticaArancelariaMasivaDtoMapper mapper;
     private final Clock clock;
+    private final PoliticaArancelariaPersonaCompletaService personaCompletaService;
 
     @PostMapping("/persona/{personaId}")
     @RequierePermiso("chequeras.politica.ejecutar")
@@ -49,7 +49,7 @@ public class PoliticaArancelariaMasivaController {
         PoliticaArancelariaContexto contexto = PoliticaArancelariaContexto.manual(
                 LocalDate.now(clock), masivaUseCase.lectivoCorriente(), dryRun);
         return ResponseEntity.ok(mapper.toResponse(
-                personaUseCase.procesar(personaId, documentoId, contexto)));
+                personaCompletaService.procesar(personaId, documentoId, contexto)));
     }
 
     @PostMapping("/masiva")

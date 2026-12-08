@@ -19,6 +19,12 @@ public interface MercadoPagoContextRepository {
 
     List<Long> findChequeraCuotaIdsWithMultipleActiveContexts();
 
+    /** Cola del barrido diario: contextos activos con changed=1 de cuotas pendientes. */
+    List<MercadoPagoContext> findPendientesCambio(Long afterId, int size);
+
+    /** Cantidad de contextos en la cola del barrido diario. */
+    long countPendientesCambio();
+
     Optional<MercadoPagoContext> findByMercadoPagoContextId(Long mercadoPagoContextId);
 
     Optional<MercadoPagoContext> findByChequeraCuotaIdAndActivo(Long chequeraCuotaId, Byte activo);
