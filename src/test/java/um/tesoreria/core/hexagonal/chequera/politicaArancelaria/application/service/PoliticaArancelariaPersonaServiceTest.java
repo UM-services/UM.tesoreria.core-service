@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.service;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
@@ -16,6 +17,8 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.Pol
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaMotivo;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaDetalleRepository;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
 
 import java.math.BigDecimal;
@@ -29,9 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PoliticaArancelariaPersonaServiceTest {
@@ -52,11 +57,13 @@ class PoliticaArancelariaPersonaServiceTest {
     private final PoliticaArancelariaDetalleRepository detalleRepository =
             mock(PoliticaArancelariaDetalleRepository.class);
     private final AuditBulkService auditBulkService = mock(AuditBulkService.class);
+    private final MercadoPagoContextRepository mercadoPagoContextRepository =
+            mock(MercadoPagoContextRepository.class);
 
     private final PoliticaArancelariaPersonaService service = new PoliticaArancelariaPersonaService(
             personaService, chequeraSerieRepository, chequeraCuotaService, chequeraCuotaRepository,
             chequeraPagoRepository, bajaService, borradorRepository, calculoService,
-            updateBarrasUseCase, detalleRepository, auditBulkService);
+            updateBarrasUseCase, detalleRepository, auditBulkService, mercadoPagoContextRepository);
 
     private ChequeraSerie serie() {
         return ChequeraSerie.builder()
@@ -198,5 +205,60 @@ class PoliticaArancelariaPersonaServiceTest {
         assertThat(resultado.getDetalles().get(0).getMotivo())
                 .isEqualTo(PoliticaArancelariaMotivo.PAGADA_ENTRE_SELECCION_Y_UPDATE);
         verify(chequeraCuotaService, never()).saveAll(any());
+    }
+
+    @Test
+    void marcaChangedEnLosContextosActivosDeLasCuotasActualizadas() {
+        ChequeraCuota cuota = cuota();
+        prepararSerieConCuota(cuota);
+        when(chequeraCuotaRepository.findByChequeraCuotaIdForUpdate(1L)).thenReturn(Optional.of(cuota));
+        var contexto = MercadoPagoContext.builder()
+                .mercadoPagoContextId(77L)
+                .chequeraCuotaId(1L)
+                .changed((byte) 0)
+                .activo((byte) 1)
+                .build();
+        when(mercadoPagoContextRepository.findAllByChequeraCuotaIdInAndActivo(any(), eq((byte) 1)))
+                .thenReturn(List.of(contexto));
+
+        service.procesar(PERSONA_ID, DOCUMENTO_ID, PoliticaArancelariaContexto.manual(HOY, 37, false));
+
+        assertThat(contexto.getChanged()).isEqualTo((byte) 1);
+        verify(mercadoPagoContextRepository).saveAll(any());
+    }
+
+    @Test
+    void dryRunNoMarcaContextos() {
+        ChequeraCuota cuota = cuota();
+        prepararSerieConCuota(cuota);
+        when(chequeraCuotaService.findByChequeraCuotaId(1L)).thenReturn(cuota);
+
+        service.procesar(PERSONA_ID, DOCUMENTO_ID, PoliticaArancelariaContexto.manual(HOY, 37, true));
+
+        verifyNoInteractions(mercadoPagoContextRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void creaContextoPendienteParaCuotaCorregidaSinContexto() {
+        ChequeraCuota cuota = cuota();
+        prepararSerieConCuota(cuota);
+        when(chequeraCuotaRepository.findByChequeraCuotaIdForUpdate(1L)).thenReturn(Optional.of(cuota));
+        when(mercadoPagoContextRepository.findAllByChequeraCuotaIdInAndActivo(any(), eq((byte) 1)))
+                .thenReturn(List.of());
+
+        service.procesar(PERSONA_ID, DOCUMENTO_ID, PoliticaArancelariaContexto.manual(HOY, 37, false));
+
+        var captor = ArgumentCaptor.forClass(List.class);
+        verify(mercadoPagoContextRepository).saveAll(captor.capture());
+        List<MercadoPagoContext> guardados = captor.getValue();
+        assertThat(guardados).singleElement().satisfies(contexto -> {
+            assertThat(contexto.getChequeraCuotaId()).isEqualTo(1L);
+            assertThat(contexto.getFechaVencimiento())
+                    .isEqualTo(OffsetDateTime.parse("2026-12-17T00:00:00Z"));
+            assertThat(contexto.getImporte()).isEqualByComparingTo("150.00");
+            assertThat(contexto.getChanged()).isEqualTo((byte) 1);
+            assertThat(contexto.getActivo()).isEqualTo((byte) 1);
+        });
     }
 }

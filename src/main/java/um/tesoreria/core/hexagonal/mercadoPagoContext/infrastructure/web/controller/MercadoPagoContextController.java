@@ -5,13 +5,24 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.exception.MercadoPagoContextException;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoContextService;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.PreferenciasPendientesSweepService;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.VerificarConsistenciaCuotaUseCase;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.ConsistenciaContextoRequest;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.ConsistenciaContextoResponse;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.MercadoPagoContextResponse;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.PreferenciasSweepRequest;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.PreferenciasSweepResponse;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.mapper.ConsistenciaContextoDtoMapper;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.mapper.MercadoPagoContextDtoMapper;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.mapper.PreferenciasSweepDtoMapper;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -23,6 +34,44 @@ public class MercadoPagoContextController {
 
     private final MercadoPagoContextService service;
     private final MercadoPagoContextDtoMapper dtoMapper;
+    private final VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase;
+    private final ConsistenciaContextoDtoMapper consistenciaContextoDtoMapper;
+    private final PreferenciasPendientesSweepService preferenciasPendientesSweepService;
+    private final PreferenciasSweepDtoMapper preferenciasSweepDtoMapper;
+
+    /**
+     * Verifica que el contexto activo coincida con el par vencimiento/importe que corresponde
+     * publicar. Si no coincide y hay preferencia emitida, la actualiza conservando el mismo
+     * {@code init_point}; nunca crea una preferencia nueva.
+     */
+    @PostMapping("/consistencia/cuota/{chequeraCuotaId}")
+    public ResponseEntity<ConsistenciaContextoResponse> verificarConsistencia(
+            @PathVariable Long chequeraCuotaId,
+            @RequestBody(required = false) ConsistenciaContextoRequest request) {
+        boolean dryRun = request != null && Boolean.TRUE.equals(request.dryRun());
+        var resultado = verificarConsistenciaCuotaUseCase.verificar(chequeraCuotaId, dryRun);
+        if (resultado.getEstado() == EstadoConsistencia.CUOTA_NO_ENCONTRADA) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, resultado.getError());
+        }
+        return ResponseEntity.ok(consistenciaContextoDtoMapper.toResponse(resultado));
+    }
+
+    /**
+     * Dispara a demanda el barrido de preferencias pendientes (la misma corrida del cron diario).
+     */
+    @PostMapping("/preferencias/pendientes/run")
+    public ResponseEntity<PreferenciasSweepResponse> ejecutarBarrido(
+            @RequestBody(required = false) PreferenciasSweepRequest request) {
+        boolean dryRun = request != null && Boolean.TRUE.equals(request.dryRun());
+        return ResponseEntity.ok(preferenciasSweepDtoMapper.toResponse(
+                preferenciasPendientesSweepService.ejecutar(dryRun)));
+    }
+
+    /** Cantidad de contextos en la cola del barrido (changed=1 de cuotas pendientes). */
+    @GetMapping("/preferencias/pendientes")
+    public ResponseEntity<Long> contarPendientes() {
+        return ResponseEntity.ok(preferenciasPendientesSweepService.pendientes());
+    }
 
     @GetMapping("/cuota/activo/{chequeraCuotaId}")
     public ResponseEntity<MercadoPagoContextResponse> findActivoByChequeraCuotaId(@PathVariable Long chequeraCuotaId) {

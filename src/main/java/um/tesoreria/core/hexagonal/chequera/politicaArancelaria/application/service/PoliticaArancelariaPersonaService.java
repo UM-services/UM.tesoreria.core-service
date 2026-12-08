@@ -27,6 +27,8 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.Pol
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.AplicarPoliticaPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaDetalleRepository;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service.PoliticaArancelariaElegibilidad;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.util.CodigoI2of5;
@@ -56,6 +58,9 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersonaUseCase {
 
+    private static final byte CONTEXTO_ACTIVO = 1;
+    private static final byte CONTEXTO_PENDIENTE = 1;
+
     private final PersonaService personaService;
     private final ChequeraSerieRepository chequeraSerieRepository;
     private final ChequeraCuotaService chequeraCuotaService;
@@ -67,6 +72,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
     private final UpdateBarrasUseCase updateBarrasUseCase;
     private final PoliticaArancelariaDetalleRepository detalleRepository;
     private final AuditBulkService auditBulkService;
+    private final MercadoPagoContextRepository mercadoPagoContextRepository;
 
     @Override
     @Transactional
@@ -99,8 +105,62 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
             procesarDocumento(personaId, documento, contexto, resultado);
         }
 
+        marcarContextosPendientes(resultado, contexto);
         persistirDetalles(resultado, contexto);
         return resultado;
+    }
+
+    /**
+     * Deja marcados con {@code changed = 1} los contextos de las cuotas que la P.A. acaba de
+     * modificar. Si la cuota corregida no tenía contexto activo, lo crea con el par nuevo y
+     * pendiente: el barrido diario crea la preferencia y la deja consistente.
+     *
+     * <p>Es la red de reintento: si la actualización de la preferencia falla, el contexto queda
+     * pendiente y el barrido (o el on-demand) lo vuelve a tomar.</p>
+     */
+    private void marcarContextosPendientes(PoliticaArancelariaPersonaResultado resultado,
+                                           PoliticaArancelariaContexto contexto) {
+        if (contexto.dryRun()) {
+            return;
+        }
+        Map<Long, PoliticaArancelariaResultado> detallesOk = resultado.getDetalles().stream()
+                .filter(detalle -> detalle.getEstado() == PoliticaArancelariaTareaEstado.OK)
+                .filter(detalle -> detalle.getChequeraCuotaId() != null)
+                .collect(Collectors.toMap(PoliticaArancelariaResultado::getChequeraCuotaId,
+                        detalle -> detalle, (primero, repetido) -> primero, LinkedHashMap::new));
+        if (detallesOk.isEmpty()) {
+            return;
+        }
+
+        var activos = mercadoPagoContextRepository.findAllByChequeraCuotaIdInAndActivo(
+                new ArrayList<>(detallesOk.keySet()), CONTEXTO_ACTIVO);
+        Set<Long> conContexto = new HashSet<>();
+        List<MercadoPagoContext> aGuardar = new ArrayList<>();
+        for (var activo : activos) {
+            conContexto.add(activo.getChequeraCuotaId());
+            if (!Byte.valueOf(CONTEXTO_PENDIENTE).equals(activo.getChanged())) {
+                activo.setChanged(CONTEXTO_PENDIENTE);
+                aGuardar.add(activo);
+            }
+        }
+        for (var detalle : detallesOk.values()) {
+            if (conContexto.contains(detalle.getChequeraCuotaId())
+                    || detalle.getVencimiento3Despues() == null
+                    || detalle.getImporte3Despues() == null) {
+                continue;
+            }
+            aGuardar.add(MercadoPagoContext.builder()
+                    .chequeraCuotaId(detalle.getChequeraCuotaId())
+                    .fechaVencimiento(detalle.getVencimiento3Despues())
+                    .importe(detalle.getImporte3Despues())
+                    .changed(CONTEXTO_PENDIENTE)
+                    .activo(CONTEXTO_ACTIVO)
+                    .importePagado(BigDecimal.ZERO)
+                    .build());
+        }
+        if (!aGuardar.isEmpty()) {
+            mercadoPagoContextRepository.saveAll(aGuardar);
+        }
     }
 
     private void procesarDocumento(BigDecimal personaId, Integer documentoId,
