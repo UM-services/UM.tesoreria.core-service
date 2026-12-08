@@ -114,4 +114,51 @@ public class JpaMercadoPagoContextRepositoryCustomImpl implements JpaMercadoPago
         return entityManager.createQuery(cq).getResultList();
     }
 
+    @Override
+    public List<MercadoPagoContextEntity> findPendientesCambio(Long afterId, int size) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<MercadoPagoContextEntity> cq = cb.createQuery(MercadoPagoContextEntity.class);
+        Root<MercadoPagoContextEntity> contexto = cq.from(MercadoPagoContextEntity.class);
+        Join<MercadoPagoContextEntity, ChequeraCuotaEntity> cuota = contexto.join("chequeraCuota", JoinType.INNER);
+
+        List<Predicate> predicates = pendientesCambio(cb, contexto, cuota);
+        if (afterId != null) {
+            predicates.add(cb.greaterThan(contexto.get("mercadoPagoContextId"), afterId));
+        }
+
+        cq.select(contexto)
+                .where(cb.and(predicates.toArray(Predicate[]::new)))
+                .orderBy(cb.asc(contexto.get("mercadoPagoContextId")));
+
+        return entityManager.createQuery(cq)
+                .setMaxResults(size)
+                .getResultList();
+    }
+
+    @Override
+    public long countPendientesCambio() {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+        Root<MercadoPagoContextEntity> contexto = cq.from(MercadoPagoContextEntity.class);
+        Join<MercadoPagoContextEntity, ChequeraCuotaEntity> cuota = contexto.join("chequeraCuota", JoinType.INNER);
+
+        cq.select(cb.count(contexto))
+                .where(cb.and(pendientesCambio(cb, contexto, cuota).toArray(Predicate[]::new)));
+
+        return entityManager.createQuery(cq).getSingleResult();
+    }
+
+    private List<Predicate> pendientesCambio(CriteriaBuilder cb,
+                                             Root<MercadoPagoContextEntity> contexto,
+                                             Join<MercadoPagoContextEntity, ChequeraCuotaEntity> cuota) {
+        List<Predicate> predicates = new ArrayList<>();
+        predicates.add(cb.equal(contexto.get("activo"), ACTIVO));
+        predicates.add(cb.equal(contexto.get("changed"), (byte) 1));
+        predicates.add(cb.isNotNull(contexto.get("chequeraCuotaId")));
+        predicates.add(cb.equal(cuota.get("pagado"), NO_ACTIVO));
+        predicates.add(cb.equal(cuota.get("baja"), NO_ACTIVO));
+        predicates.add(cb.equal(cuota.get("compensada"), NO_ACTIVO));
+        return predicates;
+    }
+
 }

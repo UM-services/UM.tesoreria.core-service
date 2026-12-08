@@ -1,12 +1,12 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.service.PoliticaArancelariaPersonaCompleta;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetalle;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetalleFiltro;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetallePage;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaFiltro;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaJob;
-import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaPersonaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaDetallePageResponse;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaDetalleRequest;
@@ -14,6 +14,11 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.w
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaJobResponse;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaMasivaRequest;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaPersonaResponse;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaPreferenciaResponse;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
+
+import java.util.List;
 
 @Component
 public class PoliticaArancelariaMasivaDtoMapper {
@@ -37,7 +42,16 @@ public class PoliticaArancelariaMasivaDtoMapper {
         return new PoliticaArancelariaDetalleFiltro(request.estado(), request.afterDetalleId(), request.size());
     }
 
-    public PoliticaArancelariaPersonaResponse toResponse(PoliticaArancelariaPersonaResultado resultado) {
+    public PoliticaArancelariaPersonaResponse toResponse(PoliticaArancelariaPersonaCompleta completa) {
+        var resultado = completa.resultado();
+        List<ConsistenciaContexto> preferencias = completa.preferencias();
+        int actualizadas = contar(preferencias, EstadoConsistencia.ACTUALIZADO);
+        int consistentes = contar(preferencias, EstadoConsistencia.CONSISTENTE);
+        int errores = contar(preferencias, EstadoConsistencia.ERROR)
+                + contar(preferencias, EstadoConsistencia.PREFERENCIA_NO_ENCONTRADA)
+                + contar(preferencias, EstadoConsistencia.CUOTA_NO_ENCONTRADA);
+        int omitidas = preferencias.size() - actualizadas - consistentes - errores
+                + completa.preferenciasOmitidasPorTiempo();
         return PoliticaArancelariaPersonaResponse.builder()
                 .personaId(resultado.getPersonaId())
                 .documentoId(resultado.getDocumentoId())
@@ -49,7 +63,32 @@ public class PoliticaArancelariaMasivaDtoMapper {
                 .seriesOmitidas(resultado.getSeriesOmitidas())
                 .importe3Incremento(resultado.getImporte3Incremento())
                 .detalles(resultado.getDetalles().stream().map(this::toResponse).toList())
+                .preferenciasVerificadas(preferencias.size())
+                .preferenciasActualizadas(actualizadas)
+                .preferenciasConsistentes(consistentes)
+                .preferenciasOmitidas(omitidas)
+                .preferenciasError(errores)
+                .preferencias(preferencias.stream().map(this::toResponse).toList())
                 .build();
+    }
+
+    public PoliticaArancelariaPreferenciaResponse toResponse(ConsistenciaContexto item) {
+        return PoliticaArancelariaPreferenciaResponse.builder()
+                .chequeraCuotaId(item.getChequeraCuotaId())
+                .cuotaKey(item.getCuotaKey())
+                .estado(item.getEstado())
+                .preferenceId(item.getPreferenceId())
+                .initPoint(item.getInitPoint())
+                .importeAntes(item.getImporteAntes())
+                .importeDespues(item.getImporteDespues())
+                .fechaVencimientoAntes(item.getFechaVencimientoAntes())
+                .fechaVencimientoDespues(item.getFechaVencimientoDespues())
+                .error(item.getError())
+                .build();
+    }
+
+    private int contar(List<ConsistenciaContexto> preferencias, EstadoConsistencia estado) {
+        return (int) preferencias.stream().filter(item -> item.getEstado() == estado).count();
     }
 
     public PoliticaArancelariaDetalleResponse toResponse(PoliticaArancelariaResultado item) {
