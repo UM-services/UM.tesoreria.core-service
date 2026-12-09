@@ -295,10 +295,17 @@ public class EmisionChequeraService {
     private List<ChequeraCuota> construirCuotas(BorradorChequera borrador, ChequeraSerie serie, boolean nueva) {
         List<LectivoCuota> diseno = lectivoCuotaService.findAllByFacultadLectivoTipo(borrador.getFacultadId(),
                 borrador.getLectivoId(), borrador.getTipoChequeraId());
+        boolean resolverExistentes = !nueva && borrador.getCuotas().stream()
+                .anyMatch(cuota -> cuota.getChequeraCuotaId() == null);
+        Map<String, Long> existentes = resolverExistentes ? cuotasExistentes(borrador, serie) : Map.of();
         List<ChequeraCuota> cuotas = new ArrayList<>();
         for (BorradorCuota item : borrador.getCuotas()) {
+            Long chequeraCuotaId = nueva ? null : item.getChequeraCuotaId();
+            if (chequeraCuotaId == null && !nueva) {
+                chequeraCuotaId = existentes.get(clave(item));
+            }
             ChequeraCuota cuota = ChequeraCuota.builder()
-                    .chequeraCuotaId(nueva ? null : item.getChequeraCuotaId())
+                    .chequeraCuotaId(chequeraCuotaId)
                     .chequeraId(serie.getChequeraId())
                     .facultadId(borrador.getFacultadId())
                     .tipoChequeraId(borrador.getTipoChequeraId())
@@ -329,6 +336,31 @@ public class EmisionChequeraService {
             cuotas.add(cuota);
         }
         return cuotas;
+    }
+
+    /**
+     * Cuotas reales de la serie indexadas por su clave funcional. Se usa como red de seguridad al
+     * emitir un borrador que perdió el {@code chequeraCuotaId}: si la cuota ya existe en
+     * {@code chequera_cuota}, la emisión debe actualizarla y no intentar insertarla otra vez.
+     */
+    private Map<String, Long> cuotasExistentes(BorradorChequera borrador, ChequeraSerie serie) {
+        List<ChequeraCuota> existentes = chequeraCuotaService.findAllByChequera(borrador.getFacultadId(),
+                borrador.getTipoChequeraId(), serie.getChequeraSerieId());
+        if (existentes == null || existentes.isEmpty()) {
+            return Map.of();
+        }
+        return existentes.stream()
+                .filter(cuota -> cuota.getChequeraCuotaId() != null)
+                .collect(Collectors.toMap(EmisionChequeraService::clave, ChequeraCuota::getChequeraCuotaId,
+                        (primera, segunda) -> primera));
+    }
+
+    private static String clave(BorradorCuota cuota) {
+        return cuota.getProductoId() + "." + cuota.getAlternativaId() + "." + cuota.getCuotaId();
+    }
+
+    private static String clave(ChequeraCuota cuota) {
+        return cuota.getProductoId() + "." + cuota.getAlternativaId() + "." + cuota.getCuotaId();
     }
 
     /**

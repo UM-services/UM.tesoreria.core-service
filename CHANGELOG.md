@@ -2,6 +2,34 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.13.0] - 2026-12-09
+
+### Added
+
+- **feat(consultas)**: **consolidado de emisión de chequeras** por período y plazo en el slice `consultas`, sólo ruta larga: `GET /api/tesoreria/core/consultas/chequeras/consolidado/{anho}/{mes}/{plazo}` (`ConsolidadoEmisionController`) devuelve las filas ya agrupadas y ordenadas por facultad, lectivo, tipo de chequera y sede. Cada fila (`ConsolidadoEmisionChequera`) trae los ids y nombres de las cuatro dimensiones más `emitidas`, `totalEmitido`, `cobradas` y `totalCobrado`. Lo consume `tesoreria-report` para el XLSX y el PDF del reporte.
+- **Fuente de datos**: vista legacy `vw_cuotasActivas` leída como entidad de sólo lectura (`CuotaActiva` con `@Immutable`, `@IdClass` `CuotaActivaPk` sobre la clave de `chequera_cuota`: facultad, tipo, serie, producto, alternativa y cuota) a través de la derivada `CuotaActivaRepository.findAllByMesAndAnho(mes, anho)`. No agrega DDL: la vista ya existe en la base.
+- **Regla del consolidado** (`ConsolidadoEmisionUseCaseImpl`): cada cuota activa del período suma a `emitidas` y `totalEmitido` (`importe1`); se cuenta como **cobrada** sólo si tiene `fechaPago` y la diferencia en días de calendario entre `vencimiento1` y `fechaPago` es menor o igual al `plazo` recibido, sumando `importePago` a `totalCobrado`. Una cuota impaga nunca cuenta como cobrada, un importe nulo no suma y un `plazo` nulo se trata como `0`. Los nombres se resuelven en bloque con `FacultadService`, `LectivoService`, `TipoChequeraService` y `GeograficaService` (vacío cuando el id no existe), sin consultas por fila.
+- **Permisos**: clave `chequeras.consultas.consolidado` en `permisos.yaml` para la pantalla y el endpoint público de `report-service`; el endpoint interno de core **no** lleva `@RequierePermiso` porque el servicio de reportes no envía identidad de usuario (lo documenta el propio controller).
+
+### Fixed
+
+- **fix(chequera/emision)**: al retomar/reconstruir un borrador abierto (por ejemplo «Completar (diseño)»), `BorradorEmisionService` **conserva el `chequeraCuotaId`** de las cuotas reconstruidas emparejándolas con las originales por su clave funcional (`producto.alternativa.cuota`). Antes las cuotas impagas se recreaban con `chequeraCuotaId = null` y la emisión intentaba insertarlas de nuevo, chocando con la unique `ChC_Fac_ID` de `chequera_cuota` y devolviendo un `500` por `Duplicate entry`.
+- **fix(chequera/emision)**: como red de seguridad, `EmisionChequeraService` **resuelve la cuota real existente** cuando el borrador perdió el vínculo: si el borrador no es nuevo y al menos una cuota llega sin `chequeraCuotaId`, indexa las cuotas de la serie (`chequeraCuotaService.findAllByChequera`) por la misma clave y emite con ese id, de modo que la emisión **actualiza** en lugar de insertar. Si la cuota no existe, el comportamiento previo no cambia (insert).
+
+### Tests
+
+- test(consultas): `ConsolidadoEmisionUseCaseImplTest` (2: agrupación con cobradas dentro/fuera del plazo e importes, y período sin cuotas que devuelve lista vacía).
+- test(chequera/emision): `BorradorEmisionServiceTest` (17, incluye `retomarUnBorradorAbiertoConservaElChequeraCuotaIdDeLasCuotasReconstruidas`) y `EmisionChequeraServiceTest` (11, incluye `resuelveElChequeraCuotaIdExistenteCuandoElBorradorLoPerdio`).
+
+### Notes
+
+- Sin dependencias nuevas, sin `@Query` nuevos, sin SQL escrito a mano y sin `@RequestParam`: el endpoint nuevo usa sólo path variables. No hay cambios de contrato sobre rutas o DTOs existentes; el único cambio de comportamiento (la emisión actualiza la cuota existente en vez de intentar insertarla) corrige un error y no altera la respuesta de los endpoints.
+- La vista `vw_cuotasActivas` es de sólo lectura y ya existía en la base: el repositorio nuevo no modifica el esquema.
+- SemVer: **minor** (`13.12.1` → `13.13.0`). Se agrega una ruta y un modelo de respuesta aditivos más una clave de permiso; las dos correcciones de emisión son compatibles y no cambian contratos.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. El diagrama modificado se validó por inspección (mismas reglas de sintaxis del resto de `docs/`) y no se ejecutó el pipeline de CI.
+
+> Based on `git diff HEAD` (staged, 2026-12-09): 13 archivos, +617/−1 antes de esta documentación —endpoint `ConsolidadoEmisionController` con su puerto, modelo y caso de uso, entidad/vista `CuotaActiva` con su PK y repositorio derivado, clave `chequeras.consultas.consolidado`, preservación del `chequeraCuotaId` en `BorradorEmisionService` y resolución de la cuota existente en `EmisionChequeraService`, con tres suites de prueba— más `pom.xml` (13.13.0), `README.md`, `docs/README.md` y `docs/hexagonal-consultas.mmd` en esta preparación. Ruta y modelo aditivos + correcciones compatibles ⇒ **minor**.
+
 ## [13.12.1] - 2026-12-08
 
 ### Fixed
