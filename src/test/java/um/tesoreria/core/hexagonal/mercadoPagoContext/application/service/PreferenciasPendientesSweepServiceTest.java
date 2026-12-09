@@ -88,6 +88,24 @@ class PreferenciasPendientesSweepServiceTest {
     }
 
     @Test
+    void unaPreferenciaNoEncontradaNoCortaLaCorrida() {
+        properties.setMaxErroresConsecutivos(1);
+        when(contextoRepository.findPendientesCambio(0L, 200)).thenReturn(List.of(
+                contexto(1L, 11L), contexto(2L, 12L)));
+        when(verificarConsistenciaCuotaUseCase.verificar(11L, false, true))
+                .thenReturn(resultado(EstadoConsistencia.PREFERENCIA_NO_ENCONTRADA));
+        when(verificarConsistenciaCuotaUseCase.verificar(12L, false, true))
+                .thenReturn(resultado(EstadoConsistencia.ACTUALIZADO));
+
+        var resumen = service().ejecutar(false);
+
+        assertThat(resumen.procesadas()).isEqualTo(2);
+        assertThat(resumen.errores()).isEqualTo(1);
+        assertThat(resumen.actualizadas()).isEqualTo(1);
+        assertThat(resumen.motivoCorte()).isEqualTo("FIN");
+    }
+
+    @Test
     void elMaximoPorCorridaCortaLaCorrida() {
         properties.setMaxPorCorrida(1);
         when(contextoRepository.findPendientesCambio(0L, 200)).thenReturn(List.of(
