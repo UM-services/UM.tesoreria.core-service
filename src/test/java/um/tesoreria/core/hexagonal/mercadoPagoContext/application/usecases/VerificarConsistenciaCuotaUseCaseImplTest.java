@@ -323,6 +323,22 @@ class VerificarConsistenciaCuotaUseCaseImplTest {
     }
 
     @Test
+    void destinoConImporteCeroNoSePublica() {
+        var cuota = cuota((byte) 0);
+        when(chequeraCuotaService.findByChequeraCuotaId(CUOTA_ID)).thenReturn(cuota);
+        when(contextoRepository.findAllByChequeraCuotaIdAndActivo(CUOTA_ID, (byte) 1))
+                .thenReturn(List.of(contexto(VENCIMIENTO_1, new BigDecimal("100"), "pref-1", "http://init/1", (byte) 0)));
+        when(vencimientoResolver.seleccionar(eq(cuota), any()))
+                .thenReturn(new VencimientoMercadoPago(VENCIMIENTO_3, BigDecimal.ZERO));
+
+        var resultado = useCase.verificar(CUOTA_ID, false, true);
+
+        assertThat(resultado.getEstado()).isEqualTo(EstadoConsistencia.SIN_VENCIMIENTO_VIGENTE);
+        verifyNoInteractions(preferenceClient);
+        verify(contextoRepository, never()).updatePreferencia(any(), any());
+    }
+
+    @Test
     void dryRunNoEscribeNiLlamaAMercadoPago() {
         var cuota = cuota((byte) 0);
         when(chequeraCuotaService.findByChequeraCuotaId(CUOTA_ID)).thenReturn(cuota);
