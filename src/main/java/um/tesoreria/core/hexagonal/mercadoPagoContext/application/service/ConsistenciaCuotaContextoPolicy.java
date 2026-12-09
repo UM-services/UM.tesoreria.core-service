@@ -19,11 +19,12 @@ public class ConsistenciaCuotaContextoPolicy {
 
     private static final byte PENDIENTE = 1;
 
-    /** El destino se puede publicar solo si su fecha no quedó en el pasado. */
+    /** El destino se puede publicar solo si tiene importe positivo y su fecha no quedó en el pasado. */
     public boolean destinoVigente(VencimientoMercadoPago destino, OffsetDateTime hoy) {
         return destino != null
                 && destino.fechaVencimiento() != null
                 && destino.importe() != null
+                && destino.importe().signum() > 0
                 && !destino.fechaVencimiento().isBefore(hoy);
     }
 

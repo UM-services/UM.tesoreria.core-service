@@ -68,6 +68,8 @@ class ConsistenciaCuotaContextoPolicyTest {
         assertThat(policy.destinoVigente(destino(hoy, IMPORTE), hoy)).isTrue();
         assertThat(policy.destinoVigente(destino(hoy.minusDays(1), IMPORTE), hoy)).isFalse();
         assertThat(policy.destinoVigente(destino(FECHA, null), hoy)).isFalse();
+        assertThat(policy.destinoVigente(destino(FECHA, BigDecimal.ZERO), hoy)).isFalse();
+        assertThat(policy.destinoVigente(destino(FECHA, new BigDecimal("-1")), hoy)).isFalse();
         assertThat(policy.destinoVigente(null, hoy)).isFalse();
     }
 

@@ -3,6 +3,7 @@
 [![Java](https://img.shields.io/badge/Java-25-blue.svg)](https://www.java.com/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.4-brightgreen.svg)](https://spring.io/projects/spring-cloud)
+[![OpenFeign](https://img.shields.io/badge/OpenFeign-brightgreen.svg)](https://spring.io/projects/spring-cloud-openfeign)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-purple.svg)](https://kotlinlang.org/)
 [![Maven](https://img.shields.io/badge/Maven-3.8.8+-orange.svg)](https://maven.apache.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-blue.svg)](https://www.mysql.com/)
@@ -12,13 +13,22 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Versión](https://img.shields.io/badge/versión-13.12.0-blue.svg)]()
+[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
+[![Versión](https://img.shields.io/badge/versión-13.12.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.12.0**
+**Versión actual (SemVer): 13.12.1**
+
+## Novedades 13.12.1 (verificado en código)
+
+- **fix(mercadoPagoContext)**: el **barrido de preferencias pendientes** sólo corta por errores consecutivos ante fallas transitorias. `PREFERENCIA_NO_ENCONTRADA` (Mercado Pago respondió sin preferencia, falla determinista del link) sigue sumando al contador `errores` pero ya no dispara el corte `ERRORES`; sólo `ERROR` (excepción, timeout, persistencia no confirmada) alimenta `erroresConsecutivos` y respeta `max-errores-consecutivos`.
+- **fix(mercadoPagoContext)**: `ConsistenciaCuotaContextoPolicy.destinoVigente` exige importe positivo: un destino con importe `0` o negativo responde `SIN_VENCIMIENTO_VIGENTE` y no llama a Mercado Pago ni actualiza el contexto.
+- Tests: `PreferenciasPendientesSweepServiceTest` (9, incluye `unaPreferenciaNoEncontradaNoCortaLaCorrida`), `VerificarConsistenciaCuotaUseCaseImplTest` (16, incluye `destinoConImporteCeroNoSePublica`) y `ConsistenciaCuotaContextoPolicyTest` (7, con importe `0` y negativo en el caso de destino vigente).
+
+> Basado en `git diff HEAD` (staged, 2026-12-08): 5 archivos, +45/−11 antes de esta documentación —corte del barrido limitado a `ERROR` transitorio y destino vigente con importe positivo, con sus pruebas— más `pom.xml` en esta preparación. Sin rutas, contratos, configuración, DDL, permisos ni dependencias nuevas; el diagrama del módulo no cambia ⇒ **patch** (`13.12.0` → `13.12.1`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.12.0 (verificado en código)
 

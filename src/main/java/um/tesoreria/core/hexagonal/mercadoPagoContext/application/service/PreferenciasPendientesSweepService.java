@@ -30,8 +30,7 @@ import java.util.concurrent.Semaphore;
 @Slf4j
 public class PreferenciasPendientesSweepService {
 
-    private static final Set<EstadoConsistencia> ESTADOS_ERROR = Set.of(
-            EstadoConsistencia.ERROR, EstadoConsistencia.PREFERENCIA_NO_ENCONTRADA);
+    private static final Set<EstadoConsistencia> ERROR_TRANSITORIO = Set.of(EstadoConsistencia.ERROR);
 
     private final MercadoPagoContextRepository contextoRepository;
     private final VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase;
@@ -101,15 +100,13 @@ public class PreferenciasPendientesSweepService {
                         case CREADO -> creadas++;
                         case ACTUALIZADO -> actualizadas++;
                         case CONSISTENTE -> consistentes++;
-                        default -> {
-                            if (ESTADOS_ERROR.contains(resultado.getEstado())) {
-                                errores++;
-                            } else {
-                                omitidas++;
-                            }
-                        }
+                        case ERROR, PREFERENCIA_NO_ENCONTRADA -> errores++;
+                        default -> omitidas++;
                     }
-                    if (ESTADOS_ERROR.contains(resultado.getEstado())) {
+                    // El corte por errores consecutivos es solo para fallas transitorias
+                    // (excepciones/timeouts). Una preferencia inexistente en MP es un problema
+                    // permanente de ese link: suma al total de errores pero no frena la corrida.
+                    if (ERROR_TRANSITORIO.contains(resultado.getEstado())) {
                         if (++erroresConsecutivos >= properties.getMaxErroresConsecutivos()) {
                             motivoCorte = "ERRORES";
                             break;
