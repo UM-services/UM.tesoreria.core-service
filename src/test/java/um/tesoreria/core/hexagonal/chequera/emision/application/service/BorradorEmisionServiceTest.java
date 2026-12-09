@@ -450,6 +450,56 @@ class BorradorEmisionServiceTest {
     }
 
     @Test
+    void retomarUnBorradorAbiertoConservaElChequeraCuotaIdDeLasCuotasReconstruidas() {
+        ChequeraSerie serie = ChequeraSerie.builder()
+                .chequeraId(100L).facultadId(5).tipoChequeraId(2).chequeraSerieId(10L)
+                .personaId(new BigDecimal("49024730")).documentoId(1).lectivoId(38)
+                .arancelTipoId(9).alternativaId(2).cursoId(7)
+                .build();
+        BorradorCuota original = BorradorCuota.builder()
+                .chequeraCuotaId(3166330L)
+                .productoId(3).alternativaId(1).cuotaId(10).mes(12).anio(2026)
+                .importe1Original(new BigDecimal("445000.00"))
+                .importe1Borrador(new BigDecimal("222500.00"))
+                .build();
+        BorradorChequera abierto = BorradorChequera.builder()
+                .borradorId(55L).estado(EstadoBorrador.ABIERTO)
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2).chequeraSerieId(10L)
+                .arancelTipoId(9).alternativaId(2).cursoId(7)
+                .cuotas(new ArrayList<>(List.of(original)))
+                .build();
+        // Simula "Completar (diseño)": la cuota se reconstruye sin el vínculo a la cuota real.
+        BorradorCuota reconstruida = BorradorCuota.builder()
+                .productoId(3).alternativaId(1).cuotaId(10).mes(12).anio(2026)
+                .importe1Original(new BigDecimal("445000.00"))
+                .importe1Borrador(new BigDecimal("222500.00"))
+                .build();
+        when(personaService.findByUnique(any(), any()))
+                .thenReturn(Persona.builder().apellido("Pérez").nombre("Ana").build());
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), any())).thenReturn(List.of(serie));
+        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(java.util.Optional.empty());
+        when(borradorRepository.findAbiertoBySerie(5, 2, 10L)).thenReturn(java.util.Optional.of(abierto));
+        when(borradorRepository.findById(55L)).thenReturn(java.util.Optional.of(abierto));
+        when(borradorFactory.construirDesdeBorrador(any(), any())).thenReturn(List.of(reconstruida));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(arancelTipoService.findAllHabilitados()).thenReturn(List.of());
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(facultadService.findByFacultadId(5)).thenThrow(new RuntimeException("sin facultad"));
+
+        BorradorChequera resultado = service.crearBorrador(CrearBorradorData.builder()
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .build(), "tester");
+
+        assertEquals(3166330L, resultado.getCuotas().get(0).getChequeraCuotaId());
+    }
+
+    @Test
     void laCuotaDePlantillaAplicaLaBecaDeLaSerie() {
         var fila = new PlantillaArancelDto();
         fila.setProductoId(3);
