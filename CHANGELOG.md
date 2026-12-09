@@ -2,6 +2,25 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [13.12.1] - 2026-12-08
+
+### Fixed
+
+- **fix(mercadoPagoContext)**: el **barrido de preferencias pendientes** sólo corta por errores consecutivos ante fallas **transitorias** de Mercado Pago. `PreferenciasPendientesSweepService` reemplaza el conjunto `ESTADOS_ERROR` (`ERROR` + `PREFERENCIA_NO_ENCONTRADA`) por `ERROR_TRANSITORIO` (`ERROR`): una `PREFERENCIA_NO_ENCONTRADA` (Mercado Pago respondió sin preferencia; falla determinista de ese link) sigue sumando al contador `errores` del resumen, pero ya no incrementa `erroresConsecutivos` ni dispara el corte `ERRORES`, y la corrida continúa con el resto de la cola. Los `ERROR` (excepción, timeout, persistencia no confirmada) mantienen el corte por `max-errores-consecutivos`.
+- **fix(mercadoPagoContext)**: `ConsistenciaCuotaContextoPolicy.destinoVigente` exige **importe positivo** (`signum() > 0`). Un destino con importe `0` o negativo ya no se publica: la verificación de consistencia responde `SIN_VENCIMIENTO_VIGENTE` y no llama a Mercado Pago ni actualiza el contexto.
+
+### Tests
+
+- test(mercadoPagoContext): `PreferenciasPendientesSweepServiceTest` suma `unaPreferenciaNoEncontradaNoCortaLaCorrida` (9 en total), `VerificarConsistenciaCuotaUseCaseImplTest` suma `destinoConImporteCeroNoSePublica` (16 en total) y `ConsistenciaCuotaContextoPolicyTest` amplía el caso de destino vigente con importe `0` y negativo (7 casos).
+
+### Notes
+
+- Sin cambios de rutas, contratos, configuración, DDL, permisos ni dependencias. El contador `errores` de `ResumenSweepPreferencias` conserva su significado (incluye `PREFERENCIA_NO_ENCONTRADA`); lo que cambia es el criterio de corte de la corrida. El `.mmd` del módulo no cambia: las firmas y los componentes son los mismos y la corrección es interna.
+- SemVer: **patch** (`13.12.0` → `13.12.1`). Correcciones de comportamiento internas y compatibles, sin rutas, campos ni configuración nuevos ni eliminados.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**.
+
+> Based on `git diff HEAD` (staged, 2026-12-08): 5 archivos, +45/−11 antes de esta documentación —corte por errores consecutivos limitado a `ERROR` transitorio en `PreferenciasPendientesSweepService` y exigencia de importe positivo en `ConsistenciaCuotaContextoPolicy`, con un caso nuevo en el test del barrido, otro en el del caso de uso y dos aserciones en el de la regla— más `pom.xml` (13.12.1), `README.md` y `docs/README.md` en esta preparación. Todo es interno y compatible ⇒ **patch**.
+
 ## [13.12.0] - 2026-12-08
 
 ### Added
