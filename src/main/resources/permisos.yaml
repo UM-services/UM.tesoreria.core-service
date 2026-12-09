@@ -213,6 +213,12 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: chequeras.consultas.consolidado
+    modulo: chequeras
+    descripcion: "Generar el consolidado de emisión de chequeras por período y plazo"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: chequeras.incompletas.consultar
     modulo: chequeras
     descripcion: "Listar chequeras incompletas y consultar el avance de la reparación masiva"
