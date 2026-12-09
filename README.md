@@ -14,13 +14,24 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-13.12.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-13.13.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.12.1**
+**Versión actual (SemVer): 13.13.0**
+
+## Novedades 13.13.0 (verificado en código)
+
+- **feat(consultas)**: **consolidado de emisión de chequeras** en `GET /api/tesoreria/core/consultas/chequeras/consolidado/{anho}/{mes}/{plazo}` (sólo ruta larga, `ConsolidadoEmisionController`). Devuelve `ConsolidadoEmisionChequera[]` agrupado y ordenado por facultad, lectivo, tipo de chequera y sede, con `emitidas`, `totalEmitido`, `cobradas` y `totalCobrado`; lo consume `tesoreria-report` para el XLSX y el PDF.
+- **Fuente**: vista legacy `vw_cuotasActivas` leída como entidad `@Immutable` con `@IdClass` (`CuotaActiva`, `CuotaActivaPk`) por la derivada `CuotaActivaRepository.findAllByMesAndAnho`. Sin DDL nuevo.
+- **Regla**: `emitidas`/`totalEmitido` suman cada cuota activa del período con `importe1`; `cobradas`/`totalCobrado` sólo cuentan cuando hay `fechaPago` y los días de calendario entre `vencimiento1` y `fechaPago` no superan el `plazo` pedido. Un `plazo` nulo equivale a `0` y una cuota impaga nunca cuenta como cobrada.
+- **fix(chequera/emision)**: la reconstrucción de un borrador abierto conserva el `chequeraCuotaId` de las cuotas (clave `producto.alternativa.cuota`) y la emisión resuelve la cuota real de la serie cuando el borrador perdió el vínculo. Evita el `500` por `Duplicate entry ... ChC_Fac_ID` al reintentar cuotas ya persistidas.
+- **Permisos**: clave `chequeras.consultas.consolidado` en `permisos.yaml` (pantalla y endpoint público de report); el endpoint interno no lleva `@RequierePermiso` porque `report-service` no envía identidad.
+- Tests: `ConsolidadoEmisionUseCaseImplTest` (2), `BorradorEmisionServiceTest` (17) y `EmisionChequeraServiceTest` (11).
+
+> Basado en `git diff HEAD` (staged, 2026-12-09): 13 archivos, +617/−1 antes de esta documentación —endpoint, puerto, modelo y caso de uso del consolidado, entidad/vista `CuotaActiva` con su PK y repositorio derivado, clave de permiso y las dos correcciones de emisión con sus pruebas— más `pom.xml` en esta preparación. Ruta y modelo aditivos ⇒ **minor** (`13.12.1` → `13.13.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.12.1 (verificado en código)
 

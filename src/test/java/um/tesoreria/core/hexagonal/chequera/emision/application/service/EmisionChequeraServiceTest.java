@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -9,6 +10,7 @@ import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.servic
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
@@ -191,6 +193,31 @@ class EmisionChequeraServiceTest {
 
         verify(personaService, never()).deudaByPersona(any(), any());
         verify(setupService, never()).findLastOrFail();
+    }
+
+    /**
+     * Regresión del 500 por {@code Duplicate entry ... for key 'ChC_Fac_ID'}: si el borrador
+     * perdió el {@code chequeraCuotaId} pero la cuota real ya existe para la serie, la emisión
+     * debe resolverla por clave y actualizarla en lugar de intentar un INSERT.
+     */
+    @Test
+    void resuelveElChequeraCuotaIdExistenteCuandoElBorradorLoPerdio() {
+        ChequeraSerie serie = serieConBeca();
+        BorradorChequera borrador = borradorAbierto();
+        prepararStubs(serie, borrador);
+        ChequeraCuota existente = ChequeraCuota.builder()
+                .chequeraCuotaId(999L)
+                .facultadId(5).tipoChequeraId(2).chequeraSerieId(10L)
+                .productoId(3).alternativaId(2).cuotaId(1)
+                .build();
+        when(chequeraCuotaService.findAllByChequera(5, 2, 10L)).thenReturn(List.of(existente));
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ChequeraCuota>> captor = ArgumentCaptor.forClass(List.class);
+        verify(chequeraCuotaService).saveAll(captor.capture());
+        assertEquals(999L, captor.getValue().get(0).getChequeraCuotaId());
     }
 
     @Test

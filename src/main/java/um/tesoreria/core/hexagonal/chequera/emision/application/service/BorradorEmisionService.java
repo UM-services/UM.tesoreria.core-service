@@ -55,9 +55,11 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Contexto y borrador de la emisión individual de chequeras.
@@ -324,11 +326,36 @@ public class BorradorEmisionService {
             default -> new ArrayList<>(borrador.getCuotas());
         };
         List<BorradorCuota> cuotas = borradorFactory.construirDesdeBorrador(new ArrayList<>(base), datos);
+        preservarChequeraCuotaId(cuotas, borrador.getCuotas());
         if (origen == FuenteCompletado.PLANTILLA) {
             agregarDesdePlantilla(cuotas, datos, borrador.getArancelTipoId());
         }
         borrador.setCuotas(cuotas);
         return enriquecer(borradorRepository.save(borrador));
+    }
+
+    /**
+     * Mantiene el vínculo con la cuota real cuando una reconstrucción del borrador (por ejemplo
+     * "Completar (diseño)") reemplaza objetos {@link BorradorCuota}. Sin este paso, las cuotas
+     * impagas se recrean desde el diseño con {@code chequeraCuotaId = null} y la emisión intenta
+     * insertarlas de nuevo, chocando con la unique de {@code chequera_cuota}.
+     */
+    private void preservarChequeraCuotaId(List<BorradorCuota> reconstruidas, List<BorradorCuota> originales) {
+        if (reconstruidas == null || originales == null) {
+            return;
+        }
+        Map<String, Long> vinculos = originales.stream()
+                .filter(cuota -> cuota.getChequeraCuotaId() != null)
+                .collect(Collectors.toMap(BorradorCuota::key, BorradorCuota::getChequeraCuotaId,
+                        (primera, segunda) -> primera));
+        for (BorradorCuota cuota : reconstruidas) {
+            if (cuota.getChequeraCuotaId() == null) {
+                Long vinculo = vinculos.get(cuota.key());
+                if (vinculo != null) {
+                    cuota.setChequeraCuotaId(vinculo);
+                }
+            }
+        }
     }
 
     /**

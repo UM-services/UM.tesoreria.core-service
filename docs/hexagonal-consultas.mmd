@@ -1,13 +1,15 @@
 ---
-title: Arquitectura Hexagonal - Consultas y Reportes de Chequeras (v13.3.0)
+title: Arquitectura Hexagonal - Consultas y Reportes de Chequeras (v13.13.0)
 ---
 
 classDiagram
     direction TB
 
-    %% Reportes de solo lectura sobre chequeras, cuotas y bajas. Cada caso de uso
-    %% devuelve un ConsultaReporte generico (titulo, columnas y filas ya formateadas);
-    %% el controller agrega la variante /xlsx que escribe el archivo con Apache POI.
+    %% Reportes de solo lectura sobre chequeras, cuotas y bajas. Los casos de uso de
+    %% reportes devuelven un ConsultaReporte generico (titulo, columnas y filas ya
+    %% formateadas) y el controller agrega la variante /xlsx que escribe el archivo con
+    %% Apache POI. El consolidado de emision devuelve filas tipadas
+    %% (ConsolidadoEmisionChequera) que consume tesoreria-report.
     %% La sede se acota server-side con SedeAccessValidator.validarGeografica.
 
     namespace domain {
@@ -33,6 +35,26 @@ classDiagram
         class DeudoresPeriodoUseCase {
             << interface >>
             +generar(Integer, Integer, Integer, boolean) ConsultaReporte
+        }
+
+        class ConsolidadoEmisionChequera {
+            +Integer facultadId
+            +String facultadNombre
+            +Integer lectivoId
+            +String lectivoNombre
+            +Integer tipoChequeraId
+            +String tipoChequeraNombre
+            +Integer geograficaId
+            +String geograficaNombre
+            +Long emitidas
+            +BigDecimal totalEmitido
+            +Long cobradas
+            +BigDecimal totalCobrado
+        }
+
+        class ConsolidadoEmisionUseCase {
+            << interface >>
+            +consolidar(Integer, Integer, Integer) List~ConsolidadoEmisionChequera~
         }
     }
 
@@ -71,6 +93,15 @@ classDiagram
             +entero(Integer) String
         }
 
+        class ConsolidadoEmisionUseCaseImpl {
+            -CuotaActivaRepository cuotaActivaRepository
+            -FacultadService facultadService
+            -LectivoService lectivoService
+            -TipoChequeraService tipoChequeraService
+            -GeograficaService geograficaService
+            +consolidar(Integer, Integer, Integer) List~ConsolidadoEmisionChequera~
+        }
+
         class ConsultaReporteXlsxService {
             -Environment environment
             +generar(ConsultaReporte, String) String
@@ -97,6 +128,11 @@ classDiagram
             +deudoresPeriodo(Integer, Integer, Integer, Boolean, Long) ResponseEntity
             +deudoresPeriodoXlsx(Integer, Integer, Integer, Boolean, Long) ResponseEntity
         }
+
+        class ConsolidadoEmisionController {
+            -ConsolidadoEmisionUseCase useCase
+            +consolidar(Integer, Integer, Integer) ResponseEntity
+        }
     }
 
     namespace external {
@@ -105,6 +141,21 @@ classDiagram
             +findAllByFacultadIdAndChequeraSerieLectivoIdAndMesAndAnhoAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(Integer, Integer, Integer, Integer, Byte, Byte, OffsetDateTime, BigDecimal) List~ChequeraCuotaDeuda~
             +findAllByFacultadIdAndChequeraSerieLectivoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(Integer, Integer, Byte, Byte, OffsetDateTime, BigDecimal) List~ChequeraCuotaDeuda~
             +findAllByChequeraSerieGeograficaIdAndMesAndAnhoAndBajaAndPagadoAndImporte1GreaterThan(Integer, Integer, Integer, Byte, Byte, BigDecimal) List~ChequeraCuotaDeuda~
+        }
+
+        class CuotaActiva {
+            << view >>
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+        }
+
+        class CuotaActivaRepository {
+            << repository >>
+            +findAllByMesAndAnho(Integer, Integer) List~CuotaActiva~
         }
 
         class ChequeraSerieService {
@@ -200,8 +251,23 @@ classDiagram
 
     ConsultaReporteXlsxService ..> ConsultaReporte : lee
 
+    ConsolidadoEmisionUseCaseImpl ..|> ConsolidadoEmisionUseCase : implements
+    ConsolidadoEmisionUseCaseImpl --> CuotaActivaRepository : cuotas activas del periodo
+    ConsolidadoEmisionUseCaseImpl --> FacultadService : nombre de facultad
+    ConsolidadoEmisionUseCaseImpl --> LectivoService : nombre de lectivo
+    ConsolidadoEmisionUseCaseImpl --> TipoChequeraService : nombre de tipo
+    ConsolidadoEmisionUseCaseImpl --> GeograficaService : nombre de sede
+    ConsolidadoEmisionUseCaseImpl ..> ConsolidadoEmisionChequera : construye
+
+    ConsolidadoEmisionController --> ConsolidadoEmisionUseCase : consolidado
+
+    CuotaActivaRepository ..> CuotaActiva : lee
+
     note for MorosidadUseCaseImpl "Mensual: mes y anio con vencimiento1 <= hoy - plazo. Global: todo el lectivo con vencimiento1 <= hoy - plazo. Sólo cuotas no dadas de baja, no pagadas e importe1 > 0, con fila TOTAL."
     note for ChequerasConsultasUseCaseImpl "Sólo chequeras de grado (clase.grado = 1). Resuelve nombres en bloque y ordena por facultad o curso, carrera y apellido. En bajas cruza por chequeraId con BajaReporteProjection y agrega fecha de baja, observaciones y egresado."
     note for DeudoresPeriodoUseCaseImpl "Detalle: una fila por cuota con vencimiento e importe. Resumen: una fila por chequera con cantidad de cuotas impagas e importe total. Ambos con fila TOTAL."
     note for ChequeraCuotaDeudaRepository "Tres derivadas con @EntityGraph sobre chequeraSerie, facultad, persona, tipoChequera, lectivo y geografica para evitar el N+1 en los reportes."
     note for ConsultaReporteController "Ruta larga única /api/tesoreria/core/consultas. Cada GET tiene su hermano /xlsx, que escribe en path.files y responde con Tool.generateFile."
+    note for ConsolidadoEmisionUseCaseImpl "Agrupa por facultad, lectivo, tipo y sede: emitidas y totalEmitido suman importe1 de cada cuota activa del periodo; cobradas y totalCobrado sólo cuentan cuotas con fechaPago y dias de calendario (vencimiento1 -> fechaPago) <= plazo. Un plazo nulo equivale a 0 y una cuota impaga nunca cuenta como cobrada. Los nombres se resuelven en bloque (vacio si falta el id) y las filas se ordenan por facultad, lectivo, tipo y sede."
+    note for ConsolidadoEmisionController "GET /api/tesoreria/core/consultas/chequeras/consolidado/{anho}/{mes}/{plazo}, solo ruta larga. Sin @RequierePermiso: lo consume tesoreria-report, que no envia identidad de usuario; la clave chequeras.consultas.consolidado se controla en la pantalla y en el endpoint publico de report."
+    note for CuotaActiva "Vista legacy vw_cuotasActivas mapeada como entidad @Immutable con @IdClass CuotaActivaPk (facultad, tipo, serie, producto, alternativa y cuota). Solo lectura, sin DDL nuevo."
