@@ -82,7 +82,11 @@ public class ProcessBajaService {
     public Boolean makeBaja(BajaEntity baja) {
         Assert.notNull(baja, "Baja object cannot be null");
         Assert.notNull(baja.getFecha(), "Baja fecha cannot be null");
-        
+
+        if (baja.getEgresado() == null) {
+            baja.setEgresado((byte) 0);
+        }
+
         log.debug("Processing makeBaja for facultadId: {}, tipoChequeraId: {}, chequeraSerieId: {}", 
                   baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId());
 
