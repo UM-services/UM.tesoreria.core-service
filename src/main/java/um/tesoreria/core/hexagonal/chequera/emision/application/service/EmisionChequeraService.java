@@ -136,6 +136,10 @@ public class EmisionChequeraService {
             throw new EmisionException(ReglasEmision.SIN_ALTERNATIVA,
                     "El borrador no tiene alternativa de pago seleccionada");
         }
+        if (!Boolean.TRUE.equals(solicitud.getAlternativaConfirmada())) {
+            throw new EmisionException(ReglasEmision.ALTERNATIVA_NO_CONFIRMADA,
+                    "Debe revisar y confirmar la alternativa de pago antes de emitir la chequera");
+        }
         Integer curso = resolverCurso(borrador, existente);
         borradorFactory.validar(borrador.getCuotas());
 
@@ -152,6 +156,13 @@ public class EmisionChequeraService {
         ChequeraSerie serie = nueva
                 ? crearSerie(borrador, tipo, numero, curso, login)
                 : actualizarSerie(existente, borrador, tipo, curso, login);
+        // La alternativa elegida por el usuario tiene que quedar persistida en la serie: los
+        // comprobantes (PDF/email) leen serie.alternativaId, no el borrador.
+        if (!Objects.equals(serie.getAlternativaId(), borrador.getAlternativaId())) {
+            throw new EmisionException(ReglasEmision.SIN_ALTERNATIVA,
+                    "No se pudo persistir la alternativa de pago " + borrador.getAlternativaId()
+                            + " en la chequera");
+        }
 
         Long chequeraId = serie.getChequeraId();
         List<ChequeraCuota> cuotas = construirCuotas(borrador, serie, nueva);

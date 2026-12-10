@@ -151,6 +151,8 @@ public class CompletarChequerasIncompletasService {
                     .forzarNueva(false)
                     .claveIdempotencia("incompletas:" + tarea.getBorradorId())
                     .usuarioLogin(usuarioLogin)
+                    // El job de reparación usa la alternativa ya guardada en cada serie.
+                    .alternativaConfirmada(true)
                     .build(), null);
             extenderDebito(tarea);
             return ResultadoIncompleta.emitida(tarea.getBorradorId(), resultado.getChequeraSerieId());

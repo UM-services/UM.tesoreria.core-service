@@ -167,7 +167,7 @@ class EmisionChequeraServiceTest {
         when(debitoService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
         when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(new BigDecimal("0.30"), serie.getBecaPorcentaje());
         assertEquals("RES-2026-001", serie.getBecaResolucion());
@@ -189,7 +189,7 @@ class EmisionChequeraServiceTest {
         BorradorChequera borrador = borradorAbierto();
         prepararStubs(serie, borrador);
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         verify(personaService, never()).deudaByPersona(any(), any());
         verify(setupService, never()).findLastOrFail();
@@ -212,7 +212,7 @@ class EmisionChequeraServiceTest {
                 .build();
         when(chequeraCuotaService.findAllByChequera(5, 2, 10L)).thenReturn(List.of(existente));
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ChequeraCuota>> captor = ArgumentCaptor.forClass(List.class);
@@ -229,7 +229,7 @@ class EmisionChequeraServiceTest {
         when(usuarioService.findByLogin("5"))
                 .thenThrow(new um.tesoreria.core.hexagonal.usuarios.usuario.application.exception.UsuarioException("5"));
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(null, serie.getUsuarioId());
     }
@@ -240,7 +240,7 @@ class EmisionChequeraServiceTest {
         BorradorChequera borrador = borradorAbierto();
         prepararStubs(serie, borrador);
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).usuarioLogin("edgardo").build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).usuarioLogin("edgardo").build(), null);
 
         assertEquals("edgardo", serie.getUsuarioId());
     }
@@ -256,7 +256,7 @@ class EmisionChequeraServiceTest {
         when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), any())).thenReturn(List.of());
 
         EmisionException exception = assertThrows(EmisionException.class,
-                () -> service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null));
+                () -> service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null));
 
         assertEquals(ReglasEmision.SIN_ARANCEL_TIPO, exception.getCodigo());
         verify(chequeraSerieService, never()).update(any(), any());
@@ -274,7 +274,7 @@ class EmisionChequeraServiceTest {
         borrador.setArancelTipoId(0);
         prepararStubs(serie, borrador);
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(9, serie.getArancelTipoId());
         assertEquals(9, borrador.getArancelTipoId());
@@ -292,7 +292,7 @@ class EmisionChequeraServiceTest {
                         .inscripcion(InscripcionDto.builder().curso(0).build())
                         .build());
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(0, serie.getCursoId());
     }
@@ -305,7 +305,7 @@ class EmisionChequeraServiceTest {
         borrador.setCursoId(0);
         prepararStubs(serie, borrador);
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(4, serie.getCursoId());
         verify(personaService, never()).findInscripcionFull(any(), any(), any(), any());
@@ -323,9 +323,45 @@ class EmisionChequeraServiceTest {
                         .inscripcion(InscripcionDto.builder().curso(3).build())
                         .build());
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(3, serie.getCursoId());
+    }
+
+    @Test
+    void persisteLaAlternativaElegidaEnLaSerieAntesDeEmitir() {
+        ChequeraSerie serie = serieConBeca();
+        serie.setAlternativaId(1);
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setAlternativaId(2);
+        prepararStubs(serie, borrador);
+
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false)
+                .alternativaConfirmada(true).build(), null);
+
+        ArgumentCaptor<ChequeraSerie> captor = ArgumentCaptor.forClass(ChequeraSerie.class);
+        verify(chequeraSerieService).update(captor.capture(), any());
+        assertEquals(2, captor.getValue().getAlternativaId());
+    }
+
+    @Test
+    void rechazaLaEmisionSiElOperadorNoConfirmaLaAlternativa() {
+        ChequeraSerie serie = serieConBeca();
+        BorradorChequera borrador = borradorAbierto();
+        when(borradorEmisionService.cargarAbierto(1L)).thenReturn(borrador);
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").geograficaId(1).build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), any())).thenReturn(List.of(serie));
+        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(java.util.Optional.empty());
+
+        EmisionException exception = assertThrows(EmisionException.class,
+                () -> service.emitir(1L, SolicitudEmision.builder()
+                        .forzarNueva(false)
+                        .alternativaConfirmada(false)
+                        .build(), null));
+
+        assertEquals(ReglasEmision.ALTERNATIVA_NO_CONFIRMADA, exception.getCodigo());
+        verify(chequeraSerieService, never()).update(any(), any());
     }
 
     @Test
@@ -338,7 +374,7 @@ class EmisionChequeraServiceTest {
         when(personaService.findInscripcionFull(5, new BigDecimal("49024730"), 1, 38))
                 .thenThrow(new RuntimeException("timeout"));
 
-        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).build(), null);
+        service.emitir(1L, SolicitudEmision.builder().forzarNueva(false).alternativaConfirmada(true).build(), null);
 
         assertEquals(0, serie.getCursoId());
     }

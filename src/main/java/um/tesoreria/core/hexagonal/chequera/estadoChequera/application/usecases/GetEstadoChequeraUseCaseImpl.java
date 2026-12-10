@@ -9,8 +9,6 @@ import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.Aran
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoEstado;
@@ -44,7 +42,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +54,9 @@ import java.util.TreeMap;
  * en este servicio (el dibujo del PDF pasó a {@code report-service}), con las mismas reglas:
  * <ul>
  *   <li>Los productos salen ordenados por {@code productoId} ascendente (Matrícula antes que Arancel).</li>
- *   <li>Los subtotales de cada producto son los oficiales de {@code chequera_total}; no se recalculan.</li>
+ *   <li>Los subtotales de cada producto se calculan con las cuotas de la alternativa pedida:
+ *       {@code chequera_total} es global y no distingue alternativas (una alternativa en $0
+ *       mostraba el total de la otra).</li>
  *   <li>El título de la cuota ("Arancel Mensual") y la cantidad de cuotas salen de {@code chequera_alternativa};
  *       si no existe se usa el nombre del producto y la cantidad de cuotas recibidas.</li>
  *   <li>De cada cuota se toma su primer pago ({@code chequera_pago}), que puede no existir.</li>
@@ -84,7 +83,6 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
     private final ArancelTipoService arancelTipoService;
     private final TipoImpresionService tipoImpresionService;
     private final ChequeraService chequeraService;
-    private final ChequeraTotalService chequeraTotalService;
     private final ChequeraAlternativaService chequeraAlternativaService;
     private final DebitoService debitoService;
     private final DebitoTipoService debitoTipoService;
@@ -131,12 +129,6 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
         List<ChequeraCuotaPagosDto> cuotaPagos = chequeraService.findAllCuotaPagosByChequera(facultadId,
                 tipoChequeraId, chequeraSerieId, alternativaId);
 
-        // Totales oficiales por producto (chequera_total: total / pagado); no se recalculan.
-        Map<Integer, ChequeraTotal> totales = new HashMap<>();
-        for (ChequeraTotal total : chequeraTotalService.findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId)) {
-            totales.put(total.getProductoId(), total);
-        }
-
         // TreeMap: orden ascendente de productoId, en la práctica deja Matrícula antes que Arancel.
         Map<Integer, List<ChequeraCuotaPagosDto>> porProducto = new TreeMap<>();
         for (ChequeraCuotaPagosDto cuota : cuotaPagos) {
@@ -146,7 +138,7 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
         List<ProductoEstado> productos = new ArrayList<>();
         for (Map.Entry<Integer, List<ChequeraCuotaPagosDto>> entry : porProducto.entrySet()) {
             productos.add(toProducto(facultadId, tipoChequeraId, chequeraSerieId, alternativaId,
-                    entry.getKey(), entry.getValue(), totales.get(entry.getKey())));
+                    entry.getKey(), entry.getValue()));
         }
 
         List<DebitoEstado> debitos = new ArrayList<>();
@@ -174,8 +166,7 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
     }
 
     private ProductoEstado toProducto(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                                      Integer alternativaId, Integer productoId, List<ChequeraCuotaPagosDto> cuotas,
-                                      ChequeraTotal chequeraTotal) {
+                                      Integer alternativaId, Integer productoId, List<ChequeraCuotaPagosDto> cuotas) {
         String nombre = cuotas.get(0).getProducto() != null
                 ? cuotas.get(0).getProducto().getNombre()
                 : "Producto " + productoId;
@@ -192,20 +183,31 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
             log.debug("Alternativa {} del producto {} no encontrada para el estado de chequera", alternativaId, productoId);
         }
 
-        BigDecimal total = chequeraTotal != null && chequeraTotal.getTotal() != null
-                ? chequeraTotal.getTotal() : BigDecimal.ZERO;
-        BigDecimal pagado = chequeraTotal != null && chequeraTotal.getPagado() != null
-                ? chequeraTotal.getPagado() : BigDecimal.ZERO;
+        // chequera_total es global por producto, no por alternativa: con una alternativa en $0
+        // (preuniversitario/beca) mostraba $150.000 de total y pagado. El estado se calcula con
+        // las cuotas de la alternativa pedida, que es lo que el PDF realmente lista.
+        BigDecimal total = cuotas.stream()
+                .map(cuota -> cuota.getImporte1() == null ? BigDecimal.ZERO : cuota.getImporte1())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal pagado = cuotas.stream()
+                .map(this::primeroPago)
+                .filter(Objects::nonNull)
+                .map(pago -> pago.getImporte() == null ? BigDecimal.ZERO : pago.getImporte())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new ProductoEstado(productoId, nombre, tituloCuota, totalCuotas, total, pagado, total.subtract(pagado),
                 cuotas.stream().map(this::toCuota).toList());
     }
 
-    private CuotaEstado toCuota(ChequeraCuotaPagosDto cuota) {
-        // chequera_pago es un LEFT JOIN: la cuota puede no tener pagos todavía.
-        ChequeraPagoDto pago = (cuota.getChequeraPagos() == null || cuota.getChequeraPagos().isEmpty())
+    private ChequeraPagoDto primeroPago(ChequeraCuotaPagosDto cuota) {
+        return cuota.getChequeraPagos() == null || cuota.getChequeraPagos().isEmpty()
                 ? null
                 : cuota.getChequeraPagos().get(0);
+    }
+
+    private CuotaEstado toCuota(ChequeraCuotaPagosDto cuota) {
+        // chequera_pago es un LEFT JOIN: la cuota puede no tener pagos todavía.
+        ChequeraPagoDto pago = primeroPago(cuota);
 
         // El primer vencimiento es una fecha contractual: se conserva su día calendario, sin convertir el huso horario.
         LocalDate primerVencimiento = cuota.getVencimiento1() != null ? cuota.getVencimiento1().toLocalDate() : null;

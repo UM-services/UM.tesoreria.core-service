@@ -120,6 +120,7 @@ public class EmisionChequeraController {
                 .forzarDeuda(Boolean.TRUE.equals(request.forzarDeuda()))
                 .motivoOverride(request.motivoOverride())
                 .claveIdempotencia(request.claveIdempotencia())
+                .alternativaConfirmada(Boolean.TRUE.equals(request.alternativaConfirmada()))
                 .build();
         return ResponseEntity.ok(mapper.toResponse(useCase.emitir(borradorId, solicitud, usuarioId)));
     }

@@ -5,5 +5,6 @@ public record EmitirBorradorRequest(
         Boolean forzarNueva,
         Boolean forzarDeuda,
         String motivoOverride,
-        String claveIdempotencia) {
+        String claveIdempotencia,
+        Boolean alternativaConfirmada) {
 }

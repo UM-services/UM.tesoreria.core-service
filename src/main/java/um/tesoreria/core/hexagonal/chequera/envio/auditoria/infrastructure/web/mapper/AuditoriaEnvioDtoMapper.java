@@ -59,6 +59,9 @@ public class AuditoriaEnvioDtoMapper {
                 evento.getMensaje(),
                 evento.getCantidad(),
                 evento.getReferenciaId(),
+                evento.getBecaPorcentaje(),
+                evento.getBecaResolucion(),
+                evento.getBecaFecha(),
                 evento.getCuotas() == null ? List.of()
                         : evento.getCuotas().stream().map(this::toResponse).toList());
     }

@@ -43,7 +43,12 @@ public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpre
         String alternativaTitulo = tituloAlternativa(borrador.getAlternativas(), null, borrador.getAlternativaId());
         String arancelDescripcion = nombreArancel(borrador);
 
+        // El borrador guarda cuotas de todas las alternativas. El PDF debe imprimir sólo la
+        // alternativa seleccionada: si no, el encabezado dice "Alternativa 1 / Arancel" y el
+        // cuerpo muestra "Visa $150.000", un documento que informa mal el importe a pagar.
         List<BorradorImpresion.Cuota> cuotas = borrador.getCuotas().stream()
+                .filter(cuota -> borrador.getAlternativaId() == null
+                        || Objects.equals(cuota.getAlternativaId(), borrador.getAlternativaId()))
                 .map(cuota -> cuota(borrador, cuota))
                 .toList();
 

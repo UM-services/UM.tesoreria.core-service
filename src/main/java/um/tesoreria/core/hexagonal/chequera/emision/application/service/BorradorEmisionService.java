@@ -175,22 +175,26 @@ public class BorradorEmisionService {
 
         // Beca y hpum son atributos de la serie: si el request no los trae se preservan. Una
         // reparación de una chequera existente no debe borrarlos (ni recalcular sin beca).
-        // El 0 del request se trata como "no informado" cuando la serie ya tiene beca: el cliente
-        // web viejo mandaba 0 y la resolución sí se heredaba, dejando la beca sin porcentaje.
+        // Distinguimos "no informado" (null) de "cero explícito" (0): con null se hereda la
+        // beca de la serie; con 0 se limpia, incluidos resolución, fecha y usuario, para que
+        // una beca cargada por error no se propague a las reemisiones.
         BigDecimal becaPorcentaje = data.getBecaPorcentaje();
-        if ((becaPorcentaje == null || becaPorcentaje.signum() == 0)
-                && serie != null && serie.getBecaPorcentaje() != null) {
+        if (becaPorcentaje == null && serie != null && serie.getBecaPorcentaje() != null) {
             becaPorcentaje = serie.getBecaPorcentaje();
         }
         if (becaPorcentaje == null) {
             becaPorcentaje = BigDecimal.ZERO;
         }
-        String becaResolucion = primeroNoVacio(data.getBecaResolucion(),
-                serie == null ? null : serie.getBecaResolucion());
-        OffsetDateTime becaFecha = data.getBecaFecha() != null ? data.getBecaFecha()
-                : serie == null ? null : serie.getBecaFecha();
-        Long becaUserId = data.getBecaUserId() != null ? data.getBecaUserId()
-                : serie == null ? null : serie.getBecaUserId();
+        boolean sinBeca = becaPorcentaje.signum() == 0;
+        String becaResolucion = sinBeca ? null
+                : primeroNoVacio(data.getBecaResolucion(),
+                        serie == null ? null : serie.getBecaResolucion());
+        OffsetDateTime becaFecha = sinBeca ? null
+                : data.getBecaFecha() != null ? data.getBecaFecha()
+                        : serie == null ? null : serie.getBecaFecha();
+        Long becaUserId = sinBeca ? null
+                : data.getBecaUserId() != null ? data.getBecaUserId()
+                        : serie == null ? null : serie.getBecaUserId();
         Byte hpum = data.getHpum() != null ? data.getHpum()
                 : serie != null && serie.getHpum() != null ? serie.getHpum() : hpum(persona);
 
@@ -598,17 +602,25 @@ public class BorradorEmisionService {
         if (data.getHpum() != null) {
             borrador.setHpum(data.getHpum());
         }
+        boolean sinBeca = data.getBecaPorcentaje() != null && data.getBecaPorcentaje().signum() == 0;
         if (data.getBecaPorcentaje() != null) {
             borrador.setBecaPorcentaje(data.getBecaPorcentaje());
         }
-        if (data.getBecaResolucion() != null) {
-            borrador.setBecaResolucion(data.getBecaResolucion());
-        }
-        if (data.getBecaFecha() != null) {
-            borrador.setBecaFecha(data.getBecaFecha());
-        }
-        if (data.getBecaUserId() != null) {
-            borrador.setBecaUserId(data.getBecaUserId());
+        if (sinBeca) {
+            // Un 0 explícito limpia la beca completa, no sólo el porcentaje.
+            borrador.setBecaResolucion(null);
+            borrador.setBecaFecha(null);
+            borrador.setBecaUserId(null);
+        } else {
+            if (data.getBecaResolucion() != null) {
+                borrador.setBecaResolucion(data.getBecaResolucion());
+            }
+            if (data.getBecaFecha() != null) {
+                borrador.setBecaFecha(data.getBecaFecha());
+            }
+            if (data.getBecaUserId() != null) {
+                borrador.setBecaUserId(data.getBecaUserId());
+            }
         }
         if (data.getCalculaBeca() != null) {
             borrador.setCalculaBeca(data.getCalculaBeca());
