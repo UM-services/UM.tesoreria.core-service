@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +32,8 @@ import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.Inscr
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionFullDto;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
+import um.tesoreria.core.kotlin.model.LectivoAlternativa;
+import um.tesoreria.core.model.LectivoTotal;
 import um.tesoreria.core.service.ChequeraAlternativaService;
 import um.tesoreria.core.service.DebitoService;
 import um.tesoreria.core.service.LectivoAlternativaService;
@@ -44,6 +47,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -162,8 +166,8 @@ class EmisionChequeraServiceTest {
         when(chequeraCuotaService.calculateCodigoBarras(any())).thenReturn("1234567890123");
         when(lectivoTotalService.findAllByTipo(any(), any(), any())).thenReturn(List.of());
         when(chequeraTotalService.findAllByChequera(5, 2, 10L)).thenReturn(List.of());
-        when(chequeraAlternativaService.findAllByChequera(any(), any(), any(), any())).thenReturn(List.of());
-        when(lectivoAlternativaService.findAllByTipo(any(), any(), any(), any())).thenReturn(List.of());
+        when(chequeraAlternativaService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
         when(debitoService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
         when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -379,6 +383,89 @@ class EmisionChequeraServiceTest {
         assertEquals(0, serie.getCursoId());
     }
 
+    /**
+     * Regresión del incidente del 10/12/2026: el alta de una serie nueva debe persistir
+     * {@code observaciones} no nula (la columna es {@code NOT NULL}) y un curso numérico
+     * (nunca {@code null}), además de usar el número que devuelve el numerador.
+     */
+    @Test
+    void emiteUnaChequeraNuevaConObservacionesVaciaYCursoCero() {
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setChequeraSerieId(null);
+        borrador.setCursoId(null);
+        when(borradorEmisionService.cargarAbierto(1L)).thenReturn(borrador);
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").geograficaId(1).build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), any())).thenReturn(List.of());
+        when(numeradorChequeraPort.siguienteNumero(5, 2)).thenReturn(17345L);
+        when(chequeraSerieService.add(any())).thenAnswer(invocation -> {
+            ChequeraSerie nueva = invocation.getArgument(0);
+            nueva.setChequeraId(1L);
+            return nueva;
+        });
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of());
+        when(chequeraCuotaService.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chequeraCuotaService.calculateCodigoBarras(any())).thenReturn("1234567890123");
+        when(lectivoTotalService.findAllByTipo(any(), any(), any())).thenReturn(List.of());
+        when(chequeraAlternativaService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(debitoService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.emitir(1L, SolicitudEmision.builder().usuarioLogin("tester")
+                .alternativaConfirmada(true).build(), null);
+
+        ArgumentCaptor<ChequeraSerie> captor = ArgumentCaptor.forClass(ChequeraSerie.class);
+        verify(chequeraSerieService).add(captor.capture());
+        ChequeraSerie nueva = captor.getValue();
+        assertEquals(17345L, nueva.getChequeraSerieId());
+        assertEquals("", nueva.getObservaciones());
+        assertEquals(0, nueva.getCursoId());
+        verify(numeradorChequeraPort).siguienteNumero(5, 2);
+    }
+
+    /**
+     * La base encadena FK serie -> total -> alternativa -> cuota. En una serie nueva los padres
+     * tienen que insertarse antes; el mapeo no declara las asociaciones, así que el orden lo fija
+     * el servicio. Regresión detectada en el smoke test del 10/12/2026 (FK chequera_cuota_ibfk_3).
+     */
+    @Test
+    void insertaTotalesYAlternativasAntesDeLasCuotasEnUnaSerieNueva() {
+        BorradorChequera borrador = borradorAbierto();
+        borrador.setChequeraSerieId(null);
+        when(borradorEmisionService.cargarAbierto(1L)).thenReturn(borrador);
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").geograficaId(1).build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), any())).thenReturn(List.of());
+        when(numeradorChequeraPort.siguienteNumero(5, 2)).thenReturn(17345L);
+        when(chequeraSerieService.add(any())).thenAnswer(invocation -> {
+            ChequeraSerie nueva = invocation.getArgument(0);
+            nueva.setChequeraId(1L);
+            return nueva;
+        });
+        when(lectivoTotalService.findAllByTipo(5, 38, 2)).thenReturn(List.of(
+                new LectivoTotal(null, 5, 38, 2, 3, new BigDecimal("3000.00"))));
+        when(chequeraTotalService.findAllByChequera(5, 2, 17345L)).thenReturn(List.of());
+        when(chequeraTotalService.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of(
+                new LectivoAlternativa(null, 5, 38, 2, 3, 2, "Arancel", 1, 0)));
+        when(chequeraAlternativaService.findAllByChequera(5, 2, 17345L)).thenReturn(List.of());
+        when(chequeraAlternativaService.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of());
+        when(chequeraCuotaService.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chequeraCuotaService.calculateCodigoBarras(any())).thenReturn("1234567890123");
+        when(debitoService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.emitir(1L, SolicitudEmision.builder().usuarioLogin("tester")
+                .alternativaConfirmada(true).build(), null);
+
+        InOrder orden = inOrder(chequeraTotalService, chequeraAlternativaService, chequeraCuotaService);
+        orden.verify(chequeraTotalService).saveAll(any());
+        orden.verify(chequeraAlternativaService).saveAll(any());
+        orden.verify(chequeraCuotaService).saveAll(any());
+    }
+
     private void prepararStubs(ChequeraSerie serie, BorradorChequera borrador) {
         when(borradorEmisionService.cargarAbierto(1L)).thenReturn(borrador);
         when(tipoChequeraService.findByTipoChequeraId(2))
@@ -391,8 +478,8 @@ class EmisionChequeraServiceTest {
         when(chequeraCuotaService.calculateCodigoBarras(any())).thenReturn("1234567890123");
         when(lectivoTotalService.findAllByTipo(any(), any(), any())).thenReturn(List.of());
         when(chequeraTotalService.findAllByChequera(5, 2, 10L)).thenReturn(List.of());
-        when(lectivoAlternativaService.findAllByTipo(any(), any(), any(), any())).thenReturn(List.of());
-        when(chequeraAlternativaService.findAllByChequera(any(), any(), any(), any())).thenReturn(List.of());
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(chequeraAlternativaService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
         when(debitoService.findAllByChequera(any(), any(), any())).thenReturn(List.of());
         when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EmisionChequera (v14.0.0)
+title: Arquitectura Hexagonal - Módulo EmisionChequera (v14.0.1)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -16,7 +16,7 @@ flowchart TD
         FacadeInc["IncompletasChequerasFacade<br/>alta, emisión, consulta y cancelación del job"]
         FacadeGen["GeneracionBorradoresFacade<br/>padrón de altas, borradores, emisión<br/>desde el job o directa (envío)"]
         Borrador["BorradorEmisionService<br/>contexto, borrador, cuotas, política<br/>hereda y repara el arancel y la beca<br/>de la serie"]
-        Emision["EmisionChequeraService<br/>emisión transaccional<br/>valida arancel (SIN_ARANCEL_TIPO)<br/>exige alternativa confirmada (ALTERNATIVA_NO_CONFIRMADA)<br/>y que la serie persista la alternativa"]
+        Emision["EmisionChequeraService<br/>emisión transaccional<br/>valida arancel (SIN_ARANCEL_TIPO)<br/>exige alternativa confirmada (ALTERNATIVA_NO_CONFIRMADA)<br/>y que la serie persista la alternativa<br/>persiste total → alternativa → cuota"]
         Completar["CompletarChequerasIncompletasService<br/>padrón, prepararBorrador, emitir"]
         GenService["GeneracionBorradoresService<br/>padrón de altas, prepararBorrador, emitir"]
         JobSvc["IncompletasJobService<br/>reclamar, registrar tarea, cerrar"]
@@ -40,7 +40,7 @@ flowchart TD
         Adp["JpaBorradorChequeraRepositoryAdapter"]
         AdpInc["JpaIncompletasJobRepositoryAdapter"]
         AdpGen["JpaGeneracionJobRepositoryAdapter"]
-        Num["JpaNumeradorChequeraAdapter"]
+        Num["JpaNumeradorChequeraAdapter<br/>reserva con csc_*_nueva = 0<br/>REQUIRES_NEW + reintento"]
         Repo["JpaBorradorChequeraRepository<br/>derived queries<br/>incluye consultas por lectivo, facultad, sede y página"]
         RepoInc["JpaIncompletasJobRepository<br/>JpaIncompletasJobTareaRepository"]
         RepoGen["JpaGeneracionJobRepository<br/>JpaGeneracionJobTareaRepository"]
