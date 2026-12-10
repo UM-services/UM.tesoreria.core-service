@@ -165,11 +165,13 @@ public class EmisionChequeraService {
         }
 
         Long chequeraId = serie.getChequeraId();
-        List<ChequeraCuota> cuotas = construirCuotas(borrador, serie, nueva);
-        List<ChequeraCuota> guardadas = chequeraCuotaService.saveAll(cuotas);
-
+        // Cadena de FK de una serie nueva: serie -> total -> alternativa -> cuota. Los padres
+        // tienen que existir antes de insertar los hijos; el mapeo no declara las asociaciones,
+        // así que Hibernate no puede ordenar los INSERT por su cuenta.
         regenerarTotales(borrador, serie);
         regenerarAlternativas(borrador, serie);
+        List<ChequeraCuota> cuotas = construirCuotas(borrador, serie, nueva);
+        List<ChequeraCuota> guardadas = chequeraCuotaService.saveAll(cuotas);
         actualizarDebitos(serie, guardadas);
         marcarPagos(serie, guardadas);
         chequeraService.track(chequeraId);
@@ -263,11 +265,13 @@ public class EmisionChequeraService {
                 .documentoId(borrador.getDocumentoId())
                 .lectivoId(borrador.getLectivoId())
                 .arancelTipoId(borrador.getArancelTipoId())
-                .cursoId(curso)
+                // chs_cur_id y chs_observ son NOT NULL en la base: nunca se persiste null.
+                .cursoId(curso == null ? 0 : curso)
                 .asentado((byte) 0)
                 .geograficaId(tipo.getGeograficaId())
                 .fecha(borrador.getFecha() == null ? OffsetDateTime.now() : borrador.getFecha())
                 .cuotasPagadas(0)
+                .observaciones("")
                 .alternativaId(borrador.getAlternativaId())
                 .algoPagado((byte) 0)
                 .tipoImpresionId(ReglasEmision.TIPO_IMPRESION_RAPIPAGO)
@@ -419,19 +423,21 @@ public class EmisionChequeraService {
      * los checks de integridad. Se actualiza la fila existente y se insertan las faltantes.
      */
     private void regenerarAlternativas(BorradorChequera borrador, ChequeraSerie serie) {
-        Map<Integer, ChequeraAlternativa> existentes = chequeraAlternativaService
-                .findAllByChequera(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId(),
-                        borrador.getAlternativaId())
+        // Se sincronizan TODAS las alternativas del diseño y no sólo la elegida: el legacy crea
+        // las filas de todas ellas y las cuotas se persisten para cada alternativa (la elegida
+        // queda en la serie). La clave es producto + alternativa.
+        Map<String, ChequeraAlternativa> existentes = chequeraAlternativaService
+                .findAllByChequera(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId())
                 .stream()
-                .collect(Collectors.toMap(ChequeraAlternativa::getProductoId, alternativa -> alternativa,
+                .collect(Collectors.toMap(EmisionChequeraService::clave, alternativa -> alternativa,
                         (primera, segunda) -> primera));
 
         List<ChequeraAlternativa> aGuardar = new ArrayList<>();
-        for (var lectivo : lectivoAlternativaService.findAllByTipo(serie.getFacultadId(), serie.getLectivoId(),
-                serie.getTipoChequeraId(), borrador.getAlternativaId())) {
+        for (var lectivo : lectivoAlternativaService.findAllByFacultadLectivoTipo(serie.getFacultadId(),
+                serie.getLectivoId(), serie.getTipoChequeraId())) {
             String titulo = lectivo.getTitulo() == null ? "" : lectivo.getTitulo();
             int cuotas = lectivo.getCuotas() == null ? 0 : lectivo.getCuotas();
-            ChequeraAlternativa actual = existentes.get(lectivo.getProductoId());
+            ChequeraAlternativa actual = existentes.get(clave(lectivo.getProductoId(), lectivo.getAlternativaId()));
             if (actual != null) {
                 actual.setTitulo(titulo);
                 actual.setCuotas(cuotas);
@@ -445,6 +451,16 @@ public class EmisionChequeraService {
         if (!aGuardar.isEmpty()) {
             chequeraAlternativaService.saveAll(aGuardar);
         }
+        // Las cuotas referencian a las alternativas (FK): tienen que estar persistidas antes.
+        entityManager.flush();
+    }
+
+    private static String clave(ChequeraAlternativa alternativa) {
+        return clave(alternativa.getProductoId(), alternativa.getAlternativaId());
+    }
+
+    private static String clave(Integer productoId, Integer alternativaId) {
+        return productoId + "." + alternativaId;
     }
 
     private void actualizarDebitos(ChequeraSerie serie, List<ChequeraCuota> cuotas) {

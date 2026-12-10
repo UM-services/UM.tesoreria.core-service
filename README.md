@@ -14,13 +14,23 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.0.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-14.0.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 14.0.0**
+**Versión actual (SemVer): 14.0.1**
+
+## Novedades 14.0.1 (verificado en código)
+
+- **fix(baja)**: `POST /processBaja/make` normaliza `egresado` nulo a `0` antes de guardar la baja (evita el 500 por `Column 'egresado' cannot be null`).
+- **fix(chequera/emision)**: el alta de una **serie nueva** vuelve a emitir: la emisión persiste `chequera_total` y `chequera_alternativa` (con `flush`) antes de insertar las cuotas, respetando la cadena de FK (`serie → total → alternativa → cuota`); `chs_cur_id` y `chs_observ` nunca se envían en `null` (curso `0` y observaciones vacías).
+- **fix(chequera/emision)**: `regenerarAlternativas` sincroniza **todas las alternativas del diseño**, indexadas por `producto.alternativa`; antes sólo procesaba la elegida y usaba `productoId` como clave, dejando las cuotas de las otras alternativas sin fila padre.
+- **fix(chequera/emision)**: el numerador (`JpaNumeradorChequeraAdapter`) reserva en `chequera_serie_control` con `0` en las columnas `csc_*_nueva` (`NOT NULL`), corre en transacción propia (`REQUIRES_NEW`) y reintenta hasta 5 veces si otra transacción tomó el número; sólo al agotar los intentos informa `CONFLICTO_NUMERACION`, y los errores de integridad que no son de numeración ya no se muestran como conflicto.
+- Tests: `EmisionChequeraServiceTest` suma `emiteUnaChequeraNuevaConObservacionesVaciaYCursoCero` e `insertaTotalesYAlternativasAntesDeLasCuotasEnUnaSerieNueva`; suite nueva `JpaNumeradorChequeraAdapterTest` (5 casos).
+
+> Basado en `git diff HEAD` (staged, 2026-12-10): 4 archivos, +376/−26 —`EmisionChequeraService` y `JpaNumeradorChequeraAdapter` en `src/main`, `EmisionChequeraServiceTest` ampliado y `JpaNumeradorChequeraAdapterTest` nuevo en `src/test`— más `pom.xml` en esta preparación. Sin cambios de rutas, contratos ni DDL ⇒ **patch** (`14.0.0` → `14.0.1`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.0.0 (verificado en código)
 
