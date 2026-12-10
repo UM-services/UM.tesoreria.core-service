@@ -6,6 +6,22 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 ### Fixed
 - `POST /processBaja/make`: `egresado` nulo se normaliza a `0` antes de guardar la baja (evita 500 por `Column 'egresado' cannot be null`).
+- **fix(chequera/emision)**: la emisión de una **serie nueva** inserta los padres antes de los hijos (`chequera_serie` → `chequera_total` → `chequera_alternativa` → `chequera_cuota`) y hace `flush` de totales y alternativas antes de guardar las cuotas. El mapeo no declara las asociaciones, así que Hibernate no podía ordenar los `INSERT` por su cuenta y el alta fallaba con la FK de `chequera_cuota` (`chequera_cuota_ibfk_3`).
+- **fix(chequera/emision)**: `crearSerie` deja de persistir `null` en columnas `NOT NULL`: `cursoId` se normaliza a `0` cuando no hay curso y `observaciones` se guarda como cadena vacía (`chs_cur_id` / `chs_observ`).
+- **fix(chequera/emision)**: `regenerarAlternativas` sincroniza **todas las alternativas del diseño** (`lectivoAlternativaService.findAllByFacultadLectivoTipo`, sin filtrar por la elegida) y las indexa por `producto.alternativa`; antes sólo se procesaba la alternativa del borrador y la clave era únicamente `productoId`, de modo que las cuotas de las demás alternativas quedaban sin su fila padre. La alternativa elegida sigue siendo la que se persiste en la serie.
+- **fix(chequera/emision)**: `JpaNumeradorChequeraAdapter` registra la reserva en `chequera_serie_control` con `0` en `csc_fac_id_nueva`, `csc_tch_id_nueva` y `csc_chs_id_nueva` (columnas `NOT NULL DEFAULT 0`); pasar `null` hacía fallar toda emisión con el error 1048 y se mostraba como `CONFLICTO_NUMERACION`. La reserva corre en una transacción propia (`PROPAGATION_REQUIRES_NEW`) porque una violación de constraint deja la transacción del llamador en rollback-only, y se reintenta hasta 5 veces con el siguiente número cuando la unique indica que otro circuito tomó el candidato; al agotar los intentos responde `CONFLICTO_NUMERACION` con el último candidato. Cualquier otra `DataIntegrityViolationException` ya no se disfraza de conflicto de numeración: se propaga como error real.
+
+### Tests
+
+- test(chequera/emision): `EmisionChequeraServiceTest` suma `emiteUnaChequeraNuevaConObservacionesVaciaYCursoCero` e `insertaTotalesYAlternativasAntesDeLasCuotasEnUnaSerieNueva` (verifica el orden con `InOrder`).
+- test(chequera/emision): suite nueva `JpaNumeradorChequeraAdapterTest` (5 casos: reserva con `0` en `csc_*_nueva`, salto de números ya usados en serie o control, reintento ante `DuplicateKeyException`, conflicto con el último candidato al agotar los intentos y propagación de errores de integridad que no son de numeración).
+
+### Notes
+
+- Sin cambios de rutas, contratos ni DDL: restaura el alta de chequeras nuevas y el comportamiento del numerador del legacy. **SemVer: patch** (`14.0.0` → `14.0.1`); la versión agrupa el fix de baja de egresado ya documentado y los fixes de emisión del worktree.
+- No ejecutado: pruebas realizadas previamente por el usuario.
+
+> Based on `git diff HEAD` (staged, 2026-12-10): 4 archivos, +376/−26 —`EmisionChequeraService` y `JpaNumeradorChequeraAdapter` en `src/main`, `EmisionChequeraServiceTest` ampliado y `JpaNumeradorChequeraAdapterTest` nuevo en `src/test`— más `pom.xml`, `README.md`, `docs/README.md` y `docs/hexagonal-emisionChequera.mmd` en esta preparación. La emisión deja de romper el alta de series nuevas y el numerador deja de disfrazar errores de integridad ⇒ **patch**.
 
 ## [14.0.0] - 2026-12-10
 
