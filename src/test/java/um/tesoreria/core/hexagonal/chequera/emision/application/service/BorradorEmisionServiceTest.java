@@ -15,6 +15,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ArancelTipoEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ActualizarBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
@@ -199,7 +200,7 @@ class BorradorEmisionServiceTest {
     }
 
     @Test
-    void heredaLaBecaDeLaSerieAunqueElRequestMandeCero() {
+    void trataElCeroExplicitoComoSinBecaYNoHeredaLaSerie() {
         ChequeraSerie serie = serieConBeca();
         stubCreacion(serie);
 
@@ -211,10 +212,10 @@ class BorradorEmisionServiceTest {
                 .becaPorcentaje(BigDecimal.ZERO)
                 .build(), "tester");
 
-        assertEquals(new BigDecimal("0.30"), borrador.getBecaPorcentaje());
-        assertEquals("RES-2026-001", borrador.getBecaResolucion());
-        assertEquals(OffsetDateTime.parse("2026-03-01T00:00:00-03:00"), borrador.getBecaFecha());
-        assertEquals(77L, borrador.getBecaUserId());
+        assertEquals(BigDecimal.ZERO, borrador.getBecaPorcentaje());
+        assertNull(borrador.getBecaResolucion());
+        assertNull(borrador.getBecaFecha());
+        assertNull(borrador.getBecaUserId());
     }
 
     @Test
@@ -231,6 +232,47 @@ class BorradorEmisionServiceTest {
                 .build(), "tester");
 
         assertEquals(new BigDecimal("0.10"), borrador.getBecaPorcentaje());
+    }
+
+    @Test
+    void actualizarConCeroLimpiaLaBecaCompleta() {
+        ChequeraSerie serie = serieConBeca();
+        BorradorChequera abierto = BorradorChequera.builder()
+                .borradorId(55L).estado(EstadoBorrador.ABIERTO)
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .arancelTipoId(3)
+                .becaPorcentaje(new BigDecimal("0.30"))
+                .becaResolucion("RES-2026-001")
+                .becaFecha(OffsetDateTime.parse("2026-03-01T00:00:00-03:00"))
+                .becaUserId(77L)
+                .version(1)
+                .cuotas(List.of())
+                .build();
+        when(personaService.findByUnique(any(), any()))
+                .thenReturn(Persona.builder().personaId(new BigDecimal("49024730")).documentoId(1)
+                        .apellido("Pérez").nombre("Ana").build());
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), eq(38))).thenReturn(List.of(serie));
+        when(borradorRepository.findById(55L)).thenReturn(Optional.of(abierto));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(facultadService.findByFacultadId(5)).thenThrow(new RuntimeException("sin facultad"));
+        when(arancelTipoService.findAllHabilitados()).thenReturn(List.of());
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(borradorFactory.construirDesdeBorrador(any(), any())).thenReturn(List.of());
+
+        BorradorChequera actualizado = service.actualizarBorrador(55L, ActualizarBorradorData.builder()
+                .version(1)
+                .becaPorcentaje(BigDecimal.ZERO)
+                .build());
+
+        assertEquals(BigDecimal.ZERO, actualizado.getBecaPorcentaje());
+        assertNull(actualizado.getBecaResolucion());
+        assertNull(actualizado.getBecaFecha());
+        assertNull(actualizado.getBecaUserId());
     }
 
     private ChequeraSerie serieConBeca() {

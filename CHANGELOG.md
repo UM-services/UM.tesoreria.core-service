@@ -2,6 +2,36 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [14.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING feat(chequera/emision)**: `POST /api/tesoreria/core/emision/chequera/borradores/{borradorId}/emitir` **exige la confirmación explícita de la alternativa de pago**. `EmitirBorradorRequest` suma `alternativaConfirmada` (Boolean), `SolicitudEmision` guarda el mismo dato y `EmisionChequeraService` rechaza la emisión con `422 ALTERNATIVA_NO_CONFIRMADA` cuando no llega en `true`. La alternativa deja de poder quedar implícita: un cliente que no envíe el flag ya no puede emitir. `CompletarChequerasIncompletasService` y `GeneracionBorradoresService` lo fijan en `true` porque emiten sobre la alternativa ya guardada en cada serie. `ReglasEmision` incorpora la constante `ALTERNATIVA_NO_CONFIRMADA`.
+- **feat(chequera/emision)**: después de crear o actualizar la serie, `EmisionChequeraService` verifica que `chequera_serie.alternativa_id` haya quedado igual a la alternativa del borrador; si no coincide aborta con `SIN_ALTERNATIVA` en lugar de emitir un comprobante que muestre otra alternativa. `crearSerie` y `actualizarSerie` ya persistían `alternativaId` desde el borrador.
+- **feat(chequera/emision)**: `ObtenerBorradorImpresionUseCaseImpl` imprime **sólo las cuotas de la alternativa seleccionada** (`cuota.alternativaId == borrador.alternativaId`); antes el cuerpo del PDF listaba las cuotas de todas las alternativas y podía contradecir el encabezado y el importe a pagar. `BorradorChequera.totalBorrador()` suma sólo la alternativa del borrador y se agrega la sobrecarga `totalBorrador(Integer alternativaId)`; con `alternativaId` nulo se conserva el total histórico de todas las cuotas.
+- **feat(chequera/envio)**: `MailChequeraService.sendChequera` persiste en `chequera_serie` la alternativa recibida cuando difiere de la guardada, antes de publicar `send-chequera`; el comprobante (PDF/email) lee `serie.alternativaId`, así que ya no puede mostrar una alternativa distinta de la que se cobra.
+- **feat(chequera/envio/auditoria)**: `AuditoriaEvento` y `AuditoriaEventoResponse` suman `becaPorcentaje`, `becaResolucion` y `becaFecha` para los eventos `IMPRESION`; `JpaAuditoriaEnvioReaderAdapter` los toma de `ChequeraImpresionCabecera` (campos que el modelo Kotlin ya tenía) y `AuditoriaEnvioDtoMapper` los expone. Campos aditivos dentro de los eventos `IMPRESION`; no se quita ni renombra ningún campo existente.
+
+### Fixed
+
+- **fix(chequera/emision)**: la beca del borrador distingue **"no informado" (`null`) de "cero explícito" (`0`)**. Con `null` se hereda la beca de la serie; con `0` se limpia la beca completa —porcentaje, resolución, fecha y usuario—, tanto al crear/reconstruir el borrador (`BorradorEmisionService`) como al actualizarlo. Antes el `0` se trataba como "no informado" y heredaba la beca de la serie, y al actualizar sólo se pisaba el porcentaje, dejando resolución y fecha de una beca ya quitada. Revierte el criterio documentado en 13.7.0.
+- **fix(chequera/estadoChequera)**: `GetEstadoChequeraUseCaseImpl` deja de leer `chequera_total` para los subtotales. `total`, `pagado` y `deuda` de cada producto se calculan con las cuotas de la **alternativa pedida** (`importe1` y el primer pago de cada cuota). `chequera_total` es global por producto y no distingue alternativas: con una alternativa en `$0` (preuniversitario/beca) el estado mostraba el total y el pagado de la otra alternativa. Se retira la dependencia de `ChequeraTotalService` del caso de uso; el endpoint y los nombres de los campos JSON no cambian.
+
+### Tests
+
+- test(chequera/emision): `BorradorEmisionServiceTest` (18) reemplaza el caso de herencia del `0` por `trataElCeroExplicitoComoSinBecaYNoHeredaLaSerie` y suma `actualizarConCeroLimpiaLaBecaCompleta`; `EmisionChequeraServiceTest` (13) suma `persisteLaAlternativaElegidaEnLaSerieAntesDeEmitir` y `rechazaLaEmisionSiElOperadorNoConfirmaLaAlternativa`, y el resto de sus casos envía `alternativaConfirmada(true)`.
+- test(chequera/emision): suites nuevas `ObtenerBorradorImpresionUseCaseImplTest` (`imprimeSoloLaAlternativaElegidaYSuTotal`) y `BorradorChequeraTest` (`totalBorradorSumaSoloLaAlternativaElegida`).
+- test(chequera/envio/auditoria): `JpaAuditoriaEnvioReaderAdapterTest` suma `exponeLosDatosDeLaBecaDeLaCopiaImpresa`.
+- test(chequera/estadoChequera): `GetEstadoChequeraUseCaseImplTest` (17) reemplaza las expectativas de `chequera_total` por la suma de cuotas y suma `unaAlternativaEnCeroNoHeredaElTotalDeLaOtraAlternativa`.
+
+### Notes
+
+- Sin dependencias nuevas, sin DDL, sin `@Query`, sin SQL escrito a mano y sin `@RequestParam` nuevos. No se eliminan ni renombran rutas, campos ni códigos de error existentes; los tres campos de beca de la auditoría y el flag de emisión son aditivos.
+- **SemVer: major** (`13.13.0` → `14.0.0`): la emisión individual ahora requiere un flag que antes no existía, de modo que un cliente actual que omita `alternativaConfirmada` recibe `422` en una llamada que antes emitía. Es el mismo criterio aplicado en `7.0.0` cuando `POST /rechazar` pasó a exigir cuerpo. Además, los importes de `/chequera/estado/...` cambian de semántica para `report-service` (ahora reflejan la alternativa pedida). Los consumidores deben agregar `alternativaConfirmada: true` al emitir y revisar los totales que muestran.
+- Verificación sin compilación, tests, builds ni linters por indicación del usuario: **No ejecutado: pruebas realizadas previamente por el usuario**. Los diagramas modificados se validaron por inspección (mismas reglas de sintaxis del resto de `docs/`).
+
+> Based on `git diff HEAD` (staged, 2026-12-10): 22 archivos, +404/−77 antes de esta documentación —16 bajo `src/main` (`BorradorEmisionService`, `CompletarChequerasIncompletasService`, `EmisionChequeraService`, `GeneracionBorradoresService`, `ObtenerBorradorImpresionUseCaseImpl`, `BorradorChequera`, `SolicitudEmision`, `ReglasEmision`, `EmisionChequeraController`, `EmitirBorradorRequest`, `AuditoriaEvento`, `JpaAuditoriaEnvioReaderAdapter`, `AuditoriaEventoResponse`, `AuditoriaEnvioDtoMapper`, `GetEstadoChequeraUseCaseImpl` y `MailChequeraService`) y 6 suites (2 nuevas) bajo `src/test`— más `pom.xml` (14.0.0), `README.md`, `docs/README.md` y los `.mmd` de `emisionChequera`, `estadoChequera` y `chequeraEnvio` en esta preparación. La emisión pasa a exigir confirmación de alternativa y el estado recalcula los totales por alternativa ⇒ **major**.
+
 ## [13.13.0] - 2026-12-09
 
 ### Added

@@ -101,6 +101,15 @@ public class MailChequeraService {
             return creacion.solicitud().getEstado() == EnvioSolicitudEstado.ENVIADO
                     ? MENSAJE_YA_ENVIADA : MENSAJE_EN_CURSO;
         }
+        // El comprobante (PDF/email) informa la alternativa desde chequera_serie. Si el envío se
+        // pide con otra alternativa, se persiste la elección para no mostrar una y cobrar otra.
+        if (alternativaId != null && !Objects.equals(serie.getAlternativaId(), alternativaId)) {
+            Integer anterior = serie.getAlternativaId();
+            serie.setAlternativaId(alternativaId);
+            chequeraSerieService.update(serie, serie.getChequeraId());
+            log.debug("Envío chequera {}/{}/{}: alternativa actualizada de {} a {}",
+                    facultadId, tipoChequeraId, chequeraSerieId, anterior, alternativaId);
+        }
         var event = SendChequeraEvent.builder()
                 .solicitudId(creacion.solicitud().getSolicitudId().toString())
                 .chequeraId(serie.getChequeraId())

@@ -9,8 +9,6 @@ import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persisten
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoEstado;
@@ -73,7 +71,6 @@ class GetEstadoChequeraUseCaseImplTest {
     private final ArancelTipoService arancelTipoService = mock(ArancelTipoService.class);
     private final TipoImpresionService tipoImpresionService = mock(TipoImpresionService.class);
     private final ChequeraService chequeraService = mock(ChequeraService.class);
-    private final ChequeraTotalService chequeraTotalService = mock(ChequeraTotalService.class);
     private final ChequeraAlternativaService chequeraAlternativaService = mock(ChequeraAlternativaService.class);
     private final DebitoService debitoService = mock(DebitoService.class);
     private final DebitoTipoService debitoTipoService = mock(DebitoTipoService.class);
@@ -83,7 +80,7 @@ class GetEstadoChequeraUseCaseImplTest {
     private GetEstadoChequeraUseCaseImpl useCaseAt(Instant ahora) {
         return new GetEstadoChequeraUseCaseImpl(chequeraSerieService,
                 facultadService, tipoChequeraService, personaService, lectivoService, arancelTipoService,
-                tipoImpresionService, chequeraService, chequeraTotalService, chequeraAlternativaService, debitoService,
+                tipoImpresionService, chequeraService, chequeraAlternativaService, debitoService,
                 debitoTipoService, Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
     }
 
@@ -156,23 +153,26 @@ class GetEstadoChequeraUseCaseImplTest {
     }
 
     @Test
-    void takesTheTitleInstallmentCountAndTotalsFromAlternativaAndChequeraTotal() {
+    void takesTheTitleInstallmentCountAndTotalsFromTheSelectedAlternative() {
+        ChequeraPagoDto pago = pago(0, OffsetDateTime.of(2026, 6, 19, 10, 0, 0, 0, ZoneOffset.UTC),
+                "331000", "MercadoPago");
+        ChequeraCuotaPagosDto cuota = cuota(ARANCEL_ID, 1, "331000", pago);
+        cuota.setChequeraPagos(List.of(pago));
         when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
-                .thenReturn(List.of(cuota(ARANCEL_ID, 1, "331000", null)));
+                .thenReturn(List.of(cuota));
         when(chequeraAlternativaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ARANCEL_ID, ALTERNATIVA_ID))
                 .thenReturn(alternativa("Arancel Mensual", 12));
-        when(chequeraTotalService.findAllByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(List.of(ChequeraTotal.builder().productoId(ARANCEL_ID)
-                        .total(new BigDecimal("3243000.00")).pagado(new BigDecimal("2471000.00")).build()));
 
         ProductoEstado arancel = estado().productos().get(0);
 
         assertThat(arancel.nombre()).isEqualTo("Arancel");
         assertThat(arancel.tituloCuota()).isEqualTo("Arancel Mensual");
         assertThat(arancel.totalCuotas()).isEqualTo(12);
-        // Los subtotales son los oficiales de chequera_total, no la suma de las cuotas recibidas.
-        assertThat(arancel.total()).isEqualByComparingTo("3243000.00");
-        assertThat(arancel.pagado()).isEqualByComparingTo("2471000.00");
+        // El total y lo pagado se calculan con las cuotas de la alternativa pedida, no con
+        // chequera_total (que es global y mezclaba la alternativa en $0 con la de $150.000).
+        assertThat(arancel.total()).isEqualByComparingTo("331000");
+        assertThat(arancel.pagado()).isEqualByComparingTo("331000");
+        assertThat(arancel.deuda()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -186,7 +186,7 @@ class GetEstadoChequeraUseCaseImplTest {
 
         assertThat(arancel.tituloCuota()).isEqualTo("Arancel");
         assertThat(arancel.totalCuotas()).isEqualTo(2);
-        assertThat(arancel.total()).isEqualByComparingTo("0");
+        assertThat(arancel.total()).isEqualByComparingTo("662000");
         assertThat(arancel.pagado()).isEqualByComparingTo("0");
     }
 
@@ -297,18 +297,31 @@ class GetEstadoChequeraUseCaseImplTest {
     }
 
     @Test
-    void deudaIsTotalMinusPagadoAndZeroWithoutChequeraTotal() {
+    void unaAlternativaEnCeroNoHeredaElTotalDeLaOtraAlternativa() {
+        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+                .thenReturn(List.of(cuota(ARANCEL_ID, 1, "0", null)));
+
+        ProductoEstado arancel = estado().productos().get(0);
+
+        // Antes, chequera_total (global, $150.000) hacía que la alternativa 1 en $0 mostrara
+        // total y pagado de la alternativa 2.
+        assertThat(arancel.total()).isEqualByComparingTo("0");
+        assertThat(arancel.pagado()).isEqualByComparingTo("0");
+        assertThat(arancel.deuda()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void deudaIsTotalMinusPagadoForTheSelectedAlternative() {
         when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota(MATRICULA_ID, 1, "182000", null), cuota(ARANCEL_ID, 1, "331000", null)));
-        when(chequeraTotalService.findAllByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(List.of(ChequeraTotal.builder().productoId(ARANCEL_ID)
-                        .total(new BigDecimal("3243000.00")).pagado(new BigDecimal("2471000.00")).build()));
 
         List<ProductoEstado> productos = estado().productos();
 
-        // Matrícula no tiene chequera_total: total, pagado y deuda quedan en cero.
-        assertThat(productos.get(0).deuda()).isEqualByComparingTo("0");
-        assertThat(productos.get(1).deuda()).isEqualByComparingTo("772000.00");
+        assertThat(productos.get(0).total()).isEqualByComparingTo("182000");
+        assertThat(productos.get(0).pagado()).isEqualByComparingTo("0");
+        assertThat(productos.get(0).deuda()).isEqualByComparingTo("182000");
+        assertThat(productos.get(1).total()).isEqualByComparingTo("331000");
+        assertThat(productos.get(1).deuda()).isEqualByComparingTo("331000");
     }
 
     @Test

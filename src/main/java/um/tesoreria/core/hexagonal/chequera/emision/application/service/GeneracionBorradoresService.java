@@ -181,6 +181,8 @@ public class GeneracionBorradoresService {
                     .motivoOverride(job == null ? null : job.getMotivoOverride())
                     .claveIdempotencia("generacion:" + tarea.getBorradorId())
                     .usuarioLogin(job == null ? null : job.getUsuarioLogin())
+                    // La generación masiva trabaja sobre borradores ya revisados en el padrón.
+                    .alternativaConfirmada(true)
                     .build(), null);
             return ResultadoGeneracionFila.emitida(tarea.getBorradorId(), resultado.getChequeraSerieId());
         } catch (EmisionException e) {

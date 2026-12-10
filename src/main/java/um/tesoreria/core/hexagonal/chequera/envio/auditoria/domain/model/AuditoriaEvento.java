@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -13,7 +14,7 @@ import java.util.List;
  * Un evento del historial de una chequera.
  *
  * <p>Los campos son opcionales según {@link #tipo}: {@code ENVIO} usa estado/origen/job/intentos/mensaje;
- * {@code IMPRESION} usa operador/referencia/cuotas; {@code CONTROL} usa cantidad y el rango
+ * {@code IMPRESION} usa operador/referencia/beca/cuotas; {@code CONTROL} usa cantidad y el rango
  * {@code fecha}-{@code fechaHasta}.</p>
  */
 @Getter
@@ -36,6 +37,10 @@ public class AuditoriaEvento {
     private String mensaje;
     private Integer cantidad;
     private Long referenciaId;
+    /** Beca registrada en el snapshot de impresión (sólo {@code IMPRESION}). */
+    private BigDecimal becaPorcentaje;
+    private String becaResolucion;
+    private OffsetDateTime becaFecha;
     private List<AuditoriaCuota> cuotas;
 
 }
