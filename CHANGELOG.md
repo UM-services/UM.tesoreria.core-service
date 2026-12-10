@@ -2,6 +2,11 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [14.0.1] - 2026-12-10
+
+### Fixed
+- `POST /processBaja/make`: `egresado` nulo se normaliza a `0` antes de guardar la baja (evita 500 por `Column 'egresado' cannot be null`).
+
 ## [14.0.0] - 2026-12-10
 
 ### Changed
