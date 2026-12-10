@@ -86,7 +86,7 @@ public class ProcessBajaService {
         if (baja.getEgresado() == null) {
             baja.setEgresado((byte) 0);
         }
-        
+
         log.debug("Processing makeBaja for facultadId: {}, tipoChequeraId: {}, chequeraSerieId: {}", 
                   baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId());
 
