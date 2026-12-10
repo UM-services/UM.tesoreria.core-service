@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Borrador persistido de una chequera individual.
@@ -77,11 +78,22 @@ public class BorradorChequera {
         return cuotas.stream().filter(cuota -> cuota.key().equals(key)).findFirst().orElse(null);
     }
 
+    /**
+     * Total del borrador para la alternativa seleccionada. Antes sumaba todas las alternativas y
+     * el usuario veía un importe que no correspondía a la que iba a emitir. Si el borrador
+     * todavía no tiene alternativa (dato viejo o incompleto) se conserva el total histórico.
+     */
     public BigDecimal totalBorrador() {
+        return totalBorrador(alternativaId);
+    }
+
+    public BigDecimal totalBorrador(Integer alternativaId) {
         if (cuotas == null) {
             return BigDecimal.ZERO;
         }
         return cuotas.stream()
+                .filter(cuota -> alternativaId == null
+                        || Objects.equals(cuota.getAlternativaId(), alternativaId))
                 .map(cuota -> cuota.getImporte1Borrador() == null ? BigDecimal.ZERO : cuota.getImporte1Borrador())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

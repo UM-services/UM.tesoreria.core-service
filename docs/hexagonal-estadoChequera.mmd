@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EstadoChequera (v13.3.0)
+title: Arquitectura Hexagonal - Módulo EstadoChequera (v14.0.0)
 ---
 
 classDiagram
@@ -11,6 +11,9 @@ classDiagram
     %% FormulariosToPdfService.generateEstadoChequeraPdf; este slice arma los mismos datos.
     %% En 6.0.0 la ruta pierde {debitoTipoId}: se traen los debitos de TODOS los tipos
     %% (VISA + Directo) y cada DebitoEstado/DebitoEstadoResponse lleva su tipoDebito.
+    %% En 14.0.0 el total, lo pagado y la deuda por producto se calculan con las cuotas de la
+    %% alternativa pedida: chequera_total es global y no distingue alternativas (una alternativa
+    %% en cero mostraba el total de la otra). El caso de uso ya no usa ChequeraTotalService.
 
     namespace domain {
         class EstadoChequera {
@@ -110,7 +113,6 @@ classDiagram
             -ArancelTipoService arancelTipoService
             -TipoImpresionService tipoImpresionService
             -ChequeraService chequeraService
-            -ChequeraTotalService chequeraTotalService
             -ChequeraAlternativaService chequeraAlternativaService
             -DebitoService debitoService
             -DebitoTipoService debitoTipoService
@@ -157,11 +159,6 @@ classDiagram
         class ChequeraService {
             << external >>
             +findAllCuotaPagosByChequera(Integer, Integer, Long, Integer) List~ChequeraCuotaPagosDto~
-        }
-
-        class ChequeraTotalService {
-            << external >>
-            +findAllByChequera(Integer, Integer, Long) List~ChequeraTotal~
         }
 
         class ChequeraAlternativaService {
@@ -281,7 +278,6 @@ classDiagram
     GetEstadoChequeraUseCaseImpl --> ArancelTipoService : encabezado
     GetEstadoChequeraUseCaseImpl --> TipoImpresionService : encabezado
     GetEstadoChequeraUseCaseImpl --> ChequeraService : cuotas con sus pagos
-    GetEstadoChequeraUseCaseImpl --> ChequeraTotalService : subtotales oficiales
     GetEstadoChequeraUseCaseImpl --> ChequeraAlternativaService : titulo y cantidad de cuotas
     GetEstadoChequeraUseCaseImpl --> DebitoService : debitos de todos los tipos
     GetEstadoChequeraUseCaseImpl --> DebitoTipoService : nombre del tipo de debito

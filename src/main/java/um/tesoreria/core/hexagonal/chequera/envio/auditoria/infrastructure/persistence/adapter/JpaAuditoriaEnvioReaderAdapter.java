@@ -272,6 +272,9 @@ public class JpaAuditoriaEnvioReaderAdapter implements AuditoriaEnvioReader {
                 .fecha(cabecera.getFecha())
                 .operador(cabecera.getUsuarioId())
                 .referenciaId(cabecera.getChequeraImpresionCabeceraId())
+                .becaPorcentaje(cabecera.getBecaPorcentaje())
+                .becaResolucion(cabecera.getBecaResolucion())
+                .becaFecha(cabecera.getBecaFecha())
                 .cuotas(aCuotas(detallesPorCabecera.getOrDefault(cabecera.getChequeraImpresionCabeceraId(),
                         List.of())))
                 .build()).toList();

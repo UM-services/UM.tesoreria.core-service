@@ -14,13 +14,25 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-13.13.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-14.0.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 13.13.0**
+**Versión actual (SemVer): 14.0.0**
+
+## Novedades 14.0.0 (verificado en código)
+
+- **BREAKING feat(chequera/emision)**: `POST /api/tesoreria/core/emision/chequera/borradores/{borradorId}/emitir` **exige `alternativaConfirmada: true`**. `EmitirBorradorRequest` y `SolicitudEmision` suman el campo y `EmisionChequeraService` responde `422 ALTERNATIVA_NO_CONFIRMADA` si falta o es falso; los jobs de incompletas y de generación masiva lo envían en `true` porque usan la alternativa ya guardada. Un cliente actual que omita el flag ya no puede emitir. Además, tras crear/actualizar la serie se verifica que `chequera_serie.alternativa_id` coincida con la del borrador y, si no, se aborta con `SIN_ALTERNATIVA`.
+- **fix(chequera/emision)**: la beca distingue `null` de `0`. `null` hereda la beca de la serie; `0` explícito **limpia la beca completa** (porcentaje, resolución, fecha y usuario), tanto al reconstruir el borrador como al actualizarlo. Revierte el criterio de 13.7.0, donde el `0` heredaba la beca y una beca quitada dejaba resolución y fecha.
+- **fix(chequera/emision)**: el PDF del borrador (`ObtenerBorradorImpresionUseCaseImpl`) imprime sólo las cuotas de la alternativa seleccionada y `BorradorChequera.totalBorrador()` suma sólo esa alternativa (nueva sobrecarga `totalBorrador(Integer)`); con alternativa nula se conserva el total histórico.
+- **fix(chequera/estadoChequera)**: `total`, `pagado` y `deuda` por producto se calculan con las cuotas de la **alternativa pedida** en lugar de `chequera_total` (global y sin distinción de alternativas). Una alternativa en `$0` ya no muestra el total de la otra; el caso de uso deja de inyectar `ChequeraTotalService`. Nombres de campos y ruta sin cambios, pero `report-service` verá importes distintos (los correctos).
+- **fix(chequera/envio)**: `MailChequeraService.sendChequera` persiste en `chequera_serie` la alternativa recibida cuando difiere de la guardada antes de publicar `send-chequera`, para que el comprobante muestre la misma que se cobra.
+- **feat(chequera/envio/auditoria)**: los eventos `IMPRESION` de la auditoría suman `becaPorcentaje`, `becaResolucion` y `becaFecha` (aditivos, tomados de `ChequeraImpresionCabecera`).
+- Tests: `BorradorEmisionServiceTest` (18, con `trataElCeroExplicitoComoSinBecaYNoHeredaLaSerie` y `actualizarConCeroLimpiaLaBecaCompleta`), `EmisionChequeraServiceTest` (13, con `persisteLaAlternativaElegidaEnLaSerieAntesDeEmitir` y `rechazaLaEmisionSiElOperadorNoConfirmaLaAlternativa`), `ObtenerBorradorImpresionUseCaseImplTest`, `BorradorChequeraTest`, `JpaAuditoriaEnvioReaderAdapterTest` y `GetEstadoChequeraUseCaseImplTest` (17, con `unaAlternativaEnCeroNoHeredaElTotalDeLaOtraAlternativa`).
+
+> Basado en `git diff HEAD` (staged, 2026-12-10): 22 archivos, +404/−77 antes de esta documentación —16 archivos de `src/main` (emisión, estado de chequera, auditoría de envío y envío manual) y 6 suites de prueba (2 nuevas)— más `pom.xml` en esta preparación. La emisión individual pasa a exigir un flag nuevo (`422` si falta) y el estado de chequera cambia los importes que devuelve ⇒ **major** (`13.13.0` → `14.0.0`). Sin compilación ni tests por indicación del usuario: las pruebas fueron realizadas previamente por el usuario.
 
 ## Novedades 13.13.0 (verificado en código)
 

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EnvioChequeras (v13.6.1)
+title: Arquitectura Hexagonal - Módulo EnvioChequeras (v14.0.0)
 ---
 
 classDiagram
@@ -227,6 +227,9 @@ classDiagram
             +String mensaje
             +Integer cantidad
             +Long referenciaId
+            +BigDecimal becaPorcentaje
+            +String becaResolucion
+            +OffsetDateTime becaFecha
             +List~AuditoriaCuota~ cuotas
         }
 
