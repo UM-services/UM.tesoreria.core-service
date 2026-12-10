@@ -58,6 +58,7 @@ public final class ReglasEmision {
     public static final String SIN_DATOS = "SIN_DATOS";
     public static final String SIN_CURSO = "SIN_CURSO";
     public static final String SIN_ALTERNATIVA = "SIN_ALTERNATIVA";
+    public static final String ALTERNATIVA_NO_CONFIRMADA = "ALTERNATIVA_NO_CONFIRMADA";
     /** Sin tipo de arancel no se puede emitir: {@code chequera_serie.ChS_ArT_ID} es FK a {@code arancel_tipo}. */
     public static final String SIN_ARANCEL_TIPO = "SIN_ARANCEL_TIPO";
     public static final String SIN_CUOTAS = "SIN_CUOTAS";

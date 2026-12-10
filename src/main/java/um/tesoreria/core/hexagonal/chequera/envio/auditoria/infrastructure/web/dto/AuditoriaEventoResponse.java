@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.dto;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -21,5 +22,8 @@ public record AuditoriaEventoResponse(
         String mensaje,
         Integer cantidad,
         Long referenciaId,
+        BigDecimal becaPorcentaje,
+        String becaResolucion,
+        OffsetDateTime becaFecha,
         List<AuditoriaCuotaResponse> cuotas) {
 }
