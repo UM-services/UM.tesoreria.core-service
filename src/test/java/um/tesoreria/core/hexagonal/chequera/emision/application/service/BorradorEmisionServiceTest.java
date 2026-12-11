@@ -33,6 +33,7 @@ import um.tesoreria.core.hexagonal.personas.domicilio.application.service.Domici
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
+import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.model.PermisoEfectivo;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.ports.in.GetPermisosEfectivosUseCase;
 import um.tesoreria.core.service.LectivoAlternativaService;
 import um.tesoreria.core.service.view.PlantillaArancelService;
@@ -50,10 +51,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -273,6 +276,78 @@ class BorradorEmisionServiceTest {
         assertNull(actualizado.getBecaResolucion());
         assertNull(actualizado.getBecaFecha());
         assertNull(actualizado.getBecaUserId());
+    }
+
+    @Test
+    void pasaElPermisoDeEdicionDeImportesAlAplicarEdiciones() {
+        stubActualizacion();
+        when(getPermisosEfectivosUseCase.getPermisosEfectivos(38L))
+                .thenReturn(PermisoEfectivo.builder().userId(38L)
+                        .permisos(List.of("chequeras.emision.editarImportes")).build());
+
+        service.actualizarBorrador(55L, ActualizarBorradorData.builder()
+                .version(1)
+                .becaPorcentaje(BigDecimal.ZERO)
+                .build(), 38L);
+
+        verify(borradorFactory).aplicarEdiciones(anyList(), anyList(), eq(true));
+    }
+
+    @Test
+    void sinLaClaveNoHabilitaLaEdicionDeCuotasBloqueadas() {
+        stubActualizacion();
+        when(getPermisosEfectivosUseCase.getPermisosEfectivos(38L))
+                .thenReturn(PermisoEfectivo.builder().userId(38L).permisos(List.of()).build());
+
+        service.actualizarBorrador(55L, ActualizarBorradorData.builder()
+                .version(1)
+                .becaPorcentaje(BigDecimal.ZERO)
+                .build(), 38L);
+
+        verify(borradorFactory).aplicarEdiciones(anyList(), anyList(), eq(false));
+    }
+
+    @Test
+    void sinUsuarioNoHabilitaLaEdicionDeCuotasBloqueadas() {
+        stubActualizacion();
+
+        service.actualizarBorrador(55L, ActualizarBorradorData.builder()
+                .version(1)
+                .becaPorcentaje(BigDecimal.ZERO)
+                .build());
+
+        verify(borradorFactory).aplicarEdiciones(anyList(), anyList(), eq(false));
+        verifyNoInteractions(getPermisosEfectivosUseCase);
+    }
+
+    private void stubActualizacion() {
+        ChequeraSerie serie = serieConBeca();
+        BorradorChequera abierto = BorradorChequera.builder()
+                .borradorId(55L).estado(EstadoBorrador.ABIERTO)
+                .personaId(new BigDecimal("49024730")).documentoId(1)
+                .facultadId(5).lectivoId(38).tipoChequeraId(2)
+                .chequeraSerieId(10L)
+                .arancelTipoId(3)
+                .becaPorcentaje(new BigDecimal("0.30"))
+                .becaResolucion("RES-2026-001")
+                .becaFecha(OffsetDateTime.parse("2026-03-01T00:00:00-03:00"))
+                .becaUserId(77L)
+                .version(1)
+                .cuotas(List.of())
+                .build();
+        when(personaService.findByUnique(any(), any()))
+                .thenReturn(Persona.builder().personaId(new BigDecimal("49024730")).documentoId(1)
+                        .apellido("Pérez").nombre("Ana").build());
+        when(tipoChequeraService.findByTipoChequeraId(2))
+                .thenReturn(TipoChequera.builder().tipoChequeraId(2).nombre("Cuota").build());
+        when(chequeraSerieService.findAllByPersonaLectivo(any(), any(), eq(38))).thenReturn(List.of(serie));
+        when(borradorRepository.findById(55L)).thenReturn(Optional.of(abierto));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(facultadService.findByFacultadId(5)).thenThrow(new RuntimeException("sin facultad"));
+        when(arancelTipoService.findAllHabilitados()).thenReturn(List.of());
+        when(lectivoCuotaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(lectivoAlternativaService.findAllByFacultadLectivoTipo(any(), any(), any())).thenReturn(List.of());
+        when(borradorFactory.construirDesdeBorrador(any(), any())).thenReturn(List.of());
     }
 
     private ChequeraSerie serieConBeca() {
