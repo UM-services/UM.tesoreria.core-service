@@ -14,13 +14,24 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.1.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-14.2.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 14.1.0**
+**Versión actual (SemVer): 14.2.0**
+
+## Novedades 14.2.0 (verificado en código)
+
+- **feat(chequera/emision)**: **preview de "Aplicar P.A."** en `POST /api/tesoreria/core/emision/chequera/borradores/{borradorId}/politica/preview/{productoId}/{alternativaId}/{cuotaId}` (permiso `chequeras.emision.individual`). Responde `requiereSeleccionReferencia`, `puedeElegirReferencia`, `motivo`, `referenciaActual` y `tiposReferencia[]` (tipo, nombre, sede, alternativa, valor y `disponible`) sin modificar el borrador; la sede se valida con `sedeEmision` y el borrador debe estar abierto.
+- **feat(chequera/emision)**: **referencia manual** en `POST .../politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}`, protegida por la clave nueva `chequeras.emision.politica.referencia_tipo` (sin la clave responde `403 SIN_PERMISO_REFERENCIA`). El header opcional `X-User-Id` identifica al usuario, igual que en la edición de cuotas bloqueadas.
+- **feat(chequera/emision)**: `CuotaReferenciaService` centraliza la referencia para la P.A. del borrador y la automática. Busca la cuota real de la **misma serie** (mismo producto; para Matrícula, 50 % del Arancel si no hay Matrícula) y sólo cae al diseño `lectivo_cuota` del lectivo corriente de la misma alternativa. Cachea la carga y los porcentajes de arancel; la corrida masiva la invalida. Los candidatos manuales se listan desde la vista `vw_tipochequera_lectivo_sede` por facultad/sede.
+- **fix(chequera/emision)**: se elimina la referencia "de cualquier producto de la misma serie" (`LEGACY`) y la búsqueda en otras chequeras del alumno; la cuota seleccionada, las vencidas y los valores no positivos nunca se usan como referencia.
+- **Refactor**: `ReferenciaCuotaResolver` (dominio puro) concentra el orden de búsqueda; `PoliticaArancelariaReferenciaService` y `PoliticaArancelariaElegibilidad.esActual` se eliminan y `PoliticaArancelariaCalculoService.calcular` deja de recibir la lista de cuotas de la alternativa.
+- Tests: suites nuevas `CuotaReferenciaServiceTest` y `ReferenciaCuotaResolverTest`; `BorradorEmisionServiceTest` suma `aplicaPoliticaConTipoDeReferenciaElegido` y `previewPoliticaDevuelveCandidatosSiNoHayReferenciaYPermiso`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-11): 34 archivos, +1454/−482 —25 archivos de `src/main` (11 nuevos y 1 baja), 7 suites (2 nuevas) y los diagramas de `emisionChequera` y `politicaArancelaria`— más `pom.xml` en esta preparación. Sin DDL, sin cambios en las rutas existentes y con endpoints y campos aditivos ⇒ **minor** (`14.1.0` → `14.2.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.1.0 (verificado en código)
 
@@ -339,10 +350,10 @@ Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2
 
 - **feat(chequera/emision)**: emisión individual de chequeras (migración de `frmImpChequera`), slice `hexagonal/chequera/emision`:
   - `GET /api/tesoreria/core/emision/chequera/contexto/{personaId}/{documentoId}/{lectivoId}`: persona, domicilio con validez de mails, deuda contra `setup.cuotasPermitidas`, series del lectivo (pagada, última emisión, sede, arancel, baja) y permisos efectivos.
-  - `POST /borradores`, `GET|PUT|DELETE /borradores/{id}`, `GET /borradores/pendientes`, `POST /borradores/{id}/completar` (`DISENO|PLANTILLA|GUARDADAS`), `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}` y `POST /borradores/{id}/emision`. El controlador responde también en `/api/tesoreria/core/emisionChequera`.
+  - `POST /borradores`, `GET|PUT|DELETE /borradores/{id}`, `GET /borradores/pendientes`, `POST /borradores/{id}/completar` (`DISENO|PLANTILLA|GUARDADAS`), `POST /borradores/{id}/politica/preview/{productoId}/{alternativaId}/{cuotaId}`, `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}`, `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}` y `POST /borradores/{id}/emision`. El controlador responde también en `/api/tesoreria/core/emisionChequera`.
   - Borrador persistido con *optimistic locking* (`version`), idempotencia por `claveIdempotencia` y retención diaria a 30 días (`BorradorRetentionJob`). Emisión transaccional con numeración bajo bloqueo pesimista (`chequera_serie_control`), cuotas con código de barras RapiPago de 50 dígitos + i2of5, `chequera_total`, `chequera_alt`, `debito.fechaVencimiento`, pagos y `track`.
   - Reglas de paridad en `ReglasEmision`/`BorradorFactory` y errores estructurados `{codigo, mensaje}` (`DEUDA_EXCEDIDA`, `CHEQUERA_DE_BAJA`, `CUOTA_INMUTABLE`, `BORRADOR_DESACTUALIZADO`, `SIN_PERMISO_OVERRIDE`, etc.). Las cuotas pagadas, dadas de baja, compensadas o manuales no se pueden editar desde el borrador.
-  - DDL: `docs/sql/V423__chequera_borrador_emision.sql`; permisos `chequeras.emision.individual` y `chequeras.emision.forzar`. `UpdateChequeraSerieUseCaseImpl` ahora copia HPUM y datos de beca (antes el `PUT` los descartaba).
+  - DDL: `docs/sql/V423__chequera_borrador_emision.sql`; permisos `chequeras.emision.individual`, `chequeras.emision.forzar`, `chequeras.emision.editarImportes` y `chequeras.emision.politica.referencia_tipo`. `UpdateChequeraSerieUseCaseImpl` ahora copia HPUM y datos de beca (antes el `PUT` los descartaba).
   - Diagrama: [`hexagonal-emisionChequera.mmd`](docs/hexagonal-emisionChequera.mmd).
 
 > Basado en `git diff HEAD` del slice `hexagonal/chequera/emision` (46 archivos de producción y 5 tests), `UpdateChequeraSerieUseCaseImpl`, `LectivoAlternativa(Repository|Service)`, `permisos.yaml` y `V423`. Todo es aditivo (slice y rutas nuevas; `UpdateChequeraSerieUseCaseImpl` sólo completa campos que antes quedaban sin copiar y no cambia la firma) ⇒ **minor**.

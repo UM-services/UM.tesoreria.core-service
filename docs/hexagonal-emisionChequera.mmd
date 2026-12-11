@@ -24,7 +24,9 @@ flowchart TD
         Impresion["ObtenerBorradorImpresionUseCaseImpl<br/>snapshot para el sender<br/>sólo la alternativa elegida"]
         Consulta["BorradorConsultaService<br/>resumen y listado paginado por sede<br/>sede derivada del tipo de chequera"]
         Factory["BorradorFactory<br/>paridad con el legacy<br/>refresco desde el diseño (PLANTILLA)"]
-        Politica["PoliticaArancelariaBorradorService<br/>Aplicar P.A.: saneamiento desde el diseño,<br/>referencia del período y max(importe3, referencia)<br/>CUOTA_NO_APLICA_POLITICA"]
+        Politica["PoliticaArancelariaBorradorService<br/>Aplicar P.A.: saneamiento desde el diseño,<br/>referencia real de la misma serie + fallback al diseño<br/>max(importe3, referencia) · CUOTA_NO_APLICA_POLITICA<br/>preview y referencia manual con permiso"]
+        RefCuota["CuotaReferenciaService<br/>cuota real de la misma serie<br/>fallback al lectivo_cuota del lectivo corriente<br/>candidatos de tipos de la misma facultad/sede"]
+        TipoRef["Tipos de chequera de referencia<br/>vw_tipochequera_lectivo_sede + lectivo_cuota<br/>elección manual con permiso"]
         Exc["EmisionException<br/>codigo + mensaje"]
     end
 
@@ -97,6 +99,11 @@ flowchart TD
     Consulta --> Slices
     Borrador --> Factory
     Borrador --> Politica
+    Politica --> RefCuota
+    RefCuota --> TipoRef
+    RefCuota --> DS
+    RefCuota --> Slices
+    TipoRef --> Slices
     Politica --> DS
     Politica --> Slices
     Borrador --> DS

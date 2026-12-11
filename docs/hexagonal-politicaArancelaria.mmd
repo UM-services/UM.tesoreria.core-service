@@ -242,16 +242,20 @@ classDiagram
 
         class PoliticaArancelariaCalculoService {
             -ArancelPorcentajeService arancelPorcentajeService
-            -PoliticaArancelariaReferenciaService referenciaService
-            +calcular(ChequeraCuota, ChequeraSerie, List~ChequeraCuota~, PoliticaArancelariaContexto) PoliticaArancelariaCalculo
-            -resolverReferencia(ChequeraCuota, ChequeraSerie, List~ChequeraCuota~, PoliticaArancelariaContexto, BigDecimal, BigDecimal) Referencia
+            -CuotaReferenciaService cuotaReferenciaService
+            +calcular(ChequeraCuota, ChequeraSerie, PoliticaArancelariaContexto) PoliticaArancelariaCalculo
             +limpiarCache() void
         }
 
-        class PoliticaArancelariaReferenciaService {
+        class CuotaReferenciaService {
+            -ChequeraCuotaService chequeraCuotaService
+            -ChequeraSerieService chequeraSerieService
             -LectivoCuotaService lectivoCuotaService
-            +mismoProducto(Integer, Integer, Integer, Integer, Integer, LocalDate) Optional~LectivoCuota~
-            +arancel(Integer, Integer, Integer, Integer, LocalDate) Optional~LectivoCuota~
+            -LectivoService lectivoService
+            -ArancelPorcentajeService arancelPorcentajeService
+            +resolver(SeleccionReferencia, LocalDate, Integer) ReferenciaCuota
+            +resolver(SeleccionReferencia, LocalDate, Integer, Integer) ReferenciaCuota
+            +candidatos(SeleccionReferencia, Integer, LocalDate, Integer) List~TipoReferenciaCandidato~
             +invalidar() void
         }
 
@@ -260,7 +264,7 @@ classDiagram
             -PoliticaArancelariaDetalleRepository detalleRepository
             -ChequeraSerieAltaService chequeraSerieAltaService
             -LectivoService lectivoService
-            -PoliticaArancelariaReferenciaService referenciaService
+            -CuotaReferenciaService cuotaReferenciaService
             -PoliticaArancelariaCalculoService calculoService
             -PoliticaArancelariaMasivaProperties properties
             +iniciar(PoliticaArancelariaFiltro, Long, String) PoliticaArancelariaJob
@@ -592,12 +596,17 @@ classDiagram
     PoliticaArancelariaPersonaService --> ChequeraPagoRepository : uses
     PoliticaArancelariaPersonaService --> PoliticaArancelariaDetalleRepository : persists
     PoliticaArancelariaPersonaService --> UpdateBarrasUseCase : recalcula código de barras
-    PoliticaArancelariaCalculoService --> PoliticaArancelariaReferenciaService : uses
+    PoliticaArancelariaCalculoService --> CuotaReferenciaService : uses
     PoliticaArancelariaCalculoService --> ArancelPorcentajeService : uses
-    PoliticaArancelariaReferenciaService --> LectivoCuotaService : uses
+    CuotaReferenciaService --> ChequeraCuotaService : uses
+    CuotaReferenciaService --> ChequeraSerieService : uses
+    CuotaReferenciaService --> LectivoCuotaService : uses
+    CuotaReferenciaService --> LectivoService : uses
+    CuotaReferenciaService --> ArancelPorcentajeService : uses
     PoliticaArancelariaMasivaService --> PoliticaArancelariaJobRepository : uses
     PoliticaArancelariaMasivaService --> PoliticaArancelariaDetalleRepository : uses
     PoliticaArancelariaMasivaService --> ChequeraSerieAltaService : uses
+    PoliticaArancelariaMasivaService --> CuotaReferenciaService : invalidates
     PoliticaArancelariaMasivaService --> PoliticaArancelariaMasivaProperties : reads
 
     PoliticaArancelariaScheduler --> PoliticaArancelariaMasivaUseCase : calls
