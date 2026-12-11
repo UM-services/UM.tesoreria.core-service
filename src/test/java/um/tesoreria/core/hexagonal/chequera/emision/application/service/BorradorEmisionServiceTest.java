@@ -19,6 +19,10 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ActualizarBorra
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoReferenciaCandidato;
+import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
@@ -668,7 +672,10 @@ class BorradorEmisionServiceTest {
                 .thenAnswer(invocation -> {
                     cuota.setImporte3Borrador(new BigDecimal("176550.00"));
                     return new PoliticaArancelariaBorradorService.ResultadoPoliticaArancelaria(
-                            new BigDecimal("176550.00"), null, new BigDecimal("176000.00"), "ARANCEL_50");
+                            new BigDecimal("176550.00"),
+                            new ReferenciaCuota(null, "diseno:3.37.2.3.1.10", "ARANCEL_50", "DISENO",
+                                    new BigDecimal("176000.00")),
+                            new BigDecimal("176000.00"), "ARANCEL_50");
                 });
 
         BorradorChequera resultado = service.aplicarPoliticaArancelaria(1L, 2, 1, 1);
@@ -689,12 +696,58 @@ class BorradorEmisionServiceTest {
         when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(politicaArancelariaBorradorService.calcular(any(), eq(cuota)))
                 .thenReturn(new PoliticaArancelariaBorradorService.ResultadoPoliticaArancelaria(
-                        new BigDecimal("175615.00"), null, BigDecimal.ZERO, "SIN_REFERENCIA"));
+                        new BigDecimal("175615.00"), ReferenciaCuota.sinReferencia(), BigDecimal.ZERO,
+                        "SIN_REFERENCIA"));
 
         BorradorChequera resultado = service.aplicarPoliticaArancelaria(1L, 2, 1, 1);
 
         assertEquals((byte) 1, resultado.getCuotas().get(0).getManual());
         verify(borradorRepository).save(any());
+    }
+
+    @Test
+    void aplicaPoliticaConTipoDeReferenciaElegido() {
+        BorradorCuota cuota = cuotaPolitica((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        when(borradorRepository.findById(1L)).thenReturn(Optional.of(borradorConCuota(cuota)));
+        when(borradorRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(politicaArancelariaBorradorService.calcular(any(), eq(cuota), eq(519)))
+                .thenAnswer(invocation -> {
+                    cuota.setImporte3Borrador(new BigDecimal("211500.00"));
+                    return new PoliticaArancelariaBorradorService.ResultadoPoliticaArancelaria(
+                            new BigDecimal("211500.00"),
+                            new ReferenciaCuota(null, "diseno:2.37.519.3.1.10", "MISMO_PRODUCTO",
+                                    "DISENO_MANUAL", new BigDecimal("211500.00")),
+                            new BigDecimal("211500.00"), "MISMO_PRODUCTO");
+                });
+
+        BorradorChequera resultado = service.aplicarPoliticaArancelaria(1L, 2, 1, 1, 519, null);
+
+        assertEquals(0, resultado.getCuotas().get(0).getImporte3Borrador()
+                .compareTo(new BigDecimal("211500.00")));
+        verify(politicaArancelariaBorradorService).calcular(any(), eq(cuota), eq(519));
+    }
+
+    @Test
+    void previewPoliticaDevuelveCandidatosSiNoHayReferenciaYPermiso() {
+        BorradorCuota cuota = cuotaPolitica((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        when(borradorRepository.findById(1L)).thenReturn(Optional.of(borradorConCuota(cuota)));
+        when(lectivoService.findByFecha(any())).thenReturn(Lectivo.builder().lectivoId(37).build());
+        when(getPermisosEfectivosUseCase.getPermisosEfectivos(38L))
+                .thenReturn(PermisoEfectivo.builder().userId(38L)
+                        .permisos(List.of("chequeras.emision.politica.referencia_tipo")).build());
+        PoliticaPreview preview = new PoliticaPreview(true, true, ReferenciaCuota.sinReferencia(),
+                List.of(new TipoReferenciaCandidato(519, "Tipo 519", "Mendoza", 1,
+                        new BigDecimal("211500"), true)));
+        when(politicaArancelariaBorradorService.preview(any(), eq(cuota), eq(true), eq(37), any()))
+                .thenReturn(preview);
+
+        PoliticaPreview resultado = service.previewPoliticaArancelaria(1L, 2, 1, 1, 38L);
+
+        assertTrue(resultado.requiereSeleccionReferencia());
+        assertTrue(resultado.puedeElegirReferencia());
+        assertEquals(1, resultado.tiposReferencia().size());
+        assertEquals(519, resultado.tiposReferencia().get(0).tipoChequeraId());
+        verify(politicaArancelariaBorradorService).preview(any(), eq(cuota), eq(true), eq(37), any());
     }
 
     @Test

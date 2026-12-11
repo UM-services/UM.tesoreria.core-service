@@ -115,7 +115,7 @@ class PoliticaArancelariaPersonaServiceTest {
         when(chequeraCuotaRepository.findAllPoliticaBySeries(anyInt(), anyInt(), any(), anyInt()))
                 .thenReturn(List.of(cuota));
         when(chequeraPagoRepository.findCuotaKeysBySeries(anyInt(), anyInt(), any())).thenReturn(Set.of());
-        when(calculoService.calcular(any(), any(), any(), any())).thenReturn(calculo());
+        when(calculoService.calcular(any(), any(), any())).thenReturn(calculo());
         when(updateBarrasUseCase.calculateCodigoBarras(any())).thenReturn("2550320001");
     }
 

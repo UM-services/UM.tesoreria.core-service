@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import um.tesoreria.core.hexagonal.chequera.emision.application.service.CuotaReferenciaService;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.exception.PoliticaArancelariaException;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetalleFiltro;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetallePage;
@@ -40,7 +41,7 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
     private final PoliticaArancelariaDetalleRepository detalleRepository;
     private final ChequeraSerieAltaService chequeraSerieAltaService;
     private final LectivoService lectivoService;
-    private final PoliticaArancelariaReferenciaService referenciaService;
+    private final CuotaReferenciaService cuotaReferenciaService;
     private final PoliticaArancelariaCalculoService calculoService;
     private final PoliticaArancelariaMasivaProperties properties;
     private final Clock clock;
@@ -54,7 +55,7 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
             throw new PoliticaArancelariaException(PoliticaArancelariaException.CORRIDA_EN_CURSO,
                     "Ya hay una corrida de P.A. pendiente o en proceso");
         }
-        referenciaService.invalidar();
+        cuotaReferenciaService.invalidar();
         calculoService.limpiarCache();
 
         Map<PersonaKey, PersonaKey> personas = new LinkedHashMap<>();

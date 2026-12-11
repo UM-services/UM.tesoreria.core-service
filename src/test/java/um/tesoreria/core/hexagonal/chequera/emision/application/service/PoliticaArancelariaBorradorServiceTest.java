@@ -9,6 +9,7 @@ import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.servic
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -16,9 +17,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,6 +32,9 @@ class PoliticaArancelariaBorradorServiceTest {
     @Mock
     private ArancelPorcentajeService arancelPorcentajeService;
 
+    @Mock
+    private CuotaReferenciaService cuotaReferenciaService;
+
     @InjectMocks
     private PoliticaArancelariaBorradorService service;
 
@@ -39,6 +44,8 @@ class PoliticaArancelariaBorradorServiceTest {
                 "160500", "168525", "176550",
                 "160500", "168525", "175615", false);
         when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), any()))
+                .thenReturn(ReferenciaCuota.sinReferencia());
 
         var resultado = service.calcular(borrador(new BigDecimal("0"), cuota), cuota);
 
@@ -46,8 +53,9 @@ class PoliticaArancelariaBorradorServiceTest {
         assertEquals(0, cuota.getImporte1Borrador().compareTo(new BigDecimal("160500.00")));
         assertEquals(0, cuota.getImporte2Borrador().compareTo(new BigDecimal("168525.00")));
         assertEquals((byte) 1, cuota.getModificado());
-        assertNull(resultado.referencia());
+        assertFalse(resultado.referencia().presente());
         assertEquals("SIN_REFERENCIA", resultado.regla());
+        assertTrue(resultado.valorReferencia().signum() == 0);
     }
 
     @Test
@@ -55,78 +63,33 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota matricula = cuota(2, 1,
                 "160500", "168525", "176550",
                 "160500", "168525", "175615", false);
-        BorradorCuota arancel = cuota(3, 10,
-                "352000", "362560", "373120",
-                "176000", "181280", "186560", false);
-        arancel.setVencimiento1(OffsetDateTime.now().plusDays(5));
-        arancel.setVencimiento2(OffsetDateTime.now().plusDays(15));
         when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
-        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(
+                new ReferenciaCuota(10L, "3.37.2.3.1.10", "ARANCEL_50", "DISENO",
+                        new BigDecimal("176000")));
 
-        var resultado = service.calcular(borrador(new BigDecimal("0"), matricula, arancel), matricula);
+        var resultado = service.calcular(borrador(new BigDecimal("0"), matricula), matricula);
 
         assertEquals(0, matricula.getImporte3Borrador().compareTo(new BigDecimal("176550.00")));
         assertEquals(0, resultado.valorReferencia().compareTo(new BigDecimal("176000.00")));
         assertEquals("ARANCEL_50", resultado.regla());
-        assertEquals(arancel, resultado.referencia());
+        assertTrue(resultado.referencia().presente());
     }
 
     @Test
-    void prefiereLaReferenciaDelMismoProducto() {
-        BorradorCuota primera = cuota(2, 1,
-                "160500", "168525", "176550",
-                "160500", "168525", "176550", false);
-        BorradorCuota segunda = cuota(2, 2,
-                "170500", "175615", "180730",
-                "170500", "175615", "180730", false);
-        segunda.setVencimiento1(OffsetDateTime.now().plusDays(5));
-        segunda.setVencimiento2(OffsetDateTime.now().plusDays(15));
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
-
-        var resultado = service.calcular(borrador(new BigDecimal("0"), primera, segunda), primera);
-
-        assertEquals("MISMO_PRODUCTO", resultado.regla());
-        assertEquals(0, resultado.valorReferencia().compareTo(new BigDecimal("170500.00")));
-        assertEquals(segunda, resultado.referencia());
-    }
-
-    @Test
-    void saneaLaReferenciaSiNoEsManualNiProtegida() {
-        BorradorCuota matricula = cuota(2, 1,
-                "160500", "168525", "176550",
-                "160500", "168525", "176550", false);
-        BorradorCuota arancel = cuota(3, 10,
-                "352000", "362560", "373120",
-                "100", "100", "100", false);
-        arancel.setVencimiento1(OffsetDateTime.now().plusDays(5));
-        arancel.setVencimiento2(OffsetDateTime.now().plusDays(15));
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
+    void laReferenciaPuedeSuperarElImporteSaneado() {
+        BorradorCuota cuota = cuota(3, 7,
+                "298000", "312900", "327800",
+                "149000", "156450", "163900", false);
         when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(
+                new ReferenciaCuota(null, "diseno:3.37.2.3.1.10", "ARANCEL_50", "DISENO",
+                        new BigDecimal("211500")));
 
-        service.calcular(borrador(new BigDecimal("0"), matricula, arancel), matricula);
+        var resultado = service.calcular(borrador(new BigDecimal("0"), cuota), cuota);
 
-        assertEquals(0, arancel.getImporte1Borrador().compareTo(new BigDecimal("176000.00")));
-        assertEquals(0, arancel.getImporte2Borrador().compareTo(new BigDecimal("181280.00")));
-        assertEquals(0, arancel.getImporte3Borrador().compareTo(new BigDecimal("186560.00")));
-        assertEquals((byte) 1, arancel.getModificado());
-    }
-
-    @Test
-    void noActualizaUnaReferenciaManualPeroUsaSuValorSaneado() {
-        BorradorCuota matricula = cuota(2, 1,
-                "160500", "168525", "176550",
-                "160500", "168525", "176550", false);
-        BorradorCuota arancel = cuota(3, 10,
-                "352000", "362560", "373120",
-                "100", "100", "100", true);
-        arancel.setVencimiento1(OffsetDateTime.now().plusDays(5));
-        arancel.setVencimiento2(OffsetDateTime.now().plusDays(15));
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
-
-        var resultado = service.calcular(borrador(new BigDecimal("0"), matricula, arancel), matricula);
-
-        assertEquals(0, arancel.getImporte1Borrador().compareTo(new BigDecimal("100.00")));
-        assertEquals(0, resultado.valorReferencia().compareTo(new BigDecimal("176000.00")));
+        assertEquals(0, cuota.getImporte3Borrador().compareTo(new BigDecimal("211500.00")));
+        assertEquals(0, resultado.importe3().compareTo(new BigDecimal("211500.00")));
         assertEquals("ARANCEL_50", resultado.regla());
     }
 
@@ -136,6 +99,8 @@ class PoliticaArancelariaBorradorServiceTest {
                 "292000", "306600", "321200",
                 "146000", "153300", "160600", false);
         when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), any()))
+                .thenReturn(ReferenciaCuota.sinReferencia());
 
         var resultado = service.calcular(borrador(new BigDecimal("0.5"), cuota), cuota);
 
@@ -146,23 +111,49 @@ class PoliticaArancelariaBorradorServiceTest {
     }
 
     @Test
-    void sinReferenciaUsaElImporteSaneado() {
-        BorradorCuota cuota = cuota(2, 1,
-                "160500", "168525", "176550",
-                "160500", "168525", "175615", false);
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
+    void laReferenciaRealNoSeModifica() {
+        BorradorCuota cuota = cuota(3, 7,
+                "298000", "312900", "327800",
+                "149000", "156450", "163900", false);
+        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        ReferenciaCuota referencia = new ReferenciaCuota(99L, "2.2.30871.3.1.10",
+                "MISMO_PRODUCTO", "MISMA_SERIE", new BigDecimal("211500"));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(referencia);
 
-        var resultado = service.calcular(borrador(new BigDecimal("0"), cuota), cuota);
+        service.calcular(borrador(new BigDecimal("0"), cuota), cuota);
 
-        assertNull(resultado.referencia());
-        assertNotNull(resultado.importe3());
-        assertEquals(0, resultado.importe3().compareTo(new BigDecimal("176550.00")));
-        assertTrue(resultado.valorReferencia().signum() == 0);
+        assertEquals(0, referencia.valor().compareTo(new BigDecimal("211500")));
+        assertEquals(99L, referencia.chequeraCuotaId());
+        assertEquals("2.2.30871.3.1.10", referencia.key());
+        assertEquals(0, cuota.getImporte3Borrador().compareTo(new BigDecimal("211500.00")));
+    }
+
+    @Test
+    void usaElTipoDeReferenciaElegidoPorElUsuario() {
+        BorradorCuota cuota = cuota(3, 7,
+                "298000", "312900", "327800",
+                "149000", "156450", "163900", false);
+        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(cuotaReferenciaService.resolver(any(), any(), any(), eq(519))).thenReturn(
+                new ReferenciaCuota(null, "diseno:3.37.519.3.1.10", "MISMO_PRODUCTO",
+                        "DISENO_MANUAL", new BigDecimal("211500")));
+
+        var resultado = service.calcular(borrador(new BigDecimal("0"), cuota), cuota, 519);
+
+        assertEquals(0, cuota.getImporte3Borrador().compareTo(new BigDecimal("211500.00")));
+        assertEquals("DISENO_MANUAL", resultado.referencia().origen());
+        assertTrue(resultado.referencia().presente());
     }
 
     private BorradorChequera borrador(BigDecimal beca, BorradorCuota... cuotas) {
         return BorradorChequera.builder()
                 .borradorId(1L)
+                .personaId(new BigDecimal("41702121"))
+                .documentoId(1)
+                .facultadId(3)
+                .tipoChequeraId(2)
+                .chequeraSerieId(18253L)
+                .arancelTipoId(46)
                 .becaPorcentaje(beca)
                 .cuotas(new ArrayList<>(List.of(cuotas)))
                 .build();

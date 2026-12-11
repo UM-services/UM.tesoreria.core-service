@@ -6,19 +6,20 @@ import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.servic
 import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.application.service.CuotaReferenciaService;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContexto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PoliticaArancelariaCalculoServiceTest {
@@ -26,10 +27,9 @@ class PoliticaArancelariaCalculoServiceTest {
     private static final LocalDate HOY = LocalDate.of(2026, 12, 7);
 
     private final ArancelPorcentajeService arancelPorcentajeService = mock(ArancelPorcentajeService.class);
-    private final PoliticaArancelariaReferenciaService referenciaService =
-            mock(PoliticaArancelariaReferenciaService.class);
+    private final CuotaReferenciaService cuotaReferenciaService = mock(CuotaReferenciaService.class);
     private final PoliticaArancelariaCalculoService service =
-            new PoliticaArancelariaCalculoService(arancelPorcentajeService, referenciaService);
+            new PoliticaArancelariaCalculoService(arancelPorcentajeService, cuotaReferenciaService);
 
     private final PoliticaArancelariaContexto contexto =
             new PoliticaArancelariaContexto(HOY, 37, false, 10, true, true, null, null);
@@ -44,6 +44,8 @@ class PoliticaArancelariaCalculoServiceTest {
                 .facultadId(3)
                 .tipoChequeraId(2)
                 .chequeraSerieId(18253L)
+                .personaId(new BigDecimal("41702121"))
+                .documentoId(1)
                 .lectivoId(37)
                 .arancelTipoId(46)
                 .alternativaId(1)
@@ -76,24 +78,27 @@ class PoliticaArancelariaCalculoServiceTest {
                 .compensada((byte) 0);
     }
 
+    private ReferenciaCuota referencia(String valor, String regla) {
+        return new ReferenciaCuota(2L, "3.2.18253.3.1.10", regla, "MISMA_SERIE",
+                new BigDecimal(valor));
+    }
+
     private void porcentajeCien() {
         when(arancelPorcentajeService.findByUnique(anyInt(), anyInt()))
                 .thenReturn(ArancelPorcentaje.builder().porcentaje(new BigDecimal("100")).build());
+    }
+
+    private void usarReferencia(ReferenciaCuota referencia) {
+        when(cuotaReferenciaService.resolver(any(), any(), any())).thenReturn(referencia);
     }
 
     @Test
     void usaLaCuotaActualDelMismoProductoComoReferencia() {
         porcentajeCien();
         ChequeraCuota seleccionada = cuota(3, "100", "110", "120", "130").build();
-        ChequeraCuota referencia = cuota(3, "150", "165", "180", "150")
-                .chequeraCuotaId(2L)
-                .cuotaId(2)
-                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
-                .vencimiento2(OffsetDateTime.parse("2026-12-20T00:00:00Z"))
-                .vencimiento3(OffsetDateTime.parse("2027-01-05T00:00:00Z"))
-                .build();
+        usarReferencia(referencia("150", "MISMO_PRODUCTO"));
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada, referencia), contexto);
+        var resultado = service.calcular(seleccionada, serie(), contexto);
 
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("150.00");
         assertThat(resultado.valorReferencia()).isEqualByComparingTo("150.00");
@@ -106,13 +111,9 @@ class PoliticaArancelariaCalculoServiceTest {
     void conservaElTercerImporteSiEsMayorQueLaReferencia() {
         porcentajeCien();
         ChequeraCuota seleccionada = cuota(3, "100", "110", "200", "0").build();
-        ChequeraCuota referencia = cuota(3, "150", "165", "180", "150")
-                .chequeraCuotaId(2L)
-                .cuotaId(2)
-                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
-                .build();
+        usarReferencia(referencia("150", "MISMO_PRODUCTO"));
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada, referencia), contexto);
+        var resultado = service.calcular(seleccionada, serie(), contexto);
 
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("200.00");
     }
@@ -124,15 +125,11 @@ class PoliticaArancelariaCalculoServiceTest {
         ChequeraSerie serie = serie();
         serie.setBecaPorcentaje(new BigDecimal("0.5"));
         ChequeraCuota seleccionada = cuota(3, "50", "75", "100", "200").build();
-        ChequeraCuota referencia = cuota(3, "300", "330", "360", "300")
-                .chequeraCuotaId(2L)
-                .cuotaId(2)
-                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
-                .build();
+        usarReferencia(referencia("75", "MISMO_PRODUCTO"));
 
-        var resultado = service.calcular(seleccionada, serie, List.of(seleccionada, referencia), contexto);
+        var resultado = service.calcular(seleccionada, serie, contexto);
 
-        // 200 * (1 - 0.5) * 50 / 100 = 50; 300 * 0.5 * 0.5 = 75
+        // 200 * (1 - 0.5) * 50 / 100 = 50; referencia 75
         assertThat(resultado.importe3Saneado()).isEqualByComparingTo("50.00");
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("75.00");
     }
@@ -141,13 +138,9 @@ class PoliticaArancelariaCalculoServiceTest {
     void conservaElImporteRegistradoSiElSaneadoQuedaDebajoDelSegundo() {
         porcentajeCien();
         ChequeraCuota seleccionada = cuota(3, "378420", "378420", "378420", "369600").build();
-        ChequeraCuota referencia = cuota(3, "368000", "379040", "390080", "368000")
-                .chequeraCuotaId(2L)
-                .cuotaId(10)
-                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
-                .build();
+        usarReferencia(referencia("368000", "MISMO_PRODUCTO"));
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada, referencia), contexto);
+        var resultado = service.calcular(seleccionada, serie(), contexto);
 
         assertThat(resultado.importe3Saneado()).isEqualByComparingTo("369600.00");
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("378420.00");
@@ -160,22 +153,9 @@ class PoliticaArancelariaCalculoServiceTest {
     void matriculaSinCuotaActualUsaElArancelAlCincuentaPorCiento() {
         porcentajeCien();
         ChequeraCuota seleccionada = cuota(2, "160000", "168000", "176000", "160000").build();
-        when(referenciaService.mismoProducto(anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any()))
-                .thenReturn(Optional.empty());
-        when(referenciaService.arancel(anyInt(), anyInt(), anyInt(), anyInt(), any()))
-                .thenReturn(Optional.of(LectivoCuota.builder()
-                        .facultadId(3)
-                        .lectivoId(37)
-                        .tipoChequeraId(2)
-                        .productoId(3)
-                        .alternativaId(1)
-                        .cuotaId(10)
-                        .importe1(new BigDecimal("352000"))
-                        .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
-                        .vencimiento2(OffsetDateTime.parse("2026-12-20T00:00:00Z"))
-                        .build()));
+        usarReferencia(referencia("176000", "ARANCEL_50"));
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada), contexto);
+        var resultado = service.calcular(seleccionada, serie(), contexto);
 
         assertThat(resultado.valorReferencia()).isEqualByComparingTo("176000.00");
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("176000.00");
@@ -186,12 +166,9 @@ class PoliticaArancelariaCalculoServiceTest {
     void sinReferenciaDejaElTercerImporteSaneado() {
         porcentajeCien();
         ChequeraCuota seleccionada = cuota(3, "100", "110", "120", "130").build();
-        when(referenciaService.mismoProducto(anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any()))
-                .thenReturn(Optional.empty());
-        when(referenciaService.arancel(anyInt(), anyInt(), anyInt(), anyInt(), any()))
-                .thenReturn(Optional.empty());
+        usarReferencia(ReferenciaCuota.sinReferencia());
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada), contexto);
+        var resultado = service.calcular(seleccionada, serie(), contexto);
 
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("130.00");
         assertThat(resultado.regla()).isEqualTo("SIN_REFERENCIA");
@@ -204,9 +181,10 @@ class PoliticaArancelariaCalculoServiceTest {
                 new PoliticaArancelariaContexto(HOY, 37, false, 10, false, true, null, null);
         ChequeraCuota seleccionada = cuota(3, "100", "110", "120", "130").build();
 
-        var resultado = service.calcular(seleccionada, serie(), List.of(seleccionada), sinReferencia);
+        var resultado = service.calcular(seleccionada, serie(), sinReferencia);
 
         assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("130.00");
         assertThat(resultado.regla()).isEqualTo("SIN_REFERENCIA");
+        verify(cuotaReferenciaService, never()).resolver(any(), any(), any());
     }
 }
