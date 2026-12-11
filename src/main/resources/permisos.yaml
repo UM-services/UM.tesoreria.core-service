@@ -43,6 +43,12 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: chequeras.emision.editarImportes
+    modulo: chequeras
+    descripcion: "Editar manualmente importes y vencimientos de cuotas en la emisión (incluye manuales/bloqueadas)"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: chequeras.imprimir
     modulo: chequeras
     descripcion: "Imprimir chequeras"

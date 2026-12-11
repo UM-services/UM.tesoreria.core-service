@@ -47,6 +47,11 @@ public class EmisionChequeraFacade implements EmisionChequeraUseCase {
     }
 
     @Override
+    public BorradorChequera actualizarBorrador(Long borradorId, ActualizarBorradorData data, Long usuarioId) {
+        return borradorEmisionService.actualizarBorrador(borradorId, data, usuarioId);
+    }
+
+    @Override
     public void descartarBorrador(Long borradorId) {
         borradorEmisionService.descartarBorrador(borradorId);
     }

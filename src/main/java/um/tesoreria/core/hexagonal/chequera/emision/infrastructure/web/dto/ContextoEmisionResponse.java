@@ -66,6 +66,7 @@ public class ContextoEmisionResponse {
         private boolean puedeEmitir;
         private boolean puedeImprimir;
         private boolean puedeModificar;
+        private boolean puedeEditarImportes;
         private boolean puedeForzarDeuda;
     }
 
