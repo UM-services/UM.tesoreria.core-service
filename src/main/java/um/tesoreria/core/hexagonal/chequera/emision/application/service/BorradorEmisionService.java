@@ -266,6 +266,13 @@ public class BorradorEmisionService {
 
     @Transactional
     public BorradorChequera actualizarBorrador(Long borradorId, ActualizarBorradorData data) {
+        return actualizarBorrador(borradorId, data, null);
+    }
+
+    @Transactional
+    public BorradorChequera actualizarBorrador(Long borradorId, ActualizarBorradorData data, Long usuarioId) {
+        boolean puedeEditarBloqueadas = usuarioId != null
+                && claves(usuarioId).contains("chequeras.emision.editarImportes");
         BorradorChequera borrador = cargarAbierto(borradorId);
         validarVersion(borrador, data.getVersion());
 
@@ -282,7 +289,7 @@ public class BorradorEmisionService {
         if (recalcular) {
             cuotas = borradorFactory.construirDesdeBorrador(cuotas, datosConstruccion(borrador));
         }
-        borradorFactory.aplicarEdiciones(cuotas, data.getCuotas());
+        borradorFactory.aplicarEdiciones(cuotas, data.getCuotas(), puedeEditarBloqueadas);
         borrador.setCuotas(cuotas);
 
         return enriquecer(borradorRepository.save(borrador));
@@ -852,6 +859,8 @@ public class BorradorEmisionService {
                 .puedeEmitir(usuarioId == null || claves.contains("chequeras.emision.individual"))
                 .puedeImprimir(usuarioId == null || claves.contains("chequeras.imprimir"))
                 .puedeModificar(usuarioId == null || claves.contains("chequeras.modificar"))
+                // Sin X-User-Id no hay override del candado manual (decisión P4).
+                .puedeEditarImportes(usuarioId != null && claves.contains("chequeras.emision.editarImportes"))
                 .puedeForzarDeuda(usuarioId == null || claves.contains("chequeras.emision.forzar"))
                 .build();
     }

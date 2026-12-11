@@ -46,6 +46,7 @@ public class EmisionDtoMapper {
                         .puedeEmitir(contexto.getPermisos().isPuedeEmitir())
                         .puedeImprimir(contexto.getPermisos().isPuedeImprimir())
                         .puedeModificar(contexto.getPermisos().isPuedeModificar())
+                        .puedeEditarImportes(contexto.getPermisos().isPuedeEditarImportes())
                         .puedeForzarDeuda(contexto.getPermisos().isPuedeForzarDeuda())
                         .build())
                 .series(contexto.getSeries().stream().map(serie -> ContextoEmisionResponse.SerieDto.builder()

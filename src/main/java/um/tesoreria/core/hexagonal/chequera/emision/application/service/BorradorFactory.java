@@ -95,7 +95,8 @@ public class BorradorFactory {
     /**
      * Mezcla las ediciones del frontend con las cuotas persistidas del borrador.
      */
-    public void aplicarEdiciones(List<BorradorCuota> actuales, List<BorradorCuota> editadas) {
+    public void aplicarEdiciones(List<BorradorCuota> actuales, List<BorradorCuota> editadas,
+                                 boolean puedeEditarBloqueadas) {
         if (editadas == null || editadas.isEmpty()) {
             return;
         }
@@ -132,12 +133,20 @@ public class BorradorFactory {
                     || cambio(actual.getCompensada(), editada.getCompensada());
 
             if (actual.inmutable()) {
-                if (cambioImporte || cambioVencimiento || cambioPeriodo || cambioBandera) {
-                    throw new EmisionException(ReglasEmision.CUOTA_INMUTABLE,
-                            "La cuota " + actual.key()
-                                    + " está pagada, dada de baja, compensada o bloqueada y no se puede modificar");
+                // El candado por origen manual (bloqueado) se puede overridear con permiso; las
+                // cuotas pagadas, de baja o compensadas nunca.
+                boolean candadoManual = BorradorCuota.esVerdadero(actual.getBloqueado()) && !actual.protegida();
+                if (!candadoManual || !puedeEditarBloqueadas) {
+                    if (cambioImporte || cambioVencimiento || cambioPeriodo || cambioBandera) {
+                        throw new EmisionException(ReglasEmision.CUOTA_INMUTABLE,
+                                candadoManual
+                                        ? "La cuota " + actual.key()
+                                                + " está bloqueada por un origen manual y requiere permiso para editar"
+                                        : "La cuota " + actual.key()
+                                                + " está pagada, dada de baja o compensada y no se puede modificar");
+                    }
+                    continue;
                 }
-                continue;
             }
 
             actual.setMes(valor(editada.getMes(), actual.getMes()));

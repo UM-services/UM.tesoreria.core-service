@@ -14,13 +14,22 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.0.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-14.1.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 14.0.1**
+**Versión actual (SemVer): 14.1.0**
+
+## Novedades 14.1.0 (verificado en código)
+
+- **feat(chequera/emision)**: nueva clave de permiso `chequeras.emision.editarImportes` que permite editar importes y vencimientos de las cuotas **bloqueadas por origen manual** en el borrador de emisión. `PUT /api/tesoreria/core/emision/chequera/borradores/{borradorId}` acepta el header opcional `X-User-Id`, resuelve las claves efectivas con `GetPermisosEfectivosUseCase` y `BorradorFactory.aplicarEdiciones` recibe el flag `puedeEditarBloqueadas`.
+- **Límite del override**: sólo se destraba el candado manual (`bloqueado` sin `protegida()`). Las cuotas pagadas, de baja o compensadas siguen respondiendo `CUOTA_INMUTABLE`, la cuota editada conserva `manual = 1` y `bloqueado = 1`, y sin `X-User-Id` el candado no se destraba.
+- **Aditivo**: `ContextoEmisionResponse.Permisos` expone `puedeEditarImportes` para habilitar la edición en el frontend; `EmisionChequeraUseCase`/`EmisionChequeraFacade` suman la sobrecarga `actualizarBorrador(borradorId, data, usuarioId)` y conservan la de dos argumentos.
+- Tests: `BorradorEmisionServiceTest` (+3: con clave, sin clave y sin usuario) y `BorradorFactoryTest` (+3: con permiso sobre bloqueada, sin permiso y permiso sobre protegida).
+
+> Basado en `git diff HEAD` (staged, 2026-12-11): 11 archivos, +161/−14 —9 bajo `src/main` (servicios, façade, puerto, controller, DTOs, mapper y `permisos.yaml`) y 2 suites bajo `src/test`— más `pom.xml` en esta preparación. Sin DDL, sin cambios de rutas y con un campo aditivo en el contexto ⇒ **minor** (`14.0.1` → `14.1.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.0.1 (verificado en código)
 

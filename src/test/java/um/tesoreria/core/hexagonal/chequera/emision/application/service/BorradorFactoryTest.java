@@ -135,7 +135,7 @@ class BorradorFactoryTest {
         List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(pagada));
 
         EmisionException error = assertThrows(EmisionException.class,
-                () -> factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00")))));
+                () -> factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))), false));
 
         assertEquals(ReglasEmision.CUOTA_INMUTABLE, error.getCodigo());
         assertEquals(new BigDecimal("1000.00"), cuotas.get(0).getImporte1Borrador());
@@ -148,10 +148,10 @@ class BorradorFactoryTest {
 
         assertThrows(EmisionException.class,
                 () -> factory.aplicarEdiciones(new java.util.ArrayList<>(List.of(deBaja)),
-                        List.of(edicion(new BigDecimal("500.00")))));
+                        List.of(edicion(new BigDecimal("500.00"))), false));
         assertThrows(EmisionException.class,
                 () -> factory.aplicarEdiciones(new java.util.ArrayList<>(List.of(compensada)),
-                        List.of(edicion(new BigDecimal("500.00")))));
+                        List.of(edicion(new BigDecimal("500.00"))), false));
     }
 
     @Test
@@ -159,7 +159,7 @@ class BorradorFactoryTest {
         BorradorCuota pagada = cuotaBorrador((byte) 1, (byte) 0, (byte) 0, (byte) 0, (byte) 1);
         List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(pagada));
 
-        factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("1000.00"))));
+        factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("1000.00"))), false);
 
         assertEquals(new BigDecimal("1000.00"), cuotas.get(0).getImporte1Borrador());
     }
@@ -169,12 +169,48 @@ class BorradorFactoryTest {
         BorradorCuota editada = cuotaBorrador((byte) 0, (byte) 0, (byte) 1, (byte) 0, (byte) 0);
         List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(editada));
 
-        factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))));
+        factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))), false);
 
         assertEquals(new BigDecimal("500.00"), cuotas.get(0).getImporte1Borrador());
         assertEquals((byte) 1, cuotas.get(0).getManual());
         assertEquals((byte) 0, cuotas.get(0).getBloqueado());
         assertFalse(cuotas.get(0).inmutable());
+    }
+
+    @Test
+    void conPermisoEditaUnaCuotaBloqueadaPorManualDeOrigenYConservaElCandado() {
+        BorradorCuota bloqueada = cuotaBorrador((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 1);
+        List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(bloqueada));
+
+        factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))), true);
+
+        assertEquals(new BigDecimal("500.00"), cuotas.get(0).getImporte1Borrador());
+        assertEquals((byte) 1, cuotas.get(0).getManual());
+        assertEquals((byte) 1, cuotas.get(0).getBloqueado());
+    }
+
+    @Test
+    void sinPermisoNoEditaUnaCuotaBloqueadaPorManualDeOrigen() {
+        BorradorCuota bloqueada = cuotaBorrador((byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 1);
+        List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(bloqueada));
+
+        EmisionException error = assertThrows(EmisionException.class,
+                () -> factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))), false));
+
+        assertEquals(ReglasEmision.CUOTA_INMUTABLE, error.getCodigo());
+        assertEquals(new BigDecimal("1000.00"), cuotas.get(0).getImporte1Borrador());
+    }
+
+    @Test
+    void elPermisoNoHabilitaEditarUnaCuotaProtegida() {
+        BorradorCuota pagada = cuotaBorrador((byte) 1, (byte) 0, (byte) 0, (byte) 0, (byte) 1);
+        List<BorradorCuota> cuotas = new java.util.ArrayList<>(List.of(pagada));
+
+        EmisionException error = assertThrows(EmisionException.class,
+                () -> factory.aplicarEdiciones(cuotas, List.of(edicion(new BigDecimal("500.00"))), true));
+
+        assertEquals(ReglasEmision.CUOTA_INMUTABLE, error.getCodigo());
+        assertEquals(new BigDecimal("1000.00"), cuotas.get(0).getImporte1Borrador());
     }
 
     @Test
