@@ -2,6 +2,26 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [14.1.0] - 2026-12-11
+
+### Added
+
+- **feat(chequera/emision)**: permiso `chequeras.emision.editarImportes` (clave nueva en `src/main/resources/permisos.yaml`, módulo `chequeras`) para **editar importes y vencimientos de cuotas bloqueadas por origen manual** desde el borrador de emisión. `PUT /api/tesoreria/core/emision/chequera/borradores/{borradorId}` lee el header opcional `X-User-Id`, resuelve las claves efectivas con `GetPermisosEfectivosUseCase` y pasa el flag a `BorradorFactory.aplicarEdiciones(actuales, editadas, puedeEditarBloqueadas)`.
+- **Regla del override**: el permiso destraba únicamente el candado manual (`BorradorCuota.getBloqueado()` con `!protegida()`). Las cuotas **pagadas, de baja o compensadas** siguen siendo inmutables y responden `EmisionException` con `CUOTA_INMUTABLE`. Sin `X-User-Id` (sin identidad) el candado no se destraba, y sin la clave se mantiene el rechazo con el mensaje de cuota inmutable.
+- **Aditivo**: `ContextoEmisionResponse.Permisos` expone `puedeEditarImportes` (y `PermisosEmision` suma el mismo campo, copiado por `EmisionDtoMapper`) para que el frontend habilite la edición. `EmisionChequeraUseCase`/`EmisionChequeraFacade` suman la sobrecarga `actualizarBorrador(borradorId, data, usuarioId)`; la versión de dos argumentos se conserva y delega en la nueva.
+
+### Tests
+
+- test(chequera/emision): `BorradorEmisionServiceTest` suma 3 casos (con la clave pasa `true`, sin la clave pasa `false` y sin usuario pasa `false` sin consultar `GetPermisosEfectivosUseCase`).
+- test(chequera/emision): `BorradorFactoryTest` suma 3 casos (con permiso edita una cuota bloqueada por manual de origen y conserva `manual`/`bloqueado`; sin permiso la rechaza; el permiso **no** habilita una cuota protegida) y adapta las llamadas existentes a `aplicarEdiciones(..., false)`.
+
+### Notes
+
+- Sin DDL: la clave se sincroniza desde `permisos.yaml` con `PermisoManifestSyncRunner` y los roles semilla con comodín `chequeras.*` la reciben automáticamente. Sin `@Query`, sin SQL escrito a mano y sin `@RequestParam` nuevos (la identidad llega por el header `X-User-Id`). Las rutas no cambian y el campo nuevo del contexto es aditivo.
+- No ejecutado: pruebas realizadas previamente por el usuario.
+
+> Based on `git diff HEAD` (staged, 2026-12-11): 11 archivos, +161/−14 —9 bajo `src/main` (`BorradorEmisionService`, `BorradorFactory`, `EmisionChequeraFacade`, `PermisosEmision`, `EmisionChequeraUseCase`, `EmisionChequeraController`, `ContextoEmisionResponse`, `EmisionDtoMapper` y `permisos.yaml`) y 2 suites bajo `src/test` (`BorradorEmisionServiceTest`, `BorradorFactoryTest`) — más `pom.xml`, `README.md`, `docs/README.md` y `docs/hexagonal-emisionChequera.mmd` en esta preparación. La edición de cuotas bloqueadas queda detrás de una clave nueva y explícita, sin cambiar el comportamiento por defecto ⇒ **minor** (`14.0.1` → `14.1.0`).
+
 ## [14.0.1] - 2026-12-10
 
 ### Fixed

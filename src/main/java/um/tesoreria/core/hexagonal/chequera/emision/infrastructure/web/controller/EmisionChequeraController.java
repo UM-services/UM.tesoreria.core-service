@@ -80,8 +80,10 @@ public class EmisionChequeraController {
     @PutMapping("/borradores/{borradorId}")
     @RequierePermiso("chequeras.emision.individual")
     public ResponseEntity<BorradorResponse> actualizar(@PathVariable Long borradorId,
-                                                       @RequestBody ActualizarBorradorRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(useCase.actualizarBorrador(borradorId, mapper.toData(request))));
+                                                       @RequestBody ActualizarBorradorRequest request,
+                                                       @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
+        return ResponseEntity.ok(mapper.toResponse(
+                useCase.actualizarBorrador(borradorId, mapper.toData(request), usuarioId)));
     }
 
     @DeleteMapping("/borradores/{borradorId}")

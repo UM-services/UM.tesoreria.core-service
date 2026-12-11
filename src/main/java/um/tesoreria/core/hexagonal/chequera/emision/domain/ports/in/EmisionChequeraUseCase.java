@@ -26,6 +26,8 @@ public interface EmisionChequeraUseCase {
 
     BorradorChequera actualizarBorrador(Long borradorId, ActualizarBorradorData data);
 
+    BorradorChequera actualizarBorrador(Long borradorId, ActualizarBorradorData data, Long usuarioId);
+
     void descartarBorrador(Long borradorId);
 
     BorradorChequera completarBorrador(Long borradorId, FuenteCompletado fuente);
