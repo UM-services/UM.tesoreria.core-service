@@ -68,6 +68,8 @@ public final class ReglasEmision {
     public static final String SIN_PERMISO_IMPRESION = "SIN_PERMISO_IMPRESION";
     public static final String SIN_PERMISO_MODIFICACION = "SIN_PERMISO_MODIFICACION";
     public static final String SIN_PERMISO_OVERRIDE = "SIN_PERMISO_OVERRIDE";
+    public static final String SIN_PERMISO_REFERENCIA = "SIN_PERMISO_REFERENCIA";
+    public static final String CLAVE_REFERENCIA_TIPO = "chequeras.emision.politica.referencia_tipo";
     public static final String MOTIVO_OVERRIDE_REQUERIDO = "MOTIVO_OVERRIDE_REQUERIDO";
     public static final String CUOTA_INCONSISTENTE = "CUOTA_INCONSISTENTE";
     public static final String CUOTA_INMUTABLE = "CUOTA_INMUTABLE";

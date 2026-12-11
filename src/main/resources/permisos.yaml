@@ -49,6 +49,12 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: chequeras.emision.politica.referencia_tipo
+    modulo: chequeras
+    descripcion: "Elegir un tipo de chequera de referencia cuando la P.A. no encuentra referencia"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: chequeras.imprimir
     modulo: chequeras
     descripcion: "Imprimir chequeras"

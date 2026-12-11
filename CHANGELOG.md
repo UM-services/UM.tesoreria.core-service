@@ -2,10 +2,40 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
-## [14.0.2] - 2026-12-11
+## [14.3.0] - 2026-12-11
 
 ### Added
 - Importación de la rendición de pagos en efectivo de Santander (Excel): canal `SANTANDER_EFECTIVO`, parser `SantanderEfectivoFileParser` y tipo de pago 19 (`V452__tipopago_santander_efectivo.sql`).
+
+## [14.2.0] - 2026-12-11
+
+### Added
+
+- **feat(chequera/emision)**: **previsualización y referencia manual de "Aplicar P.A."** sobre el borrador. `POST /api/tesoreria/core/emision/chequera/borradores/{borradorId}/politica/preview/{productoId}/{alternativaId}/{cuotaId}` (permiso `chequeras.emision.individual`) devuelve `PoliticaPreviewResponse` con `requiereSeleccionReferencia`, `puedeElegirReferencia`, `motivo`, `referenciaActual` y `tiposReferencia[]` sin modificar el borrador. `POST .../politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}` aplica la P.A. usando el tipo de chequera de referencia elegido y exige la clave nueva `chequeras.emision.politica.referencia_tipo`.
+- **feat(chequera/emision)**: `CuotaReferenciaService` como punto único de resolución de la cuota de referencia, compartido por la P.A. del borrador y la P.A. automática. Carga las cuotas reales de la misma serie y, como fallback, el diseño (`lectivo_cuota`) del lectivo corriente de la misma alternativa; los tipos candidatos salen de la vista legacy `vw_tipochequera_lectivo_sede` filtrada por facultad/sede y se devuelven con `valor` y `disponible`. Cachea la carga por facultad/tipo/alternativa/serie/lectivo/tipo de diseño y los porcentajes de arancel; `invalidar()` limpia ambas cachés (lo invoca la corrida masiva).
+- **feat(chequera/emision)**: `ReferenciaCuotaResolver` (dominio puro) define el orden de búsqueda: cuota real de la misma serie y producto, cuota real de Arancel al 50 % cuando se aplica a Matrícula, diseño del lectivo corriente con el mismo producto y, por último, diseño de Arancel al 50 % para Matrícula. Descarta la cuota seleccionada, las vencidas y los valores no positivos, y devuelve `SIN_REFERENCIA` cuando no hay candidata.
+- **Aditivo**: modelos `ReferenciaCuota`, `ReferenciaCuotaReal`, `ReferenciaCuotaDiseno`, `SeleccionReferencia`, `TipoReferenciaCandidato` y `PoliticaPreview`; DTOs `PoliticaPreviewResponse`, `ReferenciaCuotaResponse` y `TipoReferenciaResponse` mapeados en `EmisionDtoMapper`. `EmisionChequeraUseCase`/`EmisionChequeraFacade` suman `previewPoliticaArancelaria(...)` y la sobrecarga `aplicarPoliticaArancelaria(..., tipoChequeraReferenciaId, usuarioId)` sin modificar la firma existente.
+
+### Changed
+
+- **feat(chequera/politicaArancelaria)**: la P.A. automática deja de resolver la referencia con su propio servicio y con el fallback legacy a "cualquier producto de la misma serie": `PoliticaArancelariaCalculoService.calcular(cuota, serie, contexto)` ahora delega en `CuotaReferenciaService`, con la misma regla de producto y la regla Matrícula → Arancel 50 %. `PoliticaArancelariaReferenciaService` y `PoliticaArancelariaElegibilidad.esActual` se eliminan; el resto del cálculo (`importe3 = max(saneado, referencia)`) no cambia.
+- **feat(chequera/emision)**: `PoliticaArancelariaBorradorService` deja de usar las cuotas del borrador como fuente de referencia (antes saneaba la cuota de referencia elegida y usaba la primera cuota actual de cualquier producto); sólo sanea la cuota seleccionada, aplica el piso de la referencia resuelta y valida el orden de importes.
+
+### Fixed
+
+- **fix(chequera/emision)**: la referencia de la P.A. ya no se toma de otra chequera del alumno ni de un producto distinto del que se está aplicando (salvo la regla Matrícula → Arancel 50 %), evitando que una cuota de otro producto fije un piso incorrecto en `importe3`.
+
+### Tests
+
+- test(chequera/emision): suites nuevas `CuotaReferenciaServiceTest` (cuota real de la misma serie, fallback al diseño, caché e invalidación, tipo manual, candidatos por facultad/sede) y `ReferenciaCuotaResolverTest` (misma serie y producto, Matrícula/Arancel 50 %, exclusión de la cuota seleccionada y de las vencidas, descarte de valores cero, diseño con arancel tipo de la cuota).
+- test(chequera/emision): `BorradorEmisionServiceTest` suma `aplicaPoliticaConTipoDeReferenciaElegido` y `previewPoliticaDevuelveCandidatosSiNoHayReferenciaYPermiso`; `PoliticaArancelariaBorradorServiceTest`, `PoliticaArancelariaCalculoServiceTest`, `PoliticaArancelariaPersonaServiceTest` y `PoliticaArancelariaElegibilidadTest` se adaptan a la referencia resuelta por `CuotaReferenciaService` y al retiro del fallback legacy.
+
+### Notes
+
+- Sin DDL: se leen `chequera_cuota`, `chequera_serie`, `lectivo_cuota` y la vista existente `vw_tipochequera_lectivo_sede`. La clave `chequeras.emision.politica.referencia_tipo` se sincroniza desde `permisos.yaml` con `PermisoManifestSyncRunner`. Sin `@Query`, sin SQL escrito a mano y sin `@RequestParam` nuevos (path variables y header `X-User-Id`); las rutas existentes no cambian.
+- No ejecutado: pruebas realizadas previamente por el usuario.
+
+> Based on `git diff HEAD` (staged, 2026-12-11): 34 archivos, +1454/−482 —25 archivos de `src/main` (11 nuevos: `CuotaReferenciaService`, `ReferenciaCuotaResolver` y los modelos/DTOs de referencia y preview; 1 baja: `PoliticaArancelariaReferenciaService`; y los ajustes en servicios de emisión y P.A., puerto, controller, mapper, `ReglasEmision`, `EmisionExceptionHandler` y `permisos.yaml`), 7 suites bajo `src/test` (2 nuevas) y los `.mmd` de `emisionChequera` y `politicaArancelaria`— más `pom.xml` (14.2.0), `README.md` y `docs/README.md` en esta preparación. La P.A. gana preview y elección de tipo de referencia detrás de una clave nueva y las rutas existentes se mantienen ⇒ **minor** (`14.1.0` → `14.2.0`).
 
 ## [14.1.0] - 2026-12-11
 

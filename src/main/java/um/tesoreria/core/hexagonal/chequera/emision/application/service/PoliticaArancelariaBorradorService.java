@@ -7,30 +7,24 @@ import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.servic
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionReferencia;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoReferenciaCandidato;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Cálculo de "Aplicar P.A." sobre un borrador.
  *
- * <p>Replica la regla del legacy, pero trabajando sobre el borrador:</p>
- * <ol>
- *   <li>sanea la cuota seleccionada desde su diseño
- *       ({@code original × (1 − beca) × arancel% / 100});</li>
- *   <li>busca una cuota de referencia del mismo período
- *       (primero del mismo producto, después cualquier producto de la alternativa);</li>
- *   <li>para Matrícula (producto 2) contra Arancel (producto 3) usa el
- *       {@code importe1Original} del Arancel × 50 % (valor al 100 %);</li>
- *   <li>deja {@code importe3 = max(importe3 saneado, valor de referencia)}.</li>
- * </ol>
- *
- * <p>No mueve vencimientos: eso lo hace {@code BorradorEmisionService}.</p>
+ * <p>La cuota de referencia ya no sale de las cuotas del borrador: la resuelve
+ * {@link CuotaReferenciaService} sobre cuotas reales del mismo alumno y, como fallback, sobre el
+ * diseño del lectivo corriente. Acá sólo se sanea la cuota seleccionada, se aplica el piso de la
+ * referencia y se valida el orden de importes.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -38,48 +32,72 @@ import java.util.Optional;
 public class PoliticaArancelariaBorradorService {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
-    private static final BigDecimal MITAD = new BigDecimal("0.5");
-    private static final int PRODUCTO_MATRICULA_ID = ReglasEmision.PRODUCTO_SIN_BECA_ID;
-    private static final int PRODUCTO_ARANCEL_ID = 3;
-
-    private static final String REGLA_MISMO_PRODUCTO = "MISMO_PRODUCTO";
-    private static final String REGLA_ARANCEL_50 = "ARANCEL_50";
-    private static final String REGLA_LEGACY = "LEGACY";
-    private static final String REGLA_SIN_REFERENCIA = "SIN_REFERENCIA";
 
     private final ArancelPorcentajeService arancelPorcentajeService;
+    private final CuotaReferenciaService cuotaReferenciaService;
 
     public ResultadoPoliticaArancelaria calcular(BorradorChequera borrador, BorradorCuota cuota) {
+        return calcular(borrador, cuota, null);
+    }
+
+    public ResultadoPoliticaArancelaria calcular(BorradorChequera borrador, BorradorCuota cuota,
+                                                  Integer tipoChequeraReferenciaId) {
         BigDecimal beca = nz(borrador.getBecaPorcentaje());
         OffsetDateTime ahora = OffsetDateTime.now();
 
         sanear(cuota, beca);
 
-        Optional<BorradorCuota> referencia = resolverReferencia(borrador, cuota, ahora);
-        BigDecimal valorReferencia = BigDecimal.ZERO;
-        String regla = REGLA_SIN_REFERENCIA;
+        ReferenciaCuota referencia = cuotaReferenciaService.resolver(seleccion(borrador, cuota),
+                ahora.toLocalDate(), null, tipoChequeraReferenciaId);
+        BigDecimal valorReferencia = referencia.valor();
 
-        if (referencia.isPresent()) {
-            BorradorCuota ref = referencia.get();
-            valorReferencia = valorReferencia(cuota, ref, beca);
-            regla = regla(cuota, ref);
-            // El legacy sanea también la referencia antes de usarla. En el borrador se
-            // actualiza sólo si no está protegida ni fue editada a mano; si es manual, se
-            // usa su valor saneado para el cálculo pero no se pisan sus importes.
-            if (!ref.protegida() && !BorradorCuota.esVerdadero(ref.getManual())) {
-                sanear(ref, beca);
-            }
-            log.debug("Politica - cuota {} referencia {} valor={} regla={}",
-                    cuota.key(), ref.key(), valorReferencia, regla);
-        } else {
-            log.debug("Politica - cuota {} sin cuota de referencia", cuota.key());
-        }
-
-        BigDecimal importe3 = ReglasEmision.redondear2(nz(cuota.getImporte3Borrador()).max(valorReferencia));
+        BigDecimal importe3 = ReglasEmision.redondear2(
+                nz(cuota.getImporte3Borrador()).max(valorReferencia));
         cuota.setImporte3Borrador(importe3);
         validarImportes(cuota);
 
-        return new ResultadoPoliticaArancelaria(importe3, referencia.orElse(null), valorReferencia, regla);
+        log.debug("Politica - borrador {} cuota {} referencia={} valor={} regla={}",
+                borrador.getBorradorId(), cuota.key(),
+                referencia.presente() ? referencia.key() : "sin referencia",
+                valorReferencia, referencia.regla());
+
+        return new ResultadoPoliticaArancelaria(importe3, referencia, valorReferencia,
+                referencia.regla());
+    }
+
+    /**
+     * Previsualización read-only: no modifica el borrador. Si no hay referencia, devuelve los
+     * tipos candidatos de la misma facultad/sede para que el usuario elija uno.
+     */
+    public PoliticaPreview preview(BorradorChequera borrador, BorradorCuota cuota,
+                                   boolean puedeElegirReferencia, Integer lectivoCorriente,
+                                   LocalDate hoy) {
+        SeleccionReferencia seleccion = seleccion(borrador, cuota);
+        ReferenciaCuota referencia = cuotaReferenciaService.resolver(seleccion, hoy,
+                lectivoCorriente);
+        boolean requiereSeleccion = !referencia.presente();
+        List<TipoReferenciaCandidato> tipos = requiereSeleccion && puedeElegirReferencia
+                ? cuotaReferenciaService.candidatos(seleccion, borrador.getGeograficaId(), hoy,
+                        lectivoCorriente)
+                : List.of();
+        return new PoliticaPreview(requiereSeleccion, puedeElegirReferencia, referencia, tipos);
+    }
+
+    private SeleccionReferencia seleccion(BorradorChequera borrador, BorradorCuota cuota) {
+        Integer alternativaId = cuota.getAlternativaId() != null
+                ? cuota.getAlternativaId() : borrador.getAlternativaId();
+        return new SeleccionReferencia(
+                borrador.getPersonaId(),
+                borrador.getDocumentoId(),
+                borrador.getFacultadId(),
+                borrador.getTipoChequeraId(),
+                alternativaId,
+                borrador.getChequeraSerieId(),
+                cuota.getProductoId(),
+                cuota.getCuotaId(),
+                cuota.getArancelTipoId(),
+                borrador.getArancelTipoId(),
+                nz(borrador.getBecaPorcentaje()));
     }
 
     private boolean sanear(BorradorCuota cuota, BigDecimal beca) {
@@ -98,7 +116,8 @@ public class PoliticaArancelariaBorradorService {
         return cambiado;
     }
 
-    private boolean sanearImporte(BorradorCuota cuota, int vencimiento, BigDecimal beca, BigDecimal porcentaje) {
+    private boolean sanearImporte(BorradorCuota cuota, int vencimiento, BigDecimal beca,
+                                  BigDecimal porcentaje) {
         BigDecimal original = switch (vencimiento) {
             case 1 -> cuota.getImporte1Original();
             case 2 -> cuota.getImporte2Original();
@@ -124,91 +143,14 @@ public class PoliticaArancelariaBorradorService {
         return true;
     }
 
-    private Optional<BorradorCuota> resolverReferencia(BorradorChequera borrador, BorradorCuota seleccionada,
-                                                        OffsetDateTime ahora) {
-        if (borrador.getCuotas() == null || borrador.getCuotas().isEmpty()) {
-            return Optional.empty();
-        }
-
-        List<BorradorCuota> candidatas = borrador.getCuotas().stream()
-                .filter(Objects::nonNull)
-                .filter(cuota -> cuota.getProductoId() != null)
-                .filter(cuota -> !Objects.equals(cuota.key(), seleccionada.key()))
-                .filter(cuota -> Objects.equals(cuota.getAlternativaId(), seleccionada.getAlternativaId()))
-                .sorted(Comparator
-                        .comparing(BorradorCuota::getVencimiento1,
-                                Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(BorradorCuota::getProductoId,
-                                Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(BorradorCuota::getCuotaId,
-                                Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-
-        return candidatas.stream()
-                .filter(cuota -> Objects.equals(cuota.getProductoId(), seleccionada.getProductoId()))
-                .filter(cuota -> esActual(cuota, ahora))
-                .findFirst()
-                .or(() -> candidatas.stream().filter(cuota -> esActual(cuota, ahora)).findFirst());
-    }
-
-    private boolean esActual(BorradorCuota cuota, OffsetDateTime ahora) {
-        return (cuota.getVencimiento1() != null && ahora.isBefore(cuota.getVencimiento1()))
-                || (cuota.getVencimiento2() != null && ahora.isBefore(cuota.getVencimiento2()));
-    }
-
-    private BigDecimal valorReferencia(BorradorCuota seleccionada, BorradorCuota referencia, BigDecimal beca) {
-        if (Objects.equals(seleccionada.getProductoId(), referencia.getProductoId())) {
-            return importe1Saneado(referencia, beca);
-        }
-        if (esMatricula(seleccionada) && esArancel(referencia)) {
-            BigDecimal base = nz(referencia.getImporte1Original());
-            if (base.signum() <= 0) {
-                log.warn("Politica - referencia {} sin importe1Original para la regla Matrícula/Arancel",
-                        referencia.key());
-                return importe1Saneado(referencia, beca);
-            }
-            BigDecimal becaMatricula = ReglasEmision.becaAplicable(beca, seleccionada.getProductoId());
-            return ReglasEmision.aplicarBecaYArancel(base.multiply(MITAD), becaMatricula,
-                    porcentaje(seleccionada));
-        }
-        return importe1Saneado(referencia, beca);
-    }
-
-    private BigDecimal importe1Saneado(BorradorCuota referencia, BigDecimal beca) {
-        if (referencia.getImporte1Original() == null || referencia.getImporte1Original().signum() <= 0) {
-            return nz(referencia.getImporte1Borrador());
-        }
-        BigDecimal becaAplicable = ReglasEmision.becaAplicable(beca, referencia.getProductoId());
-        return ReglasEmision.aplicarBecaYArancel(referencia.getImporte1Original(), becaAplicable,
-                porcentaje(referencia));
-    }
-
-    private String regla(BorradorCuota seleccionada, BorradorCuota referencia) {
-        if (Objects.equals(seleccionada.getProductoId(), referencia.getProductoId())) {
-            return REGLA_MISMO_PRODUCTO;
-        }
-        if (esMatricula(seleccionada) && esArancel(referencia)) {
-            return REGLA_ARANCEL_50;
-        }
-        return REGLA_LEGACY;
-    }
-
-    private boolean esMatricula(BorradorCuota cuota) {
-        return Objects.equals(cuota.getProductoId(), PRODUCTO_MATRICULA_ID);
-    }
-
-    private boolean esArancel(BorradorCuota cuota) {
-        return Objects.equals(cuota.getProductoId(), PRODUCTO_ARANCEL_ID);
-    }
-
     private BigDecimal porcentaje(BorradorCuota cuota) {
         Integer arancelTipoId = cuota.getArancelTipoId();
         if (arancelTipoId == null || cuota.getProductoId() == null) {
             return CIEN;
         }
         try {
-            BigDecimal porcentaje = arancelPorcentajeService.findByUnique(arancelTipoId, cuota.getProductoId())
-                    .getPorcentaje();
+            BigDecimal porcentaje = arancelPorcentajeService.findByUnique(arancelTipoId,
+                    cuota.getProductoId()).getPorcentaje();
             return porcentaje == null ? CIEN : porcentaje;
         } catch (RuntimeException e) {
             log.warn("Politica - sin arancel_porcentaje para {}.{}; se usa 100",
@@ -234,7 +176,7 @@ public class PoliticaArancelariaBorradorService {
 
     public record ResultadoPoliticaArancelaria(
             BigDecimal importe3,
-            BorradorCuota referencia,
+            ReferenciaCuota referencia,
             BigDecimal valorReferencia,
             String regla) {
     }

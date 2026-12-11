@@ -5,6 +5,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ContextoEmision
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ActualizarBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmision;
 
@@ -33,6 +34,13 @@ public interface EmisionChequeraUseCase {
     BorradorChequera completarBorrador(Long borradorId, FuenteCompletado fuente);
 
     BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId, Integer cuotaId);
+
+    BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
+                                                 Integer cuotaId, Integer tipoChequeraReferenciaId,
+                                                 Long usuarioId);
+
+    PoliticaPreview previewPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
+                                               Integer cuotaId, Long usuarioId);
 
     ResultadoEmision emitir(Long borradorId, SolicitudEmision solicitud, Long usuarioId);
 }
