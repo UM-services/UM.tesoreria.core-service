@@ -2,6 +2,11 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [14.3.0] - 2026-12-11
+
+### Added
+- Importación de la rendición de pagos en efectivo de Santander (Excel): canal `SANTANDER_EFECTIVO`, parser `SantanderEfectivoFileParser` y tipo de pago 19 (`V452__tipopago_santander_efectivo.sql`).
+
 ## [14.2.0] - 2026-12-11
 
 ### Added
