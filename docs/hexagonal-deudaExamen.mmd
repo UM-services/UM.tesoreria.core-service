@@ -1,9 +1,13 @@
 ---
-title: Arquitectura Hexagonal - DeudaExamen (v3.46.0)
+title: Arquitectura Hexagonal - DeudaExamen (v14.3.0)
 ---
 
 classDiagram
     direction TB
+
+    %% v14.3.0: se retira el parche que autorizaba con solo tesestado.manual = 1.
+    %% La habilitacion manual exige tesoreriaEstadoId > 0, manual = 1, fechaTope
+    %% no nula y fechaTope (dia calendario) >= fechaExamen, inclusive.
 
     namespace domain {
         class DeudaExamen {
