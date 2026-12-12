@@ -722,3 +722,9 @@ permisos:
     modulo: guarani
     descripcion: "Consultar todas las facultades y sedes; sin esta clave el alcance se limita a la sede/facultad del usuario"
     activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.arancel.calcular
+    modulo: chequeras
+    descripcion: "Calcular el tipo de arancel de grado por semestre"
+    activo: true
