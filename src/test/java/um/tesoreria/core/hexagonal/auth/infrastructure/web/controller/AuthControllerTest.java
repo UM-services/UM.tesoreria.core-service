@@ -7,6 +7,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.auth.application.service.AuthService;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
@@ -27,6 +29,9 @@ class AuthControllerTest {
 
     @Mock
     private AuthDtoMapper authDtoMapper;
+
+    @Mock
+    private JwtDecoder jwtDecoder;
 
     @InjectMocks
     private AuthController controller;
@@ -94,8 +99,10 @@ class AuthControllerTest {
 
         when(authService.findById(1L)).thenReturn(user);
         when(authDtoMapper.toResponse(user)).thenReturn(resp);
+        when(jwtDecoder.decode("token")).thenReturn(Jwt.withTokenValue("token")
+                .header("alg", "none").subject("1").build());
 
-        ResponseEntity<LoginResponse> response = controller.getMe(1L);
+        ResponseEntity<LoginResponse> response = controller.getMe(1L, "Bearer token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isSameAs(resp);
@@ -104,10 +111,29 @@ class AuthControllerTest {
 
     @Test
     void getMe_notFound() {
+        when(jwtDecoder.decode("token")).thenReturn(Jwt.withTokenValue("token")
+                .header("alg", "none").subject("99").build());
         when(authService.findById(99L)).thenThrow(new IllegalArgumentException("ERROR: Usuario no encontrado"));
 
-        assertThatThrownBy(() -> controller.getMe(99L))
+        assertThatThrownBy(() -> controller.getMe(99L, "Bearer token"))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasFieldOrPropertyWithValue("statusCode", HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void getMe_withoutToken_throwsUnauthorized() {
+        assertThatThrownBy(() -> controller.getMe(1L, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("statusCode", HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void getMe_withOtherUserToken_throwsForbidden() {
+        when(jwtDecoder.decode("token")).thenReturn(Jwt.withTokenValue("token")
+                .header("alg", "none").subject("2").build());
+
+        assertThatThrownBy(() -> controller.getMe(1L, "Bearer token"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("statusCode", HttpStatus.FORBIDDEN);
     }
 }

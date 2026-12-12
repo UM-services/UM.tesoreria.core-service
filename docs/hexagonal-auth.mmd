@@ -1,31 +1,38 @@
 ---
-title: Arquitectura Hexagonal - Módulo Auth (v4.7.0)
+title: Arquitectura Hexagonal - Módulo Auth (v14.3.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        UA[UsuarioAuth<br/>Entidad de Dominio]
-        LUC[LoginUseCase<br/>Puerto de Entrada]
-        CPUC[ChangePasswordUseCase<br/>Puerto de Entrada]
-        UAR[UsuarioAuthRepository<br/>Puerto de Salida]
+        UA["UsuarioAuth<br/>Entidad de Dominio"]
+        LUC["LoginUseCase<br/>Puerto de Entrada"]
+        CPUC["ChangePasswordUseCase<br/>Puerto de Entrada"]
+        UAR["UsuarioAuthRepository<br/>Puerto de Salida"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        AS[AuthService<br/>Servicio de Aplicación]
-        LUCImpl[LoginUseCaseImpl<br/>Implementación de Caso de Uso]
-        CPI[ChangePasswordUseCaseImpl<br/>Implementación de Caso de Uso]
+        AS["AuthService<br/>Servicio de Aplicación"]
+        LUCImpl["LoginUseCaseImpl<br/>Implementación de Caso de Uso"]
+        CPI["ChangePasswordUseCaseImpl<br/>Implementación de Caso de Uso"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        AC[AuthController<br/>Adaptador Web]
-        JPA[JpaUsuarioAuthRepositoryAdapter<br/>Adaptador JPA]
-        MAP[UsuarioAuthMapper<br/>Mapeo Entidad-Dominio]
-        DTO[LoginRequest<br/>LoginResponse]
-        DTO2[ChangePasswordRequest<br/>DTO Web]
+        AC["AuthController<br/>Adaptador Web"]
+        JWKSC["JwksController<br/>GET auth/jwks"]
+        ADM["AuthDtoMapper<br/>LoginResponse"]
+        JTS["JwtTokenService<br/>Emisión de claims"]
+        JC["JwtConfiguration<br/>RSA + JwtEncoder y JwtDecoder"]
+        JPA["JpaUsuarioAuthRepositoryAdapter<br/>Adaptador JPA"]
+        MAP["UsuarioAuthMapper<br/>Mapeo Entidad-Dominio"]
+        DTO["LoginRequest y LoginResponse"]
+        DTO2["ChangePasswordRequest<br/>DTO Web"]
     end
 
     subgraph Externo ["Externo (External)"]
-        JPAR[JpaRepository<br/>Spring Data]
-        HASH[Apache Commons Codec<br/>SHA-256 Hashing]
+        JPAR["JpaRepository<br/>Spring Data"]
+        HASH["Apache Commons Codec<br/>SHA-256 Hashing"]
+        SEC["Spring Security OAuth2 JOSE<br/>Nimbus RS256"]
+        ALC["Dependencia y Facultad<br/>Rol y UsuarioRol"]
+        GW["Gateway y servicios<br/>Validación por JWKS"]
     end
 
     %% Flujo de Dependencias
@@ -33,7 +40,7 @@ flowchart TD
     AS -->|usa| LUC
     AS -->|usa| CPUC
     AS -->|usa| UAR
-    
+
     LUCImpl -->|implementa| LUC
     LUCImpl -->|depende| UAR
     LUCImpl -->|usa| HASH
@@ -43,7 +50,7 @@ flowchart TD
     CPI -->|depende| UAR
     CPI -->|usa| HASH
     CPI -->|valida| UA
-    
+
     UAR -->|implementa| JPA
     JPA -->|usa| MAP
     JPA -->|persiste| JPAR
@@ -52,6 +59,15 @@ flowchart TD
     AC -->|recibe| DTO
     AC -->|envía| DTO
     AC -->|recibe| DTO2
+    AC -->|delega respuesta| ADM
+    AC -->|valida Bearer| SEC
+    ADM -->|emite token| JTS
+    ADM -->|construye| DTO
+    JTS -->|codifica con JwtEncoder| JC
+    JTS -->|resuelve alcance| ALC
+    JC -->|implementa| SEC
+    JWKSC -->|publica clave pública| JC
+    GW -->|consulta JWKS| JWKSC
 
     style UA fill:#e1f5fe
     style LUC fill:#f3e5f5
@@ -65,3 +81,10 @@ flowchart TD
     style MAP fill:#fff8e1
     style DTO fill:#fff8e1
     style DTO2 fill:#fff8e1
+    style JWKSC fill:#e8f5e8
+    style ADM fill:#e8f5e8
+    style JTS fill:#e8f5e8
+    style JC fill:#e8f5e8
+    style SEC fill:#eceff1
+    style ALC fill:#eceff1
+    style GW fill:#eceff1
