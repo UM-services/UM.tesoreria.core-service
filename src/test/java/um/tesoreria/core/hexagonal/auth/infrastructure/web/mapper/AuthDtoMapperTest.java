@@ -6,12 +6,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
+import um.tesoreria.core.configuration.security.JwtTokenService;
 import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -19,6 +21,9 @@ class AuthDtoMapperTest {
 
     @Mock
     private GeograficaService geograficaService;
+
+    @Mock
+    private JwtTokenService jwtTokenService;
 
     @InjectMocks
     private AuthDtoMapper mapper;
@@ -48,6 +53,9 @@ class AuthDtoMapperTest {
         usuario.setAdministrador((byte) 1);
         usuario.setUsuarioExterno((byte) 1);
 
+        when(jwtTokenService.generate(any())).thenReturn(
+                new JwtTokenService.LoginToken("jwt", null, null));
+
         var response = mapper.toResponse(usuario);
 
         assertThat(response).isNotNull();
@@ -74,10 +82,28 @@ class AuthDtoMapperTest {
         usuario.setUserId(1L);
         usuario.setGeograficaId(7);
 
+        when(jwtTokenService.generate(any())).thenReturn(
+                new JwtTokenService.LoginToken("jwt", null, null));
+
         var response = mapper.toResponse(usuario);
 
         assertThat(response).isNotNull();
         assertThat(response.getGeograficaId()).isEqualTo(7);
+        assertThat(response.getSede()).isEqualTo("Sede no encontrada");
+    }
+
+    @Test
+    void toResponse_whenGeograficaIdIsNull_usesFallbackSede() {
+        var usuario = new UsuarioAuth();
+        usuario.setUserId(1L);
+
+        when(jwtTokenService.generate(any())).thenReturn(
+                new JwtTokenService.LoginToken("jwt", null, null));
+
+        var response = mapper.toResponse(usuario);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getGeograficaId()).isNull();
         assertThat(response.getSede()).isEqualTo("Sede no encontrada");
     }
 

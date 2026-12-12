@@ -6,6 +6,12 @@ app:
   password: root
   logging: debug
   testing: false
+  security:
+    internal-token: ${APP_INTERNAL_TOKEN:dev-internal-token}
+  jwt:
+    issuer: ${APP_JWT_ISSUER:tesoreria-core}
+    audience: ${APP_JWT_AUDIENCE:tesoreria}
+    ttl-seconds: ${APP_JWT_TTL_SECONDS:28800}
   permissions:
     # PEP de endpoints anotados con @RequierePermiso (off por defecto; ver AGENTS §11).
     enforce: ${APP_PERMISSIONS_ENFORCE:false}

@@ -2,10 +2,46 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
-## [14.3.0] - 2026-12-11
+## [14.3.0] - 2026-12-12
 
 ### Added
-- Importación de la rendición de pagos en efectivo de Santander (Excel): canal `SANTANDER_EFECTIVO`, parser `SantanderEfectivoFileParser` y tipo de pago 19 (`V452__tipopago_santander_efectivo.sql`).
+
+- **feat(cobranza/importacionPago)**: importación de la rendición de pagos en efectivo de Santander (Excel): canal `SANTANDER_EFECTIVO` (`santander-efectivo`/`santander`), parser `SantanderEfectivoFileParser` y tipo de pago 19 en `tipo_pago` (dato administrado fuera del repositorio; el canal no crea tablas).
+- **feat(auth)**: **JWT de sesión real**. `JwtConfiguration` genera un par RSA de 2048 al arrancar (clave sólo en memoria) y expone `JwtEncoder` RS256 y un `JwtDecoder` local; `JwtTokenService` emite el token con `sub` (userId), `login`, `nombre`, `geograficaId`, `dependenciaId`, `facultadId`, `responsableAcademicaId` y `roles`, omitiendo los claims de alcance nulos (Nimbus rechaza valores `null`). Los permisos efectivos no viajan en el token: gateway y Guaraní los resuelven contra `permisoEfectivo`. Issuer, audience y TTL salen de `app.jwt.*` (`APP_JWT_ISSUER`, `APP_JWT_AUDIENCE`, `APP_JWT_TTL_SECONDS`; por defecto `tesoreria-core`/`tesoreria`/28800 s).
+- **feat(auth)**: `GET /api/tesoreria/core/auth/jwks` publica el JWKS (sólo la clave pública) para que gateway y servicios validen el token.
+- **feat(auth)**: `LoginResponse` y `AuthDtoMapper` devuelven el token emitido —se elimina el `dummy-jwt-token-replace-later`— y suman los campos aditivos `facultadId` y `guaraniResponsableAcademica`. Se agrega la dependencia `spring-security-oauth2-jose` (BOM de Spring Boot).
+- **feat(configuration/security)**: defensa en profundidad para las escrituras de `guaraniUbicacion`: `GuaraniUbicacionAccessFilter` + `GuaraniUbicacionSecurityConfiguration` validan el JWT y el permiso `guarani.ubicaciones.administrar` en `POST`/`PUT`/`PATCH`/`DELETE` de `/api/tesoreria/core/guaraniUbicacion` (los `GET` del catálogo no se tocan), porque el core también es alcanzable directo por el puerto 8092.
+- **feat(client/guarani)**: `GuaraniCursadaClient` propaga el `Authorization` del request de usuario y cae al header de servicio `X-Internal-Token` cuando no hay request (jobs), tomado de `app.security.internal-token` (`APP_INTERNAL_TOKEN`). Nuevo `GuaraniArancelClient` (`POST /api/tesoreria/guarani/arancel/input`) que usa siempre el token de servicio.
+- **feat(chequera/arancelCalculo)**: **slice nuevo** de cálculo de arancel de grado por semestre. `POST /api/tesoreria/core/arancel/calculo` recibe `facultadId`, `tipoChequeraId` y `chequeraSerieId` (responde `404` si la chequera no existe y `400` si no es de grado o al lectivo le falta fecha de inicio) y `POST /api/tesoreria/core/arancel/calculo/lote` recibe `anioAcademico`, `responsableAcademicaId`, `ubicacionId` opcional y la lista de alumnos, acumulando por alumno el error sin cortar el lote. Ambos exigen el permiso `chequeras.arancel.calcular`.
+- **feat(chequera/arancelCalculo)**: regla de cálculo por semestre sobre los datos de Guaraní: curso según la mayoría de materias cursadas por año de plan, `cursa` (cursadas que suman), `cantidad` (materias del plan del curso, deduplicadas por `materiaId`), `limite = (cantidad + 1) / 2` y tipo `COMPLETO` si `cursa >= limite`, `PARCIAL` si no y `SIN_DATOS` cuando faltan datos. Las materias `ANUAL` suman en ambos semestres, las de un semestre sólo en el suyo y `OTRO` no cuenta; la respuesta mapea `destinoCuotas` 1-2 / 3-4. La sede Guaraní se resuelve desde la geográfica de la serie y, si hay más de una, no se filtra y se informa una advertencia.
+- **feat(chequera/estadoChequera)**: **habilitación manual de deudores** (paridad con el botón «Habilitar» de `frmEstChequera`). `GET` y `PUT /api/tesoreria/core/chequera/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor` (permiso `chequeras.habilitarDeudor` y validación de sede con `SedeAccessValidator`) devuelven `existe`, `tesoreriaEstadoId`, `deudaActual`, `manual`, `fechaTope` y `observaciones`. La deuda la calcula el servidor con `CalculateDeudaUseCase.calculateDeudaExtended` (no viaja desde el cliente); el `PUT` valida observaciones y fecha tope (`400`), escribe `tesestado`/`tesestadoh` en la base de la facultad con `TesoreriaEstadoFacultadService.save` (`PUT /tesoreriaEstado/unique/...`) y responde `502` si la facultad no está disponible.
+- **feat(permisos)**: catálogo `permisos.yaml` con `chequeras.habilitarDeudor`, `chequeras.arancel.calcular` y el módulo nuevo `guarani`: `guarani.pendientes.consultar`, `guarani.pendientes.crear`, `guarani.datos_personales.consultar`, `guarani.beneficios.consultar`, `guarani.ubicaciones.administrar`, `guarani.catalogos.consultar`, `guarani.matriculados.consultar`, `guarani.cursadas.consultar` y `guarani.alcance.global`.
+- **feat(roles)**: semilla `roles.yaml` con `ADMIN_GUARANI` (`guarani.*`), `OPERADOR_GUARANI`, `OPERADOR_PREUNIVERSITARIO` y `CONSULTA_GUARANI`; `OPERADOR_CHEQUERAS` y `OPERADOR_SEDE` reciben `guarani.cursadas.consultar` porque consumen `/cursada` vía core.
+- **DDL**: `docs/sql/V452__guarani_permisos_roles.sql` es el camino offline idempotente para una base restaurada: siembra las claves `guarani.*`, crea los cuatro roles y reconcilia `rol_permiso` (incluido `ADMIN_TESORERIA`).
+
+### Changed
+
+- **feat(auth)**: `GET /api/tesoreria/core/auth/me/{userId}` deja de ser abierto: exige `Authorization: Bearer` con `sub` igual al `userId` (`401` sin token o token inválido, `403` si el token es de otro usuario) y no renueva sesión (`token = null` en la respuesta). El login y `change-password` son los emisores del token.
+- **feat(auditoria)**: `AuditRequestFilter` resuelve el actor desde el JWT (`sub` numérico y claim `login`) y sólo cae a los headers `X-User-Id`/`X-Login` cuando no hay token válido, de modo que la auditoría deja de depender de un header falsificable en las peticiones autenticadas.
+- **fix(personas/deudaExamen)**: se retira el parche temporal que, con `tesestado.manual == 1`, autorizaba a rendir sin mirar deuda ni fecha. La habilitación manual ahora exige `tesoreriaEstadoId > 0`, `manual == 1`, `fechaTope` no nula y `fechaTope >= fechaExamen` por día calendario (misma semántica del legacy `tes_fecha >= fechaExamen`), y tolera `manual`/`fechaTope` nulos sin `NullPointerException`.
+
+### Tests
+
+- test(auth): `AuthControllerTest` cubre `/me` sin token (`401`) y con token de otro usuario (`403`); `AuthDtoMapperTest` mockea `JwtTokenService`, valida el token emitido y la sede de fallback con `geograficaId` nulo; `UsuarioFieldCompletenessTest` sigue el constructor nuevo del mapper.
+- test(chequera/arancelCalculo): suites nuevas `CalcularArancelUseCaseImplTest` (6 materias con 3 cursadas → completo, 2 → parcial, 7 con 4 → completo, anuales en ambos semestres, cursos distintos por semestre, sin datos y período `OTRO`) y `ArancelCalculoControllerTest`.
+- test(chequera/estadoChequera): suites nuevas `FindHabilitacionDeudorUseCaseImplTest` y `SaveHabilitacionDeudorUseCaseImplTest`; `EstadoChequeraControllerTest` cubre los endpoints nuevos.
+- test(extern/facultad/tesoreriaEstado): `TesoreriaEstadoFacultadConsumerTest` cubre el `PUT` del estado y la traducción del error de la facultad.
+- test(personas/deudaExamen): `GetDeudaExamenUseCaseImplTest` (nuevo) cubre la fecha tope inclusiva y los nulos.
+- test(auditoria): `AuditRequestFilterConsultaTest` se adapta al `JwtDecoder` inyectado.
+
+### Notes
+
+- Sin `@Query` nuevos, sin SQL escrito a mano y sin `@RequestParam` nuevos: path variables, `@RequestBody` y el header `Authorization`. Los roles y permisos se sincronizan desde `permisos.yaml`/`roles.yaml` con `PermisoManifestSyncRunner` y `RolesManifestSyncRunner`; el script `V452` es el equivalente offline.
+- El par RSA se genera en memoria en cada arranque (el código lo señala como pendiente de persistir/rotar por entorno); el contrato público (JWKS + RS256) no cambia si se reemplaza.
+- La entrada `14.3.0` ya existía por el commit de Santander (`6f8c157a`, 2026-12-11); esta preparación la completa con el trabajo del worktree y fija la fecha de release (2026-12-12).
+- No ejecutado: pruebas realizadas previamente por el usuario.
+
+> Based on `git diff HEAD` (staged, 2026-12-12): 64 archivos, +2597/−43 —`src/main` (JWT de auth, filtro de Guaraní, slice `arancelCalculo`, habilitación de deudor, clientes Feign, `bootstrap.yml`, `permisos.yaml`, `roles.yaml` y el `PUT` del estado de tesorería), 11 suites bajo `src/test` (5 nuevas) y `docs/hexagonal-estadoChequera.mmd`— más `docs/sql/V452__guarani_permisos_roles.sql`, `pom.xml` (dependencia y 14.3.0) y, en esta preparación, `README.md`, `docs/README.md`, `docs/hexagonal-auth.mmd` (JWT), `docs/hexagonal-arancelCalculo.mmd` (nuevo), `docs/index.html` y `docs/script.js`. Se suman los 4 archivos del commit `6f8c157a` (Santander efectivo). Endpoints y campos aditivos; `/me` pasa a exigir el token que el propio login ya devuelve ⇒ **minor** (`14.2.0` → `14.3.0`).
 
 ## [14.2.0] - 2026-12-11
 

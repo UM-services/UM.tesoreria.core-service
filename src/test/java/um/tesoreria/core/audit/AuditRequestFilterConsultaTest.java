@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.mock;
+
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -21,7 +23,7 @@ import static org.mockito.Mockito.verify;
 class AuditRequestFilterConsultaTest {
 
     final AuditOutboxWriter writer = mock(AuditOutboxWriter.class);
-    final AuditRequestFilter filter = new AuditRequestFilter(new AuditProperties(), writer);
+    final AuditRequestFilter filter = new AuditRequestFilter(new AuditProperties(), writer, mock(JwtDecoder.class));
 
     void ejecutar(String method, String path, FilterChain chain) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
@@ -65,7 +67,7 @@ class AuditRequestFilterConsultaTest {
         AuditOutboxWriter otroWriter = mock(AuditOutboxWriter.class);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/balance/sumasysaldos/consulta");
 
-        new AuditRequestFilter(properties, otroWriter).doFilter(request, new MockHttpServletResponse(),
+        new AuditRequestFilter(properties, otroWriter, mock(JwtDecoder.class)).doFilter(request, new MockHttpServletResponse(),
                 (req, res) -> AuditContext.incrementChanges());
 
         verify(otroWriter).writeInNewTransaction(anyList());
@@ -103,7 +105,7 @@ class AuditRequestFilterConsultaTest {
         AuditOutboxWriter otroWriter = mock(AuditOutboxWriter.class);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/balance/sumasysaldos/consulta");
 
-        new AuditRequestFilter(properties, otroWriter).doFilter(request, new MockHttpServletResponse(), (req, res) -> { });
+        new AuditRequestFilter(properties, otroWriter, mock(JwtDecoder.class)).doFilter(request, new MockHttpServletResponse(), (req, res) -> { });
 
         verify(otroWriter).writeInNewTransaction(anyList());
     }

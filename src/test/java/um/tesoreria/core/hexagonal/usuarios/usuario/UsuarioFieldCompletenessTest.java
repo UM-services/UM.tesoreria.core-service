@@ -134,7 +134,11 @@ class UsuarioFieldCompletenessTest {
 
         GeograficaService geograficaService = mock(GeograficaService.class);
         when(geograficaService.findByGeograficaId(any())).thenReturn(Optional.empty());
-        LoginResponse loginResponse = new AuthDtoMapper(geograficaService).toResponse(authDomain);
+        um.tesoreria.core.configuration.security.JwtTokenService jwtTokenService =
+                mock(um.tesoreria.core.configuration.security.JwtTokenService.class);
+        when(jwtTokenService.generate(any())).thenReturn(
+                new um.tesoreria.core.configuration.security.JwtTokenService.LoginToken("token", null, null));
+        LoginResponse loginResponse = new AuthDtoMapper(geograficaService, jwtTokenService).toResponse(authDomain);
 
         assertChainCarriesAllEntityFields(entity, authDomain);
         assertChainCarriesAllEntityFields(entity, loginResponse);
