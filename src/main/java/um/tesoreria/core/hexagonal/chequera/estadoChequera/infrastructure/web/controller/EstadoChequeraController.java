@@ -7,18 +7,26 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.HabilitacionDeudorException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.service.EstadoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.dto.EstadoChequeraResponse;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.dto.HabilitacionDeudorRequest;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.dto.HabilitacionDeudorResponse;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.dto.RecalcularPagadoResponse;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.mapper.EstadoChequeraDtoMapper;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.mapper.HabilitacionDeudorDtoMapper;
+import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.exception.TesoreriaEstadoException;
 
 @RestController
 @RequestMapping("/api/tesoreria/core/chequera")
@@ -27,6 +35,7 @@ public class EstadoChequeraController {
 
     private final EstadoChequeraService service;
     private final EstadoChequeraDtoMapper dtoMapper;
+    private final HabilitacionDeudorDtoMapper habilitacionDeudorDtoMapper;
     private final SedeAccessValidator sedeAccessValidator;
 
     @Operation(summary = "Estado de una chequera: datos del titular, cuotas por producto con sus subtotales y adhesión al débito automático. Cada cuota trae su estado (BAJA, COMPENSADA, PAGADA, A_DEFINIR, VENCIDA, PENDIENTE) y cada producto su deuda (total - pagado), calculados en el servidor. Lo consumen report-service (PDF \"Estado de Chequera\") y el frontend.")
@@ -57,6 +66,48 @@ public class EstadoChequeraController {
             return ResponseEntity.ok(new RecalcularPagadoResponse(cuotas));
         } catch (ChequeraSerieException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        }
+    }
+
+    @Operation(summary = "Estado de habilitación manual de un deudor: si existe, manual, fecha tope y observaciones. La deuda actual se calcula sobre la chequera indicada.")
+    @GetMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor")
+    @RequierePermiso("chequeras.habilitarDeudor")
+    public ResponseEntity<HabilitacionDeudorResponse> getHabilitacionDeudor(
+            @PathVariable Integer facultadId,
+            @PathVariable Integer tipoChequeraId,
+            @PathVariable Long chequeraSerieId,
+            @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
+        sedeAccessValidator.validarChequera(userId, facultadId, tipoChequeraId, chequeraSerieId);
+        try {
+            return ResponseEntity.ok(habilitacionDeudorDtoMapper.toResponse(
+                    service.findHabilitacionDeudor(facultadId, tipoChequeraId, chequeraSerieId)));
+        } catch (ChequeraSerieException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "La facultad no respondió");
+        }
+    }
+
+    @Operation(summary = "Habilita/deshabilita a un deudor hasta una fecha tope (paridad con el botón «Habilitar» de frmEstChequera). Guarda tesestado y su histórico en la base de la facultad.")
+    @PutMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor")
+    @RequierePermiso("chequeras.habilitarDeudor")
+    public ResponseEntity<HabilitacionDeudorResponse> saveHabilitacionDeudor(
+            @PathVariable Integer facultadId,
+            @PathVariable Integer tipoChequeraId,
+            @PathVariable Long chequeraSerieId,
+            @RequestBody HabilitacionDeudorRequest request,
+            @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
+        try {
+            sedeAccessValidator.validarChequera(userId, facultadId, tipoChequeraId, chequeraSerieId);
+            return ResponseEntity.ok(habilitacionDeudorDtoMapper.toResponse(
+                    service.saveHabilitacionDeudor(facultadId, tipoChequeraId, chequeraSerieId,
+                            habilitacionDeudorDtoMapper.toSolicitud(request))));
+        } catch (HabilitacionDeudorException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (ChequeraSerieException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (TesoreriaEstadoException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage());
         }
     }
 }

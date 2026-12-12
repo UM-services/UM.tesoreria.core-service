@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo TesoreriaEstado (v3.46.0)
+title: Arquitectura Hexagonal - Módulo TesoreriaEstado (v14.3.0)
 ---
 
 classDiagram
@@ -33,7 +33,10 @@ classDiagram
 
         class TesoreriaEstadoFacultadService {
             -FindTesoreriaEstadoByUniqueUseCase findTesoreriaEstadoByUniqueUseCase
+            -TesoreriaEstadoRepository tesoreriaEstadoRepository
             +findByUnique(Integer, BigDecimal, Integer) TesoreriaEstadoFacultad
+            +findOptionalByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
+            +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
         }
 
         class TesoreriaEstadoException {
@@ -47,6 +50,7 @@ classDiagram
         class TesoreriaEstadoRepository {
             << interface >>
             +findByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
+            +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
         }
     }
 
@@ -56,6 +60,14 @@ classDiagram
             -FacultadUrlResolver urlResolver
             -TesoreriaEstadoFacultadMapper mapper
             +findByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
+            +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
+        }
+
+        class TesoreriaEstadoFacultadRequest {
+            +BigDecimal deuda
+            +Byte manual
+            +String observaciones
+            +LocalDate fechaTope
         }
 
         class TesoreriaEstadoFacultadResponse {
@@ -80,9 +92,11 @@ classDiagram
     TesoreriaEstadoFacultadConsumer ..|> TesoreriaEstadoRepository
 
     TesoreriaEstadoFacultadService --> FindTesoreriaEstadoByUniqueUseCase
+    TesoreriaEstadoFacultadService --> TesoreriaEstadoRepository : save (PUT en la facultad)
     FindTesoreriaEstadoByUniqueUseCaseImpl --> TesoreriaEstadoRepository
 
     TesoreriaEstadoFacultadConsumer --> RestClient
     TesoreriaEstadoFacultadConsumer --> FacultadUrlResolver
+    TesoreriaEstadoFacultadConsumer ..> TesoreriaEstadoFacultadRequest : construye
     TesoreriaEstadoFacultadMapper ..> TesoreriaEstadoFacultadResponse : maps from
     TesoreriaEstadoFacultadMapper ..> TesoreriaEstadoFacultad : maps to

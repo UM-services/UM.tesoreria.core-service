@@ -84,6 +84,12 @@ permisos:
     descripcion: "Modificar chequeras"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: chequeras.habilitarDeudor
+    modulo: chequeras
+    descripcion: "Habilitar a un alumno con deuda a rendir hasta una fecha tope"
+    activo: true
+
   # --- Chequeras: cobranzas ---
   - aplicacion: TESORERIA
     clave: chequeras.cobranzas.importar
@@ -728,3 +734,4 @@ permisos:
     modulo: chequeras
     descripcion: "Calcular el tipo de arancel de grado por semestre"
     activo: true
+
