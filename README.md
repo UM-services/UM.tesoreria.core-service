@@ -14,13 +14,25 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.2.0-blue.svg)]()
+![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
+[![Versión](https://img.shields.io/badge/versión-14.3.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
 
-**Versión actual (SemVer): 14.2.0**
+**Versión actual (SemVer): 14.3.0**
+
+## Novedades 14.3.0 (verificado en código)
+
+- **feat(auth)**: **JWT de sesión real** (RS256). `JwtConfiguration` genera el par RSA al arrancar y expone `JwtEncoder`/`JwtDecoder`; `JwtTokenService` emite `sub`, `login`, `nombre`, `geograficaId`, `dependenciaId`, `facultadId`, `responsableAcademicaId` y `roles` (los permisos no viajan en el token: se resuelven contra `permisoEfectivo`). `LoginResponse` deja de devolver el token ficticio y suma `facultadId` y `guaraniResponsableAcademica`; `GET /api/tesoreria/core/auth/jwks` publica el JWKS. Configuración `app.jwt.*` (`APP_JWT_ISSUER`, `APP_JWT_AUDIENCE`, `APP_JWT_TTL_SECONDS`).
+- **Cambio de comportamiento**: `GET /api/tesoreria/core/auth/me/{userId}` exige ahora un `Bearer` cuyo `sub` sea el `userId` (`401`/`403`) y no renueva sesión. La auditoría (`AuditRequestFilter`) toma actor y login del JWT y sólo usa los headers `X-User-Id`/`X-Login` como respaldo.
+- **feat(chequera/arancelCalculo)**: slice nuevo para calcular el **tipo de arancel de grado por semestre** con datos de Guaraní: `POST /api/tesoreria/core/arancel/calculo` (por facultad/tipo/serie, sólo grado) y `POST /api/tesoreria/core/arancel/calculo/lote`, con el permiso `chequeras.arancel.calcular`. Regla: `limite = (cantidad + 1) / 2`, `COMPLETO` si las cursadas alcanzan el límite, `PARCIAL` si no y `SIN_DATOS` sin información; las materias anuales suman en ambos semestres.
+- **feat(chequera/estadoChequera)**: **habilitación manual de deudores** (paridad con `frmEstChequera`): `GET`/`PUT .../estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor` con permiso `chequeras.habilitarDeudor`, deuda calculada en el servidor y escritura de `tesestado`/`tesestadoh` en la facultad; `400` con observaciones o fecha inválidas y `502` si la facultad no responde. `GetDeudaExamenUseCaseImpl` deja de autorizar con sólo `manual = 1`: la fecha tope debe cubrir el examen (inclusive).
+- **feat(guarani)**: seguridad del módulo nuevo: filtro de defensa en profundidad para escrituras de `guaraniUbicacion` (`guarani.ubicaciones.administrar`), propagación del JWT del usuario en `GuaraniCursadaClient` con respaldo `X-Internal-Token`, cliente `GuaraniArancelClient` de servicio, 9 claves `guarani.*` en `permisos.yaml` y los roles `ADMIN_GUARANI`/`OPERADOR_GUARANI`/`OPERADOR_PREUNIVERSITARIO`/`CONSULTA_GUARANI` en `roles.yaml` (`docs/sql/V452__guarani_permisos_roles.sql` como camino offline).
+- Tests: suites nuevas `CalcularArancelUseCaseImplTest`, `ArancelCalculoControllerTest`, `FindHabilitacionDeudorUseCaseImplTest`, `SaveHabilitacionDeudorUseCaseImplTest` y `GetDeudaExamenUseCaseImplTest`; se amplían las de auth, estado de chequera, consumidor de tesorería-estado y auditoría.
+
+> Basado en `git diff HEAD` (staged, 2026-12-12): 64 archivos, +2597/−43 —JWT de auth, filtro de Guaraní, slice `arancelCalculo`, habilitación de deudor, clientes Feign, configuración, catálogos de permisos/roles y 11 suites (5 nuevas)— más `docs/sql/V452__guarani_permisos_roles.sql`, `pom.xml`, `README.md`, `docs/README.md` y los diagramas `hexagonal-auth.mmd`, `hexagonal-estadoChequera.mmd` y `hexagonal-arancelCalculo.mmd` (registrado en el visor), y los 4 archivos del commit `6f8c157a` (Santander efectivo). Endpoints y campos aditivos; `/me` pasa a exigir el token que el login ya devuelve ⇒ **minor** (`14.2.0` → `14.3.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.2.0 (verificado en código)
 
