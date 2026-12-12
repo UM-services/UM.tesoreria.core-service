@@ -667,3 +667,58 @@ permisos:
     modulo: contratados
     descripcion: "Anular un envío Santander de contratados"
     activo: true
+
+  # --- Guaraní: módulo nuevo, con seguridad completa (JWT + RBAC + alcance) ---
+  - aplicacion: TESORERIA
+    clave: guarani.pendientes.consultar
+    modulo: guarani
+    descripcion: "Consultar pendientes y preinscriptos preuniversitarios"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.pendientes.crear
+    modulo: guarani
+    descripcion: "Capturar datos personales y altas de preuniversitarios desde Pendientes"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.datos_personales.consultar
+    modulo: guarani
+    descripcion: "Consultar datos personales de alumnos"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.beneficios.consultar
+    modulo: guarani
+    descripcion: "Consultar beneficios y requisitos"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.ubicaciones.administrar
+    modulo: guarani
+    descripcion: "Administrar las asociaciones de sedes Guaraní y sedes Tesium"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.catalogos.consultar
+    modulo: guarani
+    descripcion: "Consultar catálogos académicos de Guaraní (facultades, propuestas, ubicaciones)"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.matriculados.consultar
+    modulo: guarani
+    descripcion: "Consultar alumnos matriculados por facultad, sede y ciclo lectivo"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.cursadas.consultar
+    modulo: guarani
+    descripcion: "Consultar cursadas y materias inscriptas de un alumno"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.alcance.global
+    modulo: guarani
+    descripcion: "Consultar todas las facultades y sedes; sin esta clave el alcance se limita a la sede/facultad del usuario"
+    activo: true

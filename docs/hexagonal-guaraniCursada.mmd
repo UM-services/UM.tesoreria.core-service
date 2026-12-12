@@ -1,8 +1,10 @@
 ---
-title: Cursadas Guaraní en core (v11.7.0)
+title: Cursadas Guaraní en core (v14.3.0)
 ---
 classDiagram
     direction TB
+    %% v14.3.0: GuaraniCursadaClient propaga el Authorization del request de usuario
+    %% y, si no hay request (jobs), usa X-Internal-Token desde app.security.internal-token.
     namespace domain {
         class FindInscripcionesGuaraniPort {
             << interface >>
