@@ -3,8 +3,10 @@
  */
 package um.tesoreria.core.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import um.tesoreria.core.kotlin.model.Build;
 import org.springframework.stereotype.Service;
 
@@ -40,8 +42,8 @@ public class BuildService {
 
 	private void logBuild(Build build) {
         try {
-            log.debug("build = {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(build));
-        } catch (JsonProcessingException e) {
+            log.debug("build = {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(build));
+        } catch (JacksonException e) {
             log.debug("build error = {}", e.getMessage());
         }
     }

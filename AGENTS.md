@@ -24,12 +24,12 @@ Distributed context — who it talks to:
 
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
-- Java **25**, Spring Boot **4.1.2**, Spring Cloud **2025.1.4** (Consul discovery + OpenFeign + hc5), Kotlin **2.4.21** (legacy only, §4)
-- Artifact version = service version: **13.2.0** (SemVer; bumped on release, §7)
+- Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5), Kotlin **2.4.21** (legacy only, §4)
+- Artifact version = service version: **14.3.1** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
-- Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.1.1** (Swagger UI)
+- Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
 - Docs/exports: Apache POI + `openpdf` (reports), `modelmapper` (legacy only), Guava, Caffeine (`starter-cache`)
-- `spring-boot-starter-kafka`, `jakarta.mail-api`, `starter-actuator` + `micrometer-registry-prometheus`, `json-path`, `jackson-datatype-jsr310`
+- `spring-boot-starter-kafka`, `jakarta.mail-api`, `starter-actuator` + `micrometer-registry-prometheus`, `json-path`; Jackson 3 (`tools.jackson`, con jsr310 integrado) + `tools.jackson.module:jackson-module-kotlin`
 - Quality: JaCoCo (report at `target/site/jacoco/jacoco.xml`) → **SonarCloud** (org `um-services`, projectKey `UM-services_UM.tesoreria.core-service`)
 - The README §"Versiones de Dependencias" may be outdated vs `pom.xml` (e.g. connector/springdoc): when in doubt, `pom.xml`.
 

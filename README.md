@@ -1,10 +1,10 @@
 # Servicio Core de Tesorería
 
 [![Java](https://img.shields.io/badge/Java-25-blue.svg)](https://www.java.com/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.4-brightgreen.svg)](https://spring.io/projects/spring-cloud)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2026.0.0-brightgreen.svg)](https://spring.io/projects/spring-cloud)
 [![OpenFeign](https://img.shields.io/badge/OpenFeign-brightgreen.svg)](https://spring.io/projects/spring-cloud-openfeign)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-purple.svg)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-purple.svg)](https://kotlinlang.org/)
 [![Maven](https://img.shields.io/badge/Maven-3.8.8+-orange.svg)](https://maven.apache.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-blue.svg)](https://www.mysql.com/)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-black.svg)](https://kafka.apache.org/)
@@ -13,15 +13,24 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
+[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-14.3.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-14.3.1-blue.svg)]()
 
 ## Descripción
 
-Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
+Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 14.3.0**
+**Versión actual (SemVer): 14.3.1**
+
+## Novedades 14.3.1 (verificado en código)
+
+- **chore(deps)**: Spring Boot `4.1.2` → `4.2.0` y Spring Cloud `2025.1.4` → `2026.0.0`; springdoc-openapi `3.1.1` → `3.3.0`, OpenPDF `3.0.5` → `4.0.0`, Guava `33.7.2-jre` → `33.8.0-jre` y JaCoCo `0.8.15` → `0.8.16`. Se retiran los overrides que el BOM ya gestiona (Kotlin, Lombok, MySQL Connector/J, json-path y commons-fileupload) y la dependencia `jackson-datatype-jsr310`.
+- **refactor(configuration)**: migración completa a **Jackson 3** (`tools.jackson`): `JacksonException` reemplaza a `JsonProcessingException`, y `ValueSerializer`/`ValueSerializerModifier`/`SerializationContext` a `JsonSerializer`/`BeanSerializerModifier`/`SerializerProvider`. Sólo quedan las anotaciones `com.fasterxml.jackson.annotation`, que Jackson 3 conserva.
+- **fix(configuration)**: los `JsonMapper` construidos a mano desactivan `FAIL_ON_NULL_FOR_PRIMITIVES` (Jackson 3 lo activa por defecto) para conservar la semántica de `spring.jackson.deserialization.fail-on-null-for-primitives: false`; `JacksonEscrituraValorSerializer` fija `FAIL_ON_EMPTY_BEANS`, ISO-8601 y la detección de claves duplicadas, así que el JSON guardado en el historial de escrituras no cambia.
+- Sin cambios de rutas, DTOs, contratos, configuración obligatoria ni DDL; sin dependencias nuevas (sólo versiones y la coordenada `tools.jackson.module:jackson-module-kotlin`).
+
+> Basado en `git diff HEAD` (staged, 2026-12-14): 41 archivos, +228/−185 —30 de `src/main`, 9 suites de `src/test`, `pom.xml` y `AGENTS.md`— más esta documentación (`README.md`, `docs/README.md`, `docs/dependencies.mmd` y la versión del `pom.xml`). Todo interno ⇒ **patch** (`14.3.0` → `14.3.1`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.3.0 (verificado en código)
 
@@ -1917,16 +1926,16 @@ Core solicita a B1 el año de `lectivo.fechaInicio`. No incluye cursadas de otro
 - Docker (opcional)
 
 ## Versiones de Dependencias Principales (verificado en `pom.xml`)
-- Spring Boot: 4.1.2
-- Spring Cloud: 2025.1.4
-- Kotlin: 2.4.21
-- MySQL Connector: 26.10.0
-- SpringDoc OpenAPI: 3.1.1
+- Spring Boot: 4.2.0
+- Spring Cloud: 2026.0.0
+- Kotlin: gestionado por el BOM de Spring Boot 4.2.0
+- MySQL Connector: gestionado por el BOM de Spring Boot 4.2.0
+- SpringDoc OpenAPI: 3.3.0
 - Apache POI: 6.0.0
-- OpenPDF: 3.0.5
+- OpenPDF: 4.0.0
 - ModelMapper: 3.2.8
-- Guava: 33.7.2-jre
-- json-path: 3.0.0
+- Guava: 33.8.0-jre
+- json-path: gestionado por el BOM de Spring Boot 4.2.0
 
 ## Optimizaciones de Rendimiento (verificado en código)
 - **Computación paralela**: La función `calculateDeuda` utiliza `CompletableFuture` para ejecutar consultas en paralelo

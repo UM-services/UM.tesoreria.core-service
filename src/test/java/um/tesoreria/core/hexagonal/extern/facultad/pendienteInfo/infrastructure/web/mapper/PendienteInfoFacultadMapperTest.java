@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.infrastructure.web.mapper;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,7 +30,7 @@ class PendienteInfoFacultadMapperTest {
     private static final String CONTROL = "/pendienteinfo/control.json";
     private static final String CONTRATO = "/materiasInscriptas/materias-control.json";
 
-    private final JsonMapper json = JsonMapper.builder().build();
+    private final JsonMapper json = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
     private final PendienteInfoFacultadMapper mapper = new PendienteInfoFacultadMapper();
 
     private static final NombreMateriaResolver SIN_BUSQUEDA = (fac, plan, materia) -> {

@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.web.dto;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -15,7 +17,7 @@ class MateriasEstadoResponseRoundTripTest {
 
     private static final String FIXTURE = "/materiasInscriptas/materias-control.json";
 
-    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final JsonMapper mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     // protects=los DTOs de materias representan sin pérdida el contrato publicado (nombres, enums y anidado);
     // fails_when=un campo, un enum o un nivel del contrato no existe en los DTOs, o cambia de nombre al serializar;

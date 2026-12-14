@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 
 import um.tesoreria.core.model.dto.ProveedorArticuloAsignableDto;
 import um.tesoreria.core.service.ProveedorArticuloService;
@@ -31,7 +31,7 @@ public class ProveedorArticuloController {
 
 	@PostMapping("/movimiento/")
 	public ResponseEntity<List<ProveedorArticulo>> findAllByProveedorMovimientoIds(
-			@RequestBody ProveedorArticuloAsignableDto asignables) throws JsonProcessingException {
+			@RequestBody ProveedorArticuloAsignableDto asignables) throws JacksonException {
 		return ResponseEntity.ok(service.findAllByProveedorMovimientoIds(
 				asignables.getProveedorMovimientoIds(), asignables.getAsignables()));
 	}

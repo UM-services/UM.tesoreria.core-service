@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.domain.model;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -7,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CursoHaberesMappingTest {
 
-    private final JsonMapper mapper = JsonMapper.builder().findAndAddModules().build();
+    private final JsonMapper mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build();
 
     @Test
     void deserializaLosIdsQueDevuelveHaberes() {
