@@ -2,7 +2,7 @@
 
 El servicio registra **quién hizo qué** sobre los datos de Tesorería y lo entrega al servicio de auditoría. La captura vive en `src/main/java/um/tesoreria/core/audit/` (paquete de plataforma, no es un slice hexagonal) y se apoya en el ciclo de vida de JPA: **toda escritura de negocio pasa por una entidad** para que Hibernate dispare sus listeners. Diagrama: [`auditoria.mmd`](auditoria.mmd).
 
-No agrega ni cambia rutas REST, DTO ni permisos: el enforcement de permisos sigue siendo opt-in y la identidad del actor se toma del mismo header transitorio (`X-User-Id`) que ya usa esa capa.
+No agrega ni cambia rutas REST, DTO ni permisos: el enforcement de permisos sigue siendo opt-in y la identidad del actor se resuelve desde el JWT validado (`sub` y claim `login`) y, sólo si no hay token, desde los headers transitorios `X-User-Id`/`X-Usuario-Login`.
 
 ## Qué se audita
 
@@ -88,7 +88,7 @@ Los valores enmascarados conservan los últimos cuatro caracteres (`****1234`) o
 
 ## Límites conocidos
 
-- **El actor no está autenticado.** Sale de `X-User-Id`/`X-Usuario-Id` y del login de `X-Usuario-Login`, ambos falsificables, por eso el evento se marca `actorTrust: CLIENT`. Es la misma identidad transitoria de la capa de permisos; cambiará cuando exista JWT.
+- **El actor se resuelve del JWT validado cuando la petición trae `Authorization: Bearer`** (`sub` numérico como userId y claim `login`); sin token válido cae a `X-User-Id`/`X-Usuario-Id` y `X-Usuario-Login`, que son falsificables. El evento mantiene `actorTrust: CLIENT` porque `AuditRequestFilter` no distingue esa procedencia: los headers siguen siendo la vía de la identidad transitoria de la capa de permisos.
 - **Sólo se auditan cambios de columnas.** Cambiar una asociación sin tocar columnas propias no genera diff.
 - **Los `GET` de búsqueda quedan fuera** (`/search`) para no llenar el outbox con lecturas.
 - **El outbox es un buffer, no el registro final.** Pasados 7 días desde el envío, la fila se borra (las `FAILED` se conservan 30 días desde el fallo): la fuente de verdad es el servicio de auditoría.

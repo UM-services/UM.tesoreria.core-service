@@ -1,7 +1,9 @@
 package um.tesoreria.core.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import um.tesoreria.core.exception.ChequeraFacturacionElectronicaException;
 import um.tesoreria.core.kotlin.model.ChequeraFacturacionElectronica;
@@ -22,8 +24,8 @@ public class ChequeraFacturacionElectronicaService {
     public ChequeraFacturacionElectronica findByChequeraId(Long chequeraId) {
         var chequeraFacturacionElectronica = repository.findByChequeraId(chequeraId).orElseThrow(() -> new ChequeraFacturacionElectronicaException(chequeraId, true));
         try {
-            log.debug("ChequeraFacturacionElectronica -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(chequeraFacturacionElectronica));
-        } catch (JsonProcessingException e) {
+            log.debug("ChequeraFacturacionElectronica -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(chequeraFacturacionElectronica));
+        } catch (JacksonException e) {
             log.debug("ChequeraFacturacionElectronica -> {}", e.getMessage());
         }
         return chequeraFacturacionElectronica;

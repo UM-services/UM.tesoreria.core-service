@@ -3,7 +3,9 @@
  */
 package um.tesoreria.core.service;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import um.tesoreria.core.exception.ProveedorArticuloException;
 import um.tesoreria.core.repository.ProveedorArticuloRepository;
@@ -11,7 +13,7 @@ import um.tesoreria.core.repository.ProveedorArticuloRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import um.tesoreria.core.kotlin.model.ProveedorArticulo;
 
 import java.math.BigDecimal;
@@ -45,8 +47,8 @@ public class ProveedorArticuloService {
 
 	private void logProveedorArticulos(List<ProveedorArticulo> proveedorArticulos) {
 		try {
-			log.debug("ProveedorArticulos -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(proveedorArticulos));
-		} catch (JsonProcessingException e) {
+			log.debug("ProveedorArticulos -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(proveedorArticulos));
+		} catch (JacksonException e) {
 			log.debug("ProveedorArticulos jsonify error -> {}", e.getMessage());
 		}
 	}

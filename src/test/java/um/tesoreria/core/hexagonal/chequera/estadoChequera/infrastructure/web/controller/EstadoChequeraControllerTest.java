@@ -9,23 +9,28 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.HabilitacionDeudorException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.service.EstadoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoCuota;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionDeudor;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ProductoEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.mapper.EstadoChequeraDtoMapper;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.infrastructure.web.mapper.HabilitacionDeudorDtoMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(EstadoChequeraController.class)
-@Import(EstadoChequeraDtoMapper.class)
+@Import({EstadoChequeraDtoMapper.class, HabilitacionDeudorDtoMapper.class})
 class EstadoChequeraControllerTest {
 
     private static final String URL = "/api/tesoreria/core/chequera/estado/1/2/12345/1";
@@ -98,5 +103,81 @@ class EstadoChequeraControllerTest {
                 .hasStatusOk();
 
         response.bodyJson().extractingPath("$.cuotas").isEqualTo(3);
+    }
+
+    @Test
+    void devuelveLaHabilitacionDeudor() {
+        when(service.findHabilitacionDeudor(1, 2, 12345L)).thenReturn(new HabilitacionDeudor(
+                true, 10L, new BigDecimal("1500.50"), true, LocalDate.of(2026, 12, 31), "obs"));
+
+        var response = mockMvc.get().uri(
+                        "/api/tesoreria/core/chequera/estado/1/2/12345/habilitacionDeudor")
+                .header("X-User-Id", "5")
+                .assertThat()
+                .hasStatusOk();
+
+        response.bodyJson().extractingPath("$.existe").isEqualTo(true);
+        response.bodyJson().extractingPath("$.tesoreriaEstadoId").isEqualTo(10);
+        response.bodyJson().extractingPath("$.deudaActual").isEqualTo(1500.5);
+        response.bodyJson().extractingPath("$.manual").isEqualTo(true);
+        response.bodyJson().extractingPath("$.fechaTope").isEqualTo("2026-12-31");
+        response.bodyJson().extractingPath("$.observaciones").isEqualTo("obs");
+    }
+
+    @Test
+    void guardaLaHabilitacionDeudor() {
+        when(service.saveHabilitacionDeudor(eq(1), eq(2), eq(12345L), any())).thenReturn(
+                new HabilitacionDeudor(true, 10L, new BigDecimal("1500.50"), true,
+                        LocalDate.of(2026, 12, 31), "obs"));
+
+        var response = mockMvc.put().uri(
+                        "/api/tesoreria/core/chequera/estado/1/2/12345/habilitacionDeudor")
+                .header("X-User-Id", "5")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "manual": true,
+                          "fechaTope": "2026-12-31",
+                          "observaciones": "obs"
+                        }
+                        """)
+                .assertThat()
+                .hasStatusOk();
+
+        response.bodyJson().extractingPath("$.manual").isEqualTo(true);
+        response.bodyJson().extractingPath("$.fechaTope").isEqualTo("2026-12-31");
+        response.bodyJson().extractingPath("$.deudaActual").isEqualTo(1500.5);
+    }
+
+    @Test
+    void respondeNotFoundCuandoLaChequeraNoExisteEnHabilitacion() {
+        when(service.findHabilitacionDeudor(1, 2, 12345L))
+                .thenThrow(new ChequeraSerieException(1, 2, 12345L));
+
+        mockMvc.get().uri(
+                        "/api/tesoreria/core/chequera/estado/1/2/12345/habilitacionDeudor")
+                .header("X-User-Id", "5")
+                .assertThat()
+                .hasStatus(404);
+    }
+
+    @Test
+    void respondeBadRequestCuandoLaHabilitacionNoValida() {
+        when(service.saveHabilitacionDeudor(eq(1), eq(2), eq(12345L), any()))
+                .thenThrow(new HabilitacionDeudorException("Faltan OBSERVACIONES"));
+
+        mockMvc.put().uri(
+                        "/api/tesoreria/core/chequera/estado/1/2/12345/habilitacionDeudor")
+                .header("X-User-Id", "5")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "manual": true,
+                          "fechaTope": "2026-12-31",
+                          "observaciones": ""
+                        }
+                        """)
+                .assertThat()
+                .hasStatus(400);
     }
 }

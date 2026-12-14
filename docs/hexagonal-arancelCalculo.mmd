@@ -1,0 +1,218 @@
+---
+title: Arquitectura Hexagonal - Módulo ArancelCalculo (v14.3.0)
+---
+
+classDiagram
+    direction TB
+
+    %% Cálculo de sólo lectura del tipo de arancel de grado por semestre.
+    %% No escribe chequeras, series ni cuotas: los datos vienen de Guaraní y la
+    %% decisión (curso, cantidad, límite y tipo) se toma en el caso de uso.
+    %% Regla: limite = (cantidad + 1) / 2; COMPLETO si cursa >= limite,
+    %% PARCIAL si no y SIN_DATOS sin información. Las materias ANUAL suman en
+    %% ambos semestres, las de un semestre sólo en el suyo y OTRO no cuenta.
+    %% El cálculo por chequera exige clase de chequera de grado y resuelve la
+    %% ubicación Guaraní desde la geográfica de la serie.
+
+    namespace domain {
+        class ArancelCalculo {
+            +ArancelCalculoSemestre semestre1
+            +ArancelCalculoSemestre semestre2
+            +List~String~ advertencias
+        }
+
+        class ArancelCalculoSemestre {
+            +Integer curso
+            +Integer cantidad
+            +Integer cursa
+            +Integer limite
+            +TipoArancel tipo
+        }
+
+        class ArancelInput {
+            +Integer planVersion
+            +List~ArancelInputMateria~ materias
+            +List~ArancelInputMateria~ planMaterias
+            +List~String~ advertencias
+        }
+
+        class ArancelInputMateria {
+            +String materiaId
+            +String nombre
+            +Integer anioPlan
+            +PeriodoArancel periodo
+        }
+
+        class CalcularArancelCommand {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+        }
+
+        class PeriodoArancel {
+            << enumeration >>
+            ANUAL
+            PRIMER_SEMESTRE
+            SEGUNDO_SEMESTRE
+            OTRO
+            +desde(String) PeriodoArancel
+            +sumaEnPrimerSemestre() boolean
+            +sumaEnSegundoSemestre() boolean
+        }
+
+        class TipoArancel {
+            << enumeration >>
+            COMPLETO
+            PARCIAL
+            SIN_DATOS
+        }
+
+        class CalcularArancelUseCase {
+            << interface >>
+            +calcular(CalcularArancelCommand) ArancelCalculo
+            +calcularAlumno(String, Integer, Integer, Integer, Integer) ArancelCalculo
+        }
+
+        class GuaraniArancelPort {
+            << interface >>
+            +getInput(String, Integer, Integer, Integer, Integer) ArancelInput
+        }
+    }
+
+    namespace application {
+        class CalcularArancelUseCaseImpl {
+            -ChequeraSerieService chequeraSerieService
+            -TipoChequeraService tipoChequeraService
+            -FacultadService facultadService
+            -LectivoService lectivoService
+            -GuaraniUbicacionService guaraniUbicacionService
+            -GuaraniArancelPort guaraniArancelPort
+            +calcular(CalcularArancelCommand) ArancelCalculo
+            +calcularAlumno(String, Integer, Integer, Integer, Integer) ArancelCalculo
+            -calcularSemestre(List, List, PeriodoArancel, List) ArancelCalculoSemestre
+            -resolverUbicacion(Integer, List) Integer
+        }
+    }
+
+    namespace infrastructure {
+        class ArancelCalculoController {
+            -CalcularArancelUseCase useCase
+            +calcular(CalcularArancelRequest) ResponseEntity~ArancelCalculoResponse~
+            +calcularLote(CalcularArancelLoteRequest) ResponseEntity~List~ArancelAlumnoResponse~~
+            -toResponse(ArancelCalculo) ArancelCalculoResponse
+        }
+
+        class CalcularArancelRequest {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+        }
+
+        class CalcularArancelLoteRequest {
+            +Integer anioAcademico
+            +Integer responsableAcademicaId
+            +Integer ubicacionId
+            +List~ArancelAlumnoRequest~ alumnos
+        }
+
+        class ArancelAlumnoRequest {
+            +Integer alumno
+            +Integer persona
+            +String documento
+            +Integer planVersion
+        }
+
+        class ArancelCalculoResponse {
+            +SemestreResponse semestre1
+            +SemestreResponse semestre2
+            +Map~String, String~ destinoCuotas
+            +List~String~ advertencias
+        }
+
+        class SemestreResponse {
+            +Integer curso
+            +Integer cantidad
+            +Integer cursa
+            +Integer limite
+            +String tipo
+        }
+
+        class ArancelAlumnoResponse {
+            +Integer alumno
+            +Integer persona
+            +SemestreResponse semestre1
+            +SemestreResponse semestre2
+            +List~String~ advertencias
+        }
+
+        class GuaraniArancelAdapter {
+            -GuaraniArancelClient client
+            +getInput(String, Integer, Integer, Integer, Integer) ArancelInput
+        }
+    }
+
+    namespace external {
+        class ChequeraSerieService {
+            << external >>
+            +findByUnique(Integer, Integer, Long) ChequeraSerie
+        }
+
+        class TipoChequeraService {
+            << external >>
+            +findByTipoChequeraId(Integer) TipoChequera
+        }
+
+        class FacultadService {
+            << external >>
+            +findByFacultadId(Integer) Facultad
+        }
+
+        class LectivoService {
+            << external >>
+            +findByLectivoId(Integer) Lectivo
+        }
+
+        class GuaraniUbicacionService {
+            << external >>
+            +findAll() List~GuaraniUbicacion~
+        }
+
+        class GuaraniArancelClient {
+            << external >>
+            +getInput(ArancelInputRequest) ArancelInputResponse
+        }
+    }
+
+    ArancelCalculo *-- ArancelCalculoSemestre : semestre1
+    ArancelCalculo *-- ArancelCalculoSemestre : semestre2
+    ArancelInput *-- ArancelInputMateria : materias
+    ArancelCalculoSemestre --> TipoArancel : tipo
+    ArancelInputMateria --> PeriodoArancel : periodo
+
+    CalcularArancelUseCaseImpl ..|> CalcularArancelUseCase : implements
+    GuaraniArancelAdapter ..|> GuaraniArancelPort : implements
+
+    CalcularArancelUseCaseImpl --> ChequeraSerieService : carga la serie
+    CalcularArancelUseCaseImpl --> TipoChequeraService : valida grado
+    CalcularArancelUseCaseImpl --> FacultadService : responsable académica
+    CalcularArancelUseCaseImpl --> LectivoService : año académico
+    CalcularArancelUseCaseImpl --> GuaraniUbicacionService : resuelve la sede
+    CalcularArancelUseCaseImpl --> GuaraniArancelPort : datos de materias
+    GuaraniArancelAdapter --> GuaraniArancelClient : POST /arancel/input con X-Internal-Token
+
+    ArancelCalculoController --> CalcularArancelUseCase : calls
+    ArancelCalculoController ..> CalcularArancelRequest : recibe
+    ArancelCalculoController ..> CalcularArancelLoteRequest : recibe
+    ArancelCalculoController ..> ArancelCalculoResponse : construye
+    ArancelCalculoController ..> ArancelAlumnoResponse : construye
+    ArancelCalculoResponse *-- SemestreResponse : semestre1
+    ArancelCalculoResponse *-- SemestreResponse : semestre2
+    ArancelAlumnoResponse *-- SemestreResponse : semestre1
+    ArancelAlumnoResponse *-- SemestreResponse : semestre2
+
+    style ArancelCalculo fill:#e1f5fe
+    style CalcularArancelUseCase fill:#f3e5f5
+    style GuaraniArancelPort fill:#f3e5f5
+    style CalcularArancelUseCaseImpl fill:#fff3e0
+    style ArancelCalculoController fill:#e8f5e8
+    style GuaraniArancelAdapter fill:#e8f5e8

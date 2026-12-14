@@ -3,11 +3,13 @@
  */
 package um.tesoreria.core.service;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -43,8 +45,8 @@ public class EjercicioService {
 		return repository.findByFechaInicioLessThanEqualAndFechaFinalGreaterThanEqual(fecha, fecha)
 				.map(ejercicio -> {
                     try {
-                        log.debug("Ejercicio findByFecha -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(ejercicio));
-                    } catch (JsonProcessingException e) {
+                        log.debug("Ejercicio findByFecha -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(ejercicio));
+                    } catch (JacksonException e) {
                         log.debug("Ejercicion jsonify error");
                     }
                     return ejercicio;

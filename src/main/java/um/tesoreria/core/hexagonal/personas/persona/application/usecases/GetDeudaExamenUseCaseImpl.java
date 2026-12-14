@@ -44,18 +44,6 @@ public class GetDeudaExamenUseCaseImpl implements GetDeudaExamenUseCase {
                     .build();
         }
         log.debug("Tesoreria estado: {}", tesoreriaEstado.jsonify());
-        // * * * * * * * * * * * * * *
-        // Esto no debería estar acá, es un parche
-        if (tesoreriaEstado.getManual() == 1) {
-            return DeudaExamen.builder()
-                    .autorizadoRendir(true)
-                    .matriculaPagada(true)
-                    .cuotasAdeudadas(0)
-                    .importeAdeudado(BigDecimal.ZERO)
-                    .habilitadoTesoreria(true)
-                    .build();
-        }
-        // * * * * * * * * * * * * * *
         var chequeras = chequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(personaId, documentoId, facultadId, lectivo.getLectivoId());
         if (chequeras.isEmpty()) {
             return DeudaExamen.builder()
@@ -95,15 +83,17 @@ public class GetDeudaExamenUseCaseImpl implements GetDeudaExamenUseCase {
             }
         }
 
-        // Análisis de habilitación manual
-        if (tesoreriaEstado.getTesoreriaEstadoId() > 0) {
-            if (tesoreriaEstado.getFechaTope().isAfter(fechaExamen.plusDays(-1))) {
-                if (tesoreriaEstado.getManual() == 1) {
-                    autorizadoRendir = true;
-                    matriculaPagada = true;
-                    habilitadoTesoreria = true;
-                }
-            }
+        // Habilitación manual vigente hasta la fecha tope (inclusive, por día
+        // calendario). Es la misma semántica del legacy: tes_fecha >= fechaExamen.
+        if (tesoreriaEstado.getTesoreriaEstadoId() != null
+                && tesoreriaEstado.getTesoreriaEstadoId() > 0
+                && tesoreriaEstado.getManual() != null
+                && tesoreriaEstado.getManual() == 1
+                && tesoreriaEstado.getFechaTope() != null
+                && !tesoreriaEstado.getFechaTope().toLocalDate().isBefore(fechaExamen.toLocalDate())) {
+            autorizadoRendir = true;
+            matriculaPagada = true;
+            habilitadoTesoreria = true;
         }
 
         return DeudaExamen.builder()

@@ -1,10 +1,10 @@
 # Servicio Core de Tesorería
 
 [![Java](https://img.shields.io/badge/Java-25-blue.svg)](https://www.java.com/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.4-brightgreen.svg)](https://spring.io/projects/spring-cloud)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2026.0.0-brightgreen.svg)](https://spring.io/projects/spring-cloud)
 [![OpenFeign](https://img.shields.io/badge/OpenFeign-brightgreen.svg)](https://spring.io/projects/spring-cloud-openfeign)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-purple.svg)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-purple.svg)](https://kotlinlang.org/)
 [![Maven](https://img.shields.io/badge/Maven-3.8.8+-orange.svg)](https://maven.apache.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-blue.svg)](https://www.mysql.com/)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-black.svg)](https://kafka.apache.org/)
@@ -13,14 +13,35 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.2.0-blue.svg)]()
+[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
+![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
+[![Versión](https://img.shields.io/badge/versión-14.3.1-blue.svg)]()
 
 ## Descripción
 
-Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
+Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 14.2.0**
+**Versión actual (SemVer): 14.3.1**
+
+## Novedades 14.3.1 (verificado en código)
+
+- **chore(deps)**: Spring Boot `4.1.2` → `4.2.0` y Spring Cloud `2025.1.4` → `2026.0.0`; springdoc-openapi `3.1.1` → `3.3.0`, OpenPDF `3.0.5` → `4.0.0`, Guava `33.7.2-jre` → `33.8.0-jre` y JaCoCo `0.8.15` → `0.8.16`. Se retiran los overrides que el BOM ya gestiona (Kotlin, Lombok, MySQL Connector/J, json-path y commons-fileupload) y la dependencia `jackson-datatype-jsr310`.
+- **refactor(configuration)**: migración completa a **Jackson 3** (`tools.jackson`): `JacksonException` reemplaza a `JsonProcessingException`, y `ValueSerializer`/`ValueSerializerModifier`/`SerializationContext` a `JsonSerializer`/`BeanSerializerModifier`/`SerializerProvider`. Sólo quedan las anotaciones `com.fasterxml.jackson.annotation`, que Jackson 3 conserva.
+- **fix(configuration)**: los `JsonMapper` construidos a mano desactivan `FAIL_ON_NULL_FOR_PRIMITIVES` (Jackson 3 lo activa por defecto) para conservar la semántica de `spring.jackson.deserialization.fail-on-null-for-primitives: false`; `JacksonEscrituraValorSerializer` fija `FAIL_ON_EMPTY_BEANS`, ISO-8601 y la detección de claves duplicadas, así que el JSON guardado en el historial de escrituras no cambia.
+- Sin cambios de rutas, DTOs, contratos, configuración obligatoria ni DDL; sin dependencias nuevas (sólo versiones y la coordenada `tools.jackson.module:jackson-module-kotlin`).
+
+> Basado en `git diff HEAD` (staged, 2026-12-14): 41 archivos, +228/−185 —30 de `src/main`, 9 suites de `src/test`, `pom.xml` y `AGENTS.md`— más esta documentación (`README.md`, `docs/README.md`, `docs/dependencies.mmd` y la versión del `pom.xml`). Todo interno ⇒ **patch** (`14.3.0` → `14.3.1`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 14.3.0 (verificado en código)
+
+- **feat(auth)**: **JWT de sesión real** (RS256). `JwtConfiguration` genera el par RSA al arrancar y expone `JwtEncoder`/`JwtDecoder`; `JwtTokenService` emite `sub`, `login`, `nombre`, `geograficaId`, `dependenciaId`, `facultadId`, `responsableAcademicaId` y `roles` (los permisos no viajan en el token: se resuelven contra `permisoEfectivo`). `LoginResponse` deja de devolver el token ficticio y suma `facultadId` y `guaraniResponsableAcademica`; `GET /api/tesoreria/core/auth/jwks` publica el JWKS. Configuración `app.jwt.*` (`APP_JWT_ISSUER`, `APP_JWT_AUDIENCE`, `APP_JWT_TTL_SECONDS`).
+- **Cambio de comportamiento**: `GET /api/tesoreria/core/auth/me/{userId}` exige ahora un `Bearer` cuyo `sub` sea el `userId` (`401`/`403`) y no renueva sesión. La auditoría (`AuditRequestFilter`) toma actor y login del JWT y sólo usa los headers `X-User-Id`/`X-Login` como respaldo.
+- **feat(chequera/arancelCalculo)**: slice nuevo para calcular el **tipo de arancel de grado por semestre** con datos de Guaraní: `POST /api/tesoreria/core/arancel/calculo` (por facultad/tipo/serie, sólo grado) y `POST /api/tesoreria/core/arancel/calculo/lote`, con el permiso `chequeras.arancel.calcular`. Regla: `limite = (cantidad + 1) / 2`, `COMPLETO` si las cursadas alcanzan el límite, `PARCIAL` si no y `SIN_DATOS` sin información; las materias anuales suman en ambos semestres.
+- **feat(chequera/estadoChequera)**: **habilitación manual de deudores** (paridad con `frmEstChequera`): `GET`/`PUT .../estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor` con permiso `chequeras.habilitarDeudor`, deuda calculada en el servidor y escritura de `tesestado`/`tesestadoh` en la facultad; `400` con observaciones o fecha inválidas y `502` si la facultad no responde. `GetDeudaExamenUseCaseImpl` deja de autorizar con sólo `manual = 1`: la fecha tope debe cubrir el examen (inclusive).
+- **feat(guarani)**: seguridad del módulo nuevo: filtro de defensa en profundidad para escrituras de `guaraniUbicacion` (`guarani.ubicaciones.administrar`), propagación del JWT del usuario en `GuaraniCursadaClient` con respaldo `X-Internal-Token`, cliente `GuaraniArancelClient` de servicio, 9 claves `guarani.*` en `permisos.yaml` y los roles `ADMIN_GUARANI`/`OPERADOR_GUARANI`/`OPERADOR_PREUNIVERSITARIO`/`CONSULTA_GUARANI` en `roles.yaml` (`docs/sql/V452__guarani_permisos_roles.sql` como camino offline).
+- Tests: suites nuevas `CalcularArancelUseCaseImplTest`, `ArancelCalculoControllerTest`, `FindHabilitacionDeudorUseCaseImplTest`, `SaveHabilitacionDeudorUseCaseImplTest` y `GetDeudaExamenUseCaseImplTest`; se amplían las de auth, estado de chequera, consumidor de tesorería-estado y auditoría.
+
+> Basado en `git diff HEAD` (staged, 2026-12-12): 64 archivos, +2597/−43 —JWT de auth, filtro de Guaraní, slice `arancelCalculo`, habilitación de deudor, clientes Feign, configuración, catálogos de permisos/roles y 11 suites (5 nuevas)— más `docs/sql/V452__guarani_permisos_roles.sql`, `pom.xml`, `README.md`, `docs/README.md` y los diagramas `hexagonal-auth.mmd`, `hexagonal-estadoChequera.mmd` y `hexagonal-arancelCalculo.mmd` (registrado en el visor), y los 4 archivos del commit `6f8c157a` (Santander efectivo). Endpoints y campos aditivos; `/me` pasa a exigir el token que el login ya devuelve ⇒ **minor** (`14.2.0` → `14.3.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.2.0 (verificado en código)
 
@@ -1905,16 +1926,16 @@ Core solicita a B1 el año de `lectivo.fechaInicio`. No incluye cursadas de otro
 - Docker (opcional)
 
 ## Versiones de Dependencias Principales (verificado en `pom.xml`)
-- Spring Boot: 4.1.2
-- Spring Cloud: 2025.1.4
-- Kotlin: 2.4.21
-- MySQL Connector: 26.10.0
-- SpringDoc OpenAPI: 3.1.1
+- Spring Boot: 4.2.0
+- Spring Cloud: 2026.0.0
+- Kotlin: gestionado por el BOM de Spring Boot 4.2.0
+- MySQL Connector: gestionado por el BOM de Spring Boot 4.2.0
+- SpringDoc OpenAPI: 3.3.0
 - Apache POI: 6.0.0
-- OpenPDF: 3.0.5
+- OpenPDF: 4.0.0
 - ModelMapper: 3.2.8
-- Guava: 33.7.2-jre
-- json-path: 3.0.0
+- Guava: 33.8.0-jre
+- json-path: gestionado por el BOM de Spring Boot 4.2.0
 
 ## Optimizaciones de Rendimiento (verificado en código)
 - **Computación paralela**: La función `calculateDeuda` utiliza `CompletableFuture` para ejecutar consultas en paralelo

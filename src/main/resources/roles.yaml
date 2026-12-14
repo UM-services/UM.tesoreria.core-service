@@ -39,6 +39,7 @@ roles:
     activo: true
     permisos:
       - "chequeras.*"
+      - "guarani.cursadas.consultar"
 
   - nombre: OPERADOR_COMPRAS_PAGOS
     descripcion: "Operación del circuito de compras y de comprobantes de pago"
@@ -62,6 +63,7 @@ roles:
       - "pagos.orden_pago.consultar"
       - "pagos.orden_pago.anular"
       - "contable.mayor.consultar"
+      - "guarani.cursadas.consultar"
 
   # Operador de contratados: contratos, ajustes, facturación, exclusiones y envíos.
   - nombre: OPERADOR_CONTRATOS
@@ -79,3 +81,46 @@ roles:
     aplicacion: TESORERIA
     activo: true
     permisos: []
+
+  # --- Guaraní: roles del módulo nuevo ---
+  - nombre: ADMIN_GUARANI
+    descripcion: "Administración completa del módulo Guaraní (incluye alcance global)"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "guarani.*"
+
+  - nombre: OPERADOR_GUARANI
+    descripcion: "Operación y consulta diaria de Guaraní, sin altas ni administración de sedes"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "guarani.pendientes.consultar"
+      - "guarani.datos_personales.consultar"
+      - "guarani.beneficios.consultar"
+      - "guarani.catalogos.consultar"
+      - "guarani.matriculados.consultar"
+      - "guarani.cursadas.consultar"
+
+  - nombre: OPERADOR_PREUNIVERSITARIO
+    descripcion: "Captura y altas de preuniversitarios, con consulta de datos y catálogos"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "guarani.pendientes.consultar"
+      - "guarani.pendientes.crear"
+      - "guarani.datos_personales.consultar"
+      - "guarani.catalogos.consultar"
+      - "guarani.cursadas.consultar"
+
+  - nombre: CONSULTA_GUARANI
+    descripcion: "Consulta de Guaraní sin escritura ni administración"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "guarani.pendientes.consultar"
+      - "guarani.datos_personales.consultar"
+      - "guarani.beneficios.consultar"
+      - "guarani.catalogos.consultar"
+      - "guarani.matriculados.consultar"
+      - "guarani.cursadas.consultar"

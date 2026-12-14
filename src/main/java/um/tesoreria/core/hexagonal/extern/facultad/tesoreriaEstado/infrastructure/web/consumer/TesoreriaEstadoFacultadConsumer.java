@@ -5,10 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
+import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.exception.TesoreriaEstadoException;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.model.TesoreriaEstadoFacultad;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.ports.out.TesoreriaEstadoRepository;
+import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.infrastructure.web.dto.TesoreriaEstadoFacultadRequest;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.infrastructure.web.dto.TesoreriaEstadoFacultadResponse;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.infrastructure.web.mapper.TesoreriaEstadoFacultadMapper;
 
@@ -45,5 +48,29 @@ public class TesoreriaEstadoFacultadConsumer implements TesoreriaEstadoRepositor
             throw e;
         }
         return Optional.ofNullable(mapper.toDomain(response));
+    }
+
+    @Override
+    public TesoreriaEstadoFacultad save(TesoreriaEstadoFacultad estado) {
+        log.debug("Processing TesoreriaEstadoFacultadConsumer.save");
+        String baseUrl = urlResolver.getBaseUrl(estado.getFacultadId());
+        TesoreriaEstadoFacultadRequest request = TesoreriaEstadoFacultadRequest.builder()
+                .deuda(estado.getDeuda())
+                .manual(estado.getManual())
+                .observaciones(estado.getObservaciones())
+                .fechaTope(estado.getFechaTope() == null ? null : estado.getFechaTope().toLocalDate())
+                .build();
+        try {
+            TesoreriaEstadoFacultadResponse response = restClient.put()
+                    .uri(baseUrl + "/tesoreriaEstado/unique/{facultadId}/{personaId}/{documentoId}",
+                            estado.getFacultadId(), estado.getPersonaId(), estado.getDocumentoId())
+                    .body(request)
+                    .retrieve()
+                    .body(TesoreriaEstadoFacultadResponse.class);
+            return mapper.toDomain(response);
+        } catch (RestClientException e) {
+            throw new TesoreriaEstadoException("No se pudo guardar el estado de tesorería en la facultad "
+                    + estado.getFacultadId() + ": " + e.getMessage());
+        }
     }
 }

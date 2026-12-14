@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.exception.CuentaMovimientoException;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
@@ -55,13 +55,13 @@ public class CuentaMovimientoController {
 
     @GetMapping("/entregaDetalle/{proveedorMovimientoId}")
     public ResponseEntity<List<CuentaMovimientoAsiento>> findAllEntregaDetalleByProveedorMovimientoId(
-            @PathVariable Long proveedorMovimientoId) throws JsonProcessingException {
+            @PathVariable Long proveedorMovimientoId) throws JacksonException {
         return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoId(proveedorMovimientoId));
     }
 
     @PostMapping("/entregaDetalle")
     public ResponseEntity<List<CuentaMovimientoAsiento>> findAllEntregaDetalleByProveedorMovimientoIds(
-            @RequestBody List<Long> proveedorMovimientoIds) throws JsonProcessingException {
+            @RequestBody List<Long> proveedorMovimientoIds) throws JacksonException {
         return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoIds(proveedorMovimientoIds));
     }
 

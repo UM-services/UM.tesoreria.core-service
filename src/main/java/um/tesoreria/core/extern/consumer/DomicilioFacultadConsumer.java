@@ -1,8 +1,10 @@
 package um.tesoreria.core.extern.consumer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +18,7 @@ import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence
 @RequiredArgsConstructor
 public class DomicilioFacultadConsumer {
 
-	private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+	private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
 			.findAndAddModules()
 			.build();
 
@@ -49,7 +51,7 @@ public class DomicilioFacultadConsumer {
 			DomicilioEntity response = OBJECT_MAPPER.readValue(raw, DomicilioEntity.class);
 			log.info("CONSUMER[DomicilioFacultad] -> parseada de {}: {}", url, response.jsonify());
 			return response;
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			log.error("CONSUMER[DomicilioFacultad] -> no se pudo parsear la respuesta de {}: {}", url, e.getMessage());
 			throw new IllegalStateException("Respuesta no parseable de " + url, e);
 		}

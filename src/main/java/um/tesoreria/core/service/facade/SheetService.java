@@ -3,6 +3,8 @@
  */
 package um.tesoreria.core.service.facade;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.math.BigDecimal;
@@ -15,8 +17,8 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -422,8 +424,8 @@ public class SheetService {
         try {
             ejercicio = ejercicioService.findByEjercicioId(ejercicioId);
             try {
-                log.debug("Ejercicio -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(ejercicio));
-            } catch (JsonProcessingException e) {
+                log.debug("Ejercicio -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(ejercicio));
+            } catch (JacksonException e) {
                 log.debug("Sin Ejercicio");
             }
         } catch (EjercicioException e) {

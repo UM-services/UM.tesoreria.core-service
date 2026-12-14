@@ -27,7 +27,7 @@ public class PropuestaGuarani implements Jsonifyable {
     private String escalaCumplimiento;
     private String documentoBaja;
     private LocalDate fechaBaja;
-    private String aTermino;
+        private String aTermino;
     private Long entidad;
     private String estado;
 

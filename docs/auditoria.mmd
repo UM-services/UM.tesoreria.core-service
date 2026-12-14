@@ -1,10 +1,10 @@
 ---
-title: Auditoría transversal - tesoreria-core (v13.0.0)
+title: Auditoría transversal - tesoreria-core (v14.3.0)
 ---
 flowchart TD
 
     subgraph Entrada["Entrada HTTP"]
-        Req["Request del cliente<br/>X-Request-Id / X-User-Id / X-Usuario-Login"]
+        Req["Request del cliente<br/>Authorization Bearer o X-User-Id / X-Usuario-Login"]
         F["AuditRequestFilter<br/>abre AuditContext + emite REQUEST"]
         Ctrl["Controladores (hexagonal + legacy)"]
     end

@@ -119,7 +119,7 @@ public class CuentaMovimientoService {
                                         .and(org.springframework.data.domain.Sort.by("item").ascending()))));
     }
 
-    public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoId(Long proveedorMovimientoId) throws com.fasterxml.jackson.core.JsonProcessingException {
+    public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoId(Long proveedorMovimientoId) throws tools.jackson.core.JacksonException {
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
         List<String> asientos = entregaService.findAllDetalleByProveedorMovimientoId(proveedorMovimientoId, false).stream()
                 .map(e -> dateTimeFormatter.format(e.getFechaContable()) + "." + e.getOrdenContable())
@@ -127,7 +127,7 @@ public class CuentaMovimientoService {
         return getCuentaMovimientoAsientos(asientos);
     }
 
-    public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoIds(List<Long> proveedorMovimientoIds) throws com.fasterxml.jackson.core.JsonProcessingException {
+    public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoIds(List<Long> proveedorMovimientoIds) throws tools.jackson.core.JacksonException {
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
         List<String> asientos = entregaService.findAllDetalleByProveedorMovimientoIds(proveedorMovimientoIds, false).stream()
                 .map(e -> dateTimeFormatter.format(e.getFechaContable()) + "." + e.getOrdenContable())
