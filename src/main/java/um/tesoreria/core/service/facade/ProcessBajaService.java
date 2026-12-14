@@ -1,7 +1,9 @@
 package um.tesoreria.core.service.facade;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,7 +50,7 @@ public class ProcessBajaService {
         this.debitoService = debitoService;
         this.bajaService = bajaService;
         this.chequeraSerieService = chequeraSerieService;
-        this.jsonMapper = JsonMapper.builder().findAndAddModules().build();
+        this.jsonMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build();
         this.chequeraSerieMapper = chequeraSerieMapper;
     }
 
@@ -204,7 +206,7 @@ public class ProcessBajaService {
     private <T> void logObject(T object, String objectType) {
         try {
             log.debug("{} -> {}", objectType, jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(object));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.debug("{} JSON error -> {}", objectType, e.getMessage());
         }
     }

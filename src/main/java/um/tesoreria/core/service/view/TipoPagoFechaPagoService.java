@@ -1,7 +1,9 @@
 package um.tesoreria.core.service.view;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.model.view.TipoPagoFechaPago;
@@ -29,8 +31,8 @@ public class TipoPagoFechaPagoService {
 
     private void logTipoPagoFechas(List<TipoPagoFechaPago> tipos) {
         try {
-            log.debug("Tipos Fecha Pago -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(tipos));
-        } catch (JsonProcessingException e) {
+            log.debug("Tipos Fecha Pago -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(tipos));
+        } catch (JacksonException e) {
             log.debug("Tipos Fecha Pago jsonify error -> {}", e.getMessage());
         }
     }

@@ -6,8 +6,8 @@ package um.tesoreria.core.util;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -101,7 +101,7 @@ public class Periodo {
                     .build()
                     .writerWithDefaultPrettyPrinter()
                     .writeValueAsString(this);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "jsonify error -> " + e.getMessage();
         }
     }

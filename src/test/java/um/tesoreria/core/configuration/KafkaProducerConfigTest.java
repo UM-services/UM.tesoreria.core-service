@@ -1,5 +1,7 @@
 package um.tesoreria.core.configuration;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,7 +39,7 @@ class KafkaProducerConfigTest {
         byte[] payload = config.kafkaJsonSerializer().serialize("send-chequera", headers, event);
 
         assertThat(headers.lastHeader("__TypeId__")).isNull();
-        var node = JsonMapper.builder().findAndAddModules().build()
+        var node = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build()
                 .readTree(new String(payload, StandardCharsets.UTF_8));
         assertThat(node.get("facultadId").asInt()).isEqualTo(1);
         assertThat(node.get("tipoChequeraId").asInt()).isEqualTo(2);
@@ -69,7 +71,7 @@ class KafkaProducerConfigTest {
         byte[] payload = config.kafkaJsonSerializer().serialize("send-correo", headers, event);
 
         assertThat(headers.lastHeader("__TypeId__")).isNull();
-        var node = JsonMapper.builder().findAndAddModules().build()
+        var node = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build()
                 .readTree(new String(payload, StandardCharsets.UTF_8));
         assertThat(node.get("eventType").asString()).isEqualTo("CORREO");
         assertThat(node.get("version").asInt()).isEqualTo(1);

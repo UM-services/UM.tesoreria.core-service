@@ -1,9 +1,11 @@
 package um.tesoreria.core.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.json.JsonMapper;
 
 public final class Jsonifier {
 
@@ -57,7 +59,7 @@ public final class Jsonifier {
          */
         private String jsonify() {
             try {
-                ObjectMapper mapper = JsonMapper.builder()
+                ObjectMapper mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                         .findAndAddModules()
                         .build();
 
@@ -66,7 +68,7 @@ public final class Jsonifier {
                         : mapper.writer();
 
                 return writer.writeValueAsString(object);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 return "jsonify error: " + e.getMessage();
             }
         }

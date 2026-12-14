@@ -1,6 +1,6 @@
 # Diagramas de Documentación
 
-**Versión actual del servicio: 14.3.0** (actualizada: 2026-12-12)
+**Versión actual del servicio: 14.3.1** (actualizada: 2026-12-14)
 
 Este directorio contiene los diagramas Mermaid generados automáticamente para la documentación del servicio:
 
@@ -112,7 +112,7 @@ Este directorio contiene los diagramas Mermaid generados automáticamente para l
 - `deployment.mmd`: Diagrama de despliegue del microservicio.
 
 ## Diagramas de Datos
-- `dependencies.mmd`: Diagrama de dependencias del proyecto.
+- `dependencies.mmd`: Diagrama de dependencias del proyecto. v14.3.1 (Spring Boot 4.2.0, Spring Cloud 2026.0.0, springdoc 3.3.0, OpenPDF 4.0.0 y Guava 33.8.0-jre; Kotlin, MySQL Connector/J y json-path quedan sin versión porque los gestiona el BOM de Boot).
 - `entities.mmd`: Diagrama entidad-relación (ER) de los principales modelos de dominio.
 
 ## Diagramas de Secuencia

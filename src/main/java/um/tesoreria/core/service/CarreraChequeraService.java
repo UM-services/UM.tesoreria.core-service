@@ -3,11 +3,13 @@
  */
 package um.tesoreria.core.service;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import lombok.RequiredArgsConstructor;
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -40,8 +42,8 @@ public class CarreraChequeraService {
 				.orElseThrow(() -> new CarreraChequeraException(facultadId, lectivoId, planId, carreraId, curso,
 						geograficaId));
         try {
-            log.debug("CarreraChequera found: {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(carreraChequera));
-        } catch (JsonProcessingException e) {
+            log.debug("CarreraChequera found: {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(carreraChequera));
+        } catch (JacksonException e) {
             log.debug("CarreraChequera error: {}", e.getMessage());
         }
         return carreraChequera;

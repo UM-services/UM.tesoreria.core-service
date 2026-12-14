@@ -3,8 +3,10 @@
  */
 package um.tesoreria.core.hexagonal.chequera.baja.application.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
@@ -92,8 +94,8 @@ public class BajaService {
 
 	private void logBaja(BajaEntity baja) {
 		try {
-			log.debug("Baja -> {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(baja));
-		} catch (JsonProcessingException e) {
+			log.debug("Baja -> {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(baja));
+		} catch (JacksonException e) {
 			log.debug("Baja log error -> {}", e.getMessage());
 		}
 	}

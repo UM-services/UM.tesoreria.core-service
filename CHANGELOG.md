@@ -2,6 +2,28 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [14.3.1] - 2026-12-14
+
+### Changed
+
+- **chore(deps)**: actualización de la plataforma: Spring Boot `4.1.2` → `4.2.0` y Spring Cloud `2025.1.4` → `2026.0.0` (Consul discovery, OpenFeign y hc5 vía BOM). springdoc-openapi `3.1.1` → `3.3.0`, OpenPDF `3.0.5` → `4.0.0`, Guava `33.7.2-jre` → `33.8.0-jre` y el plugin JaCoCo `0.8.15` → `0.8.16`.
+- **refactor(configuration)**: migración completa a **Jackson 3**. Los 30 archivos de `src/main` que usaban `com.fasterxml.jackson.core`/`com.fasterxml.jackson.databind` pasan a `tools.jackson.*`: `JacksonException` en lugar de `JsonProcessingException`, `ValueSerializer`/`ValueSerializerModifier`/`SerializationContext` en lugar de `JsonSerializer`/`BeanSerializerModifier`/`SerializerProvider` y `BeanDescription.Supplier` en los modificadores de serializador. Sólo quedan imports de `com.fasterxml.jackson.annotation`, que es el paquete de anotaciones que Jackson 3 conserva.
+- **fix(configuration)**: los `JsonMapper` construidos a mano desactivan `DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES`, porque Jackson 3 lo trae activo por defecto y el servicio lo tenía desactivado con `spring.jackson.deserialization.fail-on-null-for-primitives: false` en `bootstrap.yml` (esa propiedad sólo alcanza al mapper auto-configurado de Boot). Aplica a `KafkaConsumerConfig` (los dos consumers), `DomicilioFacultadConsumer`, `Jsonifier`, `BajaService`, `AsientoIngresoJobMapper`, `ProcessBajaService`, `SheetService`, `ClickPagosService` y los logs con `JsonMapper` de los servicios legacy (`BuildService`, `CarreraChequeraService`, `ChequeraFacturacionElectronicaService`, `EjercicioService`, `EntregaService`, `ProveedorArticuloService`, `TipoPagoFechaService` y sus vistas).
+- **fix(gestion/escrituraHistorial)**: `JacksonEscrituraValorSerializer` fija explícitamente la semántica anterior: `SerializationFeature.FAIL_ON_EMPTY_BEANS` activo (un valor sin propiedades falla en lugar de guardarse como `{}`), ISO-8601 con `DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS` desactivado (sin `JavaTimeModule`, que Jackson 3 integra), `StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN`/`STRICT_DUPLICATE_DETECTION` y detección de claves duplicadas por `JacksonException.getOriginalMessage()` (prefijo `Duplicate `). El JSON persistido no cambia.
+- **chore(deps)**: se retiran overrides que el BOM de Boot 4.2.0 ya gestiona (`kotlin.version` 2.4.21, `lombok.version` 1.18.48, `mysql-connector-j` 26.10.0, `json-path` 3.0.0 y `commons-fileupload` 1.6.0) y la dependencia `jackson-datatype-jsr310` (Jackson 3 integra `java.time`); `jackson-module-kotlin` pasa al grupo `tools.jackson.module`.
+
+### Tests
+
+- test(configuration): las 9 suites tocadas migran sus `JsonMapper` a `tools.jackson` y desactivan `FAIL_ON_NULL_FOR_PRIMITIVES` igual que producción: `KafkaProducerConfigTest`, `GastosDevE2E`, `MateriasInscriptasEnsambladoTest`, `MateriasEstadoResponseRoundTripTest`, `LectivoTotalImputacionControllerTest`, `CursoHaberesMappingTest`, `PendienteInfoFacultadMapperTest`, `FeignCursadaGuaraniAdapterTest` y `DeudaChequeraDtoSerializationTest`. No se agregan suites ni casos nuevos.
+
+### Notes
+
+- Sin cambios de rutas, DTOs, contratos REST, configuración obligatoria, esquema ni DDL. Sin dependencias nuevas: sólo versiones y el cambio de coordenada de `jackson-module-kotlin`. Sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- `docs/dependencies.mmd` refleja las versiones nuevas; Kotlin, MySQL Connector/J y json-path quedan sin versión explícita porque ahora los gestiona el BOM y el número no se puede verificar desde `pom.xml`.
+- No ejecutado: pruebas realizadas previamente por el usuario. La validación de Mermaid se hizo con el `mmdc` local, sin instalar dependencias ni compilar el proyecto.
+
+> Based on `git diff HEAD` (staged, 2026-12-14): 41 archivos, +228/−185 —30 archivos de `src/main` (+187/−151: migración a `tools.jackson` y el ajuste de `FAIL_ON_NULL_FOR_PRIMITIVES`), 9 suites de `src/test` (+31/−11), `pom.xml` (Boot `4.2.0`, Cloud `2026.0.0`, springdoc `3.3.0`, OpenPDF `4.0.0`, Guava `33.8.0-jre`, JaCoCo `0.8.16`, overrides retirados y `jackson-datatype-jsr310` fuera) y `AGENTS.md`— más `README.md`, `docs/README.md`, `docs/dependencies.mmd` y la versión de `pom.xml` en esta preparación. Todo es interno: ninguna URL, DTO, contrato, configuración obligatoria ni esquema cambia ⇒ incremento **patch** (`14.3.0` → `14.3.1`), mismo criterio que `11.2.1`.
+
 ## [14.3.0] - 2026-12-12
 
 ### Added

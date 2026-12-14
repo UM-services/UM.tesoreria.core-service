@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.materiasInscriptas;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +53,7 @@ class MateriasInscriptasEnsambladoTest {
 
     private static final String PATH = "/pendienteinfo/info/1/37/4/30123456/2";
 
-    private final JsonMapper json = JsonMapper.builder().build();
+    private final JsonMapper json = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
     private final FacultadUrlResolver urlResolver = mock(FacultadUrlResolver.class);
     private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
     private final TipoChequeraService tipoChequeraService = mock(TipoChequeraService.class);

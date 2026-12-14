@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.extern.guarani.cursada.infrastructure.client;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 import um.tesoreria.core.client.tesoreria.guarani.*;
@@ -18,7 +20,7 @@ class FeignCursadaGuaraniAdapterTest {
     @Test
     void mapsTheB1ContractFixture() throws Exception {
         try (var in = getClass().getResourceAsStream("/guaraniCursada/contrato-b1.json")) {
-            var rows = JsonMapper.builder().build().readValue(in, CursadaGuaraniResponse[].class);
+            var rows = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().readValue(in, CursadaGuaraniResponse[].class);
             when(client.findByDocumentoAndAnioAcademico("99999999", 2026)).thenReturn(List.of(rows));
             assertThat(adapter.findByDocumentoAndAnioAcademico("99999999", 2026, 12)).singleElement().satisfies(i -> {
                 assertThat(i.propuesta()).isEqualTo(345);
