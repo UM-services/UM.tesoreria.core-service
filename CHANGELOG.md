@@ -2,6 +2,46 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [15.0.0] - 2026-12-15
+
+### Added
+
+- **feat(chequera/facturacionElectronica)**: **slice nuevo** bajo `chequera/` con base `/api/tesoreria/core/chequera/facturacionElectronica` (sólo ruta larga). `GET /{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (permiso `chequeras.facturacionElectronica.consultar`) devuelve `DetalleFacturacionElectronicaResponse` con `delegacion`, `recibos[]` (comprobante, número, CAE, envío) y `pagos[]` (producto, tipo de pago y resumen de cuota); valida la sede con `SedeAccessValidator.validarChequera` y responde `404` si la chequera no existe.
+- **feat(chequera/facturacionElectronica)**: `PUT .../delegacion` (permiso `chequeras.facturacionElectronica.delegar`) crea o actualiza los datos fiscales en `chequera_facturacion_electronica` sobre el servicio legacy `ChequeraFacturacionElectronicaService`: normaliza el CUIT quitando guiones, recorta espacios, exige `condicionIva` dentro de los 6 valores históricos (`CondicionIva`) y valida el e-mail si no está vacío (`ToolService.mailValidate`); `DELETE .../delegacion` (permiso `chequeras.facturacionElectronica.eliminar`) borra la delegación (`204`, `404` si no existe).
+- **feat(chequera/facturacionElectronica)**: `POST /recibo/{facturacionElectronicaId}/enviar` (permiso `chequeras.facturacionElectronica.enviar`) ubica la chequera del recibo, valida sede y llama al facturador por el cliente Feign nuevo `FacturadorReciboClient` (`tesoreria-facturador-service`, `GET /api/tesoreria/facturador/sendOne/recibo/{facturacionElectronicaId}`); responde `404` si el recibo no existe y `502` si el facturador falla.
+- **feat(chequera/facturacionElectronica)**: `POST /recibos-emitidos` (permiso `chequeras.facturacionElectronica.recibosEmitidos`) recibe `{fechaDesde, fechaHasta}` (`LocalDate`), exige alcance global (`SedeAccessValidator.validarAlcanceGlobal`: administrador o central) y devuelve el XLSX del libro IVA como adjunto `recibos-emitidos.xlsx`; `400` si faltan fechas. `SheetService` suma `generarLibroIvaWorkbook`/`generarLibroIvaXlsx` (bytes en memoria) y `RecibosEmitidosReportAdapter` arma el rango UTC de día completo.
+- **feat(configuration/security)**: `JwtIdentityRequestFilter` + `JwtIdentityConfiguration` resuelven la identidad desde el JWT de sesión: si el `Bearer` valida y el `sub` es numérico, expone ese valor como `X-User-Id` y `X-Usuario-Id` (pisa el header del cliente para evitar spoofing) para controllers, PEP de permisos y auditoría; sin JWT válido conserva el header original como fallback para legacy/VB6 y llamadas internas. `JwtConfiguration.jwtDecoder` pasa a validar emisor (`app.jwt.issuer`, default `tesoreria-core`) y vigencia con `JwtValidators.createDefaultWithIssuer`.
+- **feat(permisos)**: 5 claves nuevas en `permisos.yaml` (`chequeras.facturacionElectronica.consultar`, `.delegar`, `.eliminar`, `.enviar`, `.recibosEmitidos`) y `docs/sql/V453__facturacion_electronica_permisos.sql` como camino offline idempotente (sólo catálogo `permiso`, sin esquema ni asignación a roles/usuarios).
+
+### Changed
+
+- **BREAKING fix(baja/processBaja)**: `GET /processBaja/undo/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` y su alias largo pasan a **`POST /undo/...`**; un consumidor que siga llamando con `GET` deja de funcionar.
+- **fix(baja/processBaja)**: `ProcessBajaService.makeBaja` reemplaza los `Assert` por `ResponseStatusException`: `400` ante baja/fecha/identificadores nulos y `404` si la chequera serie no existe (consulta previa antes de insertar la baja, evitando el `500` por FK). `undoBaja` se expone sólo como `POST`.
+- **fix(recibos-emitidos/libro IVA)**: `SheetService.generateLibroIva` delega en `generarLibroIvaWorkbook` y conserva la escritura a archivo en `path.files`; el armado tolera `facturaciones` nulo, chequera/comprobante/pago/cuota ausentes y valores nulos (celdas vacías en lugar de `NullPointerException`) y el flag `enviada` se compara con `Byte.valueOf((byte) 1)`.
+- **chore(ci)**: `.github/workflows/generate-docs.yml` actualiza `actions/upload-pages-artifact` de `v3` a `v5`.
+
+### Fixed
+
+- **fix(chequera/politicaArancelaria)**: las cuotas sintéticas armadas desde `lectivo_cuota` completan `chequeraSerieId`, `mes`, `anho` y `tramoId`; `RecalculateCuotaByUniqueIndexUseCaseImpl` y `SanitizeChequeraCuotaArancelUseCaseImpl` omiten el recálculo de `codigoBarras`/`i2Of5` cuando falta identidad, importes o vencimientos, evitando el `500` de `DecimalFormat.format(null)`.
+- **fix(umhub/reservaVacante)**: `CreateReservaVacanteUseCaseImpl` valida `tipoDocumento`, `campanhaId` y `numeroDocumento` antes de persistir o llamar a Mercado Pago (`400` por faltantes o documento sin dígitos, normalizando a dígitos) y el método de creación pasa a `@Transactional`.
+
+### Tests
+
+- test(chequera/facturacionElectronica): suites nuevas `FacturacionElectronicaChequeraControllerTest` (8 casos, `@WebMvcTest` + `MockMvcTester`, incluye declaración de permisos), `GetDetalleFacturacionElectronicaUseCaseImplTest` (3), `SaveDelegacionFacturacionElectronicaUseCaseImplTest` (5), `DeleteDelegacionFacturacionElectronicaUseCaseImplTest` (2), `EnviarReciboFacturacionElectronicaUseCaseImplTest` (2) y `GenerarRecibosEmitidosUseCaseImplTest` (2).
+- test(configuration/security): suite nueva `JwtIdentityRequestFilterTest` (6 casos: subject en `X-User-Id`, prioridad sobre header spoofeado, fallback sin JWT o con JWT inválido, subject no numérico y wrapper en mayúsculas/minúsculas).
+- test(politicaArancelaria): `RecalculateCuotaByUniqueIndexUseCaseImplTest` suma 2 casos (identidad de la cuota sintética y omisión del código de barras) y `SanitizeChequeraCuotaArancelUseCaseImplTest` suma 1.
+- test(umhub/reservaVacante): suite nueva `CreateReservaVacanteUseCaseImplTest` (7 casos, incluida la verificación de `@Transactional`).
+- test(baja/service): suites nuevas `ProcessBajaServiceTest` (6 casos, incluido `elUndoSeExponeComoPostYNoComoGet`) y `SheetServiceLibroIvaTest` (2 casos del XLSX con 16 columnas y rango sin datos).
+
+### Notes
+
+- Sin dependencias nuevas en `pom.xml`: el cliente Feign usa OpenFeign ya presente y JWT reutiliza `spring-security-oauth2-jose` de 14.3.0. `docs/dependencies.mmd` no cambia.
+- Sin cambios de esquema: `docs/sql/V453__facturacion_electronica_permisos.sql` sólo inserta/actualiza claves de catálogo. Los endpoints nuevos usan path variables, `@RequestBody` y headers `Authorization`/`X-User-Id`; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- El slice `facturacionElectronica` compone adaptadores sobre slices/legacy existentes (`ChequeraSerieService`, `ChequeraPagoService`, `FacturacionElectronicaService`, `ChequeraFacturacionElectronicaService`, `SheetService`, `ToolService`, `SedeAccessValidator`) según la decisión D2 del plan; su diagrama queda registrado en el visor de documentación.
+- No ejecutado: pruebas realizadas previamente por el usuario. La verificación de Mermaid se hizo por inspección manual contra el checklist de la skill (sin `mmdc`/`npx` por indicación del usuario).
+
+> Based on `git diff HEAD` (staged, 2026-12-15): 73 archivos, +3113/−73 antes de esta documentación —59 archivos de `src/main` (slice `facturacionElectronica` con 46 archivos nuevos, `JwtIdentityConfiguration`, `JwtIdentityRequestFilter`, `FacturadorReciboClient`, ajustes en `JwtConfiguration`, `SedeAccessValidator`, `ProcessBajaController`/`ProcessBajaService`, `SheetService`, `ChequeraFacturacionElectronicaService`, `politicaArancelaria`, `CreateReservaVacanteUseCaseImpl` y `permisos.yaml`), 12 suites de `src/test` (10 nuevas), `docs/sql/V453__facturacion_electronica_permisos.sql` y `.github/workflows/generate-docs.yml`— más `pom.xml`, `README.md`, `docs/README.md`, `docs/hexagonal-facturacionElectronica.mmd` (nuevo), `docs/hexagonal-auth.mmd`, `docs/index.html` y `docs/script.js` en esta preparación. La ruta de `undo` de `processBaja` cambia de `GET` a `POST` ⇒ **major** (`14.3.1` → `15.0.0`).
+
 ## [14.3.1] - 2026-12-14
 
 ### Changed

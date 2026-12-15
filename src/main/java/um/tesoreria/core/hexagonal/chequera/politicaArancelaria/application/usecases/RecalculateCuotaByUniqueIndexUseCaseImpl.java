@@ -71,17 +71,34 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
      * tiene que viajar ya consistente con el nuevo importe3/vencimiento3.
      */
     private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
-        if (chequeraCuota.getImporte1() == null || chequeraCuota.getImporte2() == null
-                || chequeraCuota.getImporte3() == null
-                || chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
-                || chequeraCuota.getVencimiento1() == null
-                || chequeraCuota.getVencimiento2() == null
-                || chequeraCuota.getVencimiento3() == null) {
+        if (!tieneDatosParaCodigoBarras(chequeraCuota)) {
             return;
         }
         String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
         chequeraCuota.setCodigoBarras(codigoBarras);
         chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
+    }
+
+    /**
+     * El código de barras incluye identificación completa de la cuota. Las cuotas sintéticas
+     * armadas desde {@code lectivo_cuota} pueden no tener todos esos datos; en ese caso se omite
+     * el cálculo en lugar de fallar con {@code DecimalFormat.format(null)}.
+     */
+    private boolean tieneDatosParaCodigoBarras(ChequeraCuota chequeraCuota) {
+        return chequeraCuota.getFacultadId() != null
+                && chequeraCuota.getTipoChequeraId() != null
+                && chequeraCuota.getChequeraSerieId() != null
+                && chequeraCuota.getProductoId() != null
+                && chequeraCuota.getCuotaId() != null
+                && chequeraCuota.getMes() != null
+                && chequeraCuota.getAnho() != null
+                && chequeraCuota.getImporte1() != null
+                && chequeraCuota.getImporte2() != null
+                && chequeraCuota.getImporte3() != null
+                && chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) > 0
+                && chequeraCuota.getVencimiento1() != null
+                && chequeraCuota.getVencimiento2() != null
+                && chequeraCuota.getVencimiento3() != null;
     }
 
     private boolean sanitize(ChequeraCuota chequeraCuota, ChequeraSerie chequeraSerie) {
@@ -117,16 +134,16 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
             return cuotaEnRevision;
         } catch (ChequeraCuotaException e) {
             log.error(e.getMessage());
-            return findCuotaEnRevisionFromLectivo(facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, ahora);
+            return findCuotaEnRevisionFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, ahora);
         }
     }
 
-    private ChequeraCuota findCuotaEnRevisionFromLectivo(Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
+    private ChequeraCuota findCuotaEnRevisionFromLectivo(Long chequeraSerieId, Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.findCuotaEnRevisionFromLectivo\n\n");
         var lectivo = lectivoService.findByFecha(ahora);
         var lectivoCuota = lectivoCuotaService.findCuotaByFecha(facultadId, lectivo.getLectivoId(), tipoChequeraId, productoId, alternativaId, ahora);
         log.debug("LectivoCuota: {}", lectivoCuota.jsonify());
-        return buildChequeraCuotaFromLectivo(facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
+        return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
     }
 
     private ChequeraCuota resolveCuotaReferencia(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
@@ -149,7 +166,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
                         .importe3(BigDecimal.ZERO)
                         .build();
             }
-            return buildChequeraCuotaFromLectivo(facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
+            return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
         }
     }
 
@@ -162,14 +179,18 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         return importeBase;
     }
 
-    private ChequeraCuota buildChequeraCuotaFromLectivo(Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, LectivoCuota lectivoCuota) {
+    private ChequeraCuota buildChequeraCuotaFromLectivo(Long chequeraSerieId, Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, LectivoCuota lectivoCuota) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.buildChequeraCuotaFromLectivo\n\n");
         var cuotaGenerada = ChequeraCuota.builder()
+                .chequeraSerieId(chequeraSerieId)
                 .facultadId(facultadId)
                 .tipoChequeraId(tipoChequeraId)
                 .productoId(productoId)
                 .alternativaId(alternativaId)
                 .cuotaId(cuotaId)
+                .mes(lectivoCuota.getMes())
+                .anho(lectivoCuota.getAnho())
+                .tramoId(lectivoCuota.getTramoId())
                 .importe1(lectivoCuota.getImporte1())
                 .importe1Original(lectivoCuota.getImporte1())
                 .vencimiento1(lectivoCuota.getVencimiento1())

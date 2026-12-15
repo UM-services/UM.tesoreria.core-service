@@ -47,6 +47,19 @@ public class SedeAccessValidator {
     }
 
     /**
+     * Valida que el usuario tenga alcance global (administrador o central) para reportes
+     * que no filtran por sede.
+     */
+    public Usuario validarAlcanceGlobal(Long userId) {
+        Usuario usuario = resolverUsuario(userId);
+        if (!puedeOperarSobreCualquierSede(usuario)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Sólo usuarios centrales o administradores pueden acceder a este reporte");
+        }
+        return usuario;
+    }
+
+    /**
      * Valida que el usuario pueda operar sobre la sede indicada y devuelve el usuario resuelto.
      */
     public Usuario validarGeografica(Long userId, Integer geograficaId) {

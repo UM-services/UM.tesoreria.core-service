@@ -15,7 +15,7 @@ public class ProcessBajaController {
         this.service = service;
     }
 
-    @GetMapping("/undo/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
+    @PostMapping("/undo/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<Boolean> undoBaja(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                   @PathVariable Long chequeraSerieId) {
         return ResponseEntity.ok(service.undoBaja(facultadId, tipoChequeraId, chequeraSerieId));

@@ -5,9 +5,11 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -54,9 +56,16 @@ public class JwtConfiguration {
         return new NimbusJwtEncoder(jwkSource);
     }
 
-    /** Decoder local para que la auditoría atribuya el actor sin confiar en headers. */
+    /**
+     * Decoder local para que la auditoría atribuya el actor sin confiar en headers y
+     * para que el filtro de identidad resuelva el usuario desde el JWT. Valida emisor
+     * y vigencia del token (mismo criterio que gateway y Guaraní).
+     */
     @Bean
-    public JwtDecoder jwtDecoder(KeyPair jwtKeyPair) {
-        return NimbusJwtDecoder.withPublicKey((RSAPublicKey) jwtKeyPair.getPublic()).build();
+    public JwtDecoder jwtDecoder(KeyPair jwtKeyPair,
+                                 @Value("${app.jwt.issuer:tesoreria-core}") String issuer) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) jwtKeyPair.getPublic()).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        return decoder;
     }
 }
