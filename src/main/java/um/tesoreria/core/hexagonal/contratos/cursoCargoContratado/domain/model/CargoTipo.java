@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 public class CargoTipo {
 
     private Integer cargoTipoId;
-    private Byte aCargo;
+        private Byte aCargo;
     private String nombre;
     private Integer precedencia;
 

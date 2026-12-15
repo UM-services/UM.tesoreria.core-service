@@ -3,8 +3,8 @@
  */
 package um.tesoreria.core.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -67,7 +67,7 @@ public class ChequeraImpresionCabeceraService {
 					.build()
 					.writerWithDefaultPrettyPrinter()
 					.writeValueAsString(cabecera));
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			log.debug("ChequeraImpresionCabecera jsonify error -> {}", e.getMessage());
 		}
 	}

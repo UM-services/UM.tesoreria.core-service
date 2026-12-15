@@ -24,6 +24,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.Compl
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ContextoEmisionResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.CrearBorradorRequest;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.EmitirBorradorRequest;
+import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.PoliticaPreviewResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ResultadoEmisionResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.mapper.EmisionDtoMapper;
 
@@ -101,6 +102,19 @@ public class EmisionChequeraController {
         return ResponseEntity.ok(mapper.toResponse(useCase.completarBorrador(borradorId, fuente)));
     }
 
+    @PostMapping("/borradores/{borradorId}/politica/preview/{productoId}/{alternativaId}/{cuotaId}")
+    @RequierePermiso("chequeras.emision.individual")
+    public ResponseEntity<PoliticaPreviewResponse> previewPolitica(
+            @PathVariable Long borradorId,
+            @PathVariable Integer productoId,
+            @PathVariable Integer alternativaId,
+            @PathVariable Integer cuotaId,
+            @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
+        return ResponseEntity.ok(mapper.toResponse(
+                useCase.previewPoliticaArancelaria(borradorId, productoId, alternativaId, cuotaId,
+                        usuarioId)));
+    }
+
     @PostMapping("/borradores/{borradorId}/politica/{productoId}/{alternativaId}/{cuotaId}")
     @RequierePermiso("chequeras.emision.individual")
     public ResponseEntity<BorradorResponse> politica(@PathVariable Long borradorId,
@@ -109,6 +123,20 @@ public class EmisionChequeraController {
                                                      @PathVariable Integer cuotaId) {
         return ResponseEntity.ok(mapper.toResponse(
                 useCase.aplicarPoliticaArancelaria(borradorId, productoId, alternativaId, cuotaId)));
+    }
+
+    @PostMapping("/borradores/{borradorId}/politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}")
+    @RequierePermiso("chequeras.emision.politica.referencia_tipo")
+    public ResponseEntity<BorradorResponse> politicaConReferencia(
+            @PathVariable Long borradorId,
+            @PathVariable Integer productoId,
+            @PathVariable Integer alternativaId,
+            @PathVariable Integer cuotaId,
+            @PathVariable Integer tipoChequeraReferenciaId,
+            @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
+        return ResponseEntity.ok(mapper.toResponse(
+                useCase.aplicarPoliticaArancelaria(borradorId, productoId, alternativaId, cuotaId,
+                        tipoChequeraReferenciaId, usuarioId)));
     }
 
     @PostMapping("/borradores/{borradorId}/emision")

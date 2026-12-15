@@ -1,5 +1,7 @@
 package um.tesoreria.core.e2e;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,7 +44,7 @@ class GastosDevE2E {
     static final long ID_ALTA = 999_001L, ID_ASIGNACION = 999_002L, ID_BAJA = 999_003L, ID_INEXISTENTE = 999_404L;
 
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
-    static final JsonMapper JSON = JsonMapper.builder().build();
+    static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
     static String base;
     static DevDbReservas dev;
 

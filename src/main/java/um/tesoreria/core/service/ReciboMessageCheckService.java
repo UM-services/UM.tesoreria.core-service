@@ -1,7 +1,7 @@
 package um.tesoreria.core.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.exception.ReciboMessageCheckException;
@@ -44,7 +44,7 @@ public class ReciboMessageCheckService {
                     .build()
                     .writerWithDefaultPrettyPrinter()
                     .writeValueAsString(reciboMessageCheck));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.debug("ReciboMessageCheck jsonify error: {}", e.getMessage());
         }
     }

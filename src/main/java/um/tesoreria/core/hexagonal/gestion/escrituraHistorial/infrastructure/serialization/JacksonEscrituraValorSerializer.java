@@ -1,25 +1,27 @@
 package um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization;
 
-import com.fasterxml.jackson.core.JsonGenerationException;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationConfig;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-import com.fasterxml.jackson.databind.type.CollectionLikeType;
-import com.fasterxml.jackson.databind.type.CollectionType;
-import com.fasterxml.jackson.databind.type.MapLikeType;
-import com.fasterxml.jackson.databind.type.MapType;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.StreamWriteFeature;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationConfig;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.ValueSerializerModifier;
+import tools.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.databind.type.CollectionLikeType;
+import tools.jackson.databind.type.CollectionType;
+import tools.jackson.databind.type.MapLikeType;
+import tools.jackson.databind.type.MapType;
 import jakarta.persistence.Entity;
 import org.hibernate.collection.spi.PersistentCollection;
 import org.hibernate.proxy.HibernateProxy;
@@ -36,16 +38,18 @@ import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.out.E
 @Component
 public class JacksonEscrituraValorSerializer implements EscrituraValorSerializer {
 
-    private final ObjectMapper objectMapper = JsonMapper.builder()
+    private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             // Módulos explícitos: una dependencia nueva no puede cambiar el JSON de filas que no se reescriben
-            .addModule(new JavaTimeModule())
             .addModule(new SimpleModule().setSerializerModifier(new RechazaPersistentes()))
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .enable(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN)
+            // ISO-8601: java.time ya viene integrado en Jackson 3, sin JavaTimeModule
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
             // Dos claves distintas que salen con el mismo nombre en el JSON perderían una entrada al leerlo
-            .enable(JsonGenerator.Feature.STRICT_DUPLICATE_DETECTION)
+            .enable(StreamWriteFeature.STRICT_DUPLICATE_DETECTION)
             .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+            // Un valor sin propiedades debe fallar, no guardarse como "{}"
+            .enable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
             .build();
 
     @Override
@@ -55,13 +59,13 @@ public class JacksonEscrituraValorSerializer implements EscrituraValorSerializer
         }
         try {
             return objectMapper.writeValueAsString(valor);
-        } catch (JsonProcessingException e) {
+        } catch (RuntimeException e) {
             for (Throwable t = e; t != null; t = t.getCause()) {
                 if (t instanceof ValorRechazado rechazo) {
                     throw new IllegalArgumentException(rechazo.getMessage());
                 }
-                if (t instanceof JsonGenerationException g && g.getOriginalMessage() != null
-                        && g.getOriginalMessage().startsWith("Duplicate field")) {
+                if (t instanceof JacksonException je && je.getOriginalMessage() != null
+                        && je.getOriginalMessage().startsWith("Duplicate ")) {
                     // Sin el nombre de la clave: puede ser un valor del estado
                     throw new IllegalArgumentException("El valor de historial tiene claves que se repiten en el JSON ("
                             + valor.getClass().getSimpleName() + ")");
@@ -78,43 +82,43 @@ public class JacksonEscrituraValorSerializer implements EscrituraValorSerializer
      * caller o cargan relaciones: el historial guardaría el estado nuevo como anterior. Se rechazan
      * en cualquier nivel del valor, no solo en la raíz.
      */
-    private static final class RechazaPersistentes extends BeanSerializerModifier {
+    private static final class RechazaPersistentes extends ValueSerializerModifier {
 
         @Override
-        public JsonSerializer<?> modifySerializer(
-                SerializationConfig config, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifySerializer(
+                SerializationConfig config, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return esPersistente(desc.getBeanClass()) ? new Rechazo(desc.getBeanClass()) : serializer;
         }
 
         @Override
-        public JsonSerializer<?> modifyCollectionSerializer(
-                SerializationConfig config, CollectionType type, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifyCollectionSerializer(
+                SerializationConfig config, CollectionType type, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return esPersistente(desc.getBeanClass()) ? new Rechazo(desc.getBeanClass()) : serializer;
         }
 
         @Override
-        public JsonSerializer<?> modifyCollectionLikeSerializer(
-                SerializationConfig config, CollectionLikeType type, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifyCollectionLikeSerializer(
+                SerializationConfig config, CollectionLikeType type, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return esPersistente(desc.getBeanClass()) ? new Rechazo(desc.getBeanClass()) : serializer;
         }
 
         // PersistentMap y PersistentSortedMap pasan por acá, no por modifyCollectionSerializer
         @Override
-        public JsonSerializer<?> modifyMapSerializer(
-                SerializationConfig config, MapType type, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifyMapSerializer(
+                SerializationConfig config, MapType type, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return esPersistente(desc.getBeanClass()) ? new Rechazo(desc.getBeanClass()) : serializer;
         }
 
         @Override
-        public JsonSerializer<?> modifyMapLikeSerializer(
-                SerializationConfig config, MapLikeType type, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifyMapLikeSerializer(
+                SerializationConfig config, MapLikeType type, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return esPersistente(desc.getBeanClass()) ? new Rechazo(desc.getBeanClass()) : serializer;
         }
 
         // Las claves no pasan por los demás métodos: sin esto una entidad como clave se guardaría con su toString()
         @Override
-        public JsonSerializer<?> modifyKeySerializer(
-                SerializationConfig config, JavaType keyType, BeanDescription desc, JsonSerializer<?> serializer) {
+        public ValueSerializer<?> modifyKeySerializer(
+                SerializationConfig config, JavaType keyType, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
             return new ClaveControlada(serializer);
         }
 
@@ -127,16 +131,16 @@ public class JacksonEscrituraValorSerializer implements EscrituraValorSerializer
 
     private static final class ClaveControlada extends StdSerializer<Object> {
 
-        private final JsonSerializer<Object> delegado;
+        private final ValueSerializer<Object> delegado;
 
         @SuppressWarnings("unchecked")
-        private ClaveControlada(JsonSerializer<?> delegado) {
+        private ClaveControlada(ValueSerializer<?> delegado) {
             super(Object.class);
-            this.delegado = (JsonSerializer<Object>) delegado;
+            this.delegado = (ValueSerializer<Object>) delegado;
         }
 
         @Override
-        public void serialize(Object clave, JsonGenerator gen, SerializerProvider provider) throws java.io.IOException {
+        public void serialize(Object clave, JsonGenerator gen, SerializationContext provider) {
             if (!clavePermitida(clave)) {
                 throw new ValorRechazado("Clave de Map no permitida en el historial ("
                         + clave.getClass().getSimpleName() + "): usar texto, enteros, enums o booleanos");
@@ -162,7 +166,7 @@ public class JacksonEscrituraValorSerializer implements EscrituraValorSerializer
         }
 
         @Override
-        public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) {
+        public void serialize(Object value, JsonGenerator gen, SerializationContext provider) {
             throw new ValorRechazado("El historial recibe una copia del estado, no la entidad JPA " + tipo.getSimpleName());
         }
     }

@@ -7,6 +7,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequer
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ContextoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.EmisionChequeraUseCase;
@@ -65,6 +66,22 @@ public class EmisionChequeraFacade implements EmisionChequeraUseCase {
     public BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
                                                         Integer cuotaId) {
         return borradorEmisionService.aplicarPoliticaArancelaria(borradorId, productoId, alternativaId, cuotaId);
+    }
+
+    @Override
+    public BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
+                                                        Integer cuotaId, Integer tipoChequeraReferenciaId,
+                                                        Long usuarioId) {
+        return borradorEmisionService.aplicarPoliticaArancelaria(borradorId, productoId, alternativaId,
+                cuotaId, tipoChequeraReferenciaId, usuarioId);
+    }
+
+    @Override
+    public PoliticaPreview previewPoliticaArancelaria(Long borradorId, Integer productoId,
+                                                       Integer alternativaId, Integer cuotaId,
+                                                       Long usuarioId) {
+        return borradorEmisionService.previewPoliticaArancelaria(borradorId, productoId, alternativaId,
+                cuotaId, usuarioId);
     }
 
     @Override

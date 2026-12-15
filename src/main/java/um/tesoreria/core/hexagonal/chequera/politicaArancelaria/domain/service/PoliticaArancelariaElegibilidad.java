@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 
 /**
  * Reglas puras de elegibilidad de la P.A. automática.
@@ -48,12 +47,6 @@ public final class PoliticaArancelariaElegibilidad {
         }
         return cuota.getImporte1().signum() > 0
                 && cuota.getImporte2().compareTo(cuota.getImporte1()) >= 0;
-    }
-
-    /** Cuota "actual" para usar como referencia: primer o segundo vencimiento en el futuro. */
-    public static boolean esActual(OffsetDateTime vencimiento1, OffsetDateTime vencimiento2, LocalDate hoy) {
-        return (vencimiento1 != null && vencimiento1.toLocalDate().isAfter(hoy))
-                || (vencimiento2 != null && vencimiento2.toLocalDate().isAfter(hoy));
     }
 
     private static boolean activo(Byte flag) {

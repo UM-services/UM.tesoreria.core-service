@@ -29,6 +29,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PermisosEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
@@ -52,6 +53,7 @@ import um.tesoreria.core.service.LectivoAlternativaService;
 import um.tesoreria.core.service.view.PlantillaArancelService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -376,6 +378,13 @@ public class BorradorEmisionService {
     @Transactional
     public BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
                                                         Integer cuotaId) {
+        return aplicarPoliticaArancelaria(borradorId, productoId, alternativaId, cuotaId, null, null);
+    }
+
+    @Transactional
+    public BorradorChequera aplicarPoliticaArancelaria(Long borradorId, Integer productoId, Integer alternativaId,
+                                                        Integer cuotaId, Integer tipoChequeraReferenciaId,
+                                                        Long usuarioId) {
         BorradorChequera borrador = cargarAbierto(borradorId);
         BorradorCuota cuota = borrador.cuota(productoId, alternativaId, cuotaId);
         if (cuota == null) {
@@ -386,19 +395,51 @@ public class BorradorEmisionService {
             throw new EmisionException(ReglasEmision.CUOTA_NO_APLICA_POLITICA,
                     "La cuota " + cuota.key() + " está pagada, de baja o compensada y no admite Aplicar P.A.");
         }
+        if (tipoChequeraReferenciaId != null && usuarioId != null
+                && !claves(usuarioId).contains(ReglasEmision.CLAVE_REFERENCIA_TIPO)) {
+            throw new EmisionException(ReglasEmision.SIN_PERMISO_REFERENCIA,
+                    "No tiene permiso para elegir un tipo de chequera de referencia");
+        }
 
-        var resultado = politicaArancelariaBorradorService.calcular(borrador, cuota);
+        var resultado = tipoChequeraReferenciaId == null
+                ? politicaArancelariaBorradorService.calcular(borrador, cuota)
+                : politicaArancelariaBorradorService.calcular(borrador, cuota,
+                        tipoChequeraReferenciaId);
         OffsetDateTime ahora = OffsetDateTime.now();
         cuota.setVencimiento3(ahora.toLocalDate().atStartOfDay().atOffset(ahora.getOffset())
                 .plusDays(ReglasEmision.PLAZO_POLITICA_DIAS));
         cuota.setManual((byte) 1);
         cuota.setModificado((byte) 1);
         cuota.setBloqueado((byte) 1);
-        log.info("Politica - cuota {} importe3={} referencia={} valorReferencia={} regla={}",
+        log.info("Politica - cuota {} importe3={} referencia={} origen={} tipoReferencia={} valorReferencia={} regla={}",
                 cuota.key(), resultado.importe3(),
-                resultado.referencia() == null ? "sin referencia" : resultado.referencia().key(),
+                resultado.referencia().presente() ? resultado.referencia().key() : "sin referencia",
+                resultado.referencia().origen(), tipoChequeraReferenciaId,
                 resultado.valorReferencia(), resultado.regla());
         return enriquecer(borradorRepository.save(borrador));
+    }
+
+    @Transactional(readOnly = true)
+    public PoliticaPreview previewPoliticaArancelaria(Long borradorId, Integer productoId,
+                                                       Integer alternativaId, Integer cuotaId,
+                                                       Long usuarioId) {
+        // El borrador persistido no guarda geografica_id; la sede se deriva del tipo de chequera.
+        BorradorChequera borrador = cargarAbierto(borradorId);
+        sedeEmision(borrador);
+        BorradorCuota cuota = borrador.cuota(productoId, alternativaId, cuotaId);
+        if (cuota == null) {
+            throw new EmisionException(ReglasEmision.SIN_CUOTAS,
+                    "No existe la cuota " + productoId + "." + alternativaId + "." + cuotaId + " en el borrador");
+        }
+        if (!cuota.politicaAplicable()) {
+            throw new EmisionException(ReglasEmision.CUOTA_NO_APLICA_POLITICA,
+                    "La cuota " + cuota.key() + " está pagada, de baja o compensada y no admite Aplicar P.A.");
+        }
+        Integer lectivoCorriente = lectivoService.findByFecha(OffsetDateTime.now()).getLectivoId();
+        boolean puedeElegir = usuarioId != null
+                && claves(usuarioId).contains(ReglasEmision.CLAVE_REFERENCIA_TIPO);
+        return politicaArancelariaBorradorService.preview(borrador, cuota, puedeElegir,
+                lectivoCorriente, LocalDate.now());
     }
 
     // ------------------------------------------------------------------

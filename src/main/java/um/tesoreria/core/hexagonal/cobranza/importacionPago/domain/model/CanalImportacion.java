@@ -18,7 +18,8 @@ public enum CanalImportacion {
     PAGAR(Set.of(13), false, null),
     CLICK_PAGOS(Set.of(15, 16, 17), false, null),
     DEBITO_DIRECTO(Set.of(5), false, 2),
-    DEBITO_VISA(Set.of(6), false, 1);
+    DEBITO_VISA(Set.of(6), false, 1),
+    SANTANDER_EFECTIVO(Set.of(19), false, null);
 
     private final Set<Integer> tipoPagoIds;
     private final boolean porPeriodo;
@@ -64,6 +65,7 @@ public enum CanalImportacion {
             case "click-de-pagos", "clickpagos", "click-pagos", "cdp" -> CLICK_PAGOS;
             case "debito-directo", "debito-directo-cbu", "debito" -> DEBITO_DIRECTO;
             case "debito-visa", "visa" -> DEBITO_VISA;
+            case "santander-efectivo", "santander" -> SANTANDER_EFECTIVO;
             default -> throw new IllegalArgumentException("Canal de importación desconocido: " + value);
         };
     }

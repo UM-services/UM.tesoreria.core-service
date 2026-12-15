@@ -1,10 +1,10 @@
 # Servicio Core de Tesorería
 
 [![Java](https://img.shields.io/badge/Java-25-blue.svg)](https://www.java.com/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.4-brightgreen.svg)](https://spring.io/projects/spring-cloud)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2026.0.0-brightgreen.svg)](https://spring.io/projects/spring-cloud)
 [![OpenFeign](https://img.shields.io/badge/OpenFeign-brightgreen.svg)](https://spring.io/projects/spring-cloud-openfeign)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-purple.svg)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-purple.svg)](https://kotlinlang.org/)
 [![Maven](https://img.shields.io/badge/Maven-3.8.8+-orange.svg)](https://maven.apache.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-blue.svg)](https://www.mysql.com/)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-black.svg)](https://kafka.apache.org/)
@@ -13,14 +13,46 @@
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
-[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-brightgreen.svg)](https://springdoc.org/)
-[![Versión](https://img.shields.io/badge/versión-14.1.0-blue.svg)]()
+[![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
+![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
+[![Versión](https://img.shields.io/badge/versión-14.3.1-blue.svg)]()
 
 ## Descripción
 
-Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2.
+Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 14.1.0**
+**Versión actual (SemVer): 14.3.1**
+
+## Novedades 14.3.1 (verificado en código)
+
+- **chore(deps)**: Spring Boot `4.1.2` → `4.2.0` y Spring Cloud `2025.1.4` → `2026.0.0`; springdoc-openapi `3.1.1` → `3.3.0`, OpenPDF `3.0.5` → `4.0.0`, Guava `33.7.2-jre` → `33.8.0-jre` y JaCoCo `0.8.15` → `0.8.16`. Se retiran los overrides que el BOM ya gestiona (Kotlin, Lombok, MySQL Connector/J, json-path y commons-fileupload) y la dependencia `jackson-datatype-jsr310`.
+- **refactor(configuration)**: migración completa a **Jackson 3** (`tools.jackson`): `JacksonException` reemplaza a `JsonProcessingException`, y `ValueSerializer`/`ValueSerializerModifier`/`SerializationContext` a `JsonSerializer`/`BeanSerializerModifier`/`SerializerProvider`. Sólo quedan las anotaciones `com.fasterxml.jackson.annotation`, que Jackson 3 conserva.
+- **fix(configuration)**: los `JsonMapper` construidos a mano desactivan `FAIL_ON_NULL_FOR_PRIMITIVES` (Jackson 3 lo activa por defecto) para conservar la semántica de `spring.jackson.deserialization.fail-on-null-for-primitives: false`; `JacksonEscrituraValorSerializer` fija `FAIL_ON_EMPTY_BEANS`, ISO-8601 y la detección de claves duplicadas, así que el JSON guardado en el historial de escrituras no cambia.
+- Sin cambios de rutas, DTOs, contratos, configuración obligatoria ni DDL; sin dependencias nuevas (sólo versiones y la coordenada `tools.jackson.module:jackson-module-kotlin`).
+
+> Basado en `git diff HEAD` (staged, 2026-12-14): 41 archivos, +228/−185 —30 de `src/main`, 9 suites de `src/test`, `pom.xml` y `AGENTS.md`— más esta documentación (`README.md`, `docs/README.md`, `docs/dependencies.mmd` y la versión del `pom.xml`). Todo interno ⇒ **patch** (`14.3.0` → `14.3.1`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 14.3.0 (verificado en código)
+
+- **feat(auth)**: **JWT de sesión real** (RS256). `JwtConfiguration` genera el par RSA al arrancar y expone `JwtEncoder`/`JwtDecoder`; `JwtTokenService` emite `sub`, `login`, `nombre`, `geograficaId`, `dependenciaId`, `facultadId`, `responsableAcademicaId` y `roles` (los permisos no viajan en el token: se resuelven contra `permisoEfectivo`). `LoginResponse` deja de devolver el token ficticio y suma `facultadId` y `guaraniResponsableAcademica`; `GET /api/tesoreria/core/auth/jwks` publica el JWKS. Configuración `app.jwt.*` (`APP_JWT_ISSUER`, `APP_JWT_AUDIENCE`, `APP_JWT_TTL_SECONDS`).
+- **Cambio de comportamiento**: `GET /api/tesoreria/core/auth/me/{userId}` exige ahora un `Bearer` cuyo `sub` sea el `userId` (`401`/`403`) y no renueva sesión. La auditoría (`AuditRequestFilter`) toma actor y login del JWT y sólo usa los headers `X-User-Id`/`X-Login` como respaldo.
+- **feat(chequera/arancelCalculo)**: slice nuevo para calcular el **tipo de arancel de grado por semestre** con datos de Guaraní: `POST /api/tesoreria/core/arancel/calculo` (por facultad/tipo/serie, sólo grado) y `POST /api/tesoreria/core/arancel/calculo/lote`, con el permiso `chequeras.arancel.calcular`. Regla: `limite = (cantidad + 1) / 2`, `COMPLETO` si las cursadas alcanzan el límite, `PARCIAL` si no y `SIN_DATOS` sin información; las materias anuales suman en ambos semestres.
+- **feat(chequera/estadoChequera)**: **habilitación manual de deudores** (paridad con `frmEstChequera`): `GET`/`PUT .../estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor` con permiso `chequeras.habilitarDeudor`, deuda calculada en el servidor y escritura de `tesestado`/`tesestadoh` en la facultad; `400` con observaciones o fecha inválidas y `502` si la facultad no responde. `GetDeudaExamenUseCaseImpl` deja de autorizar con sólo `manual = 1`: la fecha tope debe cubrir el examen (inclusive).
+- **feat(guarani)**: seguridad del módulo nuevo: filtro de defensa en profundidad para escrituras de `guaraniUbicacion` (`guarani.ubicaciones.administrar`), propagación del JWT del usuario en `GuaraniCursadaClient` con respaldo `X-Internal-Token`, cliente `GuaraniArancelClient` de servicio, 9 claves `guarani.*` en `permisos.yaml` y los roles `ADMIN_GUARANI`/`OPERADOR_GUARANI`/`OPERADOR_PREUNIVERSITARIO`/`CONSULTA_GUARANI` en `roles.yaml` (`docs/sql/V452__guarani_permisos_roles.sql` como camino offline).
+- Tests: suites nuevas `CalcularArancelUseCaseImplTest`, `ArancelCalculoControllerTest`, `FindHabilitacionDeudorUseCaseImplTest`, `SaveHabilitacionDeudorUseCaseImplTest` y `GetDeudaExamenUseCaseImplTest`; se amplían las de auth, estado de chequera, consumidor de tesorería-estado y auditoría.
+
+> Basado en `git diff HEAD` (staged, 2026-12-12): 64 archivos, +2597/−43 —JWT de auth, filtro de Guaraní, slice `arancelCalculo`, habilitación de deudor, clientes Feign, configuración, catálogos de permisos/roles y 11 suites (5 nuevas)— más `docs/sql/V452__guarani_permisos_roles.sql`, `pom.xml`, `README.md`, `docs/README.md` y los diagramas `hexagonal-auth.mmd`, `hexagonal-estadoChequera.mmd` y `hexagonal-arancelCalculo.mmd` (registrado en el visor), y los 4 archivos del commit `6f8c157a` (Santander efectivo). Endpoints y campos aditivos; `/me` pasa a exigir el token que el login ya devuelve ⇒ **minor** (`14.2.0` → `14.3.0`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 14.2.0 (verificado en código)
+
+- **feat(chequera/emision)**: **preview de "Aplicar P.A."** en `POST /api/tesoreria/core/emision/chequera/borradores/{borradorId}/politica/preview/{productoId}/{alternativaId}/{cuotaId}` (permiso `chequeras.emision.individual`). Responde `requiereSeleccionReferencia`, `puedeElegirReferencia`, `motivo`, `referenciaActual` y `tiposReferencia[]` (tipo, nombre, sede, alternativa, valor y `disponible`) sin modificar el borrador; la sede se valida con `sedeEmision` y el borrador debe estar abierto.
+- **feat(chequera/emision)**: **referencia manual** en `POST .../politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}`, protegida por la clave nueva `chequeras.emision.politica.referencia_tipo` (sin la clave responde `403 SIN_PERMISO_REFERENCIA`). El header opcional `X-User-Id` identifica al usuario, igual que en la edición de cuotas bloqueadas.
+- **feat(chequera/emision)**: `CuotaReferenciaService` centraliza la referencia para la P.A. del borrador y la automática. Busca la cuota real de la **misma serie** (mismo producto; para Matrícula, 50 % del Arancel si no hay Matrícula) y sólo cae al diseño `lectivo_cuota` del lectivo corriente de la misma alternativa. Cachea la carga y los porcentajes de arancel; la corrida masiva la invalida. Los candidatos manuales se listan desde la vista `vw_tipochequera_lectivo_sede` por facultad/sede.
+- **fix(chequera/emision)**: se elimina la referencia "de cualquier producto de la misma serie" (`LEGACY`) y la búsqueda en otras chequeras del alumno; la cuota seleccionada, las vencidas y los valores no positivos nunca se usan como referencia.
+- **Refactor**: `ReferenciaCuotaResolver` (dominio puro) concentra el orden de búsqueda; `PoliticaArancelariaReferenciaService` y `PoliticaArancelariaElegibilidad.esActual` se eliminan y `PoliticaArancelariaCalculoService.calcular` deja de recibir la lista de cuotas de la alternativa.
+- Tests: suites nuevas `CuotaReferenciaServiceTest` y `ReferenciaCuotaResolverTest`; `BorradorEmisionServiceTest` suma `aplicaPoliticaConTipoDeReferenciaElegido` y `previewPoliticaDevuelveCandidatosSiNoHayReferenciaYPermiso`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-11): 34 archivos, +1454/−482 —25 archivos de `src/main` (11 nuevos y 1 baja), 7 suites (2 nuevas) y los diagramas de `emisionChequera` y `politicaArancelaria`— más `pom.xml` en esta preparación. Sin DDL, sin cambios en las rutas existentes y con endpoints y campos aditivos ⇒ **minor** (`14.1.0` → `14.2.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.1.0 (verificado en código)
 
@@ -339,10 +371,10 @@ Servicio core para la gestión de tesorería, implementado con Spring Boot 4.1.2
 
 - **feat(chequera/emision)**: emisión individual de chequeras (migración de `frmImpChequera`), slice `hexagonal/chequera/emision`:
   - `GET /api/tesoreria/core/emision/chequera/contexto/{personaId}/{documentoId}/{lectivoId}`: persona, domicilio con validez de mails, deuda contra `setup.cuotasPermitidas`, series del lectivo (pagada, última emisión, sede, arancel, baja) y permisos efectivos.
-  - `POST /borradores`, `GET|PUT|DELETE /borradores/{id}`, `GET /borradores/pendientes`, `POST /borradores/{id}/completar` (`DISENO|PLANTILLA|GUARDADAS`), `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}` y `POST /borradores/{id}/emision`. El controlador responde también en `/api/tesoreria/core/emisionChequera`.
+  - `POST /borradores`, `GET|PUT|DELETE /borradores/{id}`, `GET /borradores/pendientes`, `POST /borradores/{id}/completar` (`DISENO|PLANTILLA|GUARDADAS`), `POST /borradores/{id}/politica/preview/{productoId}/{alternativaId}/{cuotaId}`, `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}`, `POST /borradores/{id}/politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}` y `POST /borradores/{id}/emision`. El controlador responde también en `/api/tesoreria/core/emisionChequera`.
   - Borrador persistido con *optimistic locking* (`version`), idempotencia por `claveIdempotencia` y retención diaria a 30 días (`BorradorRetentionJob`). Emisión transaccional con numeración bajo bloqueo pesimista (`chequera_serie_control`), cuotas con código de barras RapiPago de 50 dígitos + i2of5, `chequera_total`, `chequera_alt`, `debito.fechaVencimiento`, pagos y `track`.
   - Reglas de paridad en `ReglasEmision`/`BorradorFactory` y errores estructurados `{codigo, mensaje}` (`DEUDA_EXCEDIDA`, `CHEQUERA_DE_BAJA`, `CUOTA_INMUTABLE`, `BORRADOR_DESACTUALIZADO`, `SIN_PERMISO_OVERRIDE`, etc.). Las cuotas pagadas, dadas de baja, compensadas o manuales no se pueden editar desde el borrador.
-  - DDL: `docs/sql/V423__chequera_borrador_emision.sql`; permisos `chequeras.emision.individual` y `chequeras.emision.forzar`. `UpdateChequeraSerieUseCaseImpl` ahora copia HPUM y datos de beca (antes el `PUT` los descartaba).
+  - DDL: `docs/sql/V423__chequera_borrador_emision.sql`; permisos `chequeras.emision.individual`, `chequeras.emision.forzar`, `chequeras.emision.editarImportes` y `chequeras.emision.politica.referencia_tipo`. `UpdateChequeraSerieUseCaseImpl` ahora copia HPUM y datos de beca (antes el `PUT` los descartaba).
   - Diagrama: [`hexagonal-emisionChequera.mmd`](docs/hexagonal-emisionChequera.mmd).
 
 > Basado en `git diff HEAD` del slice `hexagonal/chequera/emision` (46 archivos de producción y 5 tests), `UpdateChequeraSerieUseCaseImpl`, `LectivoAlternativa(Repository|Service)`, `permisos.yaml` y `V423`. Todo es aditivo (slice y rutas nuevas; `UpdateChequeraSerieUseCaseImpl` sólo completa campos que antes quedaban sin copiar y no cambia la firma) ⇒ **minor**.
@@ -1894,16 +1926,16 @@ Core solicita a B1 el año de `lectivo.fechaInicio`. No incluye cursadas de otro
 - Docker (opcional)
 
 ## Versiones de Dependencias Principales (verificado en `pom.xml`)
-- Spring Boot: 4.1.2
-- Spring Cloud: 2025.1.4
-- Kotlin: 2.4.21
-- MySQL Connector: 26.10.0
-- SpringDoc OpenAPI: 3.1.1
+- Spring Boot: 4.2.0
+- Spring Cloud: 2026.0.0
+- Kotlin: gestionado por el BOM de Spring Boot 4.2.0
+- MySQL Connector: gestionado por el BOM de Spring Boot 4.2.0
+- SpringDoc OpenAPI: 3.3.0
 - Apache POI: 6.0.0
-- OpenPDF: 3.0.5
+- OpenPDF: 4.0.0
 - ModelMapper: 3.2.8
-- Guava: 33.7.2-jre
-- json-path: 3.0.0
+- Guava: 33.8.0-jre
+- json-path: gestionado por el BOM de Spring Boot 4.2.0
 
 ## Optimizaciones de Rendimiento (verificado en código)
 - **Computación paralela**: La función `calculateDeuda` utiliza `CompletableFuture` para ejecutar consultas en paralelo

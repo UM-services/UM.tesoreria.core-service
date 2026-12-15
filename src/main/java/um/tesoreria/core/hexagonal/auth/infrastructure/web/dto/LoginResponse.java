@@ -15,6 +15,8 @@ public class LoginResponse {
     private String nombre;
     private Integer dependenciaId;
     private Integer geograficaId;
+    private Integer facultadId;
+    private Integer guaraniResponsableAcademica;
     private String sede;
     private Byte imprimeChequera;
     private Byte numeroOpManual;

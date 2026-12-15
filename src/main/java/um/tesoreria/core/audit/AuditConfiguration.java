@@ -20,7 +20,8 @@ public class AuditConfiguration {
 
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 10)
-    AuditRequestFilter auditRequestFilter(AuditProperties properties, AuditOutboxWriter writer) {
-        return new AuditRequestFilter(properties, writer);
+    AuditRequestFilter auditRequestFilter(AuditProperties properties, AuditOutboxWriter writer,
+                                          org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder) {
+        return new AuditRequestFilter(properties, writer, jwtDecoder);
     }
 }

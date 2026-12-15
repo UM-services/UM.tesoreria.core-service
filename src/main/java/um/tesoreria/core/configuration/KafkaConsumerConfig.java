@@ -69,7 +69,7 @@ public class KafkaConsumerConfig {
         // explícitas (abajo). Dejarlas acá era una trampa: un ErrorHandlingDeserializer
         // instanciado por Kafka, sin delegate configurado, falla al deserializar.
 
-        JsonMapper objectMapper = JsonMapper.builder()
+        JsonMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .findAndAddModules()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -105,7 +105,7 @@ public class KafkaConsumerConfig {
         // Igual que en el consumer de pagos: las instancias se pasan al factory, no se declaran
         // clases en las props.
 
-        JsonMapper objectMapper = JsonMapper.builder()
+        JsonMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .findAndAddModules()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();

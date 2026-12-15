@@ -8,4 +8,6 @@ import java.util.Optional;
 public interface TesoreriaEstadoRepository {
 
     Optional<TesoreriaEstadoFacultad> findByUnique(Integer facultadId, BigDecimal personaId, Integer documentoId);
+
+    TesoreriaEstadoFacultad save(TesoreriaEstadoFacultad estado);
 }

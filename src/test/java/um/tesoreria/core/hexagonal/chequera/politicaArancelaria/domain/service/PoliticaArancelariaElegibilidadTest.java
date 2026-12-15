@@ -77,15 +77,4 @@ class PoliticaArancelariaElegibilidadTest {
                 .importe2(new BigDecimal("90.00")).build())).isFalse();
     }
 
-    @Test
-    void consideraActualSoloVencimientosFuturos() {
-        assertThat(PoliticaArancelariaElegibilidad.esActual(
-                OffsetDateTime.parse("2026-12-10T00:00:00Z"), null, HOY)).isTrue();
-        assertThat(PoliticaArancelariaElegibilidad.esActual(
-                OffsetDateTime.parse("2026-11-10T00:00:00Z"),
-                OffsetDateTime.parse("2026-12-10T00:00:00Z"), HOY)).isTrue();
-        assertThat(PoliticaArancelariaElegibilidad.esActual(
-                OffsetDateTime.parse("2026-11-10T00:00:00Z"),
-                OffsetDateTime.parse("2026-12-07T00:00:00Z"), HOY)).isFalse();
-    }
 }

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EstadoChequera (v14.0.0)
+title: Arquitectura Hexagonal - Módulo EstadoChequera (v14.3.0 + habilitar deudor)
 ---
 
 classDiagram
@@ -14,6 +14,9 @@ classDiagram
     %% En 14.0.0 el total, lo pagado y la deuda por producto se calculan con las cuotas de la
     %% alternativa pedida: chequera_total es global y no distingue alternativas (una alternativa
     %% en cero mostraba el total de la otra). El caso de uso ya no usa ChequeraTotalService.
+    %% 2026-12-11: habilitación manual de deudores (tesestado/tesestadoh). GET/PUT
+    %% .../habilitacionDeudor; la deuda actual se calcula con CalculateDeudaUseCase y
+    %% el estado se lee/escribe en la facultad con TesoreriaEstadoFacultadService.
 
     namespace domain {
         class EstadoChequera {
@@ -89,19 +92,62 @@ classDiagram
             << interface >>
             +recalcular(Integer, Integer, Long) int
         }
+
+        class HabilitacionDeudor {
+            +boolean existe
+            +Long tesoreriaEstadoId
+            +BigDecimal deudaActual
+            +boolean manual
+            +LocalDate fechaTope
+            +String observaciones
+        }
+
+        class HabilitacionDeudorSolicitud {
+            +boolean manual
+            +LocalDate fechaTope
+            +String observaciones
+        }
+
+        class FindHabilitacionDeudorUseCase {
+            << interface >>
+            +find(Integer, Integer, Long) HabilitacionDeudor
+        }
+
+        class SaveHabilitacionDeudorUseCase {
+            << interface >>
+            +save(Integer, Integer, Long, HabilitacionDeudorSolicitud) HabilitacionDeudor
+        }
     }
 
     namespace application {
         class EstadoChequeraService {
             -GetEstadoChequeraUseCase getEstadoChequeraUseCase
             -RecalcularPagadoUseCase recalcularPagadoUseCase
+            -FindHabilitacionDeudorUseCase findHabilitacionDeudorUseCase
+            -SaveHabilitacionDeudorUseCase saveHabilitacionDeudorUseCase
             +getEstadoChequera(Integer, Integer, Long, Integer) EstadoChequera
             +recalcularPagado(Integer, Integer, Long) int
+            +findHabilitacionDeudor(Integer, Integer, Long) HabilitacionDeudor
+            +saveHabilitacionDeudor(Integer, Integer, Long, HabilitacionDeudorSolicitud) HabilitacionDeudor
         }
 
         class RecalcularPagadoUseCaseImpl {
             -ChequeraPagoService chequeraPagoService
             +recalcular(Integer, Integer, Long) int
+        }
+
+        class FindHabilitacionDeudorUseCaseImpl {
+            -ChequeraSerieService chequeraSerieService
+            -CalculateDeudaUseCase calculateDeudaUseCase
+            -TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService
+            +find(Integer, Integer, Long) HabilitacionDeudor
+        }
+
+        class SaveHabilitacionDeudorUseCaseImpl {
+            -ChequeraSerieService chequeraSerieService
+            -CalculateDeudaUseCase calculateDeudaUseCase
+            -TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService
+            +save(Integer, Integer, Long, HabilitacionDeudorSolicitud) HabilitacionDeudor
         }
 
         class GetEstadoChequeraUseCaseImpl {
@@ -124,6 +170,17 @@ classDiagram
         class ChequeraSerieService {
             << external >>
             +findByUnique(Integer, Integer, Long) ChequeraSerie
+        }
+
+        class CalculateDeudaUseCase {
+            << external >>
+            +calculateDeudaExtended(ChequeraSerie) DeudaChequeraDto
+        }
+
+        class TesoreriaEstadoFacultadService {
+            << external >>
+            +findOptionalByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
+            +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
         }
 
         class FacultadService {
@@ -187,13 +244,36 @@ classDiagram
         class EstadoChequeraController {
             -EstadoChequeraService service
             -EstadoChequeraDtoMapper dtoMapper
+            -HabilitacionDeudorDtoMapper habilitacionDeudorDtoMapper
             -SedeAccessValidator sedeAccessValidator
             +getEstadoChequera(Integer, Integer, Long, Integer) ResponseEntity~EstadoChequeraResponse~
             +recalcularPagado(Integer, Integer, Long, Long) ResponseEntity~RecalcularPagadoResponse~
+            +getHabilitacionDeudor(Integer, Integer, Long, Long) ResponseEntity~HabilitacionDeudorResponse~
+            +saveHabilitacionDeudor(Integer, Integer, Long, HabilitacionDeudorRequest, Long) ResponseEntity~HabilitacionDeudorResponse~
         }
 
         class RecalcularPagadoResponse {
             +int cuotas
+        }
+
+        class HabilitacionDeudorRequest {
+            +Boolean manual
+            +LocalDate fechaTope
+            +String observaciones
+        }
+
+        class HabilitacionDeudorResponse {
+            +boolean existe
+            +Long tesoreriaEstadoId
+            +BigDecimal deudaActual
+            +boolean manual
+            +LocalDate fechaTope
+            +String observaciones
+        }
+
+        class HabilitacionDeudorDtoMapper {
+            +toSolicitud(HabilitacionDeudorRequest) HabilitacionDeudorSolicitud
+            +toResponse(HabilitacionDeudor) HabilitacionDeudorResponse
         }
 
         class EstadoChequeraDtoMapper {
@@ -288,3 +368,19 @@ classDiagram
     EstadoChequeraController ..> RecalcularPagadoResponse : construye
     EstadoChequeraDtoMapper ..> EstadoChequera : lee
     EstadoChequeraDtoMapper ..> EstadoChequeraResponse : construye
+
+    EstadoChequeraService --> FindHabilitacionDeudorUseCase : uses
+    FindHabilitacionDeudorUseCaseImpl ..|> FindHabilitacionDeudorUseCase : implements
+    FindHabilitacionDeudorUseCaseImpl --> ChequeraSerieService : carga la chequera
+    FindHabilitacionDeudorUseCaseImpl --> CalculateDeudaUseCase : deuda actual
+    FindHabilitacionDeudorUseCaseImpl --> TesoreriaEstadoFacultadService : lee tesestado
+
+    EstadoChequeraService --> SaveHabilitacionDeudorUseCase : uses
+    SaveHabilitacionDeudorUseCaseImpl ..|> SaveHabilitacionDeudorUseCase : implements
+    SaveHabilitacionDeudorUseCaseImpl --> ChequeraSerieService : carga la chequera
+    SaveHabilitacionDeudorUseCaseImpl --> CalculateDeudaUseCase : deuda actual
+    SaveHabilitacionDeudorUseCaseImpl --> TesoreriaEstadoFacultadService : upsert + historico
+
+    EstadoChequeraController --> HabilitacionDeudorDtoMapper : maps
+    HabilitacionDeudorDtoMapper ..> HabilitacionDeudor : lee
+    HabilitacionDeudorDtoMapper ..> HabilitacionDeudorResponse : construye

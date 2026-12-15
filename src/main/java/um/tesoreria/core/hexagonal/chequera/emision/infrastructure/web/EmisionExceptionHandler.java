@@ -34,7 +34,8 @@ public class EmisionExceptionHandler {
                  ReglasEmision.GENERACION_JOB_NO_CANCELABLE, ReglasEmision.GENERACION_ALCANCE_EN_CURSO ->
                     HttpStatus.CONFLICT;
             case ReglasEmision.SIN_PERMISO_IMPRESION, ReglasEmision.SIN_PERMISO_MODIFICACION,
-                 ReglasEmision.SIN_PERMISO_OVERRIDE -> HttpStatus.FORBIDDEN;
+                 ReglasEmision.SIN_PERMISO_OVERRIDE, ReglasEmision.SIN_PERMISO_REFERENCIA ->
+                    HttpStatus.FORBIDDEN;
             case ReglasEmision.INCOMPLETAS_JOB_INEXISTENTE, ReglasEmision.GENERACION_JOB_INEXISTENTE ->
                     HttpStatus.NOT_FOUND;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;

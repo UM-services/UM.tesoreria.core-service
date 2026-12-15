@@ -7,12 +7,18 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequer
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ContextoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoReferenciaCandidato;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ActualizarBorradorRequest;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ContextoEmisionResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.CrearBorradorRequest;
+import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.PoliticaPreviewResponse;
+import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ReferenciaCuotaResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.ResultadoEmisionResponse;
+import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.TipoReferenciaResponse;
 
 import java.util.List;
 
@@ -273,5 +279,34 @@ public class EmisionDtoMapper {
                 .mensaje(aviso.getMensaje())
                 .bloqueante(aviso.isBloqueante())
                 .build()).toList();
+    }
+
+    public PoliticaPreviewResponse toResponse(PoliticaPreview preview) {
+        if (preview == null) {
+            return null;
+        }
+        return new PoliticaPreviewResponse(
+                preview.requiereSeleccionReferencia(),
+                preview.puedeElegirReferencia(),
+                preview.referencia() == null ? null : preview.referencia().regla(),
+                toResponse(preview.referencia()),
+                preview.tiposReferencia() == null ? List.of()
+                        : preview.tiposReferencia().stream().map(this::toResponse).toList());
+    }
+
+    private ReferenciaCuotaResponse toResponse(ReferenciaCuota referencia) {
+        if (referencia == null) {
+            return null;
+        }
+        return new ReferenciaCuotaResponse(referencia.chequeraCuotaId(), referencia.key(),
+                referencia.regla(), referencia.origen(), referencia.valor());
+    }
+
+    private TipoReferenciaResponse toResponse(TipoReferenciaCandidato tipo) {
+        if (tipo == null) {
+            return null;
+        }
+        return new TipoReferenciaResponse(tipo.tipoChequeraId(), tipo.nombre(), tipo.sede(),
+                tipo.alternativaId(), tipo.valor(), tipo.disponible());
     }
 }

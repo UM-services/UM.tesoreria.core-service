@@ -244,7 +244,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                     if (!PoliticaArancelariaElegibilidad.esCandidata(cuota, contexto.hoy())) {
                         continue;
                     }
-                    PoliticaArancelariaResultado detalle = procesarCuota(serie, cuota, cuotas,
+                    PoliticaArancelariaResultado detalle = procesarCuota(serie, cuota,
                             cuotasConPago, documentoId, contexto, cambiadas);
                     resultado.getDetalles().add(detalle);
                     acumular(resultado, detalle);
@@ -257,7 +257,6 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
     }
 
     private PoliticaArancelariaResultado procesarCuota(ChequeraSerie serie, ChequeraCuota candidata,
-                                                       List<ChequeraCuota> cuotas,
                                                        Set<String> cuotasConPago, Integer documentoId,
                                                        PoliticaArancelariaContexto contexto,
                                                        List<ChequeraCuota> cambiadas) {
@@ -285,7 +284,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
 
         PoliticaArancelariaCalculo calculo;
         try {
-            calculo = calculoService.calcular(cuota, serie, cuotas, contexto);
+            calculo = calculoService.calcular(cuota, serie, contexto);
         } catch (RuntimeException e) {
             log.warn("P.A. - cuota {} no se pudo calcular: {}", cuota.cuotaKey(), e.getMessage());
             return omitida(cuota, documentoId, PoliticaArancelariaMotivo.ERROR_CALCULO);
