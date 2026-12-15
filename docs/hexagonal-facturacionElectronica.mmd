@@ -1,0 +1,467 @@
+---
+title: Arquitectura Hexagonal - Módulo FacturacionElectronica de Chequera (v15.0.0)
+---
+
+classDiagram
+    direction TB
+
+    %% Gestión de facturación electrónica de una chequera bajo chequera/facturacionElectronica.
+    %% Expone delegación fiscal, recibos y pagos, reenvío por el facturador y la planilla
+    %% de recibos emitidos (libro IVA). Los adaptadores componen servicios/slices existentes
+    %% (decisión D2 del plan). Cinco permisos nuevos protegen cada endpoint.
+
+    namespace domain {
+        class DelegacionFacturacionElectronica {
+            +Long chequeraFacturacionElectronicaId
+            +Long chequeraId
+            +String cuit
+            +String razonSocial
+            +String domicilio
+            +String email
+            +String condicionIva
+        }
+
+        class DelegacionFacturacionElectronicaSolicitud {
+            +String cuit
+            +String razonSocial
+            +String domicilio
+            +String email
+            +String condicionIva
+        }
+
+        class DatosChequera {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer geograficaId
+        }
+
+        class DetalleFacturacionElectronica {
+            +DelegacionFacturacionElectronica delegacion
+            +List~ReciboFacturacionElectronica~ recibos
+            +List~PagoFacturacionElectronica~ pagos
+        }
+
+        class ReciboFacturacionElectronica {
+            +Long facturacionElectronicaId
+            +Long chequeraPagoId
+            +Integer comprobanteId
+            +Long numeroComprobante
+            +String comprobanteDescripcion
+            +Integer comprobantePuntoVenta
+            +String apellido
+            +String nombre
+            +String cuit
+            +String condicionIva
+            +BigDecimal importe
+            +String cae
+            +OffsetDateTime fechaRecibo
+            +OffsetDateTime fechaVencimientoCae
+            +Byte enviada
+            +Integer retries
+        }
+
+        class PagoFacturacionElectronica {
+            +Long chequeraPagoId
+            +Integer alternativaId
+            +OffsetDateTime fecha
+            +BigDecimal importe
+            +String idMercadoPago
+            +String productoNombre
+            +String tipoPagoNombre
+            +Integer cuotaMes
+            +Integer cuotaAnho
+            +OffsetDateTime cuotaVencimiento1
+            +BigDecimal cuotaImporte1
+        }
+
+        class CondicionIva {
+            +List~String~ VALORES
+            +esValida(String) boolean
+        }
+
+        class GetDetalleFacturacionElectronicaUseCase {
+            << interface >>
+            +get(Long, Integer, Integer, Long) DetalleFacturacionElectronica
+        }
+
+        class SaveDelegacionFacturacionElectronicaUseCase {
+            << interface >>
+            +save(Long, Integer, Integer, Long, DelegacionFacturacionElectronicaSolicitud) DelegacionFacturacionElectronica
+        }
+
+        class DeleteDelegacionFacturacionElectronicaUseCase {
+            << interface >>
+            +delete(Long, Integer, Integer, Long) void
+        }
+
+        class EnviarReciboFacturacionElectronicaUseCase {
+            << interface >>
+            +enviar(Long, Long) String
+        }
+
+        class GenerarRecibosEmitidosUseCase {
+            << interface >>
+            +generar(Long, LocalDate, LocalDate) byte[]
+        }
+
+        class DelegacionFacturacionElectronicaRepository {
+            << interface >>
+            +findByChequeraId(Long) Optional~DelegacionFacturacionElectronica~
+            +save(DelegacionFacturacionElectronica) DelegacionFacturacionElectronica
+            +deleteById(Long) void
+        }
+
+        class FacturacionElectronicaDataPort {
+            << interface >>
+            +findChequera(Integer, Integer, Long) Optional~DatosChequera~
+            +findPagos(Integer, Integer, Long) List~PagoFacturacionElectronica~
+            +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
+            +findChequeraDeRecibo(Long) Optional~DatosChequera~
+        }
+
+        class EnviadorReciboPort {
+            << interface >>
+            +enviar(Long) String
+        }
+
+        class RecibosEmitidosReportPort {
+            << interface >>
+            +generar(LocalDate, LocalDate) byte[]
+        }
+
+        class SedeAccessPort {
+            << interface >>
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
+        }
+
+        class ValidadorEmailPort {
+            << interface >>
+            +esValido(String) boolean
+        }
+    }
+
+    namespace application {
+        class FacturacionElectronicaChequeraService {
+            -GetDetalleFacturacionElectronicaUseCase getDetalleFacturacionElectronicaUseCase
+            -SaveDelegacionFacturacionElectronicaUseCase saveDelegacionFacturacionElectronicaUseCase
+            -DeleteDelegacionFacturacionElectronicaUseCase deleteDelegacionFacturacionElectronicaUseCase
+            -EnviarReciboFacturacionElectronicaUseCase enviarReciboFacturacionElectronicaUseCase
+            -GenerarRecibosEmitidosUseCase generarRecibosEmitidosUseCase
+            +getDetalle(Long, Integer, Integer, Long) DetalleFacturacionElectronica
+            +saveDelegacion(Long, Integer, Integer, Long, DelegacionFacturacionElectronicaSolicitud) DelegacionFacturacionElectronica
+            +deleteDelegacion(Long, Integer, Integer, Long) void
+            +enviarRecibo(Long, Long) String
+            +generarRecibosEmitidos(Long, LocalDate, LocalDate) byte[]
+        }
+
+        class GetDetalleFacturacionElectronicaUseCaseImpl {
+            -SedeAccessPort sedeAccessPort
+            -FacturacionElectronicaDataPort dataPort
+            -DelegacionFacturacionElectronicaRepository delegacionRepository
+            +get(Long, Integer, Integer, Long) DetalleFacturacionElectronica
+        }
+
+        class SaveDelegacionFacturacionElectronicaUseCaseImpl {
+            -SedeAccessPort sedeAccessPort
+            -FacturacionElectronicaDataPort dataPort
+            -DelegacionFacturacionElectronicaRepository delegacionRepository
+            -ValidadorEmailPort validadorEmailPort
+            +save(Long, Integer, Integer, Long, DelegacionFacturacionElectronicaSolicitud) DelegacionFacturacionElectronica
+        }
+
+        class DeleteDelegacionFacturacionElectronicaUseCaseImpl {
+            -SedeAccessPort sedeAccessPort
+            -FacturacionElectronicaDataPort dataPort
+            -DelegacionFacturacionElectronicaRepository delegacionRepository
+            +delete(Long, Integer, Integer, Long) void
+        }
+
+        class EnviarReciboFacturacionElectronicaUseCaseImpl {
+            -SedeAccessPort sedeAccessPort
+            -FacturacionElectronicaDataPort dataPort
+            -EnviadorReciboPort enviadorReciboPort
+            +enviar(Long, Long) String
+        }
+
+        class GenerarRecibosEmitidosUseCaseImpl {
+            -SedeAccessPort sedeAccessPort
+            -RecibosEmitidosReportPort reportPort
+            +generar(Long, LocalDate, LocalDate) byte[]
+        }
+
+        class FacturacionElectronicaChequeraNotFoundException
+        class FacturacionElectronicaChequeraException
+        class FacturadorReciboException
+    }
+
+    namespace infrastructure_persistence {
+        class DelegacionFacturacionElectronicaAdapter {
+            -ChequeraFacturacionElectronicaService legacyService
+            +findByChequeraId(Long) Optional~DelegacionFacturacionElectronica~
+            +save(DelegacionFacturacionElectronica) DelegacionFacturacionElectronica
+            +deleteById(Long) void
+        }
+
+        class FacturacionElectronicaDataAdapter {
+            -ChequeraSerieService chequeraSerieService
+            -ChequeraPagoService chequeraPagoService
+            -FacturacionElectronicaService facturacionElectronicaService
+            +findChequera(Integer, Integer, Long) Optional~DatosChequera~
+            +findPagos(Integer, Integer, Long) List~PagoFacturacionElectronica~
+            +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
+            +findChequeraDeRecibo(Long) Optional~DatosChequera~
+        }
+
+        class FacturadorReciboAdapter {
+            -FacturadorReciboClient client
+            +enviar(Long) String
+        }
+
+        class RecibosEmitidosReportAdapter {
+            -SheetService sheetService
+            +generar(LocalDate, LocalDate) byte[]
+        }
+
+        class SedeAccessAdapter {
+            -SedeAccessValidator sedeAccessValidator
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
+        }
+
+        class ValidadorEmailAdapter {
+            -ToolService toolService
+            +esValido(String) boolean
+        }
+    }
+
+    namespace infrastructure_web {
+        class FacturacionElectronicaChequeraController {
+            -FacturacionElectronicaChequeraService service
+            -FacturacionElectronicaChequeraDtoMapper dtoMapper
+            +getDetalle(Integer, Integer, Long, Long) ResponseEntity~DetalleFacturacionElectronicaResponse~
+            +saveDelegacion(Integer, Integer, Long, DelegacionRequest, Long) ResponseEntity~DelegacionResponse~
+            +deleteDelegacion(Integer, Integer, Long, Long) ResponseEntity~Void~
+            +enviarRecibo(Long, Long) ResponseEntity~EnvioReciboResponse~
+            +generarRecibosEmitidos(RangoRecibosRequest, Long) ResponseEntity~byte[]~
+        }
+
+        class FacturacionElectronicaChequeraDtoMapper {
+            +toDomain(DelegacionRequest) DelegacionFacturacionElectronicaSolicitud
+            +toResponse(DelegacionFacturacionElectronica) DelegacionResponse
+            +toResponse(DetalleFacturacionElectronica) DetalleFacturacionElectronicaResponse
+        }
+
+        class DelegacionRequest {
+            +String cuit
+            +String razonSocial
+            +String domicilio
+            +String email
+            +String condicionIva
+        }
+
+        class DelegacionResponse {
+            +Long chequeraFacturacionElectronicaId
+            +Long chequeraId
+            +String cuit
+            +String razonSocial
+            +String domicilio
+            +String email
+            +String condicionIva
+        }
+
+        class DetalleFacturacionElectronicaResponse {
+            +DelegacionResponse delegacion
+            +List~ReciboFacturacionElectronicaResponse~ recibos
+            +List~PagoFacturacionElectronicaResponse~ pagos
+        }
+
+        class ReciboFacturacionElectronicaResponse {
+            +Long facturacionElectronicaId
+            +Long chequeraPagoId
+            +Integer comprobanteId
+            +Long numeroComprobante
+            +ComprobanteResumenResponse comprobante
+            +String apellido
+            +String nombre
+            +String cuit
+            +String condicionIva
+            +BigDecimal importe
+            +String cae
+            +OffsetDateTime fechaRecibo
+            +OffsetDateTime fechaVencimientoCae
+            +Byte enviada
+            +Integer retries
+        }
+
+        class PagoFacturacionElectronicaResponse {
+            +Long chequeraPagoId
+            +Integer alternativaId
+            +OffsetDateTime fecha
+            +BigDecimal importe
+            +String idMercadoPago
+            +ProductoNombreResponse producto
+            +TipoPagoNombreResponse tipoPago
+            +ChequeraCuotaResumenResponse chequeraCuota
+        }
+
+        class RangoRecibosRequest {
+            +LocalDate fechaDesde
+            +LocalDate fechaHasta
+        }
+
+        class EnvioReciboResponse {
+            +String mensaje
+        }
+
+        class ComprobanteResumenResponse {
+            +String descripcion
+        }
+
+        class ProductoNombreResponse {
+            +String nombre
+        }
+
+        class TipoPagoNombreResponse {
+            +String nombre
+        }
+
+        class ChequeraCuotaResumenResponse {
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+        }
+    }
+
+    namespace external {
+        class ChequeraFacturacionElectronicaService {
+            << external >>
+            +findOptionalByChequeraId(Long) Optional~ChequeraFacturacionElectronica~
+            +add(ChequeraFacturacionElectronica) ChequeraFacturacionElectronica
+            +update(ChequeraFacturacionElectronica, Long) ChequeraFacturacionElectronica
+            +deleteByChequeraFacturacionElectronicaId(Long) void
+        }
+
+        class ChequeraSerieService {
+            << external >>
+            +findByUnique(Integer, Integer, Long) ChequeraSerie
+        }
+
+        class ChequeraPagoService {
+            << external >>
+            +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
+            +findByChequeraPagoId(Long) ChequeraPago
+        }
+
+        class FacturacionElectronicaService {
+            << external >>
+            +findAllByChequeraPagoIds(List~Long~) List~FacturacionElectronica~
+            +findByFacturacionElectronicaId(Long) FacturacionElectronica
+        }
+
+        class FacturadorReciboClient {
+            << external >>
+            +sendOneByFacturacionElectronicaId(Long) String
+        }
+
+        class SheetService {
+            << external >>
+            +generarLibroIvaXlsx(OffsetDateTime, OffsetDateTime) byte[]
+        }
+
+        class SedeAccessValidator {
+            << external >>
+            +validarChequera(Long, Integer, Integer, Long) Usuario
+            +validarAlcanceGlobal(Long) Usuario
+        }
+
+        class ToolService {
+            << external >>
+            +mailValidate(String) boolean
+        }
+    }
+
+    FacturacionElectronicaChequeraService --> GetDetalleFacturacionElectronicaUseCase : uses
+    FacturacionElectronicaChequeraService --> SaveDelegacionFacturacionElectronicaUseCase : uses
+    FacturacionElectronicaChequeraService --> DeleteDelegacionFacturacionElectronicaUseCase : uses
+    FacturacionElectronicaChequeraService --> EnviarReciboFacturacionElectronicaUseCase : uses
+    FacturacionElectronicaChequeraService --> GenerarRecibosEmitidosUseCase : uses
+
+    GetDetalleFacturacionElectronicaUseCaseImpl ..|> GetDetalleFacturacionElectronicaUseCase : implements
+    SaveDelegacionFacturacionElectronicaUseCaseImpl ..|> SaveDelegacionFacturacionElectronicaUseCase : implements
+    DeleteDelegacionFacturacionElectronicaUseCaseImpl ..|> DeleteDelegacionFacturacionElectronicaUseCase : implements
+    EnviarReciboFacturacionElectronicaUseCaseImpl ..|> EnviarReciboFacturacionElectronicaUseCase : implements
+    GenerarRecibosEmitidosUseCaseImpl ..|> GenerarRecibosEmitidosUseCase : implements
+
+    GetDetalleFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
+    GetDetalleFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : lee chequera, pagos y recibos
+    GetDetalleFacturacionElectronicaUseCaseImpl --> DelegacionFacturacionElectronicaRepository : lee delegación
+    SaveDelegacionFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
+    SaveDelegacionFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : busca chequera
+    SaveDelegacionFacturacionElectronicaUseCaseImpl --> DelegacionFacturacionElectronicaRepository : persiste delegación
+    SaveDelegacionFacturacionElectronicaUseCaseImpl --> ValidadorEmailPort : valida e-mail
+    DeleteDelegacionFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
+    DeleteDelegacionFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : busca chequera
+    DeleteDelegacionFacturacionElectronicaUseCaseImpl --> DelegacionFacturacionElectronicaRepository : elimina delegación
+    EnviarReciboFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : ubica chequera del recibo
+    EnviarReciboFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
+    EnviarReciboFacturacionElectronicaUseCaseImpl --> EnviadorReciboPort : reenvía recibo
+    GenerarRecibosEmitidosUseCaseImpl --> SedeAccessPort : exige alcance global
+    GenerarRecibosEmitidosUseCaseImpl --> RecibosEmitidosReportPort : genera XLSX
+
+    DelegacionFacturacionElectronicaAdapter ..|> DelegacionFacturacionElectronicaRepository : implements
+    DelegacionFacturacionElectronicaAdapter --> ChequeraFacturacionElectronicaService : compone
+    FacturacionElectronicaDataAdapter ..|> FacturacionElectronicaDataPort : implements
+    FacturacionElectronicaDataAdapter --> ChequeraSerieService : series
+    FacturacionElectronicaDataAdapter --> ChequeraPagoService : pagos
+    FacturacionElectronicaDataAdapter --> FacturacionElectronicaService : recibos
+    FacturadorReciboAdapter ..|> EnviadorReciboPort : implements
+    FacturadorReciboAdapter --> FacturadorReciboClient : Feign
+    RecibosEmitidosReportAdapter ..|> RecibosEmitidosReportPort : implements
+    RecibosEmitidosReportAdapter --> SheetService : libro IVA
+    SedeAccessAdapter ..|> SedeAccessPort : implements
+    SedeAccessAdapter --> SedeAccessValidator : compone
+    ValidadorEmailAdapter ..|> ValidadorEmailPort : implements
+    ValidadorEmailAdapter --> ToolService : mailValidate
+
+    FacturacionElectronicaChequeraController --> FacturacionElectronicaChequeraService : calls
+    FacturacionElectronicaChequeraController --> FacturacionElectronicaChequeraDtoMapper : uses
+    FacturacionElectronicaChequeraController ..> DelegacionRequest : recibe
+    FacturacionElectronicaChequeraController ..> RangoRecibosRequest : recibe
+    FacturacionElectronicaChequeraController ..> DelegacionResponse : responde
+    FacturacionElectronicaChequeraController ..> DetalleFacturacionElectronicaResponse : responde
+    FacturacionElectronicaChequeraController ..> EnvioReciboResponse : responde
+    FacturacionElectronicaChequeraDtoMapper --> DelegacionFacturacionElectronicaSolicitud : mapea
+    FacturacionElectronicaChequeraDtoMapper --> DelegacionResponse : mapea
+    FacturacionElectronicaChequeraDtoMapper --> DetalleFacturacionElectronicaResponse : mapea
+    FacturacionElectronicaChequeraDtoMapper --> ReciboFacturacionElectronicaResponse : mapea
+    FacturacionElectronicaChequeraDtoMapper --> PagoFacturacionElectronicaResponse : mapea
+
+    DetalleFacturacionElectronica *-- DelegacionFacturacionElectronica : delegacion
+    DetalleFacturacionElectronica *-- ReciboFacturacionElectronica : recibos
+    DetalleFacturacionElectronica *-- PagoFacturacionElectronica : pagos
+    SaveDelegacionFacturacionElectronicaUseCaseImpl ..> CondicionIva : valida
+
+    style DelegacionFacturacionElectronica fill:#e1f5fe
+    style GetDetalleFacturacionElectronicaUseCase fill:#f3e5f5
+    style SaveDelegacionFacturacionElectronicaUseCase fill:#f3e5f5
+    style DeleteDelegacionFacturacionElectronicaUseCase fill:#f3e5f5
+    style EnviarReciboFacturacionElectronicaUseCase fill:#f3e5f5
+    style GenerarRecibosEmitidosUseCase fill:#f3e5f5
+    style FacturacionElectronicaChequeraService fill:#fff3e0
+    style GetDetalleFacturacionElectronicaUseCaseImpl fill:#fff3e0
+    style SaveDelegacionFacturacionElectronicaUseCaseImpl fill:#fff3e0
+    style DeleteDelegacionFacturacionElectronicaUseCaseImpl fill:#fff3e0
+    style EnviarReciboFacturacionElectronicaUseCaseImpl fill:#fff3e0
+    style GenerarRecibosEmitidosUseCaseImpl fill:#fff3e0
+    style FacturacionElectronicaChequeraController fill:#e8f5e8
+    style FacturacionElectronicaChequeraDtoMapper fill:#e8f5e8
+    style DelegacionFacturacionElectronicaAdapter fill:#e8f5e8
+    style FacturacionElectronicaDataAdapter fill:#e8f5e8
+    style FacturadorReciboAdapter fill:#e8f5e8
+    style RecibosEmitidosReportAdapter fill:#e8f5e8
+    style SedeAccessAdapter fill:#e8f5e8
+    style ValidadorEmailAdapter fill:#e8f5e8

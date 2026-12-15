@@ -11,6 +11,8 @@ import um.tesoreria.core.repository.ChequeraFacturacionElectronicaRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @Service
 @Slf4j
 public class ChequeraFacturacionElectronicaService {
@@ -19,6 +21,10 @@ public class ChequeraFacturacionElectronicaService {
 
     public ChequeraFacturacionElectronicaService(ChequeraFacturacionElectronicaRepository repository) {
         this.repository = repository;
+    }
+
+    public Optional<ChequeraFacturacionElectronica> findOptionalByChequeraId(Long chequeraId) {
+        return repository.findByChequeraId(chequeraId);
     }
 
     public ChequeraFacturacionElectronica findByChequeraId(Long chequeraId) {

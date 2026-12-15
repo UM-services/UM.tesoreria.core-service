@@ -5,6 +5,7 @@ package um.tesoreria.core.service.facade;
 
 import tools.jackson.databind.DeserializationFeature;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.math.BigDecimal;
@@ -56,6 +57,7 @@ import um.tesoreria.core.extern.model.view.PreunivResumenFacultad;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
 import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
@@ -1275,6 +1277,29 @@ public class SheetService {
 
         String filename = path + "libro." + fechaDesde + "." + fechaHasta + ".xlsx";
 
+        try (Workbook book = generarLibroIvaWorkbook(fechaDesde, fechaHasta)) {
+            try (FileOutputStream output = new FileOutputStream(new File(filename))) {
+                book.write(output);
+                output.flush();
+            }
+        } catch (Exception e) {
+            log.debug("Error generando Libro Iva");
+        }
+        return filename;
+    }
+
+    public byte[] generarLibroIvaXlsx(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        try (Workbook book = generarLibroIvaWorkbook(fechaDesde, fechaHasta);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            book.write(output);
+            return output.toByteArray();
+        } catch (Exception e) {
+            log.error("Error generando Libro Iva", e);
+            throw new IllegalStateException("No se pudo generar la planilla de recibos emitidos", e);
+        }
+    }
+
+    public Workbook generarLibroIvaWorkbook(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
         Workbook book = new XSSFWorkbook();
         CellStyle styleNormal = book.createCellStyle();
         Font fontNormal = book.createFont();
@@ -1311,41 +1336,66 @@ public class SheetService {
         this.setCellString(row, 14, "Tipo Chequera", styleBold);
         this.setCellString(row, 15, "Periodo", styleBold);
 
-        for (FacturacionElectronica facturacionElectronica : facturacionElectronicaService.findAllByPeriodo(fechaDesde, fechaHasta)) {
-            ChequeraSerie chequeraSerie = chequeraSerieService.findByUnique(facturacionElectronica.getChequeraPago().getFacultadId(), facturacionElectronica.getChequeraPago().getTipoChequeraId(), facturacionElectronica.getChequeraPago().getChequeraSerieId());
-            row = sheet.createRow(++fila);
-            this.setCellOffsetDateTime(row, 0, facturacionElectronica.getFechaRecibo(), styleDate);
-            this.setCellString(row, 1, facturacionElectronica.getComprobante().getDescripcion(), styleNormal);
-            this.setCellInteger(row, 2, facturacionElectronica.getComprobante().getPuntoVenta(), styleNormal);
-            this.setCellLong(row, 3, facturacionElectronica.getNumeroComprobante(), styleNormal);
-            this.setCellString(row, 4, facturacionElectronica.getCuit(), styleNormal);
-            this.setCellString(row, 5, facturacionElectronica.getApellido() + " " + facturacionElectronica.getNombre(), styleNormal);
-            this.setCellString(row, 6, facturacionElectronica.getCondicionIva(), styleNormal);
-            this.setCellOffsetDateTime(row, 7, Objects.requireNonNull(facturacionElectronica.getChequeraPago().getFecha()), styleDate);
-            this.setCellBigDecimal(row, 8, facturacionElectronica.getImporte(), styleNormal);
-            this.setCellString(row, 9, facturacionElectronica.getCae(), styleNormal);
-            this.setCellOffsetDateTime(row, 10, facturacionElectronica.getFechaVencimientoCae(), styleDate);
-            this.setCellString(row, 11, facturacionElectronica.getEnviada() == 1 ? "Sí" : "No", styleNormal);
-            this.setCellString(row, 12, chequeraSerie.getFacultad().getNombre(), styleNormal);
-            this.setCellString(row, 13, chequeraSerie.getGeografica().getNombre(), styleNormal);
-            this.setCellString(row, 14, chequeraSerie.getTipoChequera().getNombre(), styleNormal);
-            this.setCellString(row, 15, Objects.requireNonNull(facturacionElectronica.getChequeraPago().getChequeraCuota()).getMes() + "/" + facturacionElectronica.getChequeraPago().getChequeraCuota().getAnho(), styleNormal);
+        List<FacturacionElectronica> facturaciones = facturacionElectronicaService
+                .findAllByPeriodo(fechaDesde, fechaHasta);
+        if (facturaciones != null) {
+            for (FacturacionElectronica facturacionElectronica : facturaciones) {
+                var pago = facturacionElectronica.getChequeraPago();
+                ChequeraSerie chequeraSerie = null;
+                if (pago != null) {
+                    try {
+                        chequeraSerie = chequeraSerieService.findByUnique(pago.getFacultadId(),
+                                pago.getTipoChequeraId(), pago.getChequeraSerieId());
+                    } catch (ChequeraSerieException e) {
+                        log.debug("No se encontró chequera para facturación {}: {}",
+                                facturacionElectronica.getFacturacionElectronicaId(), e.getMessage());
+                    }
+                }
+                var comprobante = facturacionElectronica.getComprobante();
+                var cuota = pago == null ? null : pago.getChequeraCuota();
+                row = sheet.createRow(++fila);
+                this.setCellOffsetDateTime(row, 0, facturacionElectronica.getFechaRecibo(), styleDate);
+                this.setCellString(row, 1, comprobante == null ? "" : comprobante.getDescripcion(), styleNormal);
+                if (comprobante != null && comprobante.getPuntoVenta() != null) {
+                    this.setCellInteger(row, 2, comprobante.getPuntoVenta(), styleNormal);
+                } else {
+                    this.setCellString(row, 2, "", styleNormal);
+                }
+                this.setCellLong(row, 3, facturacionElectronica.getNumeroComprobante(), styleNormal);
+                this.setCellString(row, 4, facturacionElectronica.getCuit(), styleNormal);
+                this.setCellString(row, 5, valor(facturacionElectronica.getApellido()) + " "
+                        + valor(facturacionElectronica.getNombre()), styleNormal);
+                this.setCellString(row, 6, facturacionElectronica.getCondicionIva(), styleNormal);
+                this.setCellOffsetDateTime(row, 7, pago == null ? null : pago.getFecha(), styleDate);
+                this.setCellBigDecimal(row, 8, facturacionElectronica.getImporte(), styleNormal);
+                this.setCellString(row, 9, facturacionElectronica.getCae(), styleNormal);
+                this.setCellOffsetDateTime(row, 10, facturacionElectronica.getFechaVencimientoCae(), styleDate);
+                this.setCellString(row, 11, Byte.valueOf((byte) 1).equals(facturacionElectronica.getEnviada())
+                        ? "Sí"
+                        : "No", styleNormal);
+                this.setCellString(row, 12, chequeraSerie == null || chequeraSerie.getFacultad() == null
+                        ? ""
+                        : valor(chequeraSerie.getFacultad().getNombre()), styleNormal);
+                this.setCellString(row, 13, chequeraSerie == null || chequeraSerie.getGeografica() == null
+                        ? ""
+                        : valor(chequeraSerie.getGeografica().getNombre()), styleNormal);
+                this.setCellString(row, 14, chequeraSerie == null || chequeraSerie.getTipoChequera() == null
+                        ? ""
+                        : valor(chequeraSerie.getTipoChequera().getNombre()), styleNormal);
+                this.setCellString(row, 15, cuota == null
+                        ? ""
+                        : cuota.getMes() + "/" + cuota.getAnho(), styleNormal);
+            }
         }
 
         for (int column = 0; column < sheet.getRow(0).getPhysicalNumberOfCells(); column++)
             sheet.autoSizeColumn(column);
 
-        try {
-            File file = new File(filename);
-            FileOutputStream output = new FileOutputStream(file);
-            book.write(output);
-            output.flush();
-            output.close();
-            book.close();
-        } catch (Exception e) {
-            log.debug("Error generando Libro Iva");
-        }
-        return filename;
+        return book;
+    }
+
+    private String valor(String value) {
+        return value == null ? "" : value;
     }
 
     public String generateProveedores() {
@@ -1531,31 +1581,39 @@ public class SheetService {
 
     private void setCellOffsetDateTime(Row row, int column, OffsetDateTime value, CellStyle style) {
         Cell cell = row.createCell(column);
-        cell.setCellValue(new Date(value.toInstant().toEpochMilli()));
+        if (value != null) {
+            cell.setCellValue(new Date(value.toInstant().toEpochMilli()));
+        }
         cell.setCellStyle(style);
     }
 
     private void setCellLong(Row row, int column, Long value, CellStyle style) {
         Cell cell = row.createCell(column);
-        cell.setCellValue(value);
+        if (value != null) {
+            cell.setCellValue(value);
+        }
         cell.setCellStyle(style);
     }
 
     private void setCellBigDecimal(Row row, int column, BigDecimal value, CellStyle style) {
         Cell cell = row.createCell(column);
-        cell.setCellValue(value.doubleValue());
+        if (value != null) {
+            cell.setCellValue(value.doubleValue());
+        }
         cell.setCellStyle(style);
     }
 
     private void setCellString(Row row, int column, String value, CellStyle style) {
         Cell cell = row.createCell(column);
-        cell.setCellValue(value);
+        cell.setCellValue(value == null ? "" : value);
         cell.setCellStyle(style);
     }
 
     private void setCellInteger(Row row, int column, Integer value, CellStyle style) {
         Cell cell = row.createCell(column);
-        cell.setCellValue(value);
+        if (value != null) {
+            cell.setCellValue(value);
+        }
         cell.setCellStyle(style);
     }
 
