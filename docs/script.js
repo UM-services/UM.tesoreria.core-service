@@ -112,6 +112,7 @@ const diagrams = [
   { id: 'hexagonal-lectivoTotalImputacion', file: 'hexagonal-lectivoTotalImputacion.mmd', title: 'Arquitectura Hexagonal - LectivoTotalImputacion' },
   { id: 'hexagonal-arancelTipo', file: 'hexagonal-arancelTipo.mmd', title: 'Arquitectura Hexagonal - ArancelTipo' },
   { id: 'hexagonal-arancelCalculo', file: 'hexagonal-arancelCalculo.mmd', title: 'Arquitectura Hexagonal - ArancelCalculo (arancel de grado por semestre)' },
+  { id: 'hexagonal-facturacionElectronica', file: 'hexagonal-facturacionElectronica.mmd', title: 'Arquitectura Hexagonal - FacturacionElectronica (gestión de chequeras)' },
   { id: 'hexagonal-arancelPorcentaje', file: 'hexagonal-arancelPorcentaje.mmd', title: 'Arquitectura Hexagonal - ArancelPorcentaje' },
   { id: 'hexagonal-asiento', file: 'hexagonal-asiento.mmd', title: 'Arquitectura Hexagonal - Asiento' },
   { id: 'hexagonal-asientoApertura', file: 'hexagonal-asientoApertura.mmd', title: 'Arquitectura Hexagonal - Asiento de Apertura' },

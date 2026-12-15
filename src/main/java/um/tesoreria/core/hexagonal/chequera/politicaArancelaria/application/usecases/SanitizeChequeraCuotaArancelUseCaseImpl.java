@@ -73,17 +73,34 @@ public class SanitizeChequeraCuotaArancelUseCaseImpl implements SanitizeChequera
      * cero) y la boleta se factura mal.
      */
     private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
-        if (chequeraCuota.getImporte1() == null || chequeraCuota.getImporte2() == null
-                || chequeraCuota.getImporte3() == null
-                || chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
-                || chequeraCuota.getVencimiento1() == null
-                || chequeraCuota.getVencimiento2() == null
-                || chequeraCuota.getVencimiento3() == null) {
+        if (!tieneDatosParaCodigoBarras(chequeraCuota)) {
             return;
         }
         String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
         chequeraCuota.setCodigoBarras(codigoBarras);
         chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
+    }
+
+    /**
+     * Una cuota sintética (p. ej. la que se arma desde {@code lectivo_cuota} cuando no hay fila
+     * real) puede no tener todos los datos de identidad. Sin ellos el código de barras no se puede
+     * calcular y {@code DecimalFormat.format(null)} terminaba en 500; se omite el cálculo.
+     */
+    private boolean tieneDatosParaCodigoBarras(ChequeraCuota chequeraCuota) {
+        return chequeraCuota.getFacultadId() != null
+                && chequeraCuota.getTipoChequeraId() != null
+                && chequeraCuota.getChequeraSerieId() != null
+                && chequeraCuota.getProductoId() != null
+                && chequeraCuota.getCuotaId() != null
+                && chequeraCuota.getMes() != null
+                && chequeraCuota.getAnho() != null
+                && chequeraCuota.getImporte1() != null
+                && chequeraCuota.getImporte2() != null
+                && chequeraCuota.getImporte3() != null
+                && chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) > 0
+                && chequeraCuota.getVencimiento1() != null
+                && chequeraCuota.getVencimiento2() != null
+                && chequeraCuota.getVencimiento3() != null;
     }
 
     private BigDecimal resolvePorcentaje(Integer arancelTipoId, Integer productoId) {

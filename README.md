@@ -15,13 +15,26 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-14.3.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-15.0.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 14.3.1**
+**Versión actual (SemVer): 15.0.0**
+
+## Novedades 15.0.0 (verificado en código)
+
+- **feat(chequera/facturacionElectronica)**: **slice nuevo** bajo `chequera/` con base `/api/tesoreria/core/chequera/facturacionElectronica` (sólo ruta larga), protegido por 5 claves nuevas (`chequeras.facturacionElectronica.consultar`, `.delegar`, `.eliminar`, `.enviar` y `.recibosEmitidos`). `GET /{facultadId}/{tipoChequeraId}/{chequeraSerieId}` devuelve la delegación fiscal, los recibos y los pagos de la chequera; `PUT`/`DELETE .../delegacion` crea/actualiza o elimina los datos fiscales (CUIT sin guiones, e-mail validado, Condición IVA restringida a los 6 valores históricos); `POST /recibo/{facturacionElectronicaId}/enviar` reenvía el recibo por Feign a `tesoreria-facturador-service` (`GET /api/tesoreria/facturador/sendOne/recibo/{id}`, responde `502` si falla); `POST /recibos-emitidos` con `{fechaDesde,fechaHasta}` genera el XLSX del libro IVA (sólo usuarios con alcance global). La validación de sede reutiliza `SedeAccessValidator` (`validarChequera`/`validarAlcanceGlobal`).
+- **BREAKING fix(baja/processBaja)**: `GET /processBaja/undo/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (y su alias `/api/tesoreria/core/processBaja/undo/...`) pasa a **`POST`**. Un consumidor que siga usando `GET` deja de funcionar. `ProcessBajaService.makeBaja` responde `400` ante baja/fecha/identificadores nulos y `404` si la chequera serie no existe (antes `IllegalArgumentException`/error de FK `500`).
+- **feat(configuration/security)**: `JwtIdentityRequestFilter` + `JwtIdentityConfiguration` exponen el `sub` numérico del JWT válido como `X-User-Id`/`X-Usuario-Id` y pisan cualquier header enviado por el cliente (evita spoofing), manteniendo el header original como fallback para legacy/VB6 o llamadas internas sin JWT. `JwtConfiguration.jwtDecoder` valida además emisor (`app.jwt.issuer`, default `tesoreria-core`) y vigencia con `JwtValidators.createDefaultWithIssuer`.
+- **fix(chequera/politicaArancelaria)**: las cuotas sintéticas armadas desde `lectivo_cuota` completan `chequeraSerieId`, `mes`, `anho` y `tramoId`, y el recálculo de código de barras se omite si falta identidad, importes o vencimientos en lugar de fallar con `DecimalFormat.format(null)` (`500`).
+- **fix(umhub/reservaVacante)**: `CreateReservaVacanteUseCaseImpl` valida `tipoDocumento`, `campanhaId` y `numeroDocumento` antes de persistir o llamar a Mercado Pago (`400` ante faltantes o documento sin dígitos) y la creación pasa a ser `@Transactional`.
+- **fix(recibos-emitidos/libro IVA)**: `SheetService` separa `generarLibroIvaWorkbook`/`generarLibroIvaXlsx` (bytes en memoria para el endpoint), tolera nulos y chequeras/comprobantes ausentes completando celdas vacías en vez de fallar, y `generateLibroIva` conserva la escritura a archivo en `path.files`.
+- **DDL**: `docs/sql/V453__facturacion_electronica_permisos.sql` siembra de forma idempotente las 5 claves de catálogo (sólo datos, sin esquema ni asignación a roles/usuarios); también están en `permisos.yaml`.
+- Tests: suites nuevas `FacturacionElectronicaChequeraControllerTest`, `GetDetalleFacturacionElectronicaUseCaseImplTest`, `SaveDelegacionFacturacionElectronicaUseCaseImplTest`, `DeleteDelegacionFacturacionElectronicaUseCaseImplTest`, `EnviarReciboFacturacionElectronicaUseCaseImplTest`, `GenerarRecibosEmitidosUseCaseImplTest`, `JwtIdentityRequestFilterTest`, `SheetServiceLibroIvaTest`, `ProcessBajaServiceTest` y `CreateReservaVacanteUseCaseImplTest`; se amplían las dos suites de `politicaArancelaria`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-15): 73 archivos, +3113/−73 —59 archivos nuevos y modificados de `src/main` (slice `facturacionElectronica`, filtro de identidad JWT, `SedeAccessValidator`, `ProcessBaja`, `SheetService`, `politicaArancelaria`, `reservaVacante`, `permisos.yaml` y el cliente Feign del facturador), 12 suites bajo `src/test` (10 nuevas), `docs/sql/V453__facturacion_electronica_permisos.sql` y `.github/workflows/generate-docs.yml`— más `pom.xml`, `README.md`, `docs/README.md`, `docs/hexagonal-facturacionElectronica.mmd` (nuevo), `docs/hexagonal-auth.mmd`, `docs/index.html` y `docs/script.js` en esta preparación. La ruta de `undo` de `processBaja` cambia de `GET` a `POST` ⇒ **major** (`14.3.1` → `15.0.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 14.3.1 (verificado en código)
 

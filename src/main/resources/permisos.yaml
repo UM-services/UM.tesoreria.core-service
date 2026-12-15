@@ -307,6 +307,37 @@ permisos:
     descripcion: "Aplicar P.A. a un documento y ejecutar/cancelar corridas masivas"
     activo: true
 
+  # --- Chequeras: Facturación electrónica ---
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.consultar
+    modulo: chequeras
+    descripcion: "Consultar la gestión de facturación electrónica (chequeras, recibos y pagos)"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.delegar
+    modulo: chequeras
+    descripcion: "Guardar/actualizar los datos fiscales de facturación electrónica de una chequera"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.eliminar
+    modulo: chequeras
+    descripcion: "Eliminar los datos fiscales de facturación electrónica de una chequera"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.enviar
+    modulo: chequeras
+    descripcion: "Reenviar por correo el recibo de una factura electrónica"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.recibosEmitidos
+    modulo: chequeras
+    descripcion: "Descargar la planilla de recibos emitidos (libro IVA) por rango de fechas"
+    activo: true
+
   # --- Compras: proceso de pedido ---
   - aplicacion: TESORERIA
     clave: compras.iniciar_pedido
