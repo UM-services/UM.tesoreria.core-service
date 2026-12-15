@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Auth (v14.3.0)
+title: Arquitectura Hexagonal - Módulo Auth (v15.0.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -20,7 +20,8 @@ flowchart TD
         JWKSC["JwksController<br/>GET auth/jwks"]
         ADM["AuthDtoMapper<br/>LoginResponse"]
         JTS["JwtTokenService<br/>Emisión de claims"]
-        JC["JwtConfiguration<br/>RSA + JwtEncoder y JwtDecoder"]
+        JC["JwtConfiguration<br/>RSA + JwtEncoder y JwtDecoder<br/>valida issuer y vigencia"]
+        JIF["JwtIdentityRequestFilter<br/>expone sub como X-User-Id"]
         JPA["JpaUsuarioAuthRepositoryAdapter<br/>Adaptador JPA"]
         MAP["UsuarioAuthMapper<br/>Mapeo Entidad-Dominio"]
         DTO["LoginRequest y LoginResponse"]
@@ -68,6 +69,8 @@ flowchart TD
     JC -->|implementa| SEC
     JWKSC -->|publica clave pública| JC
     GW -->|consulta JWKS| JWKSC
+    JIF -->|valida Bearer con| JC
+    JIF -->|propaga identidad a| AC
 
     style UA fill:#e1f5fe
     style LUC fill:#f3e5f5
@@ -85,6 +88,7 @@ flowchart TD
     style ADM fill:#e8f5e8
     style JTS fill:#e8f5e8
     style JC fill:#e8f5e8
+    style JIF fill:#e8f5e8
     style SEC fill:#eceff1
     style ALC fill:#eceff1
     style GW fill:#eceff1

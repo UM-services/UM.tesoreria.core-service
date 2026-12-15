@@ -6,11 +6,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.util.Assert;
+import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.chequera.baja.application.exception.BajaException;
 import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.mapper.ChequeraSerieMapper;
 import um.tesoreria.core.model.Debito;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
@@ -82,33 +85,57 @@ public class ProcessBajaService {
      */
     @Transactional
     public Boolean makeBaja(BajaEntity baja) {
-        Assert.notNull(baja, "Baja object cannot be null");
-        Assert.notNull(baja.getFecha(), "Baja fecha cannot be null");
+        if (baja == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Baja object cannot be null");
+        }
+        if (baja.getFecha() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Baja fecha cannot be null");
+        }
+        validateInputParameters(baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId());
 
         if (baja.getEgresado() == null) {
             baja.setEgresado((byte) 0);
         }
 
-        log.debug("Processing makeBaja for facultadId: {}, tipoChequeraId: {}, chequeraSerieId: {}", 
+        log.debug("Processing makeBaja for facultadId: {}, tipoChequeraId: {}, chequeraSerieId: {}",
                   baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId());
+
+        // La FK de baja apunta a chequera_serie: validar antes de insertar para responder
+        // 404 controlado en lugar de dejar subir el DataIntegrityViolationException (500).
+        ChequeraSerie chequeraSerie = findChequeraSerie(baja);
 
         baja = updateBajaWithExistingId(baja);
         logObject(baja, "Baja");
-        
+
         undoBaja(baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId());
-        
+
         Periodo periodo = calculatePeriodo(baja);
-        ensureChequeraSerieIsSet(baja);
-        
+        ensureChequeraSerieIsSet(baja, chequeraSerie);
+
         processPendingCuotas(baja, periodo);
-        
+
         return true;
     }
 
+    private ChequeraSerie findChequeraSerie(BajaEntity baja) {
+        try {
+            return chequeraSerieService.findByUnique(baja.getFacultadId(), baja.getTipoChequeraId(),
+                    baja.getChequeraSerieId());
+        } catch (ChequeraSerieException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        }
+    }
+
     private void validateInputParameters(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        Assert.notNull(facultadId, "FacultadId cannot be null");
-        Assert.notNull(tipoChequeraId, "TipoChequeraId cannot be null");
-        Assert.notNull(chequeraSerieId, "ChequeraSerieId cannot be null");
+        if (facultadId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "FacultadId cannot be null");
+        }
+        if (tipoChequeraId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TipoChequeraId cannot be null");
+        }
+        if (chequeraSerieId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ChequeraSerieId cannot be null");
+        }
     }
 
     private void processCuotaUndo(ChequeraCuota cuota) {
@@ -158,10 +185,9 @@ public class ProcessBajaService {
         return periodo;
     }
 
-    private void ensureChequeraSerieIsSet(BajaEntity baja) {
+    private void ensureChequeraSerieIsSet(BajaEntity baja, ChequeraSerie chequeraSerie) {
         if (baja.getChequeraSerie() == null) {
-            baja.setChequeraSerie(chequeraSerieMapper.toEntity(chequeraSerieService.findByUnique(
-                    baja.getFacultadId(), baja.getTipoChequeraId(), baja.getChequeraSerieId())));
+            baja.setChequeraSerie(chequeraSerieMapper.toEntity(chequeraSerie));
         }
     }
 

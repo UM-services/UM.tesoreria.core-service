@@ -45,6 +45,8 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
                 .productoId(PRODUCTO_ID)
                 .alternativaId(ALTERNATIVA_ID)
                 .cuotaId(CUOTA_ID)
+                .mes(1)
+                .anho(2026)
                 .arancelTipoId(ARANCEL_TIPO_ID)
                 .importe1(new BigDecimal("325000.0000"))
                 .importe1Original(new BigDecimal("325000.0000"))
@@ -136,6 +138,26 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getImporte1()).isEqualByComparingTo("162500.0000");
+    }
+
+    @Test
+    void noRecalculaCodigoDeBarrasSiLaCuotaSinteticaNoTieneIdentidadCompleta() {
+        porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "50.00");
+        diseno("325000.0000", "341250.0000", "357500.0000");
+        var cuota = cuotaCompleta()
+                .chequeraSerieId(null)
+                .mes(null)
+                .anho(null)
+                .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
+                .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
+                .build();
+
+        var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
+
+        assertThat(corregida).isTrue();
+        assertThat(cuota.getCodigoBarras()).isNull();
+        verify(updateBarrasUseCase, org.mockito.Mockito.never()).calculateCodigoBarras(cuota);
     }
 
     @Test
