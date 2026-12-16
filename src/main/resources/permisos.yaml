@@ -338,6 +338,30 @@ permisos:
     descripcion: "Descargar la planilla de recibos emitidos (libro IVA) por rango de fechas"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.procesar
+    modulo: chequeras
+    descripcion: "Procesar pendientes de facturación electrónica automática y consultar su estado"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.reintentar
+    modulo: chequeras
+    descripcion: "Reintentar manualmente un trabajo de facturación electrónica"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.reconciliar
+    modulo: chequeras
+    descripcion: "Reconciliar con AFIP un trabajo de facturación en estado incierto"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.backfill
+    modulo: chequeras
+    descripcion: "Encolar pagos históricos pendientes de facturación electrónica"
+    activo: true
+
   # --- Compras: proceso de pedido ---
   - aplicacion: TESORERIA
     clave: compras.iniciar_pedido

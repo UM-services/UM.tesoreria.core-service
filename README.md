@@ -15,13 +15,29 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-15.0.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-15.1.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 15.0.1**
+**Versión actual (SemVer): 15.1.0**
+
+## Novedades 15.1.0 (verificado en código)
+
+- **feat(chequera/facturacionElectronicaAutomatica)**: **slice nuevo** bajo `chequera/` con base `/api/tesoreria/core/chequera/facturacionElectronica/automatica` (sólo ruta larga). Gestiona una **cola persistente** de facturación electrónica sobre `facturacion_electronica_trabajo` y `facturacion_electronica_intento`:
+  - `GET /estado` (permiso `chequeras.facturacionElectronica.consultar`): contadores por estado (`PENDIENTE`, `EN_PROCESO`, `EMITIDA`, `ERROR_TRANSITORIO`, `RECHAZADA`, `REQUIERE_REVISION`) y `ultimoEmitido`.
+  - `POST /trabajos` (mismo permiso; filtro opcional por body `{estado,page,size}`, `size` 1..100): listado paginado.
+  - `POST /procesar` (permiso `.procesar`; body opcional `{limite}`, default 20): procesa la cola y devuelve `{procesados, emitidas, rechazadas, transitorias, revision, omitidas, circuitOpen}`.
+  - `POST /trabajo/{trabajoId}/reintentar` (permiso `.reintentar`): vuelve a `PENDIENTE` con intentos/errores en cero; `400` si está `EN_PROCESO` o `EMITIDA`.
+  - `POST /trabajo/{trabajoId}/reconciliar` (permiso `.reconciliar`): sólo `REQUIERE_REVISION`; consulta AFIP por el número esperado, valida resultado `A`, documento e importe, y registra/emite la factura.
+  - `POST /backfill` (permiso `.backfill`; body `{fechaDesde, fechaHasta, limite}`): encola pagos históricos elegibles (por defecto 90 días, límite 500).
+- **feat(chequera/facturacionElectronicaAutomatica)**: `DetectorFacturacionService` selecciona por Criteria API sólo IDs de `chequera_pago` con `tipoPagoId > tipoPagoMinimo` (default 2), sin factura previa ni trabajo en cola. `EmisionFacturacionService` reclama trabajos con lock pesimista, registra cada intento con `numeroEsperado` y emite vía Feign a `tesoreria-facturador-service` (`FacturadorFacturacionClient`: `POST /api/tesoreria/facturador/emitir`, `GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}`). Rechazo AFIP/4xx → `RECHAZADA`; timeout/indeterminado → `REQUIERE_REVISION`; transitorio → `ERROR_TRANSITORIO` con backoff `1,5,15,60,360` min y `REQUIERE_REVISION` al agotar 8 intentos; circuit breaker tras 5 fallos (pausa 10 min). El alta exitosa persiste en `facturacion_electronica` (`enviada = 0`, `retries = 0`).
+- **feat(chequera/facturacionElectronicaAutomatica)**: `FacturacionElectronicaAutomaticaWorker` corre detección periódica (cron cada 5 min), reconciliación diaria (04:00), worker de cola (cada 5 s, lote 100) y recuperación de leases vencidos (`stale-minutes` 5); activo salvo `app.testing=true`. Propiedades en `FacturacionElectronicaAutomaticaProperties` (`tesoreria.facturacion-electronica.automatica`). `bootstrap.yml` agrega variables `TESORERIA_FACTURACION_AUTOMATICA_*`.
+- **feat(permisos)** / **DDL**: 4 claves nuevas en `permisos.yaml` (`chequeras.facturacionElectronica.procesar`, `.reintentar`, `.reconciliar`, `.backfill`) y `docs/sql/V455__facturacion_electronica_automatica_permisos.sql`; `docs/sql/V454__facturacion_electronica_automatica.sql` crea las dos tablas nuevas sin tocar `facturacion_electronica`.
+- Tests: suites nuevas `DetectorFacturacionServiceTest`, `EmisionFacturacionServiceTest`, `PagoFacturableCriteriaRepositoryImplTest`, `PreparadorFacturacionTest` y `FacturacionElectronicaAutomaticaControllerTest`; diagrama nuevo `docs/hexagonal-facturacionElectronicaAutomatica.mmd` registrado en el visor.
+
+> Basado en `git diff HEAD` (staged, 2026-12-16): 64 archivos, +3794/−0 —57 archivos de `src/main` (54 nuevos en `src/main/java` del slice `facturacionElectronicaAutomatica` y `FacturadorFacturacionClient`, la modificación de `FacturacionElectronicaRepository`, y `bootstrap.yml`/`permisos.yaml`), 5 suites nuevas en `src/test` y los scripts `docs/sql/V454`/`V455`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md`, `docs/hexagonal-facturacionElectronicaAutomatica.mmd`, `docs/index.html` y `docs/script.js` en esta preparación. Todo aditivo (endpoints nuevos, tablas nuevas, permisos nuevos) ⇒ **minor** (`15.0.1` → `15.1.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 15.0.1 (verificado en código)
 
