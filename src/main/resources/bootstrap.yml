@@ -27,6 +27,25 @@ app:
     manifest-sync:
       enabled: ${APP_ROLES_MANIFEST_SYNC_ENABLED:true}
       dry-run: ${APP_ROLES_MANIFEST_SYNC_DRY_RUN:false}
+  facturacion-electronica:
+    automatica:
+      enabled: ${TESORERIA_FACTURACION_AUTOMATICA_ENABLED:true}
+      zona: ${TESORERIA_FACTURACION_AUTOMATICA_ZONA:America/Argentina/Buenos_Aires}
+      cron-deteccion: ${TESORERIA_FACTURACION_AUTOMATICA_CRON_DETECCION:0 */5 * * * *}
+      cron-reconciliacion: ${TESORERIA_FACTURACION_AUTOMATICA_CRON_RECONCILIACION:0 0 4 * * *}
+      dias-deteccion: ${TESORERIA_FACTURACION_AUTOMATICA_DIAS_DETECCION:7}
+      dias-reconciliacion: ${TESORERIA_FACTURACION_AUTOMATICA_DIAS_RECONCILIACION:90}
+      worker-delay-ms: ${TESORERIA_FACTURACION_AUTOMATICA_WORKER_DELAY_MS:5000}
+      lote-worker: ${TESORERIA_FACTURACION_AUTOMATICA_LOTE_WORKER:100}
+      lote-manual: ${TESORERIA_FACTURACION_AUTOMATICA_LOTE_MANUAL:20}
+      stale-minutes: ${TESORERIA_FACTURACION_AUTOMATICA_STALE_MINUTES:5}
+      max-intentos: ${TESORERIA_FACTURACION_AUTOMATICA_MAX_INTENTOS:8}
+      backoff-minutos: ${TESORERIA_FACTURACION_AUTOMATICA_BACKOFF_MINUTOS:1,5,15,60,360}
+      circuit-breaker-fallos: ${TESORERIA_FACTURACION_AUTOMATICA_CIRCUIT_BREAKER_FALLOS:5}
+      circuit-breaker-pausa-minutos: ${TESORERIA_FACTURACION_AUTOMATICA_CIRCUIT_BREAKER_PAUSA_MINUTOS:10}
+      throttle-ms: ${TESORERIA_FACTURACION_AUTOMATICA_THROTTLE_MS:0}
+      comprobante-id: ${TESORERIA_FACTURACION_AUTOMATICA_COMPROBANTE_ID:14}
+      tipo-pago-minimo: ${TESORERIA_FACTURACION_AUTOMATICA_TIPO_PAGO_MINIMO:2}
   contabilidad:
     consulta:
       # Topes de las consultas de movimientos por rango (Libro Diario). Se cambian por variable de entorno y reinicio.
