@@ -24,4 +24,6 @@ public interface FacturacionElectronicaRepository extends JpaRepository<Facturac
 
     boolean existsByChequeraPagoId(Long chequeraPagoId);
 
+    Optional<FacturacionElectronica> findTopByComprobanteIdAndNumeroComprobanteIsNotNullOrderByNumeroComprobanteDesc(Integer comprobanteId);
+
 }
