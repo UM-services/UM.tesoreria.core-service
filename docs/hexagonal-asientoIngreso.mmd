@@ -24,7 +24,7 @@ flowchart TD
         Advice["AsientoIngresoExceptionAdvice"]
         DTO["AsientoIngresoResumenResponse<br/>AsientoIngresoResultadoResponse<br/>AsientoIngresoJobResponse<br/>AsientoIngresoJobDetalleResponse<br/>AsientoIngresoErrorResponse"]
         DtoMap["AsientoIngresoDtoMapper"]
-        Worker["AsientoIngresoJobWorker<br/>@Scheduled fixedDelay"]
+        Worker["AsientoIngresoJobWorker<br/>@Scheduled fixedDelay<br/>regenera vía AsientoIngresoService"]
         Config["AsientoIngresoJobConfiguration<br/>executor asientoIngresoJobExecutor (1 hilo)"]
         AdpJob["JpaAsientoIngresoJobRepositoryAdapter"]
         AdpMapa["JpaIngresoAsientoMapaRepositoryAdapter"]
@@ -59,8 +59,7 @@ flowchart TD
     JobSvc --> OUT
     Worker --> JobSvc
     Worker --> Config
-    Worker --> UCs
-    Worker --> Dups
+    Worker --> Svc
     AdpJob --> OUT
     AdpMapa --> OUT
     AdpAsiento --> OUT

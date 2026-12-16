@@ -20,9 +20,11 @@ import java.time.OffsetDateTime;
 
 /**
  * Fachada del slice. La regeneración se reintenta una vez cuando la carrera por el alta de
- * {@code ingreso_asiento} choca con la clave única: el segundo intento encuentra la fila y la
- * bloquea. Un duplicado en {@code chequera_pago_asiento} no se reintenta: es un problema de los
- * pagos del día y se informa como {@code REGENERACION_FALLIDA}.
+ * {@code ingreso_asiento} o de {@code asiento} choca con una clave única: el segundo intento
+ * encuentra la fila y la bloquea, o reserva el siguiente orden contable. Un duplicado en
+ * {@code chequera_pago_asiento} no se reintenta: es un problema de los pagos del día y se informa
+ * como {@code REGENERACION_FALLIDA}. Es el único camino de regeneración para la API y para el
+ * worker del job masivo.
  */
 @Service
 @Slf4j
