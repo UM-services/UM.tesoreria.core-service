@@ -15,13 +15,21 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-15.0.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-15.0.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 15.0.0**
+**Versión actual (SemVer): 15.0.1**
+
+## Novedades 15.0.1 (verificado en código)
+
+- **fix(contable/asientoIngreso)**: el worker del job masivo (`AsientoIngresoJobWorker`) pasa a regenerar a través de `AsientoIngresoService` en lugar de invocar directamente `RegenerarAsientoIngresoUseCase`, y se elimina su manejo local de `DataIntegrityViolationException`. Así el masivo comparte con la regeneración individual el reintento único ante clave duplicada en `ingreso_asiento`/`asiento` o bloqueo pesimista, y el duplicado en `chequera_pago_asiento` se registra como `REGENERACION_FALLIDA` con el mensaje del servicio (sin reintento).
+- Tests: suite nueva `AsientoIngresoJobWorkerTest` (reintento ante duplicado de `asiento` que termina en `GENERADO` y duplicado en `chequera_pago_asiento` registrado como `REGENERACION_FALLIDA` en un solo intento).
+- Diagrama: `docs/hexagonal-asientoIngreso.mmd` refleja que el worker regenera vía `AsientoIngresoService`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-16): 4 archivos, +124/−26 —`AsientoIngresoService` (javadoc), `AsientoIngresoJobWorker`, la suite nueva `AsientoIngresoJobWorkerTest` y `docs/hexagonal-asientoIngreso.mmd`— más `pom.xml`, `README.md`, `docs/README.md` y `CHANGELOG.md` en esta preparación. Sin cambios de rutas, DTOs, contratos, configuración, dependencias, permisos ni DDL; es un fix interno sin capacidad pública nueva ⇒ **patch** (`15.0.0` → `15.0.1`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 15.0.0 (verificado en código)
 

@@ -4,15 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception.AsientoIngresoException;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.AsientoIngresoJobService;
-import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.ClavesDuplicadas;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.AsientoIngresoService;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJob;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTarea;
-import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.in.RegenerarAsientoIngresoUseCase;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -20,26 +18,28 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Worker del masivo: reclama un job pendiente y lo procesa tarea por tarea en un hilo propio. Cada
  * tarea es su propia transacción, así un error de negocio (por ejemplo una cuenta de pago faltante)
- * queda registrado y el job continúa, como el bucle del legacy.
+ * queda registrado y el job continúa, como el bucle del legacy. La regeneración pasa por
+ * {@link AsientoIngresoService} para compartir con la regeneración individual el reintento por
+ * concurrencia y el tratamiento del duplicado de {@code chequera_pago_asiento}.
  */
 @Component
 @Slf4j
 public class AsientoIngresoJobWorker {
 
     private final AsientoIngresoJobService jobService;
-    private final RegenerarAsientoIngresoUseCase regenerarUseCase;
+    private final AsientoIngresoService service;
     private final TaskExecutor executor;
     private final long staleMinutes;
     private final long retentionDays;
     private final AtomicBoolean procesando = new AtomicBoolean(false);
 
     public AsientoIngresoJobWorker(AsientoIngresoJobService jobService,
-                                   RegenerarAsientoIngresoUseCase regenerarUseCase,
+                                   AsientoIngresoService service,
                                    @Qualifier("asientoIngresoJobExecutor") TaskExecutor executor,
                                    @Value("${tesoreria.asiento-ingreso.job.stale-minutes:15}") long staleMinutes,
                                    @Value("${tesoreria.asiento-ingreso.job.retention-days:30}") long retentionDays) {
         this.jobService = jobService;
-        this.regenerarUseCase = regenerarUseCase;
+        this.service = service;
         this.executor = executor;
         this.staleMinutes = staleMinutes;
         this.retentionDays = retentionDays;
@@ -98,22 +98,10 @@ public class AsientoIngresoJobWorker {
                 return;
             }
             try {
-                var resultado = regenerarUseCase.regenerar(tarea.getFechaContable(), tarea.getTipoPagoId());
+                var resultado = service.regenerar(tarea.getFechaContable(), tarea.getTipoPagoId());
                 jobService.registrarTareaOk(jobId, tarea, resultado);
             } catch (AsientoIngresoException e) {
                 jobService.registrarTareaError(jobId, tarea, e.getCodigo().name(), e.getMessage());
-            } catch (DataIntegrityViolationException e) {
-                if (ClavesDuplicadas.es(e) && ClavesDuplicadas.enChequeraPagoAsiento(e)) {
-                    jobService.registrarTareaError(jobId, tarea,
-                            AsientoIngresoException.Codigo.REGENERACION_FALLIDA.name(),
-                            "Clave duplicada en chequera_pago_asiento para la fecha "
-                                    + tarea.getFechaContable().toLocalDate() + " tipo "
-                                    + tarea.getTipoPagoId() + "; revisar los pagos duplicados del día");
-                } else {
-                    log.error("Asiento ingreso: tarea {} tipo {} falló", tarea.getFechaContable(),
-                            tarea.getTipoPagoId(), e);
-                    jobService.registrarTareaError(jobId, tarea, "ERROR_INTERNO", e.getMessage());
-                }
             } catch (RuntimeException e) {
                 log.error("Asiento ingreso: tarea {} tipo {} falló", tarea.getFechaContable(),
                         tarea.getTipoPagoId(), e);
