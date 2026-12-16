@@ -2,6 +2,24 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [15.0.1] - 2026-12-16
+
+### Fixed
+
+- **fix(contable/asientoIngreso)**: `AsientoIngresoJobWorker` ahora regenera cada tarea a través de `AsientoIngresoService.regenerar(...)` en lugar de invocar directamente `RegenerarAsientoIngresoUseCase`, y se retira su manejo local de `DataIntegrityViolationException`. El job masivo comparte así con la regeneración individual el reintento único ante clave duplicada en `ingreso_asiento`/`asiento` o `PessimisticLockingFailureException`, y el duplicado en `chequera_pago_asiento` se registra como `REGENERACION_FALLIDA` con el mensaje del servicio, sin reintento. `AsientoIngresoJobWorker` deja de depender de `ClavesDuplicadas`.
+
+### Tests
+
+- test(contable/asientoIngreso): suite nueva `AsientoIngresoJobWorkerTest` con dos casos: duplicado de `asiento` reintentado una vez hasta `GENERADO` (tarea registrada OK y job completado) y duplicado en `chequera_pago_asiento` registrado como `REGENERACION_FALLIDA` tras un solo intento.
+
+### Notes
+
+- Sin cambios de rutas, DTOs, contratos REST, configuración, dependencias, permisos, esquema ni DDL. Sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- `docs/hexagonal-asientoIngreso.mmd` actualiza el nodo `AsientoIngresoJobWorker` y reemplaza sus flechas hacia casos de uso y `ClavesDuplicadas` por una flecha hacia `AsientoIngresoService`; el diagrama sigue registrado en el visor (`docs/script.js`/`docs/index.html`).
+- No ejecutado: pruebas realizadas previamente por el usuario. La verificación de Mermaid se hizo por inspección manual contra el checklist de la skill (sin `mmdc`/`npx` por indicación del usuario).
+
+> Based on `git diff HEAD` (staged, 2026-12-16): 4 archivos, +124/−26 antes de esta documentación —`AsientoIngresoService` (+5/−3, javadoc), `AsientoIngresoJobWorker` (+12/−20), `AsientoIngresoJobWorkerTest` (nuevo, 109 líneas) y `docs/hexagonal-asientoIngreso.mmd` (+2/−3)— más `pom.xml`, `CHANGELOG.md`, `README.md` y `docs/README.md` en esta preparación. Fix interno sin cambios de API, contrato, configuración ni dependencias ⇒ **patch** (`15.0.0` → `15.0.1`).
+
 ## [15.0.0] - 2026-12-15
 
 ### Added
