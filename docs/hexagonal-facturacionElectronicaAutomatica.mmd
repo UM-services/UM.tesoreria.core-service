@@ -1,0 +1,611 @@
+---
+title: Arquitectura Hexagonal - Módulo FacturacionElectronicaAutomatica (v15.1.0)
+---
+
+classDiagram
+    direction TB
+
+    %% Cola persistente de facturación electrónica automática bajo
+    %% chequera/facturacionElectronicaAutomatica: detección periódica de pagos
+    %% facturables, worker con lease/backoff/circuit breaker, emisión AFIP vía
+    %% tesoreria-facturador-service, reconciliación y backfill manual.
+
+    namespace domain {
+        class TrabajoFacturacion {
+            +Long trabajoId
+            +Long chequeraPagoId
+            +EstadoTrabajoFacturacion estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +OffsetDateTime heartbeat
+            +Long facturacionElectronicaId
+            +String ultimoErrorCodigo
+            +String ultimoErrorMensaje
+            +OffsetDateTime emitido
+        }
+
+        class IntentoFacturacion {
+            +Long intentoId
+            +Long trabajoId
+            +Long chequeraPagoId
+            +int numeroIntento
+            +EstadoIntentoFacturacion estado
+            +Long numeroEsperado
+            +Long numeroComprobante
+            +String cae
+            +OffsetDateTime vencimientoCae
+            +String resultado
+            +BigDecimal importe
+            +String documento
+            +String solicitud
+            +String respuesta
+            +String errorCodigo
+            +String errorMensaje
+            +OffsetDateTime fechaSolicitud
+            +OffsetDateTime fechaRespuesta
+        }
+
+        class PagoFacturable {
+            +Long chequeraPagoId
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Long personaId
+            +String personaApellido
+            +String personaNombre
+            +BigDecimal importe
+            +OffsetDateTime fecha
+            +Integer tipoPagoId
+        }
+
+        class DatosFiscalesFacturacion {
+            +String cuit
+            +String razonSocial
+            +String domicilio
+            +String email
+            +String condicionIva
+        }
+
+        class ComprobanteFacturacion {
+            +Integer comprobanteId
+            +String descripcion
+            +Byte facturacionElectronica
+            +Integer comprobanteAfipId
+            +Integer puntoVenta
+        }
+
+        class SolicitudFacturacion {
+            +Integer tipoDocumento
+            +String documento
+            +Integer tipoAfip
+            +Integer puntoVenta
+            +BigDecimal total
+            +BigDecimal neto
+            +Integer idCondicionIva
+        }
+
+        class RespuestaFacturacion {
+            +String resultado
+            +String cae
+            +String vencimientoCae
+            +Long numeroComprobante
+        }
+
+        class RespuestaConsultaFacturacion {
+            +boolean encontrado
+            +String mensaje
+            +Long numeroComprobante
+            +String cae
+            +String vencimientoCae
+            +String resultado
+            +BigDecimal importe
+            +String documento
+        }
+
+        class PreparacionFacturacion {
+            +SolicitudFacturacion solicitud
+            +Integer comprobanteId
+            +Long personaId
+            +String tipoDocumento
+            +String apellido
+            +String nombre
+            +String cuit
+            +String condicionIva
+            +BigDecimal importe
+            +OffsetDateTime fechaRecibo
+        }
+
+        class FacturaElectronicaRegistro {
+            +Long facturacionElectronicaId
+            +Long chequeraPagoId
+            +Integer comprobanteId
+            +Long numeroComprobante
+            +Long personaId
+            +String tipoDocumento
+            +String apellido
+            +String nombre
+            +String cuit
+            +String condicionIva
+            +BigDecimal importe
+            +String cae
+            +OffsetDateTime fechaRecibo
+            +OffsetDateTime fechaVencimientoCae
+        }
+
+        class PaginaTrabajosFacturacion {
+            +List~TrabajoFacturacion~ trabajos
+            +int page
+            +int size
+            +long totalElements
+            +int totalPages
+        }
+
+        class ResumenFacturacionAutomatica {
+            +long total
+            +long pendientes
+            +long enProceso
+            +long emitidas
+            +long errorTransitorio
+            +long rechazadas
+            +long requiereRevision
+            +OffsetDateTime ultimoEmitido
+        }
+
+        class ResultadoProcesamiento {
+            +int procesados
+            +int emitidas
+            +int rechazadas
+            +int transitorias
+            +int revision
+            +int omitidas
+            +boolean circuitOpen
+        }
+
+        class EstadoTrabajoFacturacion {
+            << enumeration >>
+            PENDIENTE
+            EN_PROCESO
+            EMITIDA
+            ERROR_TRANSITORIO
+            RECHAZADA
+            REQUIERE_REVISION
+        }
+
+        class EstadoIntentoFacturacion {
+            << enumeration >>
+            ENVIADO
+            RESPUESTA_RECIBIDA
+            ERROR
+            INDETERMINADO
+        }
+
+        class FacturadorAfipPort {
+            << interface >>
+            +emitir(SolicitudFacturacion) RespuestaFacturacion
+            +consultar(Integer, Integer, Long) RespuestaConsultaFacturacion
+        }
+
+        class PagoFacturableRepository {
+            << interface >>
+            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
+            +findPago(Long) Optional~PagoFacturable~
+            +findDatosFiscales(Long) Optional~DatosFiscalesFacturacion~
+            +findComprobante(Integer) Optional~ComprobanteFacturacion~
+            +findFacturaId(Long) Optional~Long~
+            +findUltimoNumeroComprobante(Integer) Optional~Long~
+            +guardarFactura(FacturaElectronicaRegistro) FacturaElectronicaRegistro
+        }
+
+        class TrabajoFacturacionRepository {
+            << interface >>
+            +findByTrabajoId(Long) Optional~TrabajoFacturacion~
+            +existsByChequeraPagoId(Long) boolean
+            +save(TrabajoFacturacion) TrabajoFacturacion
+            +reclamarSiguiente(OffsetDateTime, OffsetDateTime) Optional~TrabajoFacturacion~
+            +findEnProcesoConLeaseVencido(OffsetDateTime) List~TrabajoFacturacion~
+            +findUltimoIntento(Long) Optional~IntentoFacturacion~
+            +saveIntento(IntentoFacturacion) IntentoFacturacion
+            +findPagina(EstadoTrabajoFacturacion, int, int) List~TrabajoFacturacion~
+            +countByEstado(EstadoTrabajoFacturacion) long
+        }
+
+        class SerializadorFacturacionPort {
+            << interface >>
+            +serializar(Object) String
+        }
+    }
+
+    namespace application {
+        class DetectorFacturacionService {
+            -TrabajoFacturacionRepository trabajos
+            -PagoFacturableRepository pagos
+            -FacturacionElectronicaAutomaticaProperties properties
+            -Clock clock
+            +detectarReciente() int
+            +detectarReconciliacion() int
+            +backfill(LocalDate, LocalDate, Integer) int
+            +detectarVentana(OffsetDateTime, OffsetDateTime, int) int
+        }
+
+        class EmisionFacturacionService {
+            -TrabajoFacturacionRepository trabajos
+            -PagoFacturableRepository pagos
+            -FacturadorAfipPort facturador
+            -PreparadorFacturacion preparador
+            -FacturacionElectronicaAutomaticaProperties properties
+            -SerializadorFacturacionPort serializador
+            -Clock clock
+            +procesarAhora(Integer) ResultadoProcesamiento
+            +procesarLote(int) ResultadoProcesamiento
+            +reintentar(Long, Long) TrabajoFacturacion
+            +reconciliar(Long, Long) TrabajoFacturacion
+            +recuperarVencidos() int
+            +resumen() ResumenFacturacionAutomatica
+            +listar(EstadoTrabajoFacturacion, int, int) PaginaTrabajosFacturacion
+        }
+
+        class PreparadorFacturacion {
+            +preparar(PagoFacturable, DatosFiscalesFacturacion, ComprobanteFacturacion, LocalDate) PreparacionFacturacion
+        }
+
+        class FacturacionElectronicaAutomaticaService {
+            -DetectorFacturacionService detector
+            -EmisionFacturacionService emision
+            +detectarReciente() int
+            +detectarReconciliacion() int
+            +backfill(LocalDate, LocalDate, Integer) int
+            +procesarAhora(Integer) ResultadoProcesamiento
+            +recuperarVencidos() int
+            +resumen() ResumenFacturacionAutomatica
+            +listar(EstadoTrabajoFacturacion, Integer, Integer) PaginaTrabajosFacturacion
+            +reintentar(Long, Long) TrabajoFacturacion
+            +reconciliar(Long, Long) TrabajoFacturacion
+        }
+
+        class FacturacionElectronicaAutomaticaProperties {
+            +boolean enabled
+            +String zona
+            +String cronDeteccion
+            +String cronReconciliacion
+            +int diasDeteccion
+            +int diasReconciliacion
+            +long workerDelayMs
+            +int loteWorker
+            +int loteManual
+            +long staleMinutes
+            +int maxIntentos
+            +List~Long~ backoffMinutos
+            +int circuitBreakerFallos
+            +long circuitBreakerPausaMinutos
+            +long throttleMs
+            +int comprobanteId
+            +int tipoPagoMinimo
+            +backoffMinutosPara(int) long
+        }
+
+        class FacturacionElectronicaAutomaticaException
+        class FacturadorAfipException
+        class TrabajoFacturacionNotFoundException
+    }
+
+    namespace infrastructure_persistence {
+        class TrabajoFacturacionAdapter {
+            -JpaTrabajoFacturacionRepository repository
+            -JpaIntentoFacturacionRepository intentoRepository
+            -TrabajoFacturacionMapper mapper
+            +reclamarSiguiente(OffsetDateTime, OffsetDateTime) Optional~TrabajoFacturacion~
+            +saveIntento(IntentoFacturacion) IntentoFacturacion
+            +findUltimoIntento(Long) Optional~IntentoFacturacion~
+        }
+
+        class PagoFacturableAdapter {
+            -PagoFacturableCriteriaRepository criteriaRepository
+            -ChequeraPagoService chequeraPagoService
+            -ChequeraFacturacionElectronicaService delegacionService
+            -ComprobanteService comprobanteService
+            -FacturacionElectronicaService facturacionElectronicaService
+            -FacturacionElectronicaRepository facturacionElectronicaRepository
+            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
+            +findPago(Long) Optional~PagoFacturable~
+            +guardarFactura(FacturaElectronicaRegistro) FacturaElectronicaRegistro
+        }
+
+        class JsonFacturacionAdapter {
+            +serializar(Object) String
+        }
+
+        class PagoFacturableCriteriaRepositoryImpl {
+            -EntityManager entityManager
+            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
+        }
+
+        class TrabajoFacturacionMapper {
+            +toDomain(TrabajoFacturacionEntity) TrabajoFacturacion
+            +toEntity(TrabajoFacturacion) TrabajoFacturacionEntity
+            +toDomain(IntentoFacturacionEntity) IntentoFacturacion
+            +toEntity(IntentoFacturacion) IntentoFacturacionEntity
+        }
+
+        class TrabajoFacturacionEntity {
+            << entity >>
+            +Long trabajoId
+            +Long chequeraPagoId
+            +EstadoTrabajoFacturacion estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +OffsetDateTime heartbeat
+            +Long facturacionElectronicaId
+        }
+
+        class IntentoFacturacionEntity {
+            << entity >>
+            +Long intentoId
+            +Long trabajoId
+            +Long chequeraPagoId
+            +int numeroIntento
+            +EstadoIntentoFacturacion estado
+            +Long numeroEsperado
+            +Long numeroComprobante
+            +String cae
+        }
+
+        class JpaTrabajoFacturacionRepository {
+            << interface >>
+            +findFirstByEstadoInAndProximoIntentoLessThanEqualOrderByTrabajoIdAsc(List~EstadoTrabajoFacturacion~, OffsetDateTime) Optional~TrabajoFacturacionEntity~
+            +findAllByEstadoAndLeaseHastaBefore(EstadoTrabajoFacturacion, OffsetDateTime) List~TrabajoFacturacionEntity~
+        }
+
+        class JpaIntentoFacturacionRepository {
+            << interface >>
+            +countByTrabajoId(Long) long
+            +findFirstByTrabajoIdOrderByNumeroIntentoDesc(Long) Optional~IntentoFacturacionEntity~
+        }
+
+        class PagoFacturableCriteriaRepository {
+            << interface >>
+            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
+        }
+    }
+
+    namespace infrastructure_client {
+        class FacturadorAfipAdapter {
+            -FacturadorFacturacionClient client
+            +emitir(SolicitudFacturacion) RespuestaFacturacion
+            +consultar(Integer, Integer, Long) RespuestaConsultaFacturacion
+        }
+    }
+
+    namespace infrastructure_job {
+        class FacturacionElectronicaAutomaticaWorker {
+            -DetectorFacturacionService detector
+            -EmisionFacturacionService emision
+            -FacturacionElectronicaAutomaticaProperties properties
+            -TaskExecutor executor
+            -Semaphore slots
+            +despachar() void
+            +detectar() void
+            +reconciliar() void
+            +recuperar() void
+        }
+
+        class FacturacionElectronicaAutomaticaJobConfiguration {
+            +facturacionElectronicaAutomaticaExecutor() TaskExecutor
+        }
+    }
+
+    namespace infrastructure_web {
+        class FacturacionElectronicaAutomaticaController {
+            -FacturacionElectronicaAutomaticaService service
+            -FacturacionElectronicaAutomaticaDtoMapper mapper
+            +estado() ResponseEntity~ResumenFacturacionAutomaticaResponse~
+            +trabajos(TrabajosRequest) ResponseEntity~PaginaTrabajosResponse~
+            +procesar(ProcesarRequest, Long) ResponseEntity~ResultadoProcesamientoResponse~
+            +reintentar(Long, Long) ResponseEntity~TrabajoFacturacionResponse~
+            +reconciliar(Long, Long) ResponseEntity~TrabajoFacturacionResponse~
+            +backfill(BackfillRequest, Long) ResponseEntity~BackfillResponse~
+        }
+
+        class FacturacionElectronicaAutomaticaDtoMapper {
+            +toResponse(TrabajoFacturacion) TrabajoFacturacionResponse
+            +toResponse(ResumenFacturacionAutomatica) ResumenFacturacionAutomaticaResponse
+            +toResponse(PaginaTrabajosFacturacion) PaginaTrabajosResponse
+            +toResponse(ResultadoProcesamiento) ResultadoProcesamientoResponse
+        }
+
+        class TrabajosRequest {
+            +EstadoTrabajoFacturacion estado
+            +Integer page
+            +Integer size
+        }
+
+        class ProcesarRequest {
+            +Integer limite
+        }
+
+        class BackfillRequest {
+            +LocalDate fechaDesde
+            +LocalDate fechaHasta
+            +Integer limite
+        }
+
+        class BackfillResponse {
+            +int encolados
+        }
+
+        class PaginaTrabajosResponse {
+            +List~TrabajoFacturacionResponse~ trabajos
+            +int page
+            +int size
+            +long totalElements
+            +int totalPages
+        }
+
+        class TrabajoFacturacionResponse {
+            +Long trabajoId
+            +Long chequeraPagoId
+            +String estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +OffsetDateTime heartbeat
+            +Long facturacionElectronicaId
+            +String ultimoErrorCodigo
+            +String ultimoErrorMensaje
+            +OffsetDateTime emitido
+        }
+
+        class ResumenFacturacionAutomaticaResponse {
+            +long total
+            +long pendientes
+            +long enProceso
+            +long emitidas
+            +long errorTransitorio
+            +long rechazadas
+            +long requiereRevision
+            +OffsetDateTime ultimoEmitido
+        }
+
+        class ResultadoProcesamientoResponse {
+            +int procesados
+            +int emitidas
+            +int rechazadas
+            +int transitorias
+            +int revision
+            +int omitidas
+            +boolean circuitOpen
+        }
+    }
+
+    namespace external {
+        class FacturadorFacturacionClient {
+            << external >>
+            +emitir(FacturadorEmitirRequest) FacturadorEmitirResponse
+            +consultar(Integer, Integer, Long) FacturadorConsultarResponse
+        }
+
+        class ChequeraPagoService {
+            << external >>
+            +findByChequeraPagoId(Long) ChequeraPago
+        }
+
+        class ChequeraFacturacionElectronicaService {
+            << external >>
+            +findOptionalByChequeraId(Long) Optional~ChequeraFacturacionElectronica~
+        }
+
+        class ComprobanteService {
+            << external >>
+            +findByComprobanteId(Integer) Comprobante
+        }
+
+        class FacturacionElectronicaService {
+            << external >>
+            +existsByChequeraPagoId(Long) boolean
+            +add(FacturacionElectronica) FacturacionElectronica
+        }
+
+        class FacturacionElectronicaRepository {
+            << external >>
+            +findByChequeraPagoId(Long) Optional~FacturacionElectronica~
+            +findTopByComprobanteIdAndNumeroComprobanteIsNotNullOrderByNumeroComprobanteDesc(Integer) Optional~FacturacionElectronica~
+        }
+
+        class Jsonifier {
+            << external >>
+            +build() String
+        }
+    }
+
+    DetectorFacturacionService --> TrabajoFacturacionRepository : consulta y encola
+    DetectorFacturacionService --> PagoFacturableRepository : candidatos
+    DetectorFacturacionService --> FacturacionElectronicaAutomaticaProperties : ventanas y límites
+
+    EmisionFacturacionService --> TrabajoFacturacionRepository : reclama y persiste trabajos/intentos
+    EmisionFacturacionService --> PagoFacturableRepository : pago, comprobante y factura
+    EmisionFacturacionService --> FacturadorAfipPort : emite y consulta
+    EmisionFacturacionService --> PreparadorFacturacion : arma solicitud
+    EmisionFacturacionService --> SerializadorFacturacionPort : guarda solicitud/respuesta
+    EmisionFacturacionService --> FacturacionElectronicaAutomaticaProperties : backoff, máximo y circuito
+    EmisionFacturacionService ..> TrabajoFacturacion : estado
+    EmisionFacturacionService ..> IntentoFacturacion : historial
+
+    PreparadorFacturacion ..> PreparacionFacturacion : construye
+    PreparadorFacturacion ..> SolicitudFacturacion : arma
+
+    FacturacionElectronicaAutomaticaService --> DetectorFacturacionService : detección y backfill
+    FacturacionElectronicaAutomaticaService --> EmisionFacturacionService : proceso, reintento y reconciliación
+
+    FacturadorAfipAdapter ..|> FacturadorAfipPort : implements
+    FacturadorAfipAdapter --> FacturadorFacturacionClient : Feign
+    FacturadorAfipAdapter ..> FacturadorAfipException : clasifica errores
+
+    TrabajoFacturacionAdapter ..|> TrabajoFacturacionRepository : implements
+    TrabajoFacturacionAdapter --> JpaTrabajoFacturacionRepository : trabajos
+    TrabajoFacturacionAdapter --> JpaIntentoFacturacionRepository : intentos
+    TrabajoFacturacionAdapter --> TrabajoFacturacionMapper : mapea
+    JpaTrabajoFacturacionRepository ..> TrabajoFacturacionEntity : persiste
+    JpaIntentoFacturacionRepository ..> IntentoFacturacionEntity : persiste
+
+    PagoFacturableAdapter ..|> PagoFacturableRepository : implements
+    PagoFacturableAdapter --> PagoFacturableCriteriaRepositoryImpl : candidatos por Criteria
+    PagoFacturableAdapter --> ChequeraPagoService : pago
+    PagoFacturableAdapter --> ChequeraFacturacionElectronicaService : datos fiscales
+    PagoFacturableAdapter --> ComprobanteService : comprobante AFIP
+    PagoFacturableAdapter --> FacturacionElectronicaService : alta de factura
+    PagoFacturableAdapter --> FacturacionElectronicaRepository : número y factura existente
+    PagoFacturableCriteriaRepositoryImpl ..|> PagoFacturableCriteriaRepository : implements
+
+    JsonFacturacionAdapter ..|> SerializadorFacturacionPort : implements
+    JsonFacturacionAdapter --> Jsonifier : serializa JSON
+
+    FacturacionElectronicaAutomaticaWorker --> DetectorFacturacionService : detecta y reconcilia
+    FacturacionElectronicaAutomaticaWorker --> EmisionFacturacionService : lote y recuperación
+    FacturacionElectronicaAutomaticaWorker --> FacturacionElectronicaAutomaticaProperties : enabled y cron
+    FacturacionElectronicaAutomaticaWorker --> FacturacionElectronicaAutomaticaJobConfiguration : executor
+
+    FacturacionElectronicaAutomaticaController --> FacturacionElectronicaAutomaticaService : calls
+    FacturacionElectronicaAutomaticaController --> FacturacionElectronicaAutomaticaDtoMapper : maps
+    FacturacionElectronicaAutomaticaController ..> TrabajosRequest : recibe
+    FacturacionElectronicaAutomaticaController ..> ProcesarRequest : recibe
+    FacturacionElectronicaAutomaticaController ..> BackfillRequest : recibe
+    FacturacionElectronicaAutomaticaController ..> BackfillResponse : responde
+    FacturacionElectronicaAutomaticaController ..> PaginaTrabajosResponse : responde
+    FacturacionElectronicaAutomaticaController ..> TrabajoFacturacionResponse : responde
+    FacturacionElectronicaAutomaticaController ..> ResumenFacturacionAutomaticaResponse : responde
+    FacturacionElectronicaAutomaticaController ..> ResultadoProcesamientoResponse : responde
+    FacturacionElectronicaAutomaticaController ..> FacturacionElectronicaAutomaticaException : mapea 400
+    FacturacionElectronicaAutomaticaController ..> TrabajoFacturacionNotFoundException : mapea 404
+
+    FacturacionElectronicaAutomaticaDtoMapper --> TrabajoFacturacionResponse : mapea
+    FacturacionElectronicaAutomaticaDtoMapper --> PaginaTrabajosResponse : mapea
+    FacturacionElectronicaAutomaticaDtoMapper --> ResumenFacturacionAutomaticaResponse : mapea
+    FacturacionElectronicaAutomaticaDtoMapper --> ResultadoProcesamientoResponse : mapea
+
+    PaginaTrabajosFacturacion *-- TrabajoFacturacion : trabajos
+    PreparacionFacturacion *-- SolicitudFacturacion : solicitud
+    TrabajoFacturacion --> EstadoTrabajoFacturacion : estado
+    IntentoFacturacion --> EstadoIntentoFacturacion : estado
+    PagoFacturable ..> DatosFiscalesFacturacion : insumo
+    PagoFacturable ..> ComprobanteFacturacion : insumo
+
+    style TrabajoFacturacion fill:#e1f5fe
+    style FacturadorAfipPort fill:#f3e5f5
+    style PagoFacturableRepository fill:#f3e5f5
+    style TrabajoFacturacionRepository fill:#f3e5f5
+    style SerializadorFacturacionPort fill:#f3e5f5
+    style DetectorFacturacionService fill:#fff3e0
+    style EmisionFacturacionService fill:#fff3e0
+    style PreparadorFacturacion fill:#fff3e0
+    style FacturacionElectronicaAutomaticaService fill:#fff3e0
+    style FacturacionElectronicaAutomaticaProperties fill:#fff3e0
+    style TrabajoFacturacionAdapter fill:#e8f5e8
+    style PagoFacturableAdapter fill:#e8f5e8
+    style JsonFacturacionAdapter fill:#e8f5e8
+    style FacturadorAfipAdapter fill:#e8f5e8
+    style FacturacionElectronicaAutomaticaWorker fill:#e8f5e8
+    style FacturacionElectronicaAutomaticaJobConfiguration fill:#e8f5e8
+    style FacturacionElectronicaAutomaticaController fill:#e8f5e8
+    style FacturacionElectronicaAutomaticaDtoMapper fill:#e8f5e8
