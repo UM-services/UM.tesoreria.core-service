@@ -77,6 +77,8 @@ import um.tesoreria.core.hexagonal.personas.legajo.domain.model.Legajo;
 import um.tesoreria.core.hexagonal.personas.legajo.infrastructure.persistence.entity.LegajoEntity;
 import um.tesoreria.core.kotlin.model.*;
 import um.tesoreria.core.model.*;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
 import um.tesoreria.core.model.view.CarreraKey;
@@ -154,6 +156,7 @@ public class SheetService {
     private final BajaFacultadConsumer bajaFacultadConsumer;
     private final LegajoService legajoService;
     private final FacturacionElectronicaService facturacionElectronicaService;
+    private final EnvioFacturacionRepository envioFacturacionRepository;
     private final ProveedorService proveedorService;
     private final FacturaPendienteService facturaPendienteService;
     private final ProveedorPagoSincronizacionService proveedorPagoSincronizacionService;
@@ -1330,7 +1333,7 @@ public class SheetService {
         this.setCellString(row, 8, "Importe", styleBold);
         this.setCellString(row, 9, "CAE", styleBold);
         this.setCellString(row, 10, "Vencimiento CAE", styleBold);
-        this.setCellString(row, 11, "Enviada", styleBold);
+        this.setCellString(row, 11, "Estado Envío", styleBold);
         this.setCellString(row, 12, "Facultad", styleBold);
         this.setCellString(row, 13, "Sede", styleBold);
         this.setCellString(row, 14, "Tipo Chequera", styleBold);
@@ -1338,6 +1341,14 @@ public class SheetService {
 
         List<FacturacionElectronica> facturaciones = facturacionElectronicaService
                 .findAllByPeriodo(fechaDesde, fechaHasta);
+        Map<Long, EnvioFacturacion> envios = facturaciones == null || facturaciones.isEmpty()
+                ? Map.of()
+                : envioFacturacionRepository.findByFacturacionElectronicaIds(facturaciones.stream()
+                        .map(FacturacionElectronica::getFacturacionElectronicaId)
+                        .filter(java.util.Objects::nonNull)
+                        .toList()).stream()
+                        .collect(Collectors.toMap(EnvioFacturacion::getFacturacionElectronicaId,
+                                Function.identity(), (a, b) -> a));
         if (facturaciones != null) {
             for (FacturacionElectronica facturacionElectronica : facturaciones) {
                 var pago = facturacionElectronica.getChequeraPago();
@@ -1370,9 +1381,10 @@ public class SheetService {
                 this.setCellBigDecimal(row, 8, facturacionElectronica.getImporte(), styleNormal);
                 this.setCellString(row, 9, facturacionElectronica.getCae(), styleNormal);
                 this.setCellOffsetDateTime(row, 10, facturacionElectronica.getFechaVencimientoCae(), styleDate);
-                this.setCellString(row, 11, Byte.valueOf((byte) 1).equals(facturacionElectronica.getEnviada())
-                        ? "Sí"
-                        : "No", styleNormal);
+                EnvioFacturacion envio = envios.get(facturacionElectronica.getFacturacionElectronicaId());
+                this.setCellString(row, 11, envio == null || envio.getEstado() == null
+                        ? ""
+                        : envio.getEstado().name(), styleNormal);
                 this.setCellString(row, 12, chequeraSerie == null || chequeraSerie.getFacultad() == null
                         ? ""
                         : valor(chequeraSerie.getFacultad().getNombre()), styleNormal);

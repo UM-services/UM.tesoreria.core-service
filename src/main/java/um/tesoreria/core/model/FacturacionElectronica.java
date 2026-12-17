@@ -44,8 +44,6 @@ public class FacturacionElectronica extends Auditable {
 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
     private OffsetDateTime fechaVencimientoCae;
-    private Byte enviada;
-    private Integer retries;
 
     @OneToOne(optional = true)
     @JoinColumn(name = "chequeraPagoId", insertable = false, updatable = false)

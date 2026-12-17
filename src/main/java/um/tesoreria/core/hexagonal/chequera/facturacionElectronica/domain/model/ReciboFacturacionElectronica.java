@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
 import lombok.Setter;
 
 import java.math.BigDecimal;
@@ -30,6 +31,11 @@ public class ReciboFacturacionElectronica {
     private String cae;
     private OffsetDateTime fechaRecibo;
     private OffsetDateTime fechaVencimientoCae;
-    private Byte enviada;
-    private Integer retries;
+    private EstadoEnvioFacturacion estadoEnvio;
+    private Integer intentosEnvio;
+    private OffsetDateTime proximoIntentoEnvio;
+    private OffsetDateTime enviadoAt;
+    private String errorEnvioCodigo;
+    private String errorEnvioMensaje;
+    private OffsetDateTime actualizadoEnvio;
 }
