@@ -2,6 +2,23 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.1] - 2026-12-17
+
+### Fixed
+
+- **fix(personas/deudaExamen)**: `GetDeudaExamenUseCaseImpl` consulta el legajo (`FindLegajoByUniqueUseCase.findByFacultadIdAndPersonaIdAndDocumentoId`) cuando no hay chequeras de la persona en el lectivo corriente. Si la carrera del legajo tiene `chequeraunica == 1` (flag `Byte`, tolerante a nulos y a legajo/carrera ausentes), reintenta la búsqueda con las chequeras de lectivo `<=` el corriente ordenadas por `lectivoId` descendente (`ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual` → `GetChequeraSerieByPersonaUseCase` → `ChequeraSerieRepository` → query derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`). Sin flag o con legajo/carrera inexistente/carrera nula se mantiene el fallback anterior (respuesta `autorizadoRendir=false`, `matriculaPagada=false`, `cuotasAdeudadas=1000`, `importeAdeudado=100000000`, `habilitadoTesoreria=false`). El contrato `DeudaExamen`/`DeudaExamenResponse` y la ruta del endpoint no cambian.
+
+### Tests
+
+- Se amplía `GetDeudaExamenUseCaseImplTest` con 8 escenarios: sin serie actual no consulta el fallback ni el legajo; con serie actual no consulta el legajo; sin flag, sin carrera o sin serie anterior mantiene el fallback; con flag usa la serie anterior y evalúa deuda cero, arancel vencido, matrícula impaga y habilitación manual vigente.
+
+### Notes
+
+- Sin cambios de esquema, `pom.xml` (dependencias) ni permisos nuevos; query derivada JPA sin `@Query`. `docs/hexagonal-deudaExamen.mmd` actualizado con la dependencia `FindLegajoByUniqueUseCase` y registrado en `docs/README.md`.
+- No ejecutado: pruebas realizadas previamente por el usuario. Verificación de Mermaid por inspección manual (sin `mmdc`/`npx` por indicación del usuario).
+
+> Based on `git diff HEAD` (staged, 2026-12-17): 8 archivos, +256/−11 —`ChequeraSerieService`, `GetChequeraSerieByPersonaUseCase(Impl)`, `ChequeraSerieRepository`, `JpaChequeraSerieRepositoryAdapter`, `JpaChequeraSerieRepository` (nueva derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`), `GetDeudaExamenUseCaseImpl` (dependencia `FindLegajoByUniqueUseCase` + fallback por `Carrera.chequeraunica == 1`) y `GetDeudaExamenUseCaseImplTest`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y `docs/hexagonal-deudaExamen.mmd` en esta preparación. Fix correctivo de comportamiento sobre un endpoint existente, sin cambios de URL, contrato, configuración, permisos, esquema ni nuevas capacidades públicas ⇒ **patch** (`16.0.0` → `16.0.1`).
+
 ## [16.0.0] - 2026-12-17
 
 ### Added

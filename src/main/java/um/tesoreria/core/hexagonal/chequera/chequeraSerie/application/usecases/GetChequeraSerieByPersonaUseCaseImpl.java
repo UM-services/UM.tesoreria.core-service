@@ -50,6 +50,11 @@ public class GetChequeraSerieByPersonaUseCaseImpl implements GetChequeraSerieByP
     }
 
     @Override
+    public List<ChequeraSerie> getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId) {
+        return repository.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(personaId, documentoId, facultadId, lectivoId);
+    }
+
+    @Override
     public List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort) {
         return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, sort);
     }
