@@ -13,11 +13,18 @@ import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.PagoFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.ReciboFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.FacturacionElectronicaDataPort;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 import um.tesoreria.core.model.FacturacionElectronica;
 import um.tesoreria.core.service.FacturacionElectronicaService;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Adaptador de lectura sobre los servicios de chequera, pagos y facturación electrónica.
@@ -30,6 +37,7 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
     private final ChequeraSerieService chequeraSerieService;
     private final ChequeraPagoService chequeraPagoService;
     private final FacturacionElectronicaService facturacionElectronicaService;
+    private final EnvioFacturacionRepository envioFacturacionRepository;
 
     @Override
     public Optional<DatosChequera> findChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
@@ -66,7 +74,17 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
         if (recibos == null) {
             return List.of();
         }
-        return recibos.stream().map(this::toRecibo).toList();
+        List<Long> reciboIds = recibos.stream()
+                .map(FacturacionElectronica::getFacturacionElectronicaId)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, EnvioFacturacion> envios = envioFacturacionRepository
+                .findByFacturacionElectronicaIds(reciboIds).stream()
+                .collect(Collectors.toMap(EnvioFacturacion::getFacturacionElectronicaId,
+                        Function.identity(), (a, b) -> a));
+        return recibos.stream()
+                .map(recibo -> toRecibo(recibo, envios.get(recibo.getFacturacionElectronicaId())))
+                .toList();
     }
 
     @Override
@@ -114,8 +132,11 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
                 .build();
     }
 
-    private ReciboFacturacionElectronica toRecibo(FacturacionElectronica recibo) {
+    private ReciboFacturacionElectronica toRecibo(FacturacionElectronica recibo, EnvioFacturacion envio) {
         var comprobante = recibo.getComprobante();
+        EstadoEnvioFacturacion estadoEnvio = envio == null || envio.getEstado() == null
+                ? EstadoEnvioFacturacion.PENDIENTE
+                : envio.getEstado();
         return ReciboFacturacionElectronica.builder()
                 .facturacionElectronicaId(recibo.getFacturacionElectronicaId())
                 .chequeraPagoId(recibo.getChequeraPagoId())
@@ -131,8 +152,13 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
                 .cae(valor(recibo.getCae()))
                 .fechaRecibo(recibo.getFechaRecibo())
                 .fechaVencimientoCae(recibo.getFechaVencimientoCae())
-                .enviada(recibo.getEnviada())
-                .retries(recibo.getRetries())
+                .estadoEnvio(estadoEnvio)
+                .intentosEnvio(envio == null ? 0 : envio.getIntentos())
+                .proximoIntentoEnvio(envio == null ? null : envio.getProximoIntento())
+                .enviadoAt(envio == null ? null : envio.getEnviadoAt())
+                .errorEnvioCodigo(envio == null ? null : envio.getErrorCodigo())
+                .errorEnvioMensaje(envio == null ? null : envio.getErrorMensaje())
+                .actualizadoEnvio(envio == null ? null : envio.getUpdated())
                 .build();
     }
 

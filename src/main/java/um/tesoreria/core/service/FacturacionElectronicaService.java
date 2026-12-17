@@ -8,6 +8,7 @@ import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.BulkContext;
 import um.tesoreria.core.exception.FacturacionElectronicaException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 import um.tesoreria.core.model.FacturacionElectronica;
 import um.tesoreria.core.repository.FacturacionElectronicaRepository;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class FacturacionElectronicaService {
 
     private final FacturacionElectronicaRepository repository;
     private final AuditBulkService auditBulkService;
+    private final EnvioFacturacionRepository envioFacturacionRepository;
 
     public List<FacturacionElectronica> findAllByPeriodo(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
         return repository.findAllByFechaReciboBetween(fechaDesde, fechaHasta, Sort.by("fechaRecibo").ascending().and(Sort.by("facturacionElectronicaId")));
@@ -52,16 +54,17 @@ public class FacturacionElectronicaService {
         }
         try (AuditBulkScope ignored = auditBulkService.begin(
                 BulkContext.of("facturacion-electronica-lote", null, null, null))) {
-            return repository.saveAll(facturaciones);
+            var guardadas = repository.saveAll(facturaciones);
+            envioFacturacionRepository.crearPendientes(guardadas.stream()
+                    .map(FacturacionElectronica::getFacturacionElectronicaId)
+                    .filter(java.util.Objects::nonNull)
+                    .toList());
+            return guardadas;
         }
     }
 
     public boolean existsByChequeraPagoId(Long chequeraPagoId) {
         return repository.existsByChequeraPagoId(chequeraPagoId);
-    }
-
-    public List<FacturacionElectronica> find3Pendientes() {
-        return repository.findTop10ByEnviadaAndRetriesLessThanOrderByFacturacionElectronicaIdDesc((byte) 0, 3);
     }
 
     public FacturacionElectronica findByFacturacionElectronicaId(Long facturacionElectronicaId) {
@@ -74,8 +77,13 @@ public class FacturacionElectronicaService {
         return repository.findByChequeraPagoId(chequeraPagoId).orElseThrow(() -> new FacturacionElectronicaException("chequeraPagoId", chequeraPagoId));
     }
 
+    @Transactional
     public FacturacionElectronica add(FacturacionElectronica facturacionElectronica) {
         facturacionElectronica = repository.save(facturacionElectronica);
+        if (facturacionElectronica.getFacturacionElectronicaId() != null) {
+            envioFacturacionRepository.crearPendientes(
+                    List.of(facturacionElectronica.getFacturacionElectronicaId()));
+        }
         return facturacionElectronica;
     }
 
@@ -95,8 +103,6 @@ public class FacturacionElectronicaService {
             facturacionElectronica.setCae(newFacturacionElectronica.getCae());
             facturacionElectronica.setFechaRecibo(newFacturacionElectronica.getFechaRecibo());
             facturacionElectronica.setFechaVencimientoCae(newFacturacionElectronica.getFechaVencimientoCae());
-            facturacionElectronica.setEnviada(newFacturacionElectronica.getEnviada());
-            facturacionElectronica.setRetries(newFacturacionElectronica.getRetries());
             facturacionElectronica = repository.save(facturacionElectronica);
             log.debug("FacturacionElectronica -> {}", facturacionElectronica.jsonify());
             return facturacionElectronica;

@@ -20,12 +20,10 @@ import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturadorReciboException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.service.FacturacionElectronicaChequeraService;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.dto.DelegacionRequest;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.dto.DelegacionResponse;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.dto.DetalleFacturacionElectronicaResponse;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.dto.EnvioReciboResponse;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.dto.RangoRecibosRequest;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.mapper.FacturacionElectronicaChequeraDtoMapper;
 
@@ -89,23 +87,6 @@ public class FacturacionElectronicaChequeraController {
             return ResponseEntity.noContent().build();
         } catch (FacturacionElectronicaChequeraNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (FacturacionElectronicaChequeraException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-    }
-
-    @PostMapping("/recibo/{facturacionElectronicaId}/enviar")
-    @RequierePermiso("chequeras.facturacionElectronica.enviar")
-    public ResponseEntity<EnvioReciboResponse> enviarRecibo(
-            @PathVariable Long facturacionElectronicaId,
-            @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
-        try {
-            return ResponseEntity.ok(new EnvioReciboResponse(
-                    service.enviarRecibo(userId, facturacionElectronicaId)));
-        } catch (FacturacionElectronicaChequeraNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (FacturadorReciboException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, e.getMessage());
         } catch (FacturacionElectronicaChequeraException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }

@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.audit.AuditBulkScope;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.model.FacturacionElectronica;
 import um.tesoreria.core.repository.FacturacionElectronicaRepository;
@@ -26,6 +27,8 @@ class FacturacionElectronicaServiceTest {
 
     @Mock
     private FacturacionElectronicaRepository repository;
+    @Mock
+    private EnvioFacturacionRepository envioFacturacionRepository;
     @Mock
     private AuditBulkService auditBulkService;
     @Mock

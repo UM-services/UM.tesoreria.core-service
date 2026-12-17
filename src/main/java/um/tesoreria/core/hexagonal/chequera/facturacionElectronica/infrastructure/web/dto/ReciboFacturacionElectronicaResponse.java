@@ -29,6 +29,11 @@ public class ReciboFacturacionElectronicaResponse {
     private String cae;
     private OffsetDateTime fechaRecibo;
     private OffsetDateTime fechaVencimientoCae;
-    private Byte enviada;
-    private Integer retries;
+    private String estadoEnvio;
+    private Integer intentosEnvio;
+    private OffsetDateTime proximoIntentoEnvio;
+    private OffsetDateTime enviadoAt;
+    private String errorEnvioCodigo;
+    private String errorEnvioMensaje;
+    private OffsetDateTime actualizadoEnvio;
 }

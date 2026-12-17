@@ -16,8 +16,6 @@ public interface FacturacionElectronicaRepository extends JpaRepository<Facturac
 
     List<FacturacionElectronica> findAllByFechaReciboBetween(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta, Sort sort);
 
-    List<FacturacionElectronica> findTop10ByEnviadaAndRetriesLessThanOrderByFacturacionElectronicaIdDesc(Byte enviada, Integer retries);
-
     Optional<FacturacionElectronica> findByFacturacionElectronicaId(Long facturacionElectronicaId);
 
     Optional<FacturacionElectronica> findByChequeraPagoId(Long chequeraPagoId);
