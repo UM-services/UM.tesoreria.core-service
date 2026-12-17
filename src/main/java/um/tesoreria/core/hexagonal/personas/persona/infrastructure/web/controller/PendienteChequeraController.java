@@ -35,15 +35,4 @@ public class PendienteChequeraController {
         return ResponseEntity.ok(service.grado(facultadId, lectivoId, geograficaId, curso));
     }
 
-    @GetMapping("/preuniversitario/{facultadId}/{lectivoId}/{geograficaId}")
-    @RequierePermiso("chequeras.pendientes.preuniversitario")
-    public ResponseEntity<List<PendienteChequera>> preuniversitario(@PathVariable Integer facultadId,
-                                                                    @PathVariable Integer lectivoId,
-                                                                    @PathVariable Integer geograficaId,
-                                                                    @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
-                                                                            required = false) Long userId) {
-        sedeAccessValidator.validarGeografica(userId, geograficaId);
-        return ResponseEntity.ok(service.preuniversitario(facultadId, lectivoId, geograficaId));
-    }
-
 }

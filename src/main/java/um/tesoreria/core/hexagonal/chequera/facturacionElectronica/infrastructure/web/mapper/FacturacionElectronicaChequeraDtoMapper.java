@@ -84,8 +84,13 @@ public class FacturacionElectronicaChequeraDtoMapper {
                 .cae(valor(recibo.getCae()))
                 .fechaRecibo(recibo.getFechaRecibo())
                 .fechaVencimientoCae(recibo.getFechaVencimientoCae())
-                .enviada(recibo.getEnviada())
-                .retries(recibo.getRetries())
+                .estadoEnvio(recibo.getEstadoEnvio() == null ? null : recibo.getEstadoEnvio().name())
+                .intentosEnvio(recibo.getIntentosEnvio())
+                .proximoIntentoEnvio(recibo.getProximoIntentoEnvio())
+                .enviadoAt(recibo.getEnviadoAt())
+                .errorEnvioCodigo(recibo.getErrorEnvioCodigo())
+                .errorEnvioMensaje(recibo.getErrorEnvioMensaje())
+                .actualizadoEnvio(recibo.getActualizadoEnvio())
                 .build();
     }
 

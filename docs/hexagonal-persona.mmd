@@ -125,9 +125,7 @@ classDiagram
 
         class PendienteChequeraService {
             -FindPendientesGradoUseCase findPendientesGradoUseCase
-            -FindPendientesPreuniversitarioUseCase findPendientesPreuniversitarioUseCase
             +grado(Integer, Integer, Integer, Integer) List~PendienteChequera~
-            +preuniversitario(Integer, Integer, Integer) List~PendienteChequera~
         }
 
         class DeudorChequeraService {
@@ -153,7 +151,6 @@ classDiagram
             class GetInscripcionFullUseCaseImpl
             class GetDeudaExamenUseCaseImpl
             class FindPendientesGradoUseCaseImpl
-            class FindPendientesPreuniversitarioUseCaseImpl
             class FindDeudoresDetalleUseCaseImpl
     }
     namespace application {
@@ -174,7 +171,6 @@ classDiagram
         class GetInscripcionFullUseCase { << interface >> }
         class GetDeudaExamenUseCase { << interface >> }
         class FindPendientesGradoUseCase { << interface >> }
-        class FindPendientesPreuniversitarioUseCase { << interface >> }
         class FindDeudoresDetalleUseCase { << interface >> }
     }
 
@@ -255,7 +251,6 @@ classDiagram
                 -PendienteChequeraService service
                 -SedeAccessValidator sedeAccessValidator
                 +grado(Integer, Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
-                +preuniversitario(Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
             }
 
             class DeudorChequeraController {
@@ -335,14 +330,11 @@ classDiagram
     PersonaDtoMapper --> DeudaExamenResponse : maps
 
     PendienteChequeraService --> FindPendientesGradoUseCase : uses
-    PendienteChequeraService --> FindPendientesPreuniversitarioUseCase : uses
     DeudorChequeraService --> FindDeudoresDetalleUseCase : uses
 
     FindPendientesGradoUseCaseImpl ..|> FindPendientesGradoUseCase : implements
-    FindPendientesPreuniversitarioUseCaseImpl ..|> FindPendientesPreuniversitarioUseCase : implements
     FindDeudoresDetalleUseCaseImpl ..|> FindDeudoresDetalleUseCase : implements
     FindPendientesGradoUseCaseImpl ..> PendienteChequera : construye
-    FindPendientesPreuniversitarioUseCaseImpl ..> PendienteChequera : construye
     FindDeudoresDetalleUseCaseImpl ..> DeudorChequera : construye
 
     PendienteChequeraController --> PendienteChequeraService : calls
@@ -353,11 +345,7 @@ classDiagram
     FindPendientesGradoUseCaseImpl --> InscripcionFacultadConsumer : inscripciones del curso
     FindPendientesGradoUseCaseImpl --> LegajoFacultadConsumer : descarta intercambio
     FindPendientesGradoUseCaseImpl --> ChequeraSerieService : descarta con chequera
-    FindPendientesPreuniversitarioUseCaseImpl --> PreInscripcionFacultadConsumer : preinscripciones
-    FindPendientesPreuniversitarioUseCaseImpl --> LegajoFacultadConsumer : descarta intercambio
-    FindPendientesPreuniversitarioUseCaseImpl --> ChequeraSerieService : descarta con chequera
     FindPendientesGradoUseCaseImpl --> PersonaKeyService : apellido y nombre
-    FindPendientesPreuniversitarioUseCaseImpl --> PersonaKeyService : apellido y nombre
     FindPendientesGradoUseCaseImpl --> PlanService : nombre de plan
     FindPendientesGradoUseCaseImpl --> CarreraService : nombre de carrera
     FindDeudoresDetalleUseCaseImpl --> ChequeraSerieService : series del lectivo y sede
