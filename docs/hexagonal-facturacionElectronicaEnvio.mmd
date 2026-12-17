@@ -1,0 +1,267 @@
+---
+title: Arquitectura Hexagonal - Módulo FacturacionElectronicaEnvio (v16.0.0)
+---
+
+classDiagram
+    direction TB
+
+    %% Cola persistente de envío de facturas electrónicas bajo
+    %% chequera/facturacionElectronicaEnvio. Reclamo por prioridad y antigüedad con lock
+    %% pesimista y lease, registro del resultado del sender, reenvío prioritario y resumen.
+    %% Tabla facturacion_electronica_envio de docs/sql/V456 y limpieza legacy de docs/sql/V457.
+
+    namespace domain {
+        class EnvioFacturacion {
+            +Long facturacionElectronicaId
+            +EstadoEnvioFacturacion estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +String leaseToken
+            +int prioridad
+            +String errorCodigo
+            +String errorMensaje
+            +OffsetDateTime enviadoAt
+            +OffsetDateTime created
+            +OffsetDateTime updated
+        }
+
+        class EstadoEnvioFacturacion {
+            << enumeration >>
+            PENDIENTE
+            ENVIANDO
+            ENVIADA
+            ERROR_TRANSITORIO
+            ERROR_DEFINITIVO
+        }
+
+        class ResumenEnvioFacturacion {
+            +long total
+            +long pendientes
+            +long enviando
+            +long enviadas
+            +long errorTransitorio
+            +long errorDefinitivo
+            +long prioritarios
+            +EnvioFacturacion pendienteMasAntiguo
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime ultimoEnviadoAt
+            +EnvioFacturacion ultimoError
+            +List~EnvioFacturacion~ ultimosErrores
+        }
+
+        class EnvioFacturacionRepository {
+            << interface >>
+            +crearPendientes(List~Long~) void
+            +reclamar(int, long, OffsetDateTime) List~EnvioFacturacion~
+            +registrarResultado(Long, String, EstadoEnvioFacturacion, String, String, OffsetDateTime, OffsetDateTime) EnvioFacturacion
+            +reenviar(Long, OffsetDateTime) EnvioFacturacion
+            +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
+            +resumen() ResumenEnvioFacturacion
+        }
+    }
+
+    namespace application {
+        class EnvioFacturacionService {
+            -EnvioFacturacionRepository repository
+            -FacturacionElectronicaDataPort dataPort
+            -SedeAccessPort sedeAccessPort
+            -Clock clock
+            +reclamar(Integer, Long) List~EnvioFacturacion~
+            +registrarResultado(Long, String, EstadoEnvioFacturacion, String, String, OffsetDateTime) EnvioFacturacion
+            +reenviar(Long, Long) EnvioFacturacion
+            +resumen(Long) ResumenEnvioFacturacion
+        }
+
+        class EnvioFacturacionException
+        class EnvioFacturacionConflictException
+        class EnvioFacturacionNotFoundException
+    }
+
+    namespace infrastructure_persistence {
+        class EnvioFacturacionEntity {
+            +Long facturacionElectronicaId
+            +EstadoEnvioFacturacion estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +String leaseToken
+            +int prioridad
+            +String errorCodigo
+            +String errorMensaje
+            +OffsetDateTime enviadoAt
+        }
+
+        class EnvioFacturacionMapper {
+            +toDomain(EnvioFacturacionEntity) EnvioFacturacion
+            +toEntity(EnvioFacturacion) EnvioFacturacionEntity
+        }
+
+        class JpaEnvioFacturacionRepository {
+            << interface >>
+            +findWithLockByFacturacionElectronicaId(Long) Optional~EnvioFacturacionEntity~
+            +findAllByFacturacionElectronicaIdIn(List~Long~) List~EnvioFacturacionEntity~
+            +countByEstado(EstadoEnvioFacturacion) long
+            +countByPrioridadGreaterThan(int) long
+            +findFirstByEstadoInOrderByFacturacionElectronicaIdAsc(List~EstadoEnvioFacturacion~) Optional~EnvioFacturacionEntity~
+            +findFirstByEstadoInAndProximoIntentoIsNotNullOrderByProximoIntentoAsc(List~EstadoEnvioFacturacion~) Optional~EnvioFacturacionEntity~
+            +findFirstByEstadoOrderByEnviadoAtDesc(EstadoEnvioFacturacion) Optional~EnvioFacturacionEntity~
+            +findTop10ByEstadoInOrderByUpdatedDesc(List~EstadoEnvioFacturacion~) List~EnvioFacturacionEntity~
+        }
+
+        class EnvioFacturacionCriteriaRepository {
+            << interface >>
+            +findReclamables(int, OffsetDateTime) List~Long~
+        }
+
+        class EnvioFacturacionCriteriaRepositoryImpl {
+            -EntityManager entityManager
+            +findReclamables(int, OffsetDateTime) List~Long~
+        }
+
+        class EnvioFacturacionRepositoryAdapter {
+            -JpaEnvioFacturacionRepository repository
+            -EnvioFacturacionCriteriaRepository criteriaRepository
+            -EnvioFacturacionMapper mapper
+            +crearPendientes(List~Long~) void
+            +reclamar(int, long, OffsetDateTime) List~EnvioFacturacion~
+            +registrarResultado(Long, String, EstadoEnvioFacturacion, String, String, OffsetDateTime, OffsetDateTime) EnvioFacturacion
+            +reenviar(Long, OffsetDateTime) EnvioFacturacion
+            +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
+            +resumen() ResumenEnvioFacturacion
+        }
+    }
+
+    namespace infrastructure_web {
+        class EnvioFacturacionController {
+            -EnvioFacturacionService service
+            -EnvioFacturacionDtoMapper mapper
+            +reclamar(ReclamarEnviosRequest) ResponseEntity~List~EnvioReclamadoResponse~~
+            +registrarResultado(Long, RegistrarResultadoEnvioRequest) ResponseEntity~EnvioFacturacionResponse~
+            +reenviar(Long, Long) ResponseEntity~ReenvioReciboResponse~
+            +resumen(Long) ResponseEntity~ResumenEnvioFacturacionResponse~
+        }
+
+        class EnvioFacturacionDtoMapper {
+            +toReclamado(EnvioFacturacion) EnvioReclamadoResponse
+            +toResponse(EnvioFacturacion) EnvioFacturacionResponse
+            +toResponse(ResumenEnvioFacturacion) ResumenEnvioFacturacionResponse
+        }
+
+        class ReclamarEnviosRequest {
+            +Integer lote
+            +Long leaseSegundos
+        }
+
+        class RegistrarResultadoEnvioRequest {
+            +String leaseToken
+            +String estado
+            +String errorCodigo
+            +String errorMensaje
+            +OffsetDateTime proximoIntento
+        }
+
+        class EnvioReclamadoResponse {
+            +Long facturacionElectronicaId
+            +String estado
+            +int intentos
+            +String leaseToken
+            +OffsetDateTime leaseHasta
+            +int prioridad
+            +OffsetDateTime proximoIntento
+        }
+
+        class EnvioFacturacionResponse {
+            +Long facturacionElectronicaId
+            +String estado
+            +int intentos
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime leaseHasta
+            +int prioridad
+            +String errorCodigo
+            +String errorMensaje
+            +OffsetDateTime enviadoAt
+            +OffsetDateTime created
+            +OffsetDateTime updated
+        }
+
+        class ReenvioReciboResponse {
+            +String mensaje
+            +EnvioFacturacionResponse envio
+        }
+
+        class ResumenEnvioFacturacionResponse {
+            +long total
+            +long pendientes
+            +long enviando
+            +long enviadas
+            +long errorTransitorio
+            +long errorDefinitivo
+            +long prioritarios
+            +EnvioFacturacionResponse pendienteMasAntiguo
+            +OffsetDateTime proximoIntento
+            +OffsetDateTime ultimoEnviadoAt
+            +EnvioFacturacionResponse ultimoError
+            +List~EnvioFacturacionResponse~ ultimosErrores
+        }
+    }
+
+    namespace external {
+        class FacturacionElectronicaDataPort {
+            << interface >>
+            +findChequeraDeRecibo(Long) Optional~DatosChequera~
+            +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
+        }
+
+        class SedeAccessPort {
+            << interface >>
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
+        }
+
+        class DatosChequera {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+        }
+    }
+
+    EnvioFacturacionService --> EnvioFacturacionRepository : usa
+    EnvioFacturacionService --> FacturacionElectronicaDataPort : ubica chequera del recibo
+    EnvioFacturacionService --> SedeAccessPort : valida sede y alcance
+    EnvioFacturacionService ..> EnvioFacturacionException : lanza
+    EnvioFacturacionConflictException --|> EnvioFacturacionException
+    EnvioFacturacionNotFoundException --|> EnvioFacturacionException
+
+    EnvioFacturacionRepositoryAdapter ..|> EnvioFacturacionRepository : implements
+    EnvioFacturacionRepositoryAdapter --> JpaEnvioFacturacionRepository : persiste
+    EnvioFacturacionRepositoryAdapter --> EnvioFacturacionCriteriaRepository : candidatos
+    EnvioFacturacionRepositoryAdapter --> EnvioFacturacionMapper : mapea
+    EnvioFacturacionCriteriaRepositoryImpl ..|> EnvioFacturacionCriteriaRepository : implements
+    JpaEnvioFacturacionRepository --> EnvioFacturacionEntity : entidad
+    EnvioFacturacionMapper --> EnvioFacturacion : dominio
+    EnvioFacturacionMapper --> EnvioFacturacionEntity : entidad
+    EnvioFacturacion --> EstadoEnvioFacturacion : estado
+    ResumenEnvioFacturacion *-- EnvioFacturacion : incluye
+
+    EnvioFacturacionController --> EnvioFacturacionService : calls
+    EnvioFacturacionController --> EnvioFacturacionDtoMapper : uses
+    EnvioFacturacionController ..> ReclamarEnviosRequest : recibe
+    EnvioFacturacionController ..> RegistrarResultadoEnvioRequest : recibe
+    EnvioFacturacionController ..> EnvioReclamadoResponse : responde
+    EnvioFacturacionController ..> EnvioFacturacionResponse : responde
+    EnvioFacturacionController ..> ReenvioReciboResponse : responde
+    EnvioFacturacionController ..> ResumenEnvioFacturacionResponse : responde
+    EnvioFacturacionDtoMapper --> EnvioReclamadoResponse : mapea
+    EnvioFacturacionDtoMapper --> EnvioFacturacionResponse : mapea
+    EnvioFacturacionDtoMapper --> ResumenEnvioFacturacionResponse : mapea
+    ReenvioReciboResponse *-- EnvioFacturacionResponse : envio
+    ResumenEnvioFacturacionResponse *-- EnvioFacturacionResponse : ultimosErrores
+    EnvioFacturacionService --> DatosChequera : lee
+
+    style EnvioFacturacion fill:#e1f5fe
+    style EnvioFacturacionRepository fill:#f3e5f5
+    style EnvioFacturacionService fill:#fff3e0
+    style EnvioFacturacionRepositoryAdapter fill:#e8f5e8
+    style EnvioFacturacionController fill:#e8f5e8
+    style EnvioFacturacionDtoMapper fill:#e8f5e8

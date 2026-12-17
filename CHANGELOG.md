@@ -2,6 +2,40 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.0] - 2026-12-17
+
+### Added
+
+- **feat(chequera/facturacionElectronicaEnvio)**: slice nuevo `hexagonal/chequera/facturacionElectronicaEnvio` con cola persistente de envío de recibos (`facturacion_electronica_envio`) y estados `PENDIENTE`, `ENVIANDO`, `ENVIADA`, `ERROR_TRANSITORIO`, `ERROR_DEFINITIVO`.
+- **feat(chequera/facturacionElectronicaEnvio)**: `POST /api/tesoreria/core/chequera/facturacionElectronica/envio/reclamar` reclama un lote FIFO con lock pesimista por fila, `lease_hasta`, `lease_token` e incremento de intentos (lote 1..500, default 50; lease 1..3600 s, default 300); `POST /api/tesoreria/core/chequera/facturacionElectronica/envio/{facturacionElectronicaId}/resultado` registra el resultado validando el token vigente (`409` si el lease ya no pertenece al worker, `404` si no existe el envío); `POST /api/tesoreria/core/chequera/facturacionElectronica/envio/{facturacionElectronicaId}/reenviar` (permiso `chequeras.facturacionElectronica.enviar`, alcance por sede) encola un reenvío prioritario y rechaza con `409` si sigue `ENVIANDO`; `GET /api/tesoreria/core/chequera/facturacionElectronica/envio/resumen` (permiso `chequeras.facturacionElectronica.consultar`, alcance global) devuelve contadores, pendiente más antiguo, próximo intento, último enviado y últimos errores.
+- **feat(chequera/facturacionElectronicaEnvio)**: la consulta de detalle de la chequera expone por recibo `estadoEnvio`, `intentosEnvio`, `proximoIntentoEnvio`, `enviadoAt`, `errorEnvioCodigo`, `errorEnvioMensaje` y `actualizadoEnvio`.
+- **feat(facturacionElectronica)**: al persistir una factura electrónica (alta individual o lote) se crea en la misma transacción su fila de envío `PENDIENTE` si no existe. El libro IVA (`SheetService`) reemplaza la columna «Enviada» por «Estado Envío» con el estado de la cola.
+
+### Fixed
+
+- **fix(recibos-emitidos/libro IVA)**: `SheetService.generarLibroIvaWorkbook` deja de leer `FacturacionElectronica.enviada` y completa la columna 11 con el estado de `facturacion_electronica_envio` (vacío si no hay fila).
+
+### Removed
+
+- **BREAKING refactor(facturacionElectronica)**: se eliminan el envío legacy core→facturador→sender (`EnviarReciboFacturacionElectronicaUseCase`, `EnviadorReciboPort`, `FacturadorReciboAdapter`, `FacturadorReciboClient`, `FacturadorReciboException`), el endpoint `POST /api/tesoreria/core/chequera/facturacionElectronica/recibo/{facturacionElectronicaId}/enviar` y la consulta legacy `GET /facturacionElectronica/pendientes`; `FacturacionElectronica` deja de mapear `enviada`/`retries` y `ReciboFacturacionElectronicaResponse` reemplaza los campos `enviada`/`retries` por los campos de estado de envío.
+- **BREAKING refactor(personas/persona)**: se retira la consulta de **pendientes preuniversitarios** (`GET /api/tesoreria/core/persona/pendientes/preuniversitario/{facultadId}/{lectivoId}/{geograficaId}`, `PendienteChequeraService.preuniversitario`, `FindPendientesPreuniversitarioUseCase(Impl)` y su test, y la clave `chequeras.pendientes.preuniversitario` de `permisos.yaml` y `docs/sql/V444`). `PendienteChequeraController` y `PendienteChequeraService` quedan sólo con el listado de grado; el sync de manifiestos desactiva la clave existente en la base sin borrar asignaciones. Sin cambios de esquema ni de dependencias.
+
+### DDL
+
+- `docs/sql/V456__facturacion_electronica_envio.sql`: crea `facturacion_electronica_envio` con índices de reclamo y backfill desde `facturacion_electronica.enviada`/`retries` (idempotente; ENVIADA/PENDIENTE).
+- `docs/sql/V457__facturacion_electronica_legacy_envio_limpieza.sql`: elimina `enviada` y `retries` de `facturacion_electronica`. Aplicar después de desplegar core, facturador, sender y frontend nuevos.
+
+### Tests
+
+- `EnvioFacturacionServiceTest`, `EnvioFacturacionControllerTest` y `EnvioFacturacionRepositoryAdapterTest` (reclamo FIFO/prioridad/lease vencido, backoff, reenvío, resumen); `SheetServiceLibroIvaTest` ahora valida la columna `Estado Envío`; se retiran las suites del envío legacy y de pendientes preuniversitarios y se ajusta `FacturacionElectronicaChequeraControllerTest`/`FacturacionElectronicaServiceTest`.
+
+### Notes
+
+- `docs/hexagonal-facturacionElectronicaEnvio.mmd` (nuevo), `docs/hexagonal-facturacionElectronica.mmd` y `docs/hexagonal-persona.mmd` actualizados y registrados en el visor (`docs/index.html` y `docs/script.js`). Sin dependencias nuevas en `pom.xml`; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- No ejecutado: pruebas realizadas previamente por el usuario. Verificación de Mermaid por inspección manual (sin `mmdc`/`npx` por indicación del usuario).
+
+> Based on `git diff HEAD` (staged, 2026-12-17): 59 archivos, +1670/−552 antes de esta documentación —slice nuevo `facturacionElectronicaEnvio` (22 archivos), refactor de envío en `facturacionElectronica` y `FacturacionElectronicaService`/`SheetService`, retiro de pendientes preuniversitarios en `personas/persona` y `permisos.yaml`, scripts `docs/sql/V456`/`V457` y las suites nuevas/ajustadas en `src/test`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md`, `docs/hexagonal-facturacionElectronicaEnvio.mmd`, `docs/hexagonal-facturacionElectronica.mmd`, `docs/hexagonal-persona.mmd`, `docs/index.html` y `docs/script.js` en esta preparación. Se eliminan endpoints públicos (envío de recibo, pendientes legacy y pendientes preuniversitarios), se reemplazan campos del contrato de recibo (`enviada`/`retries`) y se retiran columnas legacy (`enviada`/`retries` en V457) ⇒ **major** (`15.1.0` → `16.0.0`).
+
 ## [15.1.0] - 2026-12-16
 
 ### Added

@@ -10,6 +10,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.comprobante.infrastructure.persistence.entity.ComprobanteEntity;
@@ -33,6 +36,8 @@ class SheetServiceLibroIvaTest {
     private FacturacionElectronicaService facturacionElectronicaService;
     @Mock
     private ChequeraSerieService chequeraSerieService;
+    @Mock
+    private EnvioFacturacionRepository envioFacturacionRepository;
     @InjectMocks
     private SheetService sheetService;
 
@@ -71,9 +76,14 @@ class SheetServiceLibroIvaTest {
                 .cae("12345678901234")
                 .fechaRecibo(OffsetDateTime.parse("2026-12-15T00:00:00Z"))
                 .fechaVencimientoCae(OffsetDateTime.parse("2026-12-25T00:00:00Z"))
-                .enviada((byte) 1)
                 .build();
         when(facturacionElectronicaService.findAllByPeriodo(desde, hasta)).thenReturn(List.of(factura));
+        when(envioFacturacionRepository.findByFacturacionElectronicaIds(List.of(12L)))
+                .thenReturn(List.of(EnvioFacturacion.builder()
+                        .facturacionElectronicaId(12L)
+                        .estado(EstadoEnvioFacturacion.ENVIADA)
+                        .intentos(1)
+                        .build()));
         when(chequeraSerieService.findByUnique(1, 2, 100L)).thenReturn(ChequeraSerie.builder()
                 .facultadId(1)
                 .tipoChequeraId(2)
@@ -90,13 +100,14 @@ class SheetServiceLibroIvaTest {
             assertThat(sheet).isNotNull();
             assertThat(sheet.getRow(0).getPhysicalNumberOfCells()).isEqualTo(16);
             assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Fecha Recibo");
+            assertThat(sheet.getRow(0).getCell(11).getStringCellValue()).isEqualTo("Estado Envío");
             assertThat(sheet.getRow(0).getCell(15).getStringCellValue()).isEqualTo("Periodo");
             assertThat(sheet.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Factura C");
             assertThat(sheet.getRow(1).getCell(2).getNumericCellValue()).isEqualTo(1.0);
             assertThat(sheet.getRow(1).getCell(5).getStringCellValue()).isEqualTo("Pérez Ana");
             assertThat(sheet.getRow(1).getCell(8).getNumericCellValue()).isEqualTo(1500.50);
             assertThat(sheet.getRow(1).getCell(9).getStringCellValue()).isEqualTo("12345678901234");
-            assertThat(sheet.getRow(1).getCell(11).getStringCellValue()).isEqualTo("Sí");
+            assertThat(sheet.getRow(1).getCell(11).getStringCellValue()).isEqualTo("ENVIADA");
             assertThat(sheet.getRow(1).getCell(12).getStringCellValue()).isEqualTo("Ingeniería");
             assertThat(sheet.getRow(1).getCell(13).getStringCellValue()).isEqualTo("Centro");
             assertThat(sheet.getRow(1).getCell(14).getStringCellValue()).isEqualTo("Cuota");

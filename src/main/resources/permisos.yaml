@@ -163,12 +163,6 @@ permisos:
     descripcion: "Consultar los alumnos de grado sin chequera"
     activo: true
 
-  - aplicacion: TESORERIA
-    clave: chequeras.pendientes.preuniversitario
-    modulo: chequeras
-    descripcion: "Consultar los alumnos preuniversitarios sin chequera"
-    activo: true
-
   # --- Chequeras: consultas y planillas ---
   - aplicacion: TESORERIA
     clave: chequeras.consultas.detalleCuotas

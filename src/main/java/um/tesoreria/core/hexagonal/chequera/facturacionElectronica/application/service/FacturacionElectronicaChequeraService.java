@@ -6,7 +6,6 @@ import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DelegacionFacturacionElectronicaSolicitud;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DetalleFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.DeleteDelegacionFacturacionElectronicaUseCase;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.EnviarReciboFacturacionElectronicaUseCase;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.GenerarRecibosEmitidosUseCase;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.GetDetalleFacturacionElectronicaUseCase;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.SaveDelegacionFacturacionElectronicaUseCase;
@@ -20,7 +19,6 @@ public class FacturacionElectronicaChequeraService {
     private final GetDetalleFacturacionElectronicaUseCase getDetalleFacturacionElectronicaUseCase;
     private final SaveDelegacionFacturacionElectronicaUseCase saveDelegacionFacturacionElectronicaUseCase;
     private final DeleteDelegacionFacturacionElectronicaUseCase deleteDelegacionFacturacionElectronicaUseCase;
-    private final EnviarReciboFacturacionElectronicaUseCase enviarReciboFacturacionElectronicaUseCase;
     private final GenerarRecibosEmitidosUseCase generarRecibosEmitidosUseCase;
 
     public DetalleFacturacionElectronica getDetalle(Long userId, Integer facultadId, Integer tipoChequeraId,
@@ -37,10 +35,6 @@ public class FacturacionElectronicaChequeraService {
 
     public void deleteDelegacion(Long userId, Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
         deleteDelegacionFacturacionElectronicaUseCase.delete(userId, facultadId, tipoChequeraId, chequeraSerieId);
-    }
-
-    public String enviarRecibo(Long userId, Long facturacionElectronicaId) {
-        return enviarReciboFacturacionElectronicaUseCase.enviar(userId, facturacionElectronicaId);
     }
 
     public byte[] generarRecibosEmitidos(Long userId, LocalDate fechaDesde, LocalDate fechaHasta) {
