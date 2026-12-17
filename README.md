@@ -15,13 +15,20 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.0**
+**Versión actual (SemVer): 16.0.1**
+
+## Novedades 16.0.1 (verificado en código)
+
+- **fix(personas/deudaExamen)**: `GetDeudaExamenUseCaseImpl` consulta el legajo (`FindLegajoByUniqueUseCase`) cuando no hay chequeras en el lectivo corriente; si la carrera tiene `chequeraunica == 1`, busca las chequeras de lectivo `<=` el corriente ordenadas por `lectivoId` descendente (`ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual`, derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`). Sin flag/legajo/carrera se mantiene el fallback previo; sin cambios de ruta, contrato, esquema ni dependencias.
+- Tests: se amplía `GetDeudaExamenUseCaseImplTest` con 8 escenarios (flag ausente, carrera nula, serie anterior con deuda cero/arancel vencido/matrícula impaga y habilitación manual vigente). Diagrama `docs/hexagonal-deudaExamen.mmd` actualizado con `FindLegajoByUniqueUseCase`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-17): 8 archivos, +256/−11 —`ChequeraSerieService`/`GetChequeraSerieByPersonaUseCase(Impl)`/`ChequeraSerieRepository` con la derivada nueva, `GetDeudaExamenUseCaseImpl` con el fallback por `Carrera.chequeraunica` y `GetDeudaExamenUseCaseImplTest`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y `docs/hexagonal-deudaExamen.mmd`. Fix correctivo sobre endpoint existente sin cambios de contrato ⇒ **patch** (`16.0.0` → `16.0.1`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.0 (verificado en código)
 

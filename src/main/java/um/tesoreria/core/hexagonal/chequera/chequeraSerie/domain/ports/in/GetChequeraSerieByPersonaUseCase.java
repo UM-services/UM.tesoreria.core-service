@@ -11,5 +11,6 @@ public interface GetChequeraSerieByPersonaUseCase {
     List<ChequeraSerie> getAllByPersonaExtended(BigDecimal personaId, Integer documentoId);
     List<ChequeraSerie> getAllByPersonaLectivo(BigDecimal personaId, Integer documentoId, Integer lectivoId);
     List<ChequeraSerie> getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId);
+    List<ChequeraSerie> getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId);
     List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort);
 }
