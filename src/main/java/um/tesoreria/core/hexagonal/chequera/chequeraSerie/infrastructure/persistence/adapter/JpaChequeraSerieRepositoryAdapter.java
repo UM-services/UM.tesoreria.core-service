@@ -209,6 +209,13 @@ public class JpaChequeraSerieRepositoryAdapter implements ChequeraSerieRepositor
     }
 
     @Override
+    public List<ChequeraSerie> findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId) {
+        return jpaRepository.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc(personaId, documentoId, facultadId, lectivoId).stream()
+                .map(mapper::toDomainModel)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<ChequeraSerie> findAllByFacultadIdAndLectivoIdAndGeograficaIdAndPersonaIdIn(Integer facultadId, Integer lectivoId, Integer geograficaId, List<BigDecimal> personaIds) {
         return jpaRepository.findAllByFacultadIdAndLectivoIdAndGeograficaIdAndPersonaIdIn(facultadId, lectivoId, geograficaId, personaIds).stream()
                 .map(mapper::toDomainModel)

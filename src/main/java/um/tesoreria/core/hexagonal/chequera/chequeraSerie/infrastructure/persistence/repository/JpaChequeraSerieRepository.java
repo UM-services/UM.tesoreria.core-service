@@ -80,6 +80,9 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
 
 	List<ChequeraSerieEntity> findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId);
 
+	List<ChequeraSerieEntity> findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc(
+			BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId);
+
 	List<ChequeraSerieEntity> findAllByFacultadIdAndLectivoIdAndGeograficaIdAndPersonaIdIn(Integer facultadId,
 	                                                                                       Integer lectivoId, Integer geograficaId, List<BigDecimal> personaIds);
 
