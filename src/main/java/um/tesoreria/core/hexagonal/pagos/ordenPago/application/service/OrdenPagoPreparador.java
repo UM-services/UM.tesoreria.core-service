@@ -69,6 +69,7 @@ public class OrdenPagoPreparador {
     private final ProveedorPagoService proveedorPagoService;
     private final ProveedorValorService proveedorValorService;
     private final ValorMovimientoService valorMovimientoService;
+    private final FacturaAsientoValidator facturaAsientoValidator;
 
     public OrdenPagoPreparado preparar(OrdenPagoSolicitud solicitud) {
         Proveedor proveedor = cargarProveedor(solicitud);
@@ -106,6 +107,7 @@ public class OrdenPagoPreparador {
 
         List<ContextoFactura> contextoFacturas = contextoFacturas(facturas, proveedor, errores);
         List<ContextoEntrega> contextoEntregas = contextoEntregas(facturas, errores);
+        validarPunterosContables(facturas, contextoFacturas, contextoEntregas, errores);
         List<ContextoValor> contextoValores = contextoValores(solicitud.valores(), errores);
 
         OrdenPagoContexto contexto = new OrdenPagoContexto(proveedor.getProveedorId(), comprobante.getComprobanteId(),
@@ -132,11 +134,23 @@ public class OrdenPagoPreparador {
         List<ProveedorMovimiento> facturas = facturaIds.isEmpty()
                 ? List.of()
                 : proveedorMovimientoService.findAllByProveedorMovimientoIdIn(facturaIds);
+        List<ContextoFactura> contextoFacturas = contextoFacturas(facturas, proveedor, errores).stream()
+                .map(factura -> facturaValida(factura) ? factura
+                        : new ContextoFactura(factura.proveedorMovimientoId(), factura.comprobanteId(),
+                                factura.debita(), factura.proveedorId(), factura.importe(),
+                                factura.numeroCuentaProveedor(), factura.fechaContable(), null,
+                                factura.articulos()))
+                .toList();
+        List<ContextoEntrega> contextoEntregas = contextoEntregas(facturas, errores).stream()
+                .map(entrega -> entregaValida(entrega) ? entrega
+                        : new ContextoEntrega(entrega.entregaId(), entrega.comprobanteId(), entrega.debita(),
+                                entrega.proveedorId(), entrega.fechaContable(), null, entrega.detalles()))
+                .toList();
         return new OrdenPagoContexto(ordenPago.getProveedorId(), comprobante.getComprobanteId(),
                 comprobante.getDebita(), proveedor.getNumeroCuenta(), ordenPago.getPrefijo(),
                 ordenPago.getNumeroComprobante(), ordenPago.getFechaComprobante(),
-                ordenPago.getProveedorMovimientoId(), contextoFacturas(facturas, proveedor, errores),
-                contextoEntregas(facturas, errores),
+                ordenPago.getProveedorMovimientoId(), contextoFacturas,
+                contextoEntregas,
                 contextoValoresDeBase(valoresDe(ordenPago.getProveedorMovimientoId()), errores));
     }
 
@@ -154,6 +168,43 @@ public class OrdenPagoPreparador {
                 ordenPago.getFechaContable(), ordenPago.getOrdenContable(),
                 ordenPago.getProveedorMovimientoId(), CUENTA_OBLIGACION,
                 valorAbsoluto(ordenPago.getImporte()), gastos, valores);
+    }
+
+    private void validarPunterosContables(List<ProveedorMovimiento> facturas,
+                                          List<ContextoFactura> contextoFacturas,
+                                          List<ContextoEntrega> contextoEntregas,
+                                          List<String> errores) {
+        Map<Long, ProveedorMovimiento> facturasPorId = facturas.stream()
+                .filter(factura -> factura.getProveedorMovimientoId() != null)
+                .collect(java.util.stream.Collectors.toMap(
+                        ProveedorMovimiento::getProveedorMovimientoId, factura -> factura, (a, b) -> a));
+        for (ContextoFactura factura : contextoFacturas) {
+            if (!facturaValida(factura)) {
+                ProveedorMovimiento movimiento = facturasPorId.get(factura.proveedorMovimientoId());
+                String numero = movimiento == null ? String.valueOf(factura.proveedorMovimientoId())
+                        : String.format("%04d-%08d", movimiento.getPrefijo() == null ? 0 : movimiento.getPrefijo(),
+                                movimiento.getNumeroComprobante() == null ? 0L : movimiento.getNumeroComprobante());
+                errores.add("ERROR: Factura " + numero + " con asiento contable inválido ("
+                        + (factura.fechaContable() == null ? "sin fecha" : factura.fechaContable().toLocalDate())
+                        + "/" + factura.ordenContable() + ")");
+            }
+        }
+        for (ContextoEntrega entrega : contextoEntregas) {
+            if (!entregaValida(entrega)) {
+                errores.add("ERROR: Asignación de costos " + entrega.entregaId()
+                        + " con asiento contable inválido");
+            }
+        }
+    }
+
+    private boolean facturaValida(ContextoFactura factura) {
+        return factura.ordenContable() == null || factura.ordenContable() <= 0
+                || facturaAsientoValidator.esValida(factura);
+    }
+
+    private boolean entregaValida(ContextoEntrega entrega) {
+        return entrega.ordenContable() == null || entrega.ordenContable() <= 0
+                || facturaAsientoValidator.esValida(entrega);
     }
 
     private List<ValorMovimiento> valoresDe(Long proveedorMovimientoId) {

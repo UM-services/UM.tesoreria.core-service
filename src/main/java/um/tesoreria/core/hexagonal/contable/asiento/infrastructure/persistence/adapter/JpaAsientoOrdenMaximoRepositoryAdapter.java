@@ -7,24 +7,29 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.out.AsientoOrdenMaximoRepository;
 import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.persistence.entity.CuentaMovimientoEntity;
 import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.persistence.entity.EjercicioEntity;
+import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.entity.EntregaEntity;
 import um.tesoreria.core.hexagonal.pagos.valorMovimiento.infrastructure.persistence.entity.ValorMovimientoEntity;
 import um.tesoreria.core.model.IngresoAsiento;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 
 /**
  * Siembra de la secuencia con el máximo que ya existe en cualquiera de las fuentes donde el
  * legacy reserva un orden antes de escribir {@code movcon}: {@code asiento}, {@code movcon},
- * {@code ingreso_asiento}, {@code valores} y los cierres del ejercicio.
+ * {@code ingreso_asiento}, {@code valores}, los punteros de {@code movprov} y {@code entrega}, y
+ * los cierres del ejercicio.
  *
- * <p>Se resuelve con Criteria sobre las entidades ya mapeadas (incluido {@code ValorMovimientoEntity}
- * para {@code valores}), sin SQL escrito a mano.</p>
+ * <p>Incluir los punteros de {@code movprov} y {@code entrega} es imprescindible: una factura o
+ * una asignación puede quedar apuntando a un orden sin filas en {@code asiento}/{@code movcon};
+ * si la secuencia no lo ve, la próxima reserva reutiliza ese número y pisa el documento.</p>
+ *
+ * <p>Se resuelve con Criteria sobre las entidades ya mapeadas, sin SQL escrito a mano.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -39,8 +44,11 @@ public class JpaAsientoOrdenMaximoRepositoryAdapter implements AsientoOrdenMaxim
                 Math.max(max(AsientoEntity.class, "fecha", "orden", contable),
                         max(CuentaMovimientoEntity.class, "fechaContable", "ordenContable", contable)),
                 Math.max(
-                        Math.max(max(IngresoAsiento.class, "fechaContable", "ordenContable", contable),
-                                max(ValorMovimientoEntity.class, "fechaContable", "ordenContable", contable)),
+                        Math.max(
+                                Math.max(max(IngresoAsiento.class, "fechaContable", "ordenContable", contable),
+                                        max(ValorMovimientoEntity.class, "fechaContable", "ordenContable", contable)),
+                                Math.max(max(ProveedorMovimientoEntity.class, "fechaContable", "ordenContable", contable),
+                                        max(EntregaEntity.class, "fechaContable", "ordenContable", contable))),
                         maxCierres(contable)));
     }
 

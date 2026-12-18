@@ -12,7 +12,7 @@ flowchart TD
     end
 
     subgraph Aplicacion
-        CAL["TrazaContableCalculator<br/>diff multiconjunto por asiento"]
+        CAL["TrazaContableCalculator<br/>diff multiconjunto por asiento<br/>propiedad por documento y asignación de costos"]
         PV["PreviewReconstruccionUseCaseImpl"]
         RC["ReconstruirTrazaUseCaseImpl<br/>@Transactional"]
         ST["TrazaContableService<br/>@Service pagosTrazaContableService"]
@@ -34,6 +34,8 @@ flowchart TD
         EN["EntregaService.updateAsiento"]
         VM["ValorMovimientoService.updateAsiento"]
         EJ["EjercicioService"]
+        FP["ProveedorPagoService"]
+        FV["FacturaAsientoValidator"]
     end
 
     CT --> MP
@@ -46,6 +48,10 @@ flowchart TD
     CAL --> PM
     CAL --> PR
     PR --> MO
+    PR --> FV
+    FV --> AS
+    FV --> CM
+    CAL --> FP
     CAL --> CM
     RC --> RK
     RC --> AS

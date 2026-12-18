@@ -16,9 +16,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Contraste del {@code maxOrden} con el máximo real de las cinco fuentes (asiento, movcon,
- * ingreso_asiento, valores y cierres del ejercicio) usando el SQL anterior como oráculo: el
- * adaptador se migró de JDBC a Criteria y tiene que devolver exactamente lo mismo.
+ * Contraste del {@code maxOrden} con el máximo real de las fuentes (asiento, movcon,
+ * ingreso_asiento, valores, punteros de movprov y entrega, y cierres del ejercicio) usando el
+ * SQL anterior como oráculo: el adaptador se migró de JDBC a Criteria y tiene que devolver
+ * exactamente lo mismo.
  */
 @SpringBootTest
 @ActiveProfiles("it")
@@ -43,8 +44,11 @@ class AsientoOrdenMaximoIT {
                 Math.max(max("SELECT COALESCE(MAX(orden), 0) FROM asiento WHERE fecha = ?", fecha),
                         max("SELECT COALESCE(MAX(MCo_NroComp), 0) FROM movcon WHERE MCo_Fecha = ?", fecha)),
                 Math.max(
-                        Math.max(max("SELECT COALESCE(MAX(ina_nrocomp), 0) FROM ingreso_asiento WHERE ina_fecha = ?", fecha),
-                                max("SELECT COALESCE(MAX(Val_NumeroAsiento), 0) FROM valores WHERE Val_FechaAsiento = ?", fecha)),
+                        Math.max(
+                                Math.max(max("SELECT COALESCE(MAX(ina_nrocomp), 0) FROM ingreso_asiento WHERE ina_fecha = ?", fecha),
+                                        max("SELECT COALESCE(MAX(Val_NumeroAsiento), 0) FROM valores WHERE Val_FechaAsiento = ?", fecha)),
+                                Math.max(max("SELECT COALESCE(MAX(MvP_NroComp), 0) FROM movprov WHERE MvP_FechaReg = ?", fecha),
+                                        max("SELECT COALESCE(MAX(NoE_MCo_NroComp), 0) FROM entrega WHERE NoE_MCo_Fecha = ?", fecha))),
                         max("SELECT COALESCE(MAX(GREATEST(orden_contable_resultado, orden_contable_bienes_uso)), 0) "
                                 + "FROM ejercicios WHERE Eje_FechaFin = ?", fecha)));
 
