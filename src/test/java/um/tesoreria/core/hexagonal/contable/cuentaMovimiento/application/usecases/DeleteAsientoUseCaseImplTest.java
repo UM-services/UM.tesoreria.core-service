@@ -45,6 +45,17 @@ class DeleteAsientoUseCaseImplTest {
                 .build();
     }
 
+    private CuentaMovimiento linea(Long id, Integer comprobanteId, Long documentoId, String concepto) {
+        return CuentaMovimiento.builder()
+                .cuentaMovimientoId(id)
+                .comprobanteId(comprobanteId)
+                .proveedorMovimientoId(documentoId)
+                .concepto(concepto)
+                .numeroCuenta(new BigDecimal("40102980004"))
+                .importe(new BigDecimal("100.00"))
+                .build();
+    }
+
     @Test
     void borraSoloLasLineasDelComprobante() {
         when(repository.findAllByFechaContableAndOrdenContableAndItemGreaterThanEqual(FECHA, ORDEN, 0))
@@ -84,6 +95,30 @@ class DeleteAsientoUseCaseImplTest {
 
         assertThatThrownBy(() -> useCase.deleteAsiento(FECHA, ORDEN, 1))
                 .isInstanceOf(AsientoConflictoException.class);
+    }
+
+    @Test
+    void elBorradoSinComprobanteNoTocaUnAsientoMezclado() {
+        when(repository.findAllByFechaContableAndOrdenContableAndItemGreaterThanEqual(FECHA, 161, 0))
+                .thenReturn(List.of(
+                        linea(1L, 4, 104584L, "Factura B - 0005-00040741 - Asignación de Costos"),
+                        linea(2L, 4, 104571L, "Factura B - 0007-00121087")));
+
+        assertThatThrownBy(() -> useCase.deleteAsiento(FECHA, 161))
+                .isInstanceOf(AsientoConflictoException.class);
+        verify(repository, never()).deleteAllByCuentaMovimientoIdIn(any());
+    }
+
+    @Test
+    void elBorradoPorComprobanteNoMezclaFacturaYAsignacion() {
+        when(repository.findAllByFechaContableAndOrdenContableAndItemGreaterThanEqual(FECHA, 58, 0))
+                .thenReturn(List.of(
+                        linea(1L, 5, 104503L, "Factura C - 0002-00000240"),
+                        linea(2L, 5, 104503L, "Factura C - 0002-00000240 - Asignación de Costos")));
+
+        assertThatThrownBy(() -> useCase.deleteAsiento(FECHA, 58, 5))
+                .isInstanceOf(AsientoConflictoException.class);
+        verify(repository, never()).deleteAllByCuentaMovimientoIdIn(any());
     }
 
 }

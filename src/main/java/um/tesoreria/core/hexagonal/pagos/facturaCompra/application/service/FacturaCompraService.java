@@ -263,6 +263,7 @@ public class FacturaCompraService implements FacturaCompraUseCase {
                 .comprobanteId(movimiento.getComprobanteId())
                 .concepto(concepto)
                 .importe(importe)
+                .proveedorMovimientoId(movimiento.getProveedorMovimientoId())
                 .build());
     }
 

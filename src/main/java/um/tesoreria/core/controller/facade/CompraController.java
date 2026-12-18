@@ -6,6 +6,7 @@ import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.exception.ComprobanteAnulacionException;
 import um.tesoreria.core.exception.PermisoInsuficienteException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.exception.AsientoConflictoException;
 import um.tesoreria.core.kotlin.model.ValorMovimiento;
 import um.tesoreria.core.service.facade.CompraService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,6 +38,8 @@ public class CompraController {
             service.deleteComprobante(proveedorMovimientoId);
             log.debug("Anulated Comprobante -> {}", proveedorMovimientoId);
             return ResponseEntity.ok(true);
+        } catch (AsientoConflictoException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
         }
@@ -64,6 +67,9 @@ public class CompraController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
         } catch (ProveedorMovimientoException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (AsientoConflictoException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "ASIENTO_CONFLICTO", "message", e.getMessage()));
         } catch (Exception e) {
             log.debug("ERROR Anulating Comprobante -> {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
@@ -88,6 +94,8 @@ public class CompraController {
         try {
             service.anulateValor(valorMovimientoId, fechaContableAnulacion);
             return ResponseEntity.ok(true);
+        } catch (AsientoConflictoException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
         }
@@ -98,6 +106,8 @@ public class CompraController {
         try {
             service.deleteValor(valorMovimientoId);
             return ResponseEntity.ok(true);
+        } catch (AsientoConflictoException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
         }
@@ -108,6 +118,8 @@ public class CompraController {
         try {
             service.addValores(proveedorMovimientoId, valorMovimientos);
             return ResponseEntity.ok(true);
+        } catch (AsientoConflictoException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
         }
@@ -119,6 +131,8 @@ public class CompraController {
             service.anulateOPago(proveedorMovimientoId);
             log.debug("Anulated OrdenPago -> {}", proveedorMovimientoId);
             return ResponseEntity.ok(true);
+        } catch (AsientoConflictoException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (Exception e) {
             log.debug("ERROR Anulating OrdenPago -> {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE);
