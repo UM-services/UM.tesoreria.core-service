@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - DeudaExamen (v14.3.0)
+title: Arquitectura Hexagonal - DeudaExamen (v16.0.1)
 ---
 
 classDiagram
@@ -8,6 +8,8 @@ classDiagram
     %% v14.3.0: se retira el parche que autorizaba con solo tesestado.manual = 1.
     %% La habilitacion manual exige tesoreriaEstadoId > 0, manual = 1, fechaTope
     %% no nula y fechaTope (dia calendario) >= fechaExamen, inclusive.
+    %% v16.0.1: si no hay chequeras en el lectivo corriente y la carrera tiene
+    %% chequeraunica == 1, cae a las chequeras de lectivo <= el corriente.
 
     namespace domain {
         class DeudaExamen {
@@ -31,7 +33,15 @@ classDiagram
             -ChequeraCuotaService chequeraCuotaService
             -LectivoService lectivoService
             -TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService
+            -FindLegajoByUniqueUseCase findLegajoByUniqueUseCase
             +getDeudaExamenByFacultadAndPersona(Integer, BigDecimal, Integer, OffsetDateTime) DeudaExamen
+        }
+    }
+
+    namespace personas_legajo {
+        class FindLegajoByUniqueUseCase {
+            << interface >>
+            +findByFacultadIdAndPersonaIdAndDocumentoId(Integer, BigDecimal, Integer) Optional~Legajo~
         }
     }
 
@@ -63,6 +73,7 @@ classDiagram
 
     GetDeudaExamenUseCaseImpl ..|> GetDeudaExamenUseCase : implements
     GetDeudaExamenUseCaseImpl --> TesoreriaEstadoFacultadService : uses
+    GetDeudaExamenUseCaseImpl --> FindLegajoByUniqueUseCase : uses
 
     PersonaController --> PersonaDtoMapper : uses
     PersonaDtoMapper --> DeudaExamen : maps

@@ -68,11 +68,6 @@ public class FacturacionElectronicaController {
         return ResponseEntity.ok(service.findAllByPeriodo(fechaDesde, fechaHasta));
     }
 
-    @GetMapping("/pendientes")
-    public ResponseEntity<List<FacturacionElectronica>> find3Pendientes() {
-        return ResponseEntity.ok(service.find3Pendientes());
-    }
-
     @PostMapping("/")
     public ResponseEntity<FacturacionElectronica> add(@RequestBody FacturacionElectronica facturacionElectronica) {
         return ResponseEntity.ok(service.add(facturacionElectronica));

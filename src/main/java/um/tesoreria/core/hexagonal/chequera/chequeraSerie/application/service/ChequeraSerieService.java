@@ -53,6 +53,11 @@ public class ChequeraSerieService {
         return getChequeraSerieByPersonaUseCase.getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(personaId, documentoId, facultadId, lectivoId);
     }
 
+    public List<ChequeraSerie> findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer lectivoId) {
+        log.debug("\n\nProcessing ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual\n\n");
+        return getChequeraSerieByPersonaUseCase.getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(personaId, documentoId, facultadId, lectivoId);
+    }
+
     public List<ChequeraSerie> findAllByPersonaExtended(BigDecimal personaId, Integer documentoId) {
         return getChequeraSerieByPersonaUseCase.getAllByPersonaExtended(personaId, documentoId);
     }

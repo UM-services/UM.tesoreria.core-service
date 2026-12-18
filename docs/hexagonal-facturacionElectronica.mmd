@@ -1,14 +1,14 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturacionElectronica de Chequera (v15.0.0)
+title: Arquitectura Hexagonal - Módulo FacturacionElectronica de Chequera (v16.0.0)
 ---
 
 classDiagram
     direction TB
 
     %% Gestión de facturación electrónica de una chequera bajo chequera/facturacionElectronica.
-    %% Expone delegación fiscal, recibos y pagos, reenvío por el facturador y la planilla
+    %% Expone delegación fiscal, recibos con estado de envío y pagos, y la planilla
     %% de recibos emitidos (libro IVA). Los adaptadores componen servicios/slices existentes
-    %% (decisión D2 del plan). Cinco permisos nuevos protegen cada endpoint.
+    %% (decisión D2 del plan). El reenvío vive en el slice FacturacionElectronicaEnvio.
 
     namespace domain {
         class DelegacionFacturacionElectronica {
@@ -58,8 +58,13 @@ classDiagram
             +String cae
             +OffsetDateTime fechaRecibo
             +OffsetDateTime fechaVencimientoCae
-            +Byte enviada
-            +Integer retries
+            +EstadoEnvioFacturacion estadoEnvio
+            +Integer intentosEnvio
+            +OffsetDateTime proximoIntentoEnvio
+            +OffsetDateTime enviadoAt
+            +String errorEnvioCodigo
+            +String errorEnvioMensaje
+            +OffsetDateTime actualizadoEnvio
         }
 
         class PagoFacturacionElectronica {
@@ -96,11 +101,6 @@ classDiagram
             +delete(Long, Integer, Integer, Long) void
         }
 
-        class EnviarReciboFacturacionElectronicaUseCase {
-            << interface >>
-            +enviar(Long, Long) String
-        }
-
         class GenerarRecibosEmitidosUseCase {
             << interface >>
             +generar(Long, LocalDate, LocalDate) byte[]
@@ -119,11 +119,6 @@ classDiagram
             +findPagos(Integer, Integer, Long) List~PagoFacturacionElectronica~
             +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
             +findChequeraDeRecibo(Long) Optional~DatosChequera~
-        }
-
-        class EnviadorReciboPort {
-            << interface >>
-            +enviar(Long) String
         }
 
         class RecibosEmitidosReportPort {
@@ -148,12 +143,10 @@ classDiagram
             -GetDetalleFacturacionElectronicaUseCase getDetalleFacturacionElectronicaUseCase
             -SaveDelegacionFacturacionElectronicaUseCase saveDelegacionFacturacionElectronicaUseCase
             -DeleteDelegacionFacturacionElectronicaUseCase deleteDelegacionFacturacionElectronicaUseCase
-            -EnviarReciboFacturacionElectronicaUseCase enviarReciboFacturacionElectronicaUseCase
             -GenerarRecibosEmitidosUseCase generarRecibosEmitidosUseCase
             +getDetalle(Long, Integer, Integer, Long) DetalleFacturacionElectronica
             +saveDelegacion(Long, Integer, Integer, Long, DelegacionFacturacionElectronicaSolicitud) DelegacionFacturacionElectronica
             +deleteDelegacion(Long, Integer, Integer, Long) void
-            +enviarRecibo(Long, Long) String
             +generarRecibosEmitidos(Long, LocalDate, LocalDate) byte[]
         }
 
@@ -179,13 +172,6 @@ classDiagram
             +delete(Long, Integer, Integer, Long) void
         }
 
-        class EnviarReciboFacturacionElectronicaUseCaseImpl {
-            -SedeAccessPort sedeAccessPort
-            -FacturacionElectronicaDataPort dataPort
-            -EnviadorReciboPort enviadorReciboPort
-            +enviar(Long, Long) String
-        }
-
         class GenerarRecibosEmitidosUseCaseImpl {
             -SedeAccessPort sedeAccessPort
             -RecibosEmitidosReportPort reportPort
@@ -194,7 +180,6 @@ classDiagram
 
         class FacturacionElectronicaChequeraNotFoundException
         class FacturacionElectronicaChequeraException
-        class FacturadorReciboException
     }
 
     namespace infrastructure_persistence {
@@ -209,15 +194,11 @@ classDiagram
             -ChequeraSerieService chequeraSerieService
             -ChequeraPagoService chequeraPagoService
             -FacturacionElectronicaService facturacionElectronicaService
+            -EnvioFacturacionRepository envioFacturacionRepository
             +findChequera(Integer, Integer, Long) Optional~DatosChequera~
             +findPagos(Integer, Integer, Long) List~PagoFacturacionElectronica~
             +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
             +findChequeraDeRecibo(Long) Optional~DatosChequera~
-        }
-
-        class FacturadorReciboAdapter {
-            -FacturadorReciboClient client
-            +enviar(Long) String
         }
 
         class RecibosEmitidosReportAdapter {
@@ -244,7 +225,6 @@ classDiagram
             +getDetalle(Integer, Integer, Long, Long) ResponseEntity~DetalleFacturacionElectronicaResponse~
             +saveDelegacion(Integer, Integer, Long, DelegacionRequest, Long) ResponseEntity~DelegacionResponse~
             +deleteDelegacion(Integer, Integer, Long, Long) ResponseEntity~Void~
-            +enviarRecibo(Long, Long) ResponseEntity~EnvioReciboResponse~
             +generarRecibosEmitidos(RangoRecibosRequest, Long) ResponseEntity~byte[]~
         }
 
@@ -292,8 +272,13 @@ classDiagram
             +String cae
             +OffsetDateTime fechaRecibo
             +OffsetDateTime fechaVencimientoCae
-            +Byte enviada
-            +Integer retries
+            +String estadoEnvio
+            +Integer intentosEnvio
+            +OffsetDateTime proximoIntentoEnvio
+            +OffsetDateTime enviadoAt
+            +String errorEnvioCodigo
+            +String errorEnvioMensaje
+            +OffsetDateTime actualizadoEnvio
         }
 
         class PagoFacturacionElectronicaResponse {
@@ -310,10 +295,6 @@ classDiagram
         class RangoRecibosRequest {
             +LocalDate fechaDesde
             +LocalDate fechaHasta
-        }
-
-        class EnvioReciboResponse {
-            +String mensaje
         }
 
         class ComprobanteResumenResponse {
@@ -362,9 +343,9 @@ classDiagram
             +findByFacturacionElectronicaId(Long) FacturacionElectronica
         }
 
-        class FacturadorReciboClient {
+        class EnvioFacturacionRepository {
             << external >>
-            +sendOneByFacturacionElectronicaId(Long) String
+            +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
         }
 
         class SheetService {
@@ -387,13 +368,11 @@ classDiagram
     FacturacionElectronicaChequeraService --> GetDetalleFacturacionElectronicaUseCase : uses
     FacturacionElectronicaChequeraService --> SaveDelegacionFacturacionElectronicaUseCase : uses
     FacturacionElectronicaChequeraService --> DeleteDelegacionFacturacionElectronicaUseCase : uses
-    FacturacionElectronicaChequeraService --> EnviarReciboFacturacionElectronicaUseCase : uses
     FacturacionElectronicaChequeraService --> GenerarRecibosEmitidosUseCase : uses
 
     GetDetalleFacturacionElectronicaUseCaseImpl ..|> GetDetalleFacturacionElectronicaUseCase : implements
     SaveDelegacionFacturacionElectronicaUseCaseImpl ..|> SaveDelegacionFacturacionElectronicaUseCase : implements
     DeleteDelegacionFacturacionElectronicaUseCaseImpl ..|> DeleteDelegacionFacturacionElectronicaUseCase : implements
-    EnviarReciboFacturacionElectronicaUseCaseImpl ..|> EnviarReciboFacturacionElectronicaUseCase : implements
     GenerarRecibosEmitidosUseCaseImpl ..|> GenerarRecibosEmitidosUseCase : implements
 
     GetDetalleFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
@@ -406,9 +385,6 @@ classDiagram
     DeleteDelegacionFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
     DeleteDelegacionFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : busca chequera
     DeleteDelegacionFacturacionElectronicaUseCaseImpl --> DelegacionFacturacionElectronicaRepository : elimina delegación
-    EnviarReciboFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : ubica chequera del recibo
-    EnviarReciboFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
-    EnviarReciboFacturacionElectronicaUseCaseImpl --> EnviadorReciboPort : reenvía recibo
     GenerarRecibosEmitidosUseCaseImpl --> SedeAccessPort : exige alcance global
     GenerarRecibosEmitidosUseCaseImpl --> RecibosEmitidosReportPort : genera XLSX
 
@@ -418,8 +394,7 @@ classDiagram
     FacturacionElectronicaDataAdapter --> ChequeraSerieService : series
     FacturacionElectronicaDataAdapter --> ChequeraPagoService : pagos
     FacturacionElectronicaDataAdapter --> FacturacionElectronicaService : recibos
-    FacturadorReciboAdapter ..|> EnviadorReciboPort : implements
-    FacturadorReciboAdapter --> FacturadorReciboClient : Feign
+    FacturacionElectronicaDataAdapter --> EnvioFacturacionRepository : estados de envío
     RecibosEmitidosReportAdapter ..|> RecibosEmitidosReportPort : implements
     RecibosEmitidosReportAdapter --> SheetService : libro IVA
     SedeAccessAdapter ..|> SedeAccessPort : implements
@@ -433,7 +408,6 @@ classDiagram
     FacturacionElectronicaChequeraController ..> RangoRecibosRequest : recibe
     FacturacionElectronicaChequeraController ..> DelegacionResponse : responde
     FacturacionElectronicaChequeraController ..> DetalleFacturacionElectronicaResponse : responde
-    FacturacionElectronicaChequeraController ..> EnvioReciboResponse : responde
     FacturacionElectronicaChequeraDtoMapper --> DelegacionFacturacionElectronicaSolicitud : mapea
     FacturacionElectronicaChequeraDtoMapper --> DelegacionResponse : mapea
     FacturacionElectronicaChequeraDtoMapper --> DetalleFacturacionElectronicaResponse : mapea
@@ -449,19 +423,16 @@ classDiagram
     style GetDetalleFacturacionElectronicaUseCase fill:#f3e5f5
     style SaveDelegacionFacturacionElectronicaUseCase fill:#f3e5f5
     style DeleteDelegacionFacturacionElectronicaUseCase fill:#f3e5f5
-    style EnviarReciboFacturacionElectronicaUseCase fill:#f3e5f5
     style GenerarRecibosEmitidosUseCase fill:#f3e5f5
     style FacturacionElectronicaChequeraService fill:#fff3e0
     style GetDetalleFacturacionElectronicaUseCaseImpl fill:#fff3e0
     style SaveDelegacionFacturacionElectronicaUseCaseImpl fill:#fff3e0
     style DeleteDelegacionFacturacionElectronicaUseCaseImpl fill:#fff3e0
-    style EnviarReciboFacturacionElectronicaUseCaseImpl fill:#fff3e0
     style GenerarRecibosEmitidosUseCaseImpl fill:#fff3e0
     style FacturacionElectronicaChequeraController fill:#e8f5e8
     style FacturacionElectronicaChequeraDtoMapper fill:#e8f5e8
     style DelegacionFacturacionElectronicaAdapter fill:#e8f5e8
     style FacturacionElectronicaDataAdapter fill:#e8f5e8
-    style FacturadorReciboAdapter fill:#e8f5e8
     style RecibosEmitidosReportAdapter fill:#e8f5e8
     style SedeAccessAdapter fill:#e8f5e8
     style ValidadorEmailAdapter fill:#e8f5e8

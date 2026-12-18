@@ -198,7 +198,10 @@ public final class AsientoPropuestoBuilder {
 
     private static OffsetDateTime fechaDe(OffsetDateTime fechaContable, Integer ordenContable,
                                           OrdenPagoContexto contexto) {
-        return sinOrden(ordenContable) || fechaContable == null ? contexto.fechaComprobante() : fechaContable;
+        // Si el hijo ya tiene fecha contable (aunque el orden esté vencido o se haya invalidado),
+        // se conserva su fecha original; sólo se cae a la fecha de la referencia cuando no hay
+        // fecha contable (factura/entrega sin contabilizar).
+        return fechaContable == null ? contexto.fechaComprobante() : fechaContable;
     }
 
     private static OffsetDateTime fechaDe(OffsetDateTime fechaContable, Integer ordenContable,

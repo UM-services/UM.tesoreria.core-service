@@ -15,13 +15,48 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-15.1.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.2-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 15.1.0**
+**Versión actual (SemVer): 16.0.2**
+
+## Novedades 16.0.2 (verificado en código)
+
+- **fix(contable/cuentaMovimiento)**: `DeleteAsientoUseCaseImpl` valida las líneas antes de borrar y lanza `AsientoConflictoException` sin borrar nada si el asiento tiene líneas de más de un comprobante o documento (`proveedorMovimientoId`), o si mezcla líneas de factura con líneas de asignación de costos (concepto normalizado `asignacion de costos`). El borrado por comprobante mantiene el rechazo de líneas ajenas y suma el de la mezcla factura/asignación cuando el comprobante no es el `1` genérico.
+- **fix(contable/asiento)**: `JpaAsientoOrdenMaximoRepositoryAdapter` agrega los punteros contables de `movprov` (`ProveedorMovimientoEntity`) y `entrega` (`EntregaEntity`) al máximo que siembra la secuencia `contable_asiento_secuencia`, además de `asiento`, `movcon`, `ingreso_asiento`, `valores` y los cierres del ejercicio. Evita reutilizar un orden ya referenciado por una factura o asignación aunque no tenga filas en `asiento`/`movcon`.
+- **fix(contable/facade)**: `ContabilidadService.deleteAsiento(fecha, orden)` valida el ejercicio (inexistente o bloqueado ⇒ `EjercicioBloqueadoException`, devuelve `false`), borra con `CuentaMovimientoService.deleteAsiento` y elimina la cabecera `asiento` si existe. `saveAsiento` deja de invocar `deleteAsientoDesde`, que borraba la cabecera recién creada y dejaba `movcon` huérfano; el orden ya viene reservado y libre por `ReservarOrdenContableUseCase`.
+- **fix(controller/facade/CompraController)**: los comandos legacy de comprobantes, valores y orden de pago traducen `AsientoConflictoException` a `409 Conflict` (en `anulateComprobante` con cuerpo `{error: ASIENTO_CONFLICTO, message}`) en lugar del error genérico.
+- **fix(pagos/facturaCompra)**: `FacturaCompraService` completa `proveedorMovimientoId` en las líneas de cuenta movimiento que genera.
+- **fix(pagos/ordenPago)**: `FacturaAsientoValidator` valida que los punteros contables de factura y entrega apunten a asientos reales y propios; `OrdenPagoPreparador.preparar` informa `Factura ... con asiento contable inválido` / `Asignación de costos ... con asiento contable inválido`, y `contextoDe` descarta el orden inválido para que la reconstrucción lo regenere.
+- **fix(pagos/trazaContable)**: `TrazaContableCalculator` decide la propiedad de líneas por documento (`proveedorMovimientoId`) y distingue asignaciones de costos, usando las facturas de pago vía `ProveedorPagoService`; `AsientoPropuestoBuilder.fechaDe` conserva la fecha contable del hijo aunque el orden esté vencido o inválido.
+- Tests: `DeleteAsientoUseCaseImplTest`, `FacturaAsientoValidatorTest` (nueva), `TrazaContableCalculatorTest`, `FacturaCompraServiceTest`, `AsientoOrdenMaximoIT` y `EjercicioBloqueadoConsumidoresTest`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-18): 16 archivos, +608/−47 —10 de `src/main` (incluido `FacturaAsientoValidator`) y 6 suites de `src/test`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y los diagramas `hexagonal-asiento.mmd`, `hexagonal-cuentaMovimiento.mmd`, `hexagonal-ordenPago.mmd` y `hexagonal-trazaContable.mmd`. Sin endpoints nuevos ni cambios de contrato exitoso; correcciones de consistencia contable, validación de punteros, borrado seguro y `409` ante conflicto en endpoints legacy existentes ⇒ **patch** (`16.0.1` → `16.0.2`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 16.0.1 (verificado en código)
+
+- **fix(personas/deudaExamen)**: `GetDeudaExamenUseCaseImpl` consulta el legajo (`FindLegajoByUniqueUseCase`) cuando no hay chequeras en el lectivo corriente; si la carrera tiene `chequeraunica == 1`, busca las chequeras de lectivo `<=` el corriente ordenadas por `lectivoId` descendente (`ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual`, derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`). Sin flag/legajo/carrera se mantiene el fallback previo; sin cambios de ruta, contrato, esquema ni dependencias.
+- Tests: se amplía `GetDeudaExamenUseCaseImplTest` con 8 escenarios (flag ausente, carrera nula, serie anterior con deuda cero/arancel vencido/matrícula impaga y habilitación manual vigente). Diagrama `docs/hexagonal-deudaExamen.mmd` actualizado con `FindLegajoByUniqueUseCase`.
+
+> Basado en `git diff HEAD` (staged, 2026-12-17): 8 archivos, +256/−11 —`ChequeraSerieService`/`GetChequeraSerieByPersonaUseCase(Impl)`/`ChequeraSerieRepository` con la derivada nueva, `GetDeudaExamenUseCaseImpl` con el fallback por `Carrera.chequeraunica` y `GetDeudaExamenUseCaseImplTest`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y `docs/hexagonal-deudaExamen.mmd`. Fix correctivo sobre endpoint existente sin cambios de contrato ⇒ **patch** (`16.0.0` → `16.0.1`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 16.0.0 (verificado en código)
+
+- **feat(chequera/facturacionElectronicaEnvio)**: **slice nuevo** bajo `chequera/` con base `/api/tesoreria/core/chequera/facturacionElectronica/envio` (sólo ruta larga) y cola persistente `facturacion_electronica_envio` con estados `PENDIENTE`, `ENVIANDO`, `ENVIADA`, `ERROR_TRANSITORIO` y `ERROR_DEFINITIVO`:
+  - `POST /reclamar` (body opcional `{lote, leaseSegundos}`, defaults 50 y 300, rangos 1..500 y 1..3600): reclama en lote por prioridad y antigüedad con lock pesimista por fila y emite `leaseToken`/`leaseHasta`; incrementa `intentos`.
+  - `POST /{facturacionElectronicaId}/resultado` (`leaseToken`, `estado`, `errorCodigo`, `errorMensaje`, `proximoIntento`): valida que el lease siga vigente (`409` en conflicto, `404` si no existe el envío; `ERROR_TRANSITORIO` exige `proximoIntento`).
+  - `POST /{facturacionElectronicaId}/reenviar` (permiso `chequeras.facturacionElectronica.enviar`, alcance por sede): reencola como `PENDIENTE` prioritario y reinicia intentos/errores; `409` si el envío está `ENVIANDO`.
+  - `GET /resumen` (permiso `chequeras.facturacionElectronica.consultar`, alcance global): contadores por estado, prioritarios, pendiente más antiguo, próximo intento, último enviado y últimos diez errores.
+- **feat(chequera/facturacionElectronica)**: el detalle de la chequera expone por recibo `estadoEnvio`, `intentosEnvio`, `proximoIntentoEnvio`, `enviadoAt`, `errorEnvioCodigo`, `errorEnvioMensaje` y `actualizadoEnvio`; al persistir una factura electrónica (alta individual o lote) se crea en la misma transacción su fila de envío `PENDIENTE` si falta.
+- **fix(recibos-emitidos/libro IVA)**: `SheetService` lee el estado desde la cola de envío y la columna 11 del XLSX pasa de «Enviada» (`Sí`/`No`) a «Estado Envío».
+- **BREAKING refactor(facturacionElectronica)**: se elimina el envío legacy (`POST /api/tesoreria/core/chequera/facturacionElectronica/recibo/{id}/enviar`, `GET /facturacionElectronica/pendientes`, `FacturadorReciboClient`), `FacturacionElectronica` deja de mapear `enviada`/`retries` y `ReciboFacturacionElectronicaResponse` reemplaza `enviada`/`retries` por los campos de envío. **BREAKING refactor(personas/persona)**: se retira `GET /api/tesoreria/core/persona/pendientes/preuniversitario/{facultadId}/{lectivoId}/{geograficaId}` y la clave `chequeras.pendientes.preuniversitario`; queda sólo el listado de grado.
+- **DDL**: `docs/sql/V456__facturacion_electronica_envio.sql` crea `facturacion_electronica_envio` con backfill desde `enviada`/`retries`; `docs/sql/V457__facturacion_electronica_legacy_envio_limpieza.sql` elimina `enviada` y `retries` de `facturacion_electronica` (aplicar tras desplegar core, facturador, sender y frontend nuevos).
+- Tests: suites nuevas `EnvioFacturacionServiceTest`, `EnvioFacturacionControllerTest` y `EnvioFacturacionRepositoryAdapterTest`; `SheetServiceLibroIvaTest` y `FacturacionElectronicaChequeraControllerTest` actualizadas, y retiro de las suites del envío legacy y de pendientes preuniversitarios. Diagramas nuevo/actualizados `docs/hexagonal-facturacionElectronicaEnvio.mmd`, `docs/hexagonal-facturacionElectronica.mmd` y `docs/hexagonal-persona.mmd` registrados en el visor.
+
+> Basado en `git diff HEAD` (staged, 2026-12-17): 59 archivos, +1670/−552 —slice nuevo `facturacionElectronicaEnvio`, refactor del envío en `facturacionElectronica`, `FacturacionElectronicaService`/`SheetService`, retiro de pendientes preuniversitarios en `personas/persona`/`permisos.yaml`, scripts `docs/sql/V456`/`V457` y suites de `src/test`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md`, los diagramas y el visor en esta preparación. Se eliminan endpoints públicos y campos del contrato de recibo (`enviada`/`retries`) ⇒ **major** (`15.1.0` → `16.0.0`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 15.1.0 (verificado en código)
 

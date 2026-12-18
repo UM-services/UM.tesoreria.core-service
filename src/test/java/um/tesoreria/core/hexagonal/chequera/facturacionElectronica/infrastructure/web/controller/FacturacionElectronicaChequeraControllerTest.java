@@ -10,7 +10,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturadorReciboException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.service.FacturacionElectronicaChequeraService;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DetalleFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DelegacionFacturacionElectronica;
@@ -68,8 +67,8 @@ class FacturacionElectronicaChequeraControllerTest {
                         .importe(new BigDecimal("1500.50"))
                         .cae("12345678901234")
                         .fechaRecibo(OffsetDateTime.parse("2026-12-15T00:00:00Z"))
-                        .enviada((byte) 1)
-                        .retries(0)
+                        .estadoEnvio(um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion.ENVIADA)
+                        .intentosEnvio(1)
                         .build()),
                 List.of(PagoFacturacionElectronica.builder()
                         .chequeraPagoId(7L)
@@ -94,7 +93,8 @@ class FacturacionElectronicaChequeraControllerTest {
         response.bodyJson().extractingPath("$.delegacion.chequeraFacturacionElectronicaId").isEqualTo(9);
         response.bodyJson().extractingPath("$.delegacion.cuit").isEqualTo("20123456789");
         response.bodyJson().extractingPath("$.recibos[0].comprobante.descripcion").isEqualTo("Factura C");
-        response.bodyJson().extractingPath("$.recibos[0].enviada").isEqualTo(1);
+        response.bodyJson().extractingPath("$.recibos[0].estadoEnvio").isEqualTo("ENVIADA");
+        response.bodyJson().extractingPath("$.recibos[0].intentosEnvio").isEqualTo(1);
         response.bodyJson().extractingPath("$.pagos[0].producto.nombre").isEqualTo("Arancel");
         response.bodyJson().extractingPath("$.pagos[0].tipoPago.nombre").isEqualTo("MercadoPago");
         response.bodyJson().extractingPath("$.pagos[0].chequeraCuota.mes").isEqualTo(3);
@@ -160,29 +160,6 @@ class FacturacionElectronicaChequeraControllerTest {
     }
 
     @Test
-    void enviaReciboYPropagaErrores() {
-        when(service.enviarRecibo(5L, 12L)).thenReturn("Proceso de envío iniciado");
-        var response = mockMvc.post().uri(BASE + "/recibo/12/enviar")
-                .header("X-User-Id", "5")
-                .assertThat()
-                .hasStatusOk();
-        response.bodyJson().extractingPath("$.mensaje").isEqualTo("Proceso de envío iniciado");
-
-        when(service.enviarRecibo(5L, 99L))
-                .thenThrow(new FacturacionElectronicaChequeraNotFoundException("No existe"));
-        mockMvc.post().uri(BASE + "/recibo/99/enviar")
-                .header("X-User-Id", "5")
-                .assertThat()
-                .hasStatus(404);
-
-        when(service.enviarRecibo(5L, 98L)).thenThrow(new FacturadorReciboException("caído"));
-        mockMvc.post().uri(BASE + "/recibo/98/enviar")
-                .header("X-User-Id", "5")
-                .assertThat()
-                .hasStatus(502);
-    }
-
-    @Test
     void generaRecibosEmitidosComoXlsx() {
         byte[] bytes = new byte[]{1, 2, 3};
         when(service.generarRecibosEmitidos(5L, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15)))
@@ -224,7 +201,6 @@ class FacturacionElectronicaChequeraControllerTest {
         assertThat(permisos).containsEntry("getDetalle", "chequeras.facturacionElectronica.consultar");
         assertThat(permisos).containsEntry("saveDelegacion", "chequeras.facturacionElectronica.delegar");
         assertThat(permisos).containsEntry("deleteDelegacion", "chequeras.facturacionElectronica.eliminar");
-        assertThat(permisos).containsEntry("enviarRecibo", "chequeras.facturacionElectronica.enviar");
         assertThat(permisos).containsEntry("generarRecibosEmitidos",
                 "chequeras.facturacionElectronica.recibosEmitidos");
     }

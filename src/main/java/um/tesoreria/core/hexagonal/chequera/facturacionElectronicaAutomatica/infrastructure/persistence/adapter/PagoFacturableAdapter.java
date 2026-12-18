@@ -139,8 +139,6 @@ public class PagoFacturableAdapter implements PagoFacturableRepository {
                 .cae(registro.getCae())
                 .fechaRecibo(registro.getFechaRecibo())
                 .fechaVencimientoCae(registro.getFechaVencimientoCae())
-                .enviada((byte) 0)
-                .retries(0)
                 .build();
         FacturacionElectronica saved = facturacionElectronicaService.add(entity);
         return FacturaElectronicaRegistro.builder()

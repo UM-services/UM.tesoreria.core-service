@@ -162,7 +162,23 @@ public class ContabilidadService {
     @Transactional
     public Boolean deleteAsiento(OffsetDateTime fechaContable, Integer ordenContable) throws EjercicioBloqueadoException {
         log.debug("Processing deleteAsiento");
-        return deleteAsientoDesde(fechaContable, ordenContable, 0);
+        try {
+            Ejercicio ejercicio = ejercicioService.findByFecha(fechaContable);
+            if (ejercicio == null || ejercicio.getBloqueado() == 1) {
+                throw new EjercicioBloqueadoException(fechaContable);
+            }
+            cuentaMovimientoService.deleteAsiento(fechaContable, ordenContable);
+            try {
+                AsientoEntity asiento = asientoService.findByAsiento(fechaContable, ordenContable);
+                asientoService.deleteByAsientoId(asiento.getAsientoId());
+            } catch (AsientoException ignored) {
+                log.debug(ignored.getMessage());
+            }
+            return true;
+        } catch (EjercicioBloqueadoException e) {
+            log.debug("Error Ejercicio {}", e.getMessage());
+            return false;
+        }
     }
 
     /**
@@ -306,8 +322,8 @@ public class ContabilidadService {
             cuentaMovimiento.setProveedorMovimientoId(proveedorMovimientoId);
             cuentaMovimiento = cuentaMovimientoService.createCuentaMovimiento(cuentaMovimiento);
         }
-        deleteAsientoDesde(fechaContable, ordenContable, item + 1);
-
+        // No se llama a deleteAsientoDesde: ese método legacy borra la cabecera recién creada y
+        // deja movcon huérfano. El orden ya viene reservado y libre por ReservarOrdenContableUseCase.
     }
 
     @Transactional

@@ -8,8 +8,8 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
 /**
- * Alumno inscripto/preinscripto que todavía no tiene chequera.
- * Incluye el plan/carrera y, para preuniversitario, las observaciones de la preinscripción.
+ * Alumno inscripto que todavía no tiene chequera.
+ * Incluye el plan/carrera, el curso y las observaciones de la inscripción.
  */
 @Data
 @Builder
