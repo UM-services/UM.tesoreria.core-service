@@ -2,6 +2,15 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.3] - 2026-12-17
+
+### Added
+
+- feat(contable): slice hexagonal `coeficienteInflacion` con `GET /coeficienteInflacion/{anho}/{mes}` (404 si el mes no tiene registro) y `PUT /coeficienteInflacion/{anho}/{mes}` (alta o actualización por clave única año/mes). Valida año de cuatro dígitos, mes de 1 a 12 y coeficiente mayor a 0; una carga simultánea del mismo mes responde 409. Persiste con la entidad y el repositorio del CRUD legacy, que se mantiene para el VB6 (`/coeficienteinflacion`).
+
+### Tests
+
+- test(contable): `SaveCoeficienteInflacionUseCaseImplTest`, `FindCoeficienteInflacionUseCaseImplTest` y `CoeficienteInflacionControllerTest`.
 ## [16.0.2] - 2026-12-18
 
 ### Fixed
