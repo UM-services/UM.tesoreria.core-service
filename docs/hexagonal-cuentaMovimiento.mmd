@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - CuentaMovimiento (v12.12.0)
+title: Arquitectura Hexagonal - CuentaMovimiento (v16.0.2)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -25,7 +25,7 @@ flowchart TD
         UC7[FindLastByFechaUseCase]
         UC8[DeleteByCuentaMovimientoIdUseCase]
         UC9[DeleteAllByCuentaMovimientoIdInUseCase]
-        UC10[DeleteAsientoUseCase]
+        UC10[DeleteAsientoUseCase<br/>rechaza mezcla de comprobantes/documentos]
         UC11[SumarPorCuentaUseCase]
         UC12[FindLineasByFechaContableUseCase]
         UC13[CountByFechaContableUseCase]

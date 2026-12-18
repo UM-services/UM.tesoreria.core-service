@@ -138,6 +138,11 @@ class FacturaCompraServiceTest {
         verify(asientoService).add(cabecera.capture());
         assertThat(cabecera.getValue().getVinculo()).isEqualTo("Factura de Compra 0001-00000001");
 
+        ArgumentCaptor<CuentaMovimiento> lineas = ArgumentCaptor.forClass(CuentaMovimiento.class);
+        verify(cuentaMovimientoService, org.mockito.Mockito.times(2)).createCuentaMovimiento(lineas.capture());
+        assertThat(lineas.getAllValues()).allSatisfy(linea ->
+                assertThat(linea.getProveedorMovimientoId()).isEqualTo(100L));
+
         ArgumentCaptor<ProveedorArticulo> articulo = ArgumentCaptor.forClass(ProveedorArticulo.class);
         verify(proveedorArticuloService).add(articulo.capture());
         assertThat(articulo.getValue().getProveedorMovimientoId()).isEqualTo(100L);

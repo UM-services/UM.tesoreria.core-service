@@ -2,6 +2,35 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.2] - 2026-12-18
+
+### Fixed
+
+- **fix(contable/cuentaMovimiento)**: `DeleteAsientoUseCaseImpl` valida las líneas antes de borrar: rechaza con `AsientoConflictoException` (sin borrar nada) asientos con líneas de más de un comprobante o de más de un documento (`proveedorMovimientoId`), o que mezclan líneas de factura con líneas de asignación de costos (concepto normalizado con `asignacion de costos`). El borrado por comprobante conserva el rechazo de líneas ajenas y, cuando el comprobante no es el `1` genérico, también rechaza la mezcla de factura y asignación.
+- **fix(contable/asiento)**: `JpaAsientoOrdenMaximoRepositoryAdapter` suma los punteros contables de `movprov` (`ProveedorMovimientoEntity`) y `entrega` (`EntregaEntity`) al máximo con el que se siembra la secuencia de orden contable; `AsientoOrdenMaximoRepository` documenta las fuentes. Evita reutilizar un número que una factura o una asignación ya referencia aunque no tenga filas en `asiento`/`movcon`/`ingreso_asiento`/`valores`.
+- **fix(contable/facade)**: `ContabilidadService.deleteAsiento(fecha, orden)` verifica el ejercicio (inexistente o bloqueado ⇒ `EjercicioBloqueadoException` y devuelve `false`), borra vía `CuentaMovimientoService.deleteAsiento` (con detección de conflicto) y elimina la cabecera `asiento` si existe. `saveAsiento` deja de llamar a `deleteAsientoDesde`, que borraba la cabecera recién creada y dejaba `movcon` huérfano; el orden ya viene reservado y libre por `ReservarOrdenContableUseCase`.
+- **fix(controller/facade/CompraController)**: los comandos legacy de comprobantes, valores y orden de pago (`deleteComprobante`, `anulateComprobante`, `anulateValor`, `deleteValor`, `addValores`, `anulateOrdenPago`) traducen `AsientoConflictoException` a `409 Conflict` en lugar de caer en el error genérico; `anulateComprobante` devuelve el cuerpo `{ "error": "ASIENTO_CONFLICTO", "message": ... }`.
+- **fix(pagos/facturaCompra)**: `FacturaCompraService` completa `proveedorMovimientoId` en las líneas de `cuenta_movimiento` que genera al contabilizar una factura, identificando el documento dueño.
+- **fix(pagos/ordenPago)**: nuevo `FacturaAsientoValidator` valida que un puntero contable de factura o entrega apunte a un asiento real y propio (factura: contrapartida de la cuenta del proveedor por importe y sentido, sin líneas de asignación ni `proveedorMovimientoId = 0`; entrega: dos líneas por detalle que suman el total en Debe y Haber, con cuentas de artículo y ubicación). `OrdenPagoPreparador.preparar` agrega los errores `Factura ... con asiento contable inválido` y `Asignación de costos ... con asiento contable inválido`; `contextoDe` descarta el orden inválido (lo deja `null`) para que la reconstrucción lo regenere.
+- **fix(pagos/trazaContable)**: `TrazaContableCalculator` decide la propiedad de cada línea por documento (`proveedorMovimientoId`) y no sólo por tipo de comprobante: no toma como propias las asignaciones de otra factura, acepta las de la factura de la entrega (conjunto de facturas de pago resuelto vía `ProveedorPagoService`) y las históricas con `proveedorMovimientoId` nulo sólo si coincide el comprobante. `AsientoPropuestoBuilder.fechaDe` conserva la fecha contable del hijo aunque el orden esté vencido o se haya invalidado, y sólo usa la fecha de referencia cuando falta la fecha contable.
+
+### Tests
+
+- `DeleteAsientoUseCaseImplTest`: agrega el rechazo de asiento mezclado sin comprobante y de mezcla factura/asignación por comprobante.
+- `FacturaAsientoValidatorTest` (nueva): factura válida, puntero a asignación, asiento inexistente, entrega válida por total de detalles y puntero a asiento manual.
+- `TrazaContableCalculatorTest`: agrega `noConsideraPropiasLasLineasDeAsignacionDeOtraFactura`.
+- `FacturaCompraServiceTest`: verifica `proveedorMovimientoId` en las líneas generadas.
+- `AsientoOrdenMaximoIT`: amplía el oráculo SQL con `movprov.MvP_NroComp` y `entrega.NoE_MCo_NroComp`.
+- `EjercicioBloqueadoConsumidoresTest`: ajusta `saveAsiento` (ya no consulta `findByAsiento` ni borra líneas).
+
+### Notes
+
+- Sin cambios de rutas, contratos de respuesta exitosos, configuración, dependencias, permisos ni DDL; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- Mermaid actualizado por inspección manual en `docs/hexagonal-asiento.mmd`, `docs/hexagonal-cuentaMovimiento.mmd`, `docs/hexagonal-ordenPago.mmd` y `docs/hexagonal-trazaContable.mmd`; `docs/README.md` actualizado.
+- No ejecutado: pruebas realizadas previamente por el usuario. Verificación por inspección manual (sin `mvn`, `mmdc` ni `npx`).
+
+> Based on `git diff HEAD` (staged, 2026-12-18): 16 archivos, +608/−47 —10 de `src/main` (incluido el nuevo `FacturaAsientoValidator`) y 6 suites de `src/test`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y los cuatro diagramas en esta preparación. Sin endpoints nuevos ni cambios de contrato exitoso; correcciones de consistencia contable, validación de punteros, borrado seguro y `409` ante conflicto en endpoints legacy existentes ⇒ **patch** (`16.0.1` → `16.0.2`).
+
 ## [16.0.1] - 2026-12-17
 
 ### Fixed
