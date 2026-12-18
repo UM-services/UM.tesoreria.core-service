@@ -8,8 +8,10 @@ flowchart TD
         M3["AsientoPropuesto<br/>LineaPropuesta<br/>OrigenAsiento"]
         M4["OrdenPagoPreview<br/>OrdenPagoResultado<br/>OrdenPagoDetalle"]
         B["AsientoPropuestoBuilder<br/>motor puro de líneas"]
-        IN["PreviewOrdenPagoUseCase<br/>CreateOrdenPagoUseCase<br/>GetOrdenPagoDetalleUseCase<br/>(Puertos de Entrada)"]
+        IN["PreviewOrdenPagoUseCase<br/>CreateOrdenPagoUseCase<br/>GetOrdenPagoDetalleUseCase<br/>SearchOrdenesPagoUseCase<br/>UpdateOrdenPagoDatosUseCase<br/>(Puertos de Entrada)"]
         OUT["NotificacionOrdenPagoPort<br/>(Puerto de Salida)"]
+        M5["OrdenPagoFiltro<br/>OrdenPagoResumen<br/>OrdenPagoDatos"]
+        OUT2["OrdenPagoConsultaRepository<br/>OrdenPagoSedePort<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -18,6 +20,9 @@ flowchart TD
         U2["CreateOrdenPagoUseCaseImpl<br/>@Transactional"]
         U3["GetOrdenPagoDetalleUseCaseImpl"]
         S["OrdenPagoService"]
+        U4["SearchOrdenesPagoUseCaseImpl<br/>ejercicio obligatorio, sede del usuario"]
+        U5["UpdateOrdenPagoDatosUseCaseImpl<br/>sólo beneficiario y concepto,<br/>sólo usuarios centrales"]
+        S2["OrdenPagoConsultaService"]
         E["OrdenPagoException<br/>OrdenPagoValidacionException"]
         PM["OrdenPagoPreparado"]
         FV["FacturaAsientoValidator<br/>valida punteros contables de factura y entrega"]
@@ -27,6 +32,11 @@ flowchart TD
         C["OrdenPagoController<br/>/pagos/ordenPago"]
         DTO["OrdenPagoRequest<br/>OrdenPagoPreviewResponse<br/>OrdenPagoResponse<br/>OrdenPagoDetalleResponse"]
         DM["OrdenPagoDtoMapper"]
+        C2["OrdenPagoConsultaController<br/>POST /pagos/ordenPago/search<br/>permiso pagos.orden_pago.consultar<br/>PUT /pagos/ordenPago/{id}/datos<br/>permiso pagos.orden_pago.editar"]
+        DTO2["OrdenPagoSearchRequest<br/>OrdenPagoResumenResponse<br/>OrdenPagoDatosRequest"]
+        DM2["OrdenPagoConsultaDtoMapper"]
+        JPA["JpaOrdenPagoConsultaRepositoryAdapter<br/>OrdenPagoConsultaEntity (movprov, DynamicUpdate)"]
+        SED["OrdenPagoSedeAdapter<br/>SedeAccessValidator"]
     end
 
     subgraph Dependientes ["Slices dependientes"]
@@ -107,3 +117,15 @@ flowchart TD
     U3 --> E
     M1 --> U1
     M4 --> U3
+    C2 --> S2
+    C2 --> DM2
+    DTO2 --> DM2
+    S2 --> U4
+    S2 --> U5
+    U4 --> OUT2
+    U5 --> OUT2
+    M5 --> U4
+    JPA --> OUT2
+    SED --> OUT2
+    U4 --> E
+    U5 --> E
