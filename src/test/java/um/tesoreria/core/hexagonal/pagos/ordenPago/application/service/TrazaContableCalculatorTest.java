@@ -16,6 +16,7 @@ import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoContext
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAccion;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAsiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionPlan;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.application.service.ProveedorPagoService;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -58,12 +59,17 @@ class TrazaContableCalculatorTest {
     @Mock
     private CuentaMovimientoService cuentaMovimientoService;
 
+    @Mock
+    private ProveedorPagoService proveedorPagoService;
+
     private TrazaContableCalculator calculator;
 
     @BeforeEach
     void setUp() {
         calculator = new TrazaContableCalculator(proveedorMovimientoService, ordenPagoPreparador,
-                cuentaMovimientoService);
+                cuentaMovimientoService, proveedorPagoService);
+        lenient().when(proveedorPagoService.findAllByProveedorMovimientoIdPago(ORDEN_PAGO_ID))
+                .thenReturn(List.of());
     }
 
     @Test
@@ -206,6 +212,43 @@ class TrazaContableCalculatorTest {
                 linea(2L, 2, CUENTA_ARTICULO, (byte) 1, IMPORTE_FACTURA, COMPROBANTE_FACTURA),
                 linea(99L, 3, CUENTA_ARTICULO, (byte) 1, new BigDecimal("5.00"), COMPROBANTE_FACTURA),
                 linea(77L, 4, new BigDecimal("60101010001"), (byte) 1, new BigDecimal("7.00"), 99));
+    }
+
+    @Test
+    void noConsideraPropiasLasLineasDeAsignacionDeOtraFactura() {
+        ProveedorMovimiento ordenPago = ordenPago();
+        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(null, 20));
+        stubComprobanteDeFactura(COMPROBANTE_FACTURA);
+        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+                .thenReturn(List.of(
+                        lineaConDocumento(1L, 1, CUENTA_ARTICULO, (byte) 0, new BigDecimal("5.00"),
+                                COMPROBANTE_FACTURA, 104584L, "Factura B - 0005-00040741 - Asignación de Costos"),
+                        lineaConDocumento(2L, 2, CUENTA_ARTICULO, (byte) 1, new BigDecimal("5.00"),
+                                COMPROBANTE_FACTURA, 104584L, "Factura B - 0005-00040741 - Asignación de Costos")));
+
+        ReconstruccionPlan plan = calculator.calcular(ORDEN_PAGO_ID);
+
+        assertThat(plan.asientos()).singleElement().satisfies(asiento -> {
+            assertThat(asiento.compartido()).isTrue();
+            assertThat(asiento.idsEliminar()).isEmpty();
+            assertThat(asiento.aAgregar()).hasSize(2);
+        });
+    }
+
+    private CuentaMovimiento lineaConDocumento(Long id, Integer item, BigDecimal cuenta, Byte debita,
+                                               BigDecimal importe, Integer comprobanteId, Long documentoId,
+                                               String concepto) {
+        return CuentaMovimiento.builder()
+                .cuentaMovimientoId(id)
+                .item(item)
+                .numeroCuenta(cuenta)
+                .debita(debita)
+                .importe(importe)
+                .comprobanteId(comprobanteId)
+                .proveedorMovimientoId(documentoId)
+                .concepto(concepto)
+                .build();
     }
 
     private List<CuentaMovimiento> lineasFacturaConAjena() {

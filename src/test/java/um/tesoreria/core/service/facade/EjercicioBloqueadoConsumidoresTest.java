@@ -50,9 +50,9 @@ class EjercicioBloqueadoConsumidoresTest {
     void saveAsientoConEjercicioAbiertoEscribeElAsiento() {
         when(ejercicioService.findByFecha(fecha)).thenReturn(ejercicio(0));
         when(asientoService.add(any())).thenAnswer(i -> i.getArgument(0));
-        when(asientoService.findByAsiento(any(), any())).thenThrow(new AsientoException(fecha, 1));
         contabilidad.saveAsiento(fecha, 1, null, "vinculo", List.of());
         verify(asientoService).add(any());
+        verify(cuentaMovimientoService, never()).deleteAllByCuentaMovimientoIdIn(any());
     }
 
     @Test

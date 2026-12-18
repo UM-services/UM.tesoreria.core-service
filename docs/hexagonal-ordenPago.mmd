@@ -20,6 +20,7 @@ flowchart TD
         S["OrdenPagoService"]
         E["OrdenPagoException<br/>OrdenPagoValidacionException"]
         PM["OrdenPagoPreparado"]
+        FV["FacturaAsientoValidator<br/>valida punteros contables de factura y entrega"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
@@ -79,6 +80,9 @@ flowchart TD
     P --> BA
     P --> EJ
     P --> PM
+    P --> FV
+    FV --> AS
+    FV --> CM
     B --> M2
     B --> M3
     U2 --> AS
