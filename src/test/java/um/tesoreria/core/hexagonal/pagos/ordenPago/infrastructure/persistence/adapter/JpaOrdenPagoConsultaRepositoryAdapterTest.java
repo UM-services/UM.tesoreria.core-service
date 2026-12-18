@@ -95,6 +95,14 @@ class JpaOrdenPagoConsultaRepositoryAdapterTest {
     }
 
     @Test
+    void elLimiteSuperiorIncluyeElDiaCompletoYNoDesborda() {
+        assertThat(ids(new OrdenPagoFiltro(2025, null, LocalDate.of(2025, 3, 10), LocalDate.of(2025, 3, 10), null, null, null)))
+                .containsExactly(102L);
+        assertThat(ids(new OrdenPagoFiltro(2025, null, LocalDate.of(2025, 3, 5), LocalDate.MAX, null, null, null)))
+                .containsExactly(102L);
+    }
+
+    @Test
     void filtraPorNumeroYTitularDelValorConceptoOBeneficiario() {
         assertThat(ids(new OrdenPagoFiltro(2025, null, null, null, 556L, null, null))).containsExactly(102L);
         assertThat(ids(new OrdenPagoFiltro(2025, null, null, null, null, "Nación", null))).containsExactly(102L);

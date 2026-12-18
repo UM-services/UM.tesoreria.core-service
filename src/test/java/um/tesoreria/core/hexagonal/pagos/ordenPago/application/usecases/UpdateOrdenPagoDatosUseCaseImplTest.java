@@ -80,6 +80,21 @@ class UpdateOrdenPagoDatosUseCaseImplTest {
     }
 
     @Test
+    void rechazaCaracteresFueraDeLatin1() {
+        assertThatThrownBy(() -> useCase.updateDatos(10L, new OrdenPagoDatos("Prueba 🎁", "Concepto"), 1L))
+                .isInstanceOf(OrdenPagoValidacionException.class)
+                .satisfies(ex -> assertThat(((OrdenPagoValidacionException) ex).getErrores())
+                        .containsExactly("El beneficiario tiene caracteres no admitidos"));
+
+        assertThatThrownBy(() -> useCase.updateDatos(10L, new OrdenPagoDatos("Nuevo", "Concepto 🎁"), 1L))
+                .isInstanceOf(OrdenPagoValidacionException.class)
+                .satisfies(ex -> assertThat(((OrdenPagoValidacionException) ex).getErrores())
+                        .containsExactly("El concepto tiene caracteres no admitidos"));
+
+        verify(repository, never()).updateDatos(anyLong(), any());
+    }
+
+    @Test
     void ordenInexistenteDevuelveNoEncontrado() {
         when(repository.findOrdenPago(99L)).thenReturn(Optional.empty());
 

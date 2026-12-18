@@ -11,6 +11,7 @@ import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.UpdateOrdenPa
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoConsultaRepository;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoSedePort;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,15 +48,27 @@ public class UpdateOrdenPagoDatosUseCaseImpl implements UpdateOrdenPagoDatosUseC
             errores.add("El beneficiario es obligatorio");
         } else if (beneficiario.length() > MAX_BENEFICIARIO) {
             errores.add("El beneficiario no puede superar " + MAX_BENEFICIARIO + " caracteres");
+        } else if (!esLatino(beneficiario)) {
+            errores.add("El beneficiario tiene caracteres no admitidos");
         }
         if (concepto.isEmpty()) {
             errores.add("El concepto es obligatorio");
         } else if (concepto.length() > MAX_CONCEPTO) {
             errores.add("El concepto no puede superar " + MAX_CONCEPTO + " caracteres");
+        } else if (!esLatino(concepto)) {
+            errores.add("El concepto tiene caracteres no admitidos");
         }
         if (!errores.isEmpty()) {
             throw new OrdenPagoValidacionException(errores);
         }
         return new OrdenPagoDatos(beneficiario, concepto);
+    }
+
+    /**
+     * Las columnas son `varchar` latin1: un carácter fuera de ISO-8859-1 (un emoji, por ejemplo)
+     * rompe el `UPDATE` en MySQL, así que se rechaza con un mensaje claro en lugar de un 500.
+     */
+    private static boolean esLatino(String valor) {
+        return StandardCharsets.ISO_8859_1.newEncoder().canEncode(valor);
     }
 }

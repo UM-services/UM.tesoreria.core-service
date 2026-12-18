@@ -25,7 +25,7 @@ public interface JpaOrdenPagoConsultaRepository extends JpaRepository<OrdenPagoC
               AND (:geograficaId IS NULL OR m.geografica_id = :geograficaId)
               AND (:proveedorId IS NULL OR m.mvp_prv_id = :proveedorId)
               AND (:desde IS NULL OR m.mvp_fechacomprob >= :desde)
-              AND (:hasta IS NULL OR m.mvp_fechacomprob < :hasta)
+              AND (:hasta IS NULL OR m.mvp_fechacomprob <= :hasta)
               AND EXISTS (
                   SELECT 1
                   FROM movprov_detallevalores dv
