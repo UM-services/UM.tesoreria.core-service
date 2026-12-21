@@ -1,0 +1,83 @@
+---
+title: Arquitectura Hexagonal - Módulo Provincia (Fase 5 parte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Provincia {
+            +Long uniqueId
+            +Integer facultadId
+            +Integer provinciaId
+            +String nombre
+            +Integer codigosantander
+        }
+        class ProvinciaRepository {
+            << interface >>
+            +findAllByFacultadId(Integer) List~Provincia~
+            +findByUniqueId(Long) Optional~Provincia~
+            +findByFacultadIdAndProvinciaId(Integer, Integer) Optional~Provincia~
+            +findByFacultadIdAndNombre(Integer, String) Optional~Provincia~
+            +findTopByFacultadId(Integer) Optional~Provincia~
+            +save(Provincia) Provincia
+        }
+        class ProvinciaFacultadClient {
+            << interface >>
+            +findByUnique(Integer, Integer) Provincia
+        }
+        class SyncProvinciaUseCase {
+            << interface >>
+            +sync(Integer, Integer) void
+        }
+    }
+
+    namespace application {
+        class ProvinciaService {
+            +findAllByFacultadId(Integer) List~Provincia~
+            +findByUniqueId(Long) Provincia
+            +findByUnique(Integer, Integer) Provincia
+            +findByNombre(Integer, String) Provincia
+            +findLastByFacultadId(Integer) Provincia
+            +add(Provincia) Provincia
+        }
+        class SyncProvinciaUseCaseImpl
+        class ProvinciaException
+    }
+
+    namespace infrastructure {
+        class ProvinciaController {
+            +add(ProvinciaRequest) ResponseEntity~ProvinciaResponse~
+            +findAllByFacultadId(Integer) ResponseEntity~List~ProvinciaResponse~~
+            +findByUnicoId(Long) ResponseEntity~ProvinciaResponse~
+            +findByUnique(Integer, Integer) ResponseEntity~ProvinciaResponse~
+            +findByNombre(Integer, String) ResponseEntity~ProvinciaResponse~
+            +findLastByFacultadId(Integer) ResponseEntity~ProvinciaResponse~
+        }
+        class ProvinciaRequest
+        class ProvinciaResponse
+        class ProvinciaDtoMapper
+        class ProvinciaEntity
+        class ProvinciaMapper
+        class JpaProvinciaRepository
+        class JpaProvinciaRepositoryAdapter
+        class ProvinciaFacultadClientAdapter {
+            -RestClient restClient
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+        }
+    }
+
+    ProvinciaService --> ProvinciaRepository
+    ProvinciaService --> ProvinciaFacultadClient
+    SyncProvinciaUseCaseImpl ..|> SyncProvinciaUseCase
+    SyncProvinciaUseCaseImpl --> ProvinciaRepository
+    SyncProvinciaUseCaseImpl --> ProvinciaFacultadClient
+    JpaProvinciaRepositoryAdapter ..|> ProvinciaRepository
+    JpaProvinciaRepositoryAdapter --> JpaProvinciaRepository
+    JpaProvinciaRepositoryAdapter --> ProvinciaMapper
+    ProvinciaMapper --> Provincia
+    ProvinciaMapper --> ProvinciaEntity
+    ProvinciaFacultadClientAdapter ..|> ProvinciaFacultadClient
+    ProvinciaController --> ProvinciaService
+    ProvinciaController --> ProvinciaDtoMapper
+    ProvinciaDtoMapper --> ProvinciaResponse

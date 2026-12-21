@@ -5,10 +5,10 @@ import lombok.*;
 import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.model.ProveedorArticulo;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -43,5 +43,7 @@ public class ProveedorMovimiento {
     private Proveedor proveedor;
     private Geografica geografica;
     private List<ProveedorArticulo> proveedorArticulos;
-    private List<ProveedorPago> ordenPagos;
+    private List<PagoAplicado> ordenPagos;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

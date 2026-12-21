@@ -6,8 +6,7 @@ import lombok.*;
 import um.tesoreria.core.hexagonal.comprobante.infrastructure.persistence.entity.ComprobanteEntity;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
 import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.infrastructure.persistence.entity.ProveedorArticuloEntity;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -113,10 +112,6 @@ public class ProveedorMovimientoEntity extends Auditable {
 
     @OneToMany(fetch = FetchType.EAGER)
     @JoinColumn(name = "fad_mvp_id", insertable = false, updatable = false)
-    private List<ProveedorArticulo> proveedorArticulos;
-
-    @OneToMany(fetch = FetchType.EAGER)
-    @JoinColumn(name = "opc_mvp_id", insertable = false, updatable = false)
-    private List<ProveedorPago> ordenPagos;
+    private List<ProveedorArticuloEntity> proveedorArticulos;
 
 }

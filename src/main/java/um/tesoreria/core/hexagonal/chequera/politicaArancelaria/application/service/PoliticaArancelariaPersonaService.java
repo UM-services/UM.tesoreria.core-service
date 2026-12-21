@@ -8,7 +8,6 @@ import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.BulkContext;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
@@ -178,7 +177,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                 .collect(Collectors.toCollection(HashSet::new));
         Set<Long> conBaja = chequeraIds.isEmpty() ? Set.of()
                 : bajaService.findAllByChequeraIdIn(new ArrayList<>(chequeraIds)).stream()
-                .map(BajaEntity::getChequeraId)
+                .map(baja -> baja.getChequeraId())
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 

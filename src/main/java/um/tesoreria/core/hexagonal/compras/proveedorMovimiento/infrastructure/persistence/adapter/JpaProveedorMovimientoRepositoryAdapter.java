@@ -1,6 +1,12 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.adapter;
 
 import lombok.RequiredArgsConstructor;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.FacturaPendienteMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.GetClavesMovimientoContableUseCase;
+import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.in.GetEntregasAjusteCostoUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
@@ -11,21 +17,74 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.pe
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimientoRepository {
 
+    private static final OffsetDateTime FECHA_CORTE_AJUSTE_COSTO =
+            OffsetDateTime.of(2023, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC);
+
     private final JpaProveedorMovimientoRepository jpaProveedorMovimientoRepository;
     private final ProveedorMovimientoMapper proveedorMovimientoMapper;
+    private final GetProveedorPagosByProveedorMovimientoIdFacturaUseCase getProveedorPagosByFactura;
+    private final GetEntregasAjusteCostoUseCase getEntregasAjusteCostoUseCase;
+    private final GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase getProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
+    private final GetClavesMovimientoContableUseCase getClavesMovimientoContableUseCase;
+
+    private ProveedorMovimiento map(ProveedorMovimientoEntity entity) {
+        ProveedorMovimiento domain = proveedorMovimientoMapper.toDomainModel(entity);
+        if (domain == null || domain.getProveedorMovimientoId() == null) {
+            return domain;
+        }
+        java.util.List<PagoAplicado> pagos = new java.util.ArrayList<>();
+        for (var pago : getProveedorPagosByFactura
+                .getProveedorPagosByFactura(domain.getProveedorMovimientoId())) {
+            ProveedorMovimiento orden = pago.proveedorMovimientoIdPago() == null ? null
+                    : jpaProveedorMovimientoRepository.findByProveedorMovimientoId(pago.proveedorMovimientoIdPago())
+                            .map(proveedorMovimientoMapper::toDomainModel).orElse(null);
+            PagoAplicado.OrdenPagoResumen resumen = orden == null ? null
+                    : new PagoAplicado.OrdenPagoResumen(
+                            orden.getProveedorMovimientoId(),
+                            orden.getProveedorId(),
+                            orden.getNombreBeneficiario(),
+                            orden.getComprobanteId(),
+                            orden.getComprobante() != null ? orden.getComprobante().getDescripcion() : "",
+                            orden.getFechaComprobante(),
+                            orden.getPrefijo(),
+                            orden.getNumeroComprobante(),
+                            orden.getImporte(),
+                            orden.getCancelado(),
+                            orden.getFechaAnulacion());
+            pagos.add(PagoAplicado.builder()
+                    .proveedorPagoId(pago.proveedorPagoId())
+                    .proveedorMovimientoIdPago(pago.proveedorMovimientoIdPago())
+                    .proveedorMovimientoIdFactura(pago.proveedorMovimientoIdFactura())
+                    .importeAplicado(pago.importeAplicado())
+                    .fechaPago(pago.fechaPago())
+                    .trazaContable(pago.trazaContable())
+                    .created(pago.created())
+                    .updated(pago.updated())
+                    .ordenPago(resumen)
+                    .build());
+        }
+        domain.setOrdenPagos(pagos);
+        return domain;
+    }
 
     @Override
     public Optional<ProveedorMovimiento> findById(Long proveedorMovimientoId) {
         return jpaProveedorMovimientoRepository.findByProveedorMovimientoId(proveedorMovimientoId)
-                .map(proveedorMovimientoMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
@@ -51,7 +110,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         return jpaProveedorMovimientoRepository
                 .findAllByComprobanteIdAndFechaComprobanteBetween(comprobanteId, fechaInicio, fechaFinal)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -60,7 +119,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         return jpaProveedorMovimientoRepository
                 .findAllByProveedorMovimientoIdIn(proveedorMovimientoIds, null)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -72,7 +131,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                                 .and(Sort.by("prefijo").ascending())
                                 .and(Sort.by("numeroComprobante").ascending()))
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -82,7 +141,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         return jpaProveedorMovimientoRepository
                 .findAllByComprobanteIdAndPrefijoAndFechaAnulacionNotNull(comprobanteId, prefijo)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -94,7 +153,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                 .findAllByComprobanteIdAndPrefijoAndNetoSinDescuentoAndNombreBeneficiarioStartingWithAndConceptoStartingWith(
                         comprobanteId, prefijo, netoSinDescuento, nombreBeneficiario, concepto)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -102,7 +161,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     public List<ProveedorMovimiento> findAllByProveedorId(Integer proveedorId) {
         return jpaProveedorMovimientoRepository.findAllByProveedorId(proveedorId)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -110,7 +169,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     public List<ProveedorMovimiento> findAllByProveedorIdAndGeograficaId(Integer proveedorId, Integer geograficaId) {
         return jpaProveedorMovimientoRepository.findAllByProveedorIdAndGeograficaId(proveedorId, geograficaId)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -120,7 +179,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         return jpaProveedorMovimientoRepository
                 .findAllByProveedorIdAndFechaComprobanteBetween(proveedorId, desde, hasta)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -131,7 +190,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                 .findAllByProveedorIdAndFechaComprobanteBetweenAndGeograficaId(
                         proveedorId, desde, hasta, geograficaId)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -142,7 +201,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                 .findAllByProveedorIdAndFechaComprobanteBetweenAndComprobanteIdInAndFechaAnulacionIsNull(
                         proveedorId, desde, hasta, comprobanteIds)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -154,7 +213,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                 .findAllByProveedorIdAndFechaComprobanteBetweenAndComprobanteIdInAndGeograficaIdAndFechaAnulacionIsNull(
                         proveedorId, desde, hasta, comprobanteIds, geograficaId)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -165,7 +224,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
                 .findAllByFechaComprobanteBetweenAndFechaAnulacionIsNullAndComprobanteIdNotOrderByNombreBeneficiario(
                         fechaDesde, fechaHasta, comprobanteId)
                 .stream()
-                .map(proveedorMovimientoMapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -174,7 +233,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
             Integer prefijo, Long numeroComprobante, List<Integer> comprobanteIds) {
         return jpaProveedorMovimientoRepository
                 .findByPrefijoAndNumeroComprobanteAndComprobanteIdIn(prefijo, numeroComprobante, comprobanteIds)
-                .map(proveedorMovimientoMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
@@ -183,7 +242,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         return jpaProveedorMovimientoRepository
                 .findFirstByProveedorIdAndComprobanteIdAndPrefijoAndNumeroComprobante(
                         proveedorId, comprobanteId, prefijo, numeroComprobante)
-                .map(proveedorMovimientoMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
@@ -191,11 +250,48 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
             Integer prefijo, List<Integer> comprobanteIds) {
         return jpaProveedorMovimientoRepository
                 .findTopByPrefijoAndComprobanteIdInOrderByNumeroComprobanteDesc(prefijo, comprobanteIds)
-                .map(proveedorMovimientoMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public List<Long> findDistinctProveedorMovimientoIdsForCostAdjustment() {
-        return jpaProveedorMovimientoRepository.findDistinctProveedorMovimientoIdsForCostAdjustment();
+        var entregas = getEntregasAjusteCostoUseCase.getEntregasAjusteCosto(FECHA_CORTE_AJUSTE_COSTO);
+        if (entregas.isEmpty()) {
+            return List.of();
+        }
+        Map<OffsetDateTime, Set<Integer>> clavesContables =
+                getClavesMovimientoContableUseCase.getClavesDesde(FECHA_CORTE_AJUSTE_COSTO);
+        Set<Long> articuloIds = new HashSet<>();
+        for (var entrega : entregas) {
+            if (clavesContables.getOrDefault(entrega.fechaContable(), Set.of()).contains(entrega.ordenContable())) {
+                articuloIds.add(entrega.proveedorArticuloId());
+            }
+        }
+        if (articuloIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> movimientoByArticulo =
+                getProveedorMovimientoIdsByProveedorArticuloIdsUseCase
+                        .getProveedorMovimientoIdsByProveedorArticuloIds(articuloIds);
+        if (movimientoByArticulo.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, OffsetDateTime> fechasMovimiento =
+                jpaProveedorMovimientoRepository.findFechasComprobanteDesde(FECHA_CORTE_AJUSTE_COSTO);
+        Set<Long> ids = new TreeSet<>();
+        for (var entrega : entregas) {
+            Long movimientoId = movimientoByArticulo.get(entrega.proveedorArticuloId());
+            if (movimientoId == null) continue;
+            OffsetDateTime fechaComprobante = fechasMovimiento.get(movimientoId);
+            if (fechaComprobante != null && !fechaComprobante.isEqual(entrega.fechaContable())) {
+                ids.add(movimientoId);
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    @Override
+    public List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        return jpaProveedorMovimientoRepository.findForFacturaPendiente(fechaDesde, fechaHasta);
     }
 }

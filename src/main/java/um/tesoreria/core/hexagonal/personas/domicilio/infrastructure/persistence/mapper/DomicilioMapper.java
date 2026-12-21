@@ -9,7 +9,7 @@ public class DomicilioMapper {
 
     public Domicilio toDomainModel(DomicilioEntity entity) {
         if (entity == null) return null;
-        return Domicilio.builder()
+        Domicilio domain = Domicilio.builder()
                 .domicilioId(entity.getDomicilioId())
                 .personaId(entity.getPersonaId())
                 .documentoId(entity.getDocumentoId())
@@ -30,6 +30,8 @@ public class DomicilioMapper {
                 .laboral(entity.getLaboral())
                 .emailPagador(entity.getEmailPagador())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public DomicilioEntity toEntity(Domicilio domain) {

@@ -48,9 +48,9 @@ import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.Deuda
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.setup.domain.model.Setup;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.ports.in.GetPermisosEfectivosUseCase;
-import um.tesoreria.core.model.dto.PlantillaArancelDto;
-import um.tesoreria.core.service.LectivoAlternativaService;
-import um.tesoreria.core.service.view.PlantillaArancelService;
+import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.model.PlantillaArancel;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
+import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.ports.in.PlantillaArancelUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -85,7 +85,7 @@ public class BorradorEmisionService {
     private final LectivoService lectivoService;
     private final GeograficaService geograficaService;
     private final ArancelTipoService arancelTipoService;
-    private final PlantillaArancelService plantillaArancelService;
+    private final PlantillaArancelUseCase plantillaArancelService;
     private final GetPermisosEfectivosUseCase getPermisosEfectivosUseCase;
     private final BorradorFactory borradorFactory;
     private final PoliticaArancelariaBorradorService politicaArancelariaBorradorService;
@@ -579,10 +579,10 @@ public class BorradorEmisionService {
     }
 
     private void agregarDesdePlantilla(List<BorradorCuota> cuotas, DatosConstruccion datos, Integer arancelTipoId) {
-        List<PlantillaArancelDto> plantilla = plantillaArancelService.findAllByPlantilla(datos.getFacultadId(),
+        List<PlantillaArancel> plantilla = plantillaArancelService.findAllByPlantilla(datos.getFacultadId(),
                 datos.getLectivoId(), datos.getTipoChequeraId(), arancelTipoId);
         CuotasIndex index = new CuotasIndex(cuotas);
-        for (PlantillaArancelDto fila : plantilla) {
+        for (PlantillaArancel fila : plantilla) {
             if (index.contiene(fila.getProductoId(), fila.getAlternativaId(), fila.getCuotaId())) {
                 continue;
             }
@@ -601,7 +601,7 @@ public class BorradorEmisionService {
      * la serie. La plantilla sólo trae el arancel; sin este paso las cuotas faltantes quedaban a
      * precio de lista aunque la chequera tuviera beca.
      */
-    BorradorCuota nuevaDesdePlantilla(PlantillaArancelDto fila, DatosConstruccion datos, Integer tramoId,
+    BorradorCuota nuevaDesdePlantilla(PlantillaArancel fila, DatosConstruccion datos, Integer tramoId,
                                       Integer arancelTipoId) {
         BigDecimal beca = ReglasEmision.becaAplicable(datos.getBecaPorcentaje(), fila.getProductoId());
         return BorradorCuota.builder()

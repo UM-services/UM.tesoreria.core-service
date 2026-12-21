@@ -43,9 +43,10 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases.Delete
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.adapter.JpaUbicacionArticuloRepositoryAdapter;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.mapper.UbicacionArticuloMapper;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.adapter.RegistroHistorialUbicacionArticuloAdapter;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepositoryAdapter;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -72,9 +73,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CreateArticuloUseCaseImpl.class, UpdateArticuloUseCaseImpl.class, DeleteArticuloUseCaseImpl.class,
         JpaArticuloRepositoryAdapter.class, ArticuloMapper.class, CuentaMapper.class, ArticuloDevDbIT.Auditoria.class,
-        GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaSearchService.class,
+        GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaSearchRepository.class,
         JpaReferenciasArticuloAdapter.class, DeleteUbicacionArticulosByArticuloUseCaseImpl.class,
-        JpaUbicacionArticuloRepositoryAdapter.class, UbicacionArticuloMapper.class, UbicacionMapper.class,
+        JpaUbicacionArticuloRepositoryAdapter.class, UbicacionArticuloMapper.class, RegistroHistorialUbicacionArticuloAdapter.class, UbicacionMapper.class,
         EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class, EscrituraHistorialMapper.class,
         JacksonEscrituraValorSerializer.class, ArticuloDevDbIT.HistorialConFalla.class})
 @Slf4j

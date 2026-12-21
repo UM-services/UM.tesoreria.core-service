@@ -9,12 +9,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByNumberUseCase;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.NumeradorChequeraPort;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.repository.ChequeraSerieControlRepository;
 
 import java.util.Objects;
 
@@ -44,22 +43,22 @@ public class JpaNumeradorChequeraAdapter implements NumeradorChequeraPort {
     /** Intentos de reserva antes de informar el conflicto de numeración. */
     static final int MAX_INTENTOS = 5;
 
-    private final ChequeraSerieControlRepository controlRepository;
-    private final ChequeraSerieService chequeraSerieService;
+    private final ChequeraSerieControlUseCase chequeraSerieControlUseCase;
+    private final GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase;
     private final TransactionOperations reservaPropia;
 
     @Autowired
-    public JpaNumeradorChequeraAdapter(ChequeraSerieControlRepository controlRepository,
-                                       ChequeraSerieService chequeraSerieService,
+    public JpaNumeradorChequeraAdapter(ChequeraSerieControlUseCase chequeraSerieControlUseCase,
+                                       GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase,
                                        PlatformTransactionManager transactionManager) {
-        this(controlRepository, chequeraSerieService, nuevaTransaccion(transactionManager));
+        this(chequeraSerieControlUseCase, getChequeraSerieByNumberUseCase, nuevaTransaccion(transactionManager));
     }
 
-    JpaNumeradorChequeraAdapter(ChequeraSerieControlRepository controlRepository,
-                                ChequeraSerieService chequeraSerieService,
+    JpaNumeradorChequeraAdapter(ChequeraSerieControlUseCase chequeraSerieControlUseCase,
+                                GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase,
                                 TransactionOperations reservaPropia) {
-        this.controlRepository = controlRepository;
-        this.chequeraSerieService = chequeraSerieService;
+        this.chequeraSerieControlUseCase = chequeraSerieControlUseCase;
+        this.getChequeraSerieByNumberUseCase = getChequeraSerieByNumberUseCase;
         this.reservaPropia = reservaPropia;
     }
 
@@ -83,9 +82,8 @@ public class JpaNumeradorChequeraAdapter implements NumeradorChequeraPort {
     }
 
     private Long reservar(Integer facultadId, Integer tipoChequeraId) {
-        Long base = controlRepository
-                .findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(facultadId, tipoChequeraId)
-                .map(ChequeraSerieControl::getChequeraSerieId)
+        Long base = chequeraSerieControlUseCase
+                .findLastChequeraSerieIdForUpdate(facultadId, tipoChequeraId)
                 .orElse(0L);
         Long candidato = base + 1;
         int intentos = 0;
@@ -93,9 +91,9 @@ public class JpaNumeradorChequeraAdapter implements NumeradorChequeraPort {
             candidato++;
         }
         try {
-            controlRepository.saveAndFlush(new ChequeraSerieControl(null, facultadId, tipoChequeraId, candidato,
-                    (byte) 0, 0, 0, 0L, (byte) 0));
-            return candidato;
+            return chequeraSerieControlUseCase
+                    .createReservation(facultadId, tipoChequeraId, candidato)
+                    .getChequeraSerieId();
         } catch (DuplicateKeyException e) {
             throw new NumeroOcupadoException(candidato, e);
         } catch (DataIntegrityViolationException e) {
@@ -108,11 +106,10 @@ public class JpaNumeradorChequeraAdapter implements NumeradorChequeraPort {
     }
 
     private boolean existeNumero(Integer facultadId, Integer tipoChequeraId, Long numero) {
-        boolean enSerie = chequeraSerieService.findAllByNumber(facultadId, numero).stream()
+        boolean enSerie = getChequeraSerieByNumberUseCase.getAllByNumber(facultadId, numero).stream()
                 .anyMatch(serie -> Objects.equals(serie.getTipoChequeraId(), tipoChequeraId));
-        boolean enControl = controlRepository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, numero)
-                .isPresent();
+        boolean enControl = chequeraSerieControlUseCase
+                .existsByUnique(facultadId, tipoChequeraId, numero);
         return enSerie || enControl;
     }
 

@@ -17,7 +17,7 @@ import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PreferenciaPa
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.VencimientoMercadoPago;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.VerificarConsistenciaCuotaUseCase;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
-import um.tesoreria.core.model.dto.UMPreferenceMPDto;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 
 import java.math.BigDecimal;
 import java.time.Clock;

@@ -33,7 +33,7 @@ import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.d
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.dto.ResultadoImportacionResponse;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.dto.ResultadoReacreditacionResponse;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.mapper.ImportacionPagoDtoMapper;
-import um.tesoreria.core.service.facade.PayPerTicFileService;
+import um.tesoreria.core.hexagonal.cobranza.payPerTic.domain.ports.in.PayPerTicFileUseCase;
 import um.tesoreria.core.util.transfer.FileInfo;
 
 import java.io.IOException;
@@ -57,7 +57,7 @@ public class ImportacionPagoController {
     private final ListarImportacionesUseCase listarImportacionesUseCase;
     private final ImportacionPagoService importacionPagoService;
     private final ImportacionPagoDtoMapper mapper;
-    private final PayPerTicFileService payPerTicFileService;
+    private final PayPerTicFileUseCase payPerTicFileService;
 
     @GetMapping("/canal")
     public ResponseEntity<List<String>> canales() {
@@ -112,8 +112,9 @@ public class ImportacionPagoController {
     @PostMapping(value = "/pay-per-tic/archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> subirPayPerTic(@RequestPart("file") MultipartFile file) {
         try {
-            payPerTicFileService.upload(new FileInfo(filename(file),
-                    Base64.getEncoder().encodeToString(file.getBytes())));
+            FileInfo fileinfo = new FileInfo(filename(file),
+                    Base64.getEncoder().encodeToString(file.getBytes()));
+            payPerTicFileService.upload(fileinfo.getFilename(), fileinfo.getBase64());
             return ResponseEntity.noContent().build();
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No se pudo leer el archivo");

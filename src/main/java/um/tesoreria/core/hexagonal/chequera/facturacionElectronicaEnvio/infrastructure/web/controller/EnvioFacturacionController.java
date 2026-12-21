@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionConflictException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionNotFoundException;
@@ -88,7 +87,7 @@ public class EnvioFacturacionController {
                     .mensaje("Reenvío encolado")
                     .envio(mapper.toResponse(envio))
                     .build());
-        } catch (FacturacionElectronicaChequeraNotFoundException | EnvioFacturacionNotFoundException e) {
+        } catch (EnvioFacturacionNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         } catch (EnvioFacturacionConflictException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());

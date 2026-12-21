@@ -6,7 +6,7 @@ import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -99,7 +99,7 @@ public interface ChequeraSerieRepository {
     void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
                                                                        Long chequeraSerieId);
 
-    List<FacultadSedeChequeraDto> findAllFacultadSedeByLectivo(Integer lectivoId);
+    List<FacultadSedeChequera> findAllFacultadSedeByLectivo(Integer lectivoId);
 
     ChequeraSerie save(ChequeraSerie chequeraSerie);
 }

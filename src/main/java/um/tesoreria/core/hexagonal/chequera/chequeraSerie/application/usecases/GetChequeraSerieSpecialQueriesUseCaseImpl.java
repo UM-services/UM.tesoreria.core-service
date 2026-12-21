@@ -9,7 +9,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.Chequ
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -76,7 +75,7 @@ public class GetChequeraSerieSpecialQueriesUseCaseImpl implements GetChequeraSer
 
         List<Long> chequeraIds = chequeras.stream().map(ChequeraSerie::getChequeraId).toList();
         List<Long> bajas = bajaService.findAllByChequeraIdIn(chequeraIds).stream()
-                .map(BajaEntity::getChequeraId)
+                .map(baja -> baja.getChequeraId())
                 .toList();
 
         return chequeras.stream()

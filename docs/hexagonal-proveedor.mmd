@@ -32,7 +32,8 @@ flowchart TD
         Req[ProveedorRequest<br/>DTO Entrada]
         Resp[ProveedorResponse<br/>DTO Salida<br/>+cbu, +Cuenta]
         Resp2[ProveedorSearchResponse<br/>DTO Búsqueda<br/>+fechaAuditoria, +usuarioAuditoria, +Cuenta, +numeroCuenta]
-        Resp3[PaginatedResponse<br/>DTO Paginación]
+        Resp3[ProveedorPaginatedResponse<br/>DTO Paginación]
+        ReqPage[ProveedorPageRequest<br/>DTO Paginación Entrada]
         ENT[ProveedorEntity<br/>Entidad JPA]
         PNP[ProveedorNombreProjection<br/>id, razón social y CUIT, sin la cuenta]
     end
@@ -45,6 +46,7 @@ flowchart TD
     %% Flujo de Dependencias
     PC -->|usa| Svc
     PC -->|recibe| Req
+    PC -->|recibe| ReqPage
     PC -->|envía| Resp
     PC -->|envía| Resp2
     PC -->|envía| Resp3

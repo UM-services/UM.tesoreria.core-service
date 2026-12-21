@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EstadoChequera (v14.3.0 + habilitar deudor)
+title: Arquitectura Hexagonal - Módulo EstadoChequera (v16.0.2 + Punto 4)
 ---
 
 classDiagram
@@ -17,6 +17,10 @@ classDiagram
     %% 2026-12-11: habilitación manual de deudores (tesestado/tesestadoh). GET/PUT
     %% .../habilitacionDeudor; la deuda actual se calcula con CalculateDeudaUseCase y
     %% el estado se lee/escribe en la facultad con TesoreriaEstadoFacultadService.
+    %% Punto 4 (2026-12-21): use cases y controller sin imports cross-slice; dependen de
+    %% EstadoChequeraGateway/RecalcularPagadoGateway y read models locales. Los adaptadores
+    %% componen puertos públicos (serie, deuda, facultad, tipoChequera, persona, lectivo,
+    %% arancelTipo, chequeraFacade, alternativa, debito, debitoTipo y tesoreriaEstado).
 
     namespace domain {
         class EstadoChequera {
@@ -117,6 +121,30 @@ classDiagram
             << interface >>
             +save(Integer, Integer, Long, HabilitacionDeudorSolicitud) HabilitacionDeudor
         }
+
+        class ChequeraSerieEstado
+        class PersonaEstado
+        class HabilitacionTesoreriaEstado
+        class HabilitacionTesoreriaSolicitud
+        class AlternativaEstado
+        class CuotaPagoEstado
+        class PagoEstado
+        class DebitoChequeraEstado
+        class RecalcularPagoEstado
+
+        class EstadoChequeraGateway {
+            << interface >>
+            +findSerie(Integer, Integer, Long) Optional~ChequeraSerieEstado~
+            +calcularDeuda(Integer, Integer, Long) BigDecimal
+            +findHabilitacion(Integer, BigDecimal, Integer) Optional~HabilitacionTesoreriaEstado~
+            +saveHabilitacion(HabilitacionTesoreriaSolicitud) HabilitacionTesoreriaEstado
+        }
+
+        class RecalcularPagadoGateway {
+            << interface >>
+            +findPagos(Integer, Integer, Long) List~RecalcularPagoEstado~
+            +marcarPago(Integer, Integer, Long, Integer, Integer, Integer) void
+        }
     }
 
     namespace application {
@@ -132,112 +160,71 @@ classDiagram
         }
 
         class RecalcularPagadoUseCaseImpl {
-            -ChequeraPagoService chequeraPagoService
+            -RecalcularPagadoGateway gateway
             +recalcular(Integer, Integer, Long) int
         }
 
         class FindHabilitacionDeudorUseCaseImpl {
-            -ChequeraSerieService chequeraSerieService
-            -CalculateDeudaUseCase calculateDeudaUseCase
-            -TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService
+            -EstadoChequeraGateway gateway
             +find(Integer, Integer, Long) HabilitacionDeudor
         }
 
         class SaveHabilitacionDeudorUseCaseImpl {
-            -ChequeraSerieService chequeraSerieService
-            -CalculateDeudaUseCase calculateDeudaUseCase
-            -TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService
+            -EstadoChequeraGateway gateway
             +save(Integer, Integer, Long, HabilitacionDeudorSolicitud) HabilitacionDeudor
         }
 
         class GetEstadoChequeraUseCaseImpl {
-            -ChequeraSerieService chequeraSerieService
-            -FacultadService facultadService
-            -TipoChequeraService tipoChequeraService
-            -PersonaService personaService
-            -LectivoService lectivoService
-            -ArancelTipoService arancelTipoService
-            -TipoImpresionService tipoImpresionService
-            -ChequeraService chequeraService
-            -ChequeraAlternativaService chequeraAlternativaService
-            -DebitoService debitoService
-            -DebitoTipoService debitoTipoService
+            -EstadoChequeraGateway gateway
+            -TipoImpresionNombrePort tipoImpresionService
+            -Clock clock
             +getEstadoChequera(Integer, Integer, Long, Integer) EstadoChequera
+        }
+
+        class ChequeraSerieEstadoException
+        class TesoreriaEstadoGatewayException
+    }
+
+    namespace infrastructure_adapter {
+        class EstadoChequeraGatewayAdapter {
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -CalculateDeudaUseCase calculateDeudaUseCase
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+            -GetTipoChequeraByIdUseCase getTipoChequeraByIdUseCase
+            -GetPersonaByUniqueUseCase getPersonaByUniqueUseCase
+            -GetLectivoByIdUseCase getLectivoByIdUseCase
+            -GetArancelTipoByIdUseCase getArancelTipoByIdUseCase
+            -ChequeraFacadeUseCase chequeraFacadeUseCase
+            -GetChequeraAlternativaByUniqueUseCase getChequeraAlternativaByUniqueUseCase
+            -ChequeraDebitoUseCase chequeraDebitoUseCase
+            -GetDebitoTipoByIdUseCase getDebitoTipoByIdUseCase
+            -FindTesoreriaEstadoByUniqueUseCase findTesoreriaEstadoByUniqueUseCase
+            -SaveTesoreriaEstadoUseCase saveTesoreriaEstadoUseCase
+        }
+
+        class RecalcularPagadoGatewayAdapter {
+            -FindPagosByChequeraUseCase findPagosByChequeraUseCase
+            -MarcarPagoCuotaUseCase marcarPagoCuotaUseCase
         }
     }
 
     namespace external {
-        class ChequeraSerieService {
-            << external >>
-            +findByUnique(Integer, Integer, Long) ChequeraSerie
-        }
-
-        class CalculateDeudaUseCase {
-            << external >>
-            +calculateDeudaExtended(ChequeraSerie) DeudaChequeraDto
-        }
-
-        class TesoreriaEstadoFacultadService {
-            << external >>
-            +findOptionalByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
-            +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
-        }
-
-        class FacultadService {
-            << external >>
-            +findByFacultadId(Integer) Facultad
-        }
-
-        class TipoChequeraService {
-            << external >>
-            +findByTipoChequeraId(Integer) TipoChequera
-        }
-
-        class PersonaService {
-            << external >>
-            +findByUnique(BigDecimal, Integer) Persona
-        }
-
-        class LectivoService {
-            << external >>
-            +findByLectivoId(Integer) Lectivo
-        }
-
-        class ArancelTipoService {
-            << external >>
-            +findByArancelTipoId(Integer) ArancelTipoEntity
-        }
-
-        class TipoImpresionService {
-            << external >>
-            +findByTipoImpresionId(Integer) TipoImpresion
-        }
-
-        class ChequeraService {
-            << external >>
-            +findAllCuotaPagosByChequera(Integer, Integer, Long, Integer) List~ChequeraCuotaPagosDto~
-        }
-
-        class ChequeraAlternativaService {
-            << external >>
-            +findByUnique(Integer, Integer, Long, Integer, Integer) ChequeraAlternativa
-        }
-
-        class DebitoService {
-            << external >>
-            +findAllByChequera(Integer, Integer, Long) List~Debito~
-        }
-
-        class DebitoTipoService {
-            << external >>
-            +findByDebitoTipoId(Integer) DebitoTipo
-        }
-
-        class ChequeraPagoService {
-            << external >>
-            +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
-            +marcarPago(Integer, Integer, Long, Integer, Integer, Integer)
-        }
+        class GetChequeraSerieByUniqueUseCase { << interface >> }
+        class CalculateDeudaUseCase { << interface >> }
+        class GetFacultadByIdUseCase { << interface >> }
+        class GetTipoChequeraByIdUseCase { << interface >> }
+        class GetPersonaByUniqueUseCase { << interface >> }
+        class GetLectivoByIdUseCase { << interface >> }
+        class GetArancelTipoByIdUseCase { << interface >> }
+        class ChequeraFacadeUseCase { << interface >> }
+        class GetChequeraAlternativaByUniqueUseCase { << interface >> }
+        class ChequeraDebitoUseCase { << interface >> }
+        class GetDebitoTipoByIdUseCase { << interface >> }
+        class FindTesoreriaEstadoByUniqueUseCase { << interface >> }
+        class SaveTesoreriaEstadoUseCase { << interface >> }
+        class FindPagosByChequeraUseCase { << interface >> }
+        class MarcarPagoCuotaUseCase { << interface >> }
+        class TipoImpresionNombrePort { << interface >> }
     }
 
     namespace infrastructure_web {
@@ -348,19 +335,29 @@ classDiagram
 
     EstadoChequeraService --> RecalcularPagadoUseCase : uses
     RecalcularPagadoUseCaseImpl ..|> RecalcularPagadoUseCase : implements
-    RecalcularPagadoUseCaseImpl --> ChequeraPagoService : marca una vez por cuota
+    RecalcularPagadoUseCaseImpl --> RecalcularPagadoGateway : pagos y marcado
+    RecalcularPagadoGatewayAdapter ..|> RecalcularPagadoGateway : implements
+    RecalcularPagadoGatewayAdapter --> FindPagosByChequeraUseCase : puerto público
+    RecalcularPagadoGatewayAdapter --> MarcarPagoCuotaUseCase : puerto público
 
-    GetEstadoChequeraUseCaseImpl --> ChequeraSerieService : carga la chequera
-    GetEstadoChequeraUseCaseImpl --> FacultadService : encabezado
-    GetEstadoChequeraUseCaseImpl --> TipoChequeraService : encabezado
-    GetEstadoChequeraUseCaseImpl --> PersonaService : titular
-    GetEstadoChequeraUseCaseImpl --> LectivoService : encabezado
-    GetEstadoChequeraUseCaseImpl --> ArancelTipoService : encabezado
-    GetEstadoChequeraUseCaseImpl --> TipoImpresionService : encabezado
-    GetEstadoChequeraUseCaseImpl --> ChequeraService : cuotas con sus pagos
-    GetEstadoChequeraUseCaseImpl --> ChequeraAlternativaService : titulo y cantidad de cuotas
-    GetEstadoChequeraUseCaseImpl --> DebitoService : debitos de todos los tipos
-    GetEstadoChequeraUseCaseImpl --> DebitoTipoService : nombre del tipo de debito
+    GetEstadoChequeraUseCaseImpl --> EstadoChequeraGateway : lee serie, cuotas, débitos y encabezado
+    GetEstadoChequeraUseCaseImpl --> TipoImpresionNombrePort : encabezado
+    GetEstadoChequeraUseCaseImpl ..> ChequeraSerieEstadoException : lanza
+    EstadoChequeraGatewayAdapter ..|> EstadoChequeraGateway : implements
+    EstadoChequeraGatewayAdapter --> GetChequeraSerieByUniqueUseCase : serie
+    EstadoChequeraGatewayAdapter --> CalculateDeudaUseCase : deuda
+    EstadoChequeraGatewayAdapter --> GetFacultadByIdUseCase : facultad
+    EstadoChequeraGatewayAdapter --> GetTipoChequeraByIdUseCase : tipoChequera
+    EstadoChequeraGatewayAdapter --> GetPersonaByUniqueUseCase : titular
+    EstadoChequeraGatewayAdapter --> GetLectivoByIdUseCase : lectivo
+    EstadoChequeraGatewayAdapter --> GetArancelTipoByIdUseCase : arancelTipo
+    EstadoChequeraGatewayAdapter --> ChequeraFacadeUseCase : cuotas con pagos
+    EstadoChequeraGatewayAdapter --> GetChequeraAlternativaByUniqueUseCase : alternativa
+    EstadoChequeraGatewayAdapter --> ChequeraDebitoUseCase : débitos
+    EstadoChequeraGatewayAdapter --> GetDebitoTipoByIdUseCase : tipo débito
+    EstadoChequeraGatewayAdapter --> FindTesoreriaEstadoByUniqueUseCase : tesestado
+    EstadoChequeraGatewayAdapter --> SaveTesoreriaEstadoUseCase : upsert/histórico
+    EstadoChequeraGatewayAdapter ..> TesoreriaEstadoGatewayException : envuelve error
 
     EstadoChequeraController --> EstadoChequeraService : calls
     EstadoChequeraController --> EstadoChequeraDtoMapper : maps
@@ -371,16 +368,15 @@ classDiagram
 
     EstadoChequeraService --> FindHabilitacionDeudorUseCase : uses
     FindHabilitacionDeudorUseCaseImpl ..|> FindHabilitacionDeudorUseCase : implements
-    FindHabilitacionDeudorUseCaseImpl --> ChequeraSerieService : carga la chequera
-    FindHabilitacionDeudorUseCaseImpl --> CalculateDeudaUseCase : deuda actual
-    FindHabilitacionDeudorUseCaseImpl --> TesoreriaEstadoFacultadService : lee tesestado
+    FindHabilitacionDeudorUseCaseImpl --> EstadoChequeraGateway : serie, deuda y tesestado
 
     EstadoChequeraService --> SaveHabilitacionDeudorUseCase : uses
     SaveHabilitacionDeudorUseCaseImpl ..|> SaveHabilitacionDeudorUseCase : implements
-    SaveHabilitacionDeudorUseCaseImpl --> ChequeraSerieService : carga la chequera
-    SaveHabilitacionDeudorUseCaseImpl --> CalculateDeudaUseCase : deuda actual
-    SaveHabilitacionDeudorUseCaseImpl --> TesoreriaEstadoFacultadService : upsert + historico
+    SaveHabilitacionDeudorUseCaseImpl --> EstadoChequeraGateway : serie, deuda y upsert
+    SaveHabilitacionDeudorUseCaseImpl ..> TesoreriaEstadoGatewayException : propaga
 
     EstadoChequeraController --> HabilitacionDeudorDtoMapper : maps
+    EstadoChequeraController ..> EstadoChequeraResponse : responde
+    EstadoChequeraController ..> HabilitacionDeudorResponse : responde
     HabilitacionDeudorDtoMapper ..> HabilitacionDeudor : lee
     HabilitacionDeudorDtoMapper ..> HabilitacionDeudorResponse : construye

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Domicilio (v4.2.1)
+title: Arquitectura Hexagonal - Módulo Domicilio (Fase 5 parte 1, 2026-12-20)
 ---
 
 classDiagram
@@ -33,6 +33,20 @@ classDiagram
             +jsonify() String
         }
 
+        class DomicilioKey {
+            +String unified
+            +Long domicilioId
+            +BigDecimal personaId
+            +Integer documentoId
+            +OffsetDateTime fecha
+            +String emailPersonal
+        }
+
+        class DomicilioKeyRepository {
+            << interface >>
+            +findAllByUnifiedIn(List~String~) List~DomicilioKey~
+        }
+
         class DomicilioRepository {
             << interface >>
             +create(Domicilio) Domicilio
@@ -41,6 +55,11 @@ classDiagram
             +findFirstByPersonaId(BigDecimal) Optional~Domicilio~
             +update(Long, Domicilio) Optional~Domicilio~
             +deleteById(Long) boolean
+        }
+
+        class UbicacionDomicilioPort {
+            << interface >>
+            +sincronizarProvinciaYLocalidad(Integer, Integer, Integer) void
         }
     }
 
@@ -163,6 +182,22 @@ classDiagram
             }
     }
 
+    namespace infrastructure_external {
+            class UbicacionDomicilioAdapter {
+                -SyncProvinciaUseCase syncProvinciaUseCase
+                -SyncLocalidadUseCase syncLocalidadUseCase
+                +sincronizarProvinciaYLocalidad(Integer, Integer, Integer) void
+            }
+            class SyncProvinciaUseCase {
+                << interface >>
+                +sync(Integer, Integer) void
+            }
+            class SyncLocalidadUseCase {
+                << interface >>
+                +sync(Integer, Integer, Integer) void
+            }
+    }
+
     DomicilioService --> CreateDomicilioUseCase : uses
     DomicilioService --> GetDomicilioByIdUseCase : uses
     DomicilioService --> GetDomicilioByUniqueUseCase : uses
@@ -192,7 +227,13 @@ classDiagram
     SincronizeDomicilioUseCaseImpl --> DomicilioRepository : uses
     DeleteDomicilioUseCaseImpl --> DomicilioRepository : uses
     GetDomicilioByPersonaIdUseCaseImpl --> DomicilioRepository : uses
+    CaptureDomicilioUseCaseImpl --> UbicacionDomicilioPort : uses
+    UbicacionDomicilioAdapter ..|> UbicacionDomicilioPort : implements
+    UbicacionDomicilioAdapter --> SyncProvinciaUseCase : uses
+    UbicacionDomicilioAdapter --> SyncLocalidadUseCase : uses
 
+    GetAllDomiciliosByUnifiedsUseCaseImpl --> DomicilioKeyRepository : uses
+    JpaDomicilioKeyRepositoryAdapter ..|> DomicilioKeyRepository : implements
     JpaDomicilioRepositoryAdapter ..|> DomicilioRepository : implements
     JpaDomicilioRepositoryAdapter --> JpaDomicilioRepository : uses
     JpaDomicilioRepositoryAdapter --> DomicilioMapper : uses
@@ -200,6 +241,7 @@ classDiagram
     DomicilioMapper --> Domicilio : maps
     DomicilioMapper --> DomicilioEntity : maps
     JpaDomicilioRepository --> DomicilioEntity : persists
+    JpaDomicilioKeyRepositoryAdapter --> JpaDomicilioKeyRepository : uses
 
     DomicilioController --> DomicilioService : calls
     DomicilioController --> DomicilioDtoMapper : uses

@@ -16,8 +16,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.Chequ
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.mapper.ChequeraCuotaMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.repository.JpaChequeraCuotaRepository;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
-import um.tesoreria.core.repository.view.ChequeraCuotaDeudaRepository;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.mapper.ChequeraPagoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.repository.JpaChequeraPagoRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.ports.out.ChequeraTotalRepository;
@@ -38,7 +37,6 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     private final JpaChequeraPagoRepository chequeraPagoRepository;
     private final ChequeraTotalRepository chequeraTotalRepository;
     private final ChequeraCuotaMapper mapper;
-    private final ChequeraCuotaDeudaRepository chequeraCuotaDeudaRepository;
     private final ChequeraPagoMapper chequeraPagoMapper;
     private final AuditBulkService auditBulkService;
     private final AuditProperties auditProperties;
@@ -275,7 +273,7 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
-    public List<CuotaPeriodoDto> findCuotaPeriodosByLectivoId(Integer lectivoId) {
+    public List<CuotaPeriodo> findCuotaPeriodosByLectivoId(Integer lectivoId) {
         return jpaChequeraCuotaRepository.findCuotaPeriodosByLectivoId(lectivoId);
     }
 
@@ -292,10 +290,8 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
 
     @Override
     public List<ChequeraCuota> findAllByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta) {
-        return chequeraCuotaDeudaRepository.findAllByVencimiento1Between(desde, hasta, null)
-                .stream()
-                .filter(cuotaDeuda -> cuotaDeuda.getChequeraCuota() != null)
-                .map(cuotaDeuda -> mapper.toDomain(cuotaDeuda.getChequeraCuota()))
+        return jpaChequeraCuotaRepository.findAllByVencimiento1Between(desde, hasta).stream()
+                .map(mapper::toDomain)
                 .toList();
     }
 

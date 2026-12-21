@@ -115,3 +115,6 @@ flowchart TD
     style PMMapper fill:#e8f5e8
     style DM fill:#e8f5e8
     style ENT fill:#e8f5e8
+    Q["Punto 2: sin SQL nativo; ajuste de costo compuesto con GetEntregasAjusteCostoUseCase,<br/>GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase, GetClavesMovimientoContableUseCase<br/>y proyeccion Criteria de fechas de movprov"]
+    JPA -.->|compone| Q
+    style Q fill:#fff8e1

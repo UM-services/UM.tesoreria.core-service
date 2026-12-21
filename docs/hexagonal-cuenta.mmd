@@ -26,7 +26,8 @@ flowchart TD
         MOV["CuentaMovimientoReferenciaEntity<br/>movcon, solo lectura"]
         MR["CuentaMovimientoReferenciaRepository<br/>existsByNumeroCuentaBetween"]
         HA["CuentaHistorialAdapter<br/>Copias planas del estado"]
-        CSS["CuentaSearchService<br/>Dependencia legacy preexistente"]
+        CSS["CuentaSearchRepository<br/>Criteria sobre vw_cuenta_search"]
+        CMM["CuentaMensualController / CuentaMensualService<br/>vw_cuentamensual"]
     end
     subgraph Externo ["Externo (External)"]
         HIST["RegistrarEscrituraHistorialUseCase<br/>Puerto público de historial 404"]
@@ -56,6 +57,7 @@ flowchart TD
     JPA --> MR
     MR --> MOV
     JPA --> CSS
+    CMM --> CMMR["CuentaMensualRepository<br/>rangos de ingresos/gastos/bienes de uso"]
     HA -. implementa .-> CH
     HA --> HIST
     LEG --> CS

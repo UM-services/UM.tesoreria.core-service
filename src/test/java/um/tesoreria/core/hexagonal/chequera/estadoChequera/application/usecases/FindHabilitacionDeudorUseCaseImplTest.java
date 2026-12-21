@@ -2,13 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.ChequeraSerieEstadoException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ChequeraSerieEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionDeudor;
-import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.service.TesoreriaEstadoFacultadService;
-import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.model.TesoreriaEstadoFacultad;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionTesoreriaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.EstadoChequeraGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -26,45 +25,32 @@ class FindHabilitacionDeudorUseCaseImplTest {
     private static final Long CHEQUERA_SERIE_ID = 100L;
     private static final BigDecimal PERSONA_ID = new BigDecimal("1001");
 
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final CalculateDeudaUseCase calculateDeudaUseCase = mock(CalculateDeudaUseCase.class);
-    private final TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService =
-            mock(TesoreriaEstadoFacultadService.class);
-
-    private final FindHabilitacionDeudorUseCaseImpl useCase = new FindHabilitacionDeudorUseCaseImpl(
-            chequeraSerieService, calculateDeudaUseCase, tesoreriaEstadoFacultadService);
+    private final EstadoChequeraGateway gateway = mock(EstadoChequeraGateway.class);
+    private final FindHabilitacionDeudorUseCaseImpl useCase = new FindHabilitacionDeudorUseCaseImpl(gateway);
 
     @BeforeEach
     void setUp() {
-        ChequeraSerie serie = ChequeraSerie.builder()
-                .facultadId(FACULTAD_ID)
-                .tipoChequeraId(TIPO_CHEQUERA_ID)
-                .chequeraSerieId(CHEQUERA_SERIE_ID)
-                .personaId(PERSONA_ID)
-                .documentoId(2)
-                .alternativaId(1)
-                .build();
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(serie);
-        DeudaChequeraDto deuda = new DeudaChequeraDto();
-        deuda.setDeuda(new BigDecimal("1500.50"));
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie)).thenReturn(deuda);
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(Optional.of(ChequeraSerieEstado.builder()
+                        .facultadId(FACULTAD_ID)
+                        .tipoChequeraId(TIPO_CHEQUERA_ID)
+                        .chequeraSerieId(CHEQUERA_SERIE_ID)
+                        .personaId(PERSONA_ID)
+                        .documentoId(2)
+                        .build()));
+        when(gateway.calcularDeuda(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(new BigDecimal("1500.50"));
     }
 
     @Test
     void devuelveElEstadoExistenteYLaDeudaActual() {
-        TesoreriaEstadoFacultad estado = TesoreriaEstadoFacultad.builder()
-                .tesoreriaEstadoId(10L)
-                .facultadId(FACULTAD_ID)
-                .personaId(PERSONA_ID)
-                .documentoId(2)
-                .deuda(new BigDecimal("100"))
-                .manual((byte) 1)
-                .observaciones("autorizado")
-                .fechaTope(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
-                .build();
-        when(tesoreriaEstadoFacultadService.findOptionalByUnique(FACULTAD_ID, PERSONA_ID, 2))
-                .thenReturn(Optional.of(estado));
+        when(gateway.findHabilitacion(FACULTAD_ID, PERSONA_ID, 2))
+                .thenReturn(Optional.of(HabilitacionTesoreriaEstado.builder()
+                        .tesoreriaEstadoId(10L)
+                        .manual((byte) 1)
+                        .observaciones("autorizado")
+                        .fechaTope(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
+                        .build()));
 
         HabilitacionDeudor result = useCase.find(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID);
 
@@ -78,8 +64,7 @@ class FindHabilitacionDeudorUseCaseImplTest {
 
     @Test
     void devuelveDefaultsCuandoNoHayHabilitacion() {
-        when(tesoreriaEstadoFacultadService.findOptionalByUnique(FACULTAD_ID, PERSONA_ID, 2))
-                .thenReturn(Optional.empty());
+        when(gateway.findHabilitacion(FACULTAD_ID, PERSONA_ID, 2)).thenReturn(Optional.empty());
 
         HabilitacionDeudor result = useCase.find(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID);
 
@@ -89,5 +74,14 @@ class FindHabilitacionDeudorUseCaseImplTest {
         assertThat(result.manual()).isFalse();
         assertThat(result.fechaTope()).isNull();
         assertThat(result.observaciones()).isEmpty();
+    }
+
+    @Test
+    void fallaSiLaChequeraNoExiste() {
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, 999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> useCase.find(FACULTAD_ID, TIPO_CHEQUERA_ID, 999L))
+                .isInstanceOf(ChequeraSerieEstadoException.class)
+                .hasMessage("Cannot find ChequeraSerie 1/2/999");
     }
 }

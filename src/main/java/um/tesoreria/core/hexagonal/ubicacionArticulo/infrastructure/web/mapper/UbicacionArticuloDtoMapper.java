@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.dto.UbicacionArticuloRequest;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.dto.UbicacionArticuloResponse;
 
@@ -16,7 +17,7 @@ public class UbicacionArticuloDtoMapper {
                 .build();
     }
 
-    public UbicacionArticuloResponse toResponse(UbicacionArticulo domain) {
+    public UbicacionArticuloResponse toResponse(UbicacionArticuloDetalle domain) {
         if (domain == null) return null;
         return UbicacionArticuloResponse.builder()
                 .ubicacionArticuloId(domain.getUbicacionArticuloId())

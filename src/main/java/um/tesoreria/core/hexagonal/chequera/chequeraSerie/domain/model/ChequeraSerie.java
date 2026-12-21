@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model;
 
 import lombok.*;
+import lombok.AccessLevel;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
@@ -12,6 +13,7 @@ import um.tesoreria.core.util.Jsonifier;
 import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 @Getter
@@ -71,6 +73,26 @@ public class ChequeraSerie implements Jsonifyable {
 
     public String getFacultadKey() {
         return this.facultadId.toString() + "." + this.lectivoId + "." + this.geograficaId + "." + this.getPersonaKey();
+    }
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditCreated;
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditUpdated;
+
+    public LocalDateTime createdAudit() {
+        return auditCreated;
+    }
+
+    public LocalDateTime updatedAudit() {
+        return auditUpdated;
+    }
+
+    public void setAudit(LocalDateTime created, LocalDateTime updated) {
+        this.auditCreated = created;
+        this.auditUpdated = updated;
     }
 
 }

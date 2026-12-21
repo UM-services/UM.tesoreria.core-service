@@ -18,6 +18,8 @@ import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.inf
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -44,6 +46,16 @@ public class TrabajoFacturacionAdapter implements TrabajoFacturacionRepository {
     @Override
     public boolean existsByChequeraPagoId(Long chequeraPagoId) {
         return repository.existsByChequeraPagoId(chequeraPagoId);
+    }
+
+    @Override
+    public Set<Long> findChequeraPagoIdsEnCola(List<Long> chequeraPagoIds) {
+        if (chequeraPagoIds == null || chequeraPagoIds.isEmpty()) {
+            return Set.of();
+        }
+        return repository.findAllByChequeraPagoIdIn(chequeraPagoIds).stream()
+                .map(TrabajoFacturacionEntity::getChequeraPagoId)
+                .collect(Collectors.toSet());
     }
 
     @Override

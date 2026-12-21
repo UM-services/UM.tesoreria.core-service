@@ -8,14 +8,16 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.Orde
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion.ComprobanteImpreso;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion.TrazaLinea;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetOrdenPagoImpresionUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorComprobantesByOrdenPagoUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.TrazaContableOrdenPagoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorComprobante;
-import um.tesoreria.core.kotlin.model.ProveedorValor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
-import um.tesoreria.core.service.ProveedorComprobanteService;
-import um.tesoreria.core.service.ProveedorValorService;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorComprobante;
+import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
@@ -34,8 +36,11 @@ import java.util.stream.Collectors;
 public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUseCase {
 
     private final ProveedorMovimientoRepository repository;
-    private final ProveedorComprobanteService proveedorComprobanteService;
-    private final ProveedorValorService proveedorValorService;
+    private final GetProveedorComprobantesByOrdenPagoUseCase getProveedorComprobantes;
+    private final GetProveedorValoresByProveedorMovimientoIdUseCase getProveedorValores;
+    private final GetValorMovimientosByIdInUseCase getValorMovimientosByIdIn;
+    private final GetValorByIdUseCase getValorById;
+    private final GetBancariaByIdUseCase getBancariaById;
     private final TrazaContableOrdenPagoRepository trazaRepository;
 
     @Override
@@ -47,7 +52,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
         }
 
         List<ComprobanteImpreso> comprobantes = comprobantes(proveedorMovimientoId);
-        List<ValorMovimiento> valores = valores(proveedorMovimientoId);
+        List<ValorAplicado> valores = valores(proveedorMovimientoId);
         List<TrazaLinea> traza = trazaRepository.findConsolidadaByOrdenPagoId(proveedorMovimientoId);
 
         var proveedor = orden.getProveedor();
@@ -69,7 +74,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
                 .comprobantes(comprobantes)
                 .totalComprobantes(sumar(comprobantes.stream().map(ComprobanteImpreso::importeAplicado)))
                 .valores(valores)
-                .totalValores(sumar(valores.stream().map(ValorMovimiento::getImporte)))
+                .totalValores(sumar(valores.stream().map(ValorAplicado::getImporte)))
                 .traza(traza)
                 .totalDebe(sumar(traza.stream().map(TrazaLinea::debe)))
                 .totalHaber(sumar(traza.stream().map(TrazaLinea::haber)))
@@ -77,7 +82,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
     }
 
     private List<ComprobanteImpreso> comprobantes(Long ordenPagoId) {
-        List<ProveedorComprobante> aplicados = proveedorComprobanteService.findAllByOrdenPagoId(ordenPagoId);
+        List<ProveedorComprobante> aplicados = getProveedorComprobantes.getProveedorComprobantes(ordenPagoId);
         if (aplicados.isEmpty()) {
             return List.of();
         }
@@ -112,10 +117,47 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
                 .toList();
     }
 
-    private List<ValorMovimiento> valores(Long ordenPagoId) {
-        return proveedorValorService.findAllByProveedorMovimientoId(ordenPagoId).stream()
-                .map(ProveedorValor::getValorMovimiento)
+    private List<ValorAplicado> valores(Long ordenPagoId) {
+        List<Long> ids = getProveedorValores.getProveedorValores(ordenPagoId).stream()
+                .map(pv -> pv.valorMovimientoId())
                 .filter(Objects::nonNull)
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return getValorMovimientosByIdIn.getValorMovimientos(ids).stream()
+                .map(vm -> {
+                    String concepto = vm.valorId() == null ? null
+                            : getValorById.getValorById(vm.valorId()).map(v -> v.concepto()).orElse(null);
+                    String banco = null;
+                    String numeroBancaria = null;
+                    if (vm.bancariaIdOrigen() != null) {
+                        var bancaria = getBancariaById.getBancariaById(vm.bancariaIdOrigen());
+                        banco = bancaria.getBanco();
+                        numeroBancaria = bancaria.getNumero();
+                    }
+                    return ValorAplicado.builder()
+                            .valorMovimientoId(vm.valorMovimientoId())
+                            .valorId(vm.valorId())
+                            .fechaEmision(vm.fechaEmision())
+                            .numero(vm.numero())
+                            .bancariaIdOrigen(vm.bancariaIdOrigen())
+                            .fechaEfectivizacion(vm.fechaEfectivizacion())
+                            .importe(vm.importe())
+                            .estado(vm.estado())
+                            .nombreTitular(vm.nombreTitular())
+                            .cuitTitular(vm.cuitTitular())
+                            .reemplazo(vm.reemplazo())
+                            .fechaContable(vm.fechaContable())
+                            .ordenContable(vm.ordenContable())
+                            .letras(vm.letras())
+                            .fechaContableAnulacion(vm.fechaContableAnulacion())
+                            .ordenContableAnulacion(vm.ordenContableAnulacion())
+                            .concepto(concepto)
+                            .banco(banco)
+                            .numeroBancaria(numeroBancaria)
+                            .build();
+                })
                 .toList();
     }
 

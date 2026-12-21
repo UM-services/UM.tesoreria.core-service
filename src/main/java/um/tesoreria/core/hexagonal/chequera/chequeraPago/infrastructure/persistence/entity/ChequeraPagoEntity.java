@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.persistence.entity.ProductoEntity;
-import um.tesoreria.core.kotlin.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.persistence.entity.TipoPagoEntity;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -103,7 +103,7 @@ public class ChequeraPagoEntity extends Auditable {
 
     @OneToOne(optional = true)
     @JoinColumn(name = "chp_tpa_id", insertable = false, updatable = false)
-    private TipoPago tipoPago;
+    private TipoPagoEntity tipoPago;
 
     @OneToOne(optional = true)
     @JoinColumn(name = "chp_pro_id", insertable = false, updatable = false)

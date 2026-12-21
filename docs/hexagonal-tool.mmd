@@ -1,0 +1,23 @@
+---
+title: Arquitectura Hexagonal - Tool (Fase 5 parte 5b, corte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class ToolUseCase {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class ToolService
+    }
+
+    namespace infrastructure {
+        class ToolController
+    }
+
+    ToolController --> ToolUseCase
+    ToolService ..|> ToolUseCase

@@ -8,8 +8,7 @@ import um.tesoreria.core.hexagonal.personas.documento.domain.model.Documento;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
-import um.tesoreria.core.service.LocalidadService;
-import um.tesoreria.core.service.ProvinciaService;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.out.UbicacionNombrePort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,11 +26,10 @@ class GetConsultaPersonaUseCaseImplTest {
     private final PersonaService personaService = mock(PersonaService.class);
     private final DomicilioService domicilioService = mock(DomicilioService.class);
     private final DocumentoService documentoService = mock(DocumentoService.class);
-    private final ProvinciaService provinciaService = mock(ProvinciaService.class);
-    private final LocalidadService localidadService = mock(LocalidadService.class);
+    private final UbicacionNombrePort ubicacionNombrePort = mock(UbicacionNombrePort.class);
 
     private final GetConsultaPersonaUseCaseImpl useCase = new GetConsultaPersonaUseCaseImpl(
-            personaService, domicilioService, documentoService, provinciaService, localidadService);
+            personaService, domicilioService, documentoService, ubicacionNombrePort);
 
     private Persona persona(Integer documentoId, String apellido, String nombre) {
         return Persona.builder()

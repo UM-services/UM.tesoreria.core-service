@@ -29,12 +29,13 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieResumenResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraEstadoUsuarioResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraEstadoUsuarioPageResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.FacultadSedeChequeraResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.mapper.ChequeraSerieDtoMapper;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAlta;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAltaFull;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
-import um.tesoreria.core.model.view.ChequeraIncompleta;
-import um.tesoreria.core.model.view.ChequeraKey;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAlta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAltaFull;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraKey;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieResumenService;
@@ -198,7 +199,7 @@ public class ChequeraSerieController {
                                                                         @PathVariable Integer geograficaId,
                                                                         @PathVariable Integer tipoChequeraId,
                                                                         @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaDesdePrimerVencimiento) {
-        return ResponseEntity.ok(service.findAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento, chequeraCuotaService));
+        return ResponseEntity.ok(service.findAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento));
     }
 
     @GetMapping("/bynumber/{facultadId}/{chequeraserieId}")
@@ -299,8 +300,9 @@ public class ChequeraSerieController {
     }
 
     @GetMapping("/resumen/lectivo/{lectivoId}")
-    public ResponseEntity<List<FacultadSedeChequeraDto>> resumenLectivo(@PathVariable Integer lectivoId) {
-        return ResponseEntity.ok(service.resumenLectivo(lectivoId));
+    public ResponseEntity<List<FacultadSedeChequeraResponse>> resumenLectivo(@PathVariable Integer lectivoId) {
+        return ResponseEntity.ok(service.resumenLectivo(lectivoId).stream()
+                .map(chequeraSerieDtoMapper::toResumenLectivoResponse).toList());
     }
 
     @GetMapping("/preuniversitario/guarani/lectivo/{lectivoId}/nroDocumento/{nroDocumento}/tipoDocumento/{tipoDocumento}/ubicacion/{ubicacion}/responsableAcademica/{responsableAcademica}")

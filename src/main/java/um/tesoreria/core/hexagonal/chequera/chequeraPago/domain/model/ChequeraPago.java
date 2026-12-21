@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.kotlin.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;

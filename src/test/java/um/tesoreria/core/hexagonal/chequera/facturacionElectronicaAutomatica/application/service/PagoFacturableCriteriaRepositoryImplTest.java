@@ -12,11 +12,11 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persist
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.repository.JpaChequeraSerieRepository;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.infrastructure.persistence.entity.TrabajoFacturacionEntity;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.infrastructure.persistence.repository.JpaTrabajoFacturacionRepository;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.infrastructure.persistence.repository.PagoFacturableCriteriaRepository;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.ports.out.PagoFacturableRepository;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.repository.JpaPersonaRepository;
-import um.tesoreria.core.model.FacturacionElectronica;
-import um.tesoreria.core.repository.FacturacionElectronicaRepository;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.persistence.entity.FacturacionElectronicaEntity;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.persistence.repository.JpaFacturacionElectronicaRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -27,13 +27,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class PagoFacturableCriteriaRepositoryImplTest {
 
-    @Autowired PagoFacturableCriteriaRepository criteria;
+    @Autowired PagoFacturableRepository criteria;
     @Autowired JpaChequeraPagoRepository pagoRepository;
     @Autowired JpaChequeraCuotaRepository cuotaRepository;
     @Autowired JpaChequeraSerieRepository serieRepository;
     @Autowired JpaPersonaRepository personaRepository;
     @Autowired JpaTrabajoFacturacionRepository trabajoRepository;
-    @Autowired FacturacionElectronicaRepository facturaRepository;
+    @Autowired JpaFacturacionElectronicaRepository facturaRepository;
 
     @Test
     void devuelveSoloPagosElegiblesSinFacturaNiTrabajo() {
@@ -84,7 +84,7 @@ class PagoFacturableCriteriaRepositoryImplTest {
                 .fecha(OffsetDateTime.parse("2026-12-12T12:00:00Z"))
                 .importe(new BigDecimal("100.00"))
                 .tipoPagoId(2).build());
-        facturaRepository.saveAndFlush(FacturacionElectronica.builder()
+        facturaRepository.saveAndFlush(FacturacionElectronicaEntity.builder()
                 .chequeraPagoId(yaFacturado.getChequeraPagoId()).comprobanteId(14)
                 .numeroComprobante(100L).personaId(persona.getPersonaId())
                 .tipoDocumento("DU").apellido("CIVELLI CAMARGO").nombre("Lorenzo Dante")

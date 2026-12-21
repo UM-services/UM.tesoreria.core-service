@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.exception.TesoreriaEstadoException;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.model.TesoreriaEstadoFacultad;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.ports.out.TesoreriaEstadoRepository;
@@ -24,7 +24,7 @@ import java.util.Optional;
 public class TesoreriaEstadoFacultadConsumer implements TesoreriaEstadoRepository {
 
     private final RestClient restClient;
-    private final FacultadUrlResolver urlResolver;
+    private final GetFacultadUrlUseCase urlResolver;
     private final TesoreriaEstadoFacultadMapper mapper;
 
     @Override

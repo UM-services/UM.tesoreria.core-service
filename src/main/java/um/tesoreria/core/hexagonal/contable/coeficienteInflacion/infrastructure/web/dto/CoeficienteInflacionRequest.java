@@ -2,5 +2,6 @@ package um.tesoreria.core.hexagonal.contable.coeficienteInflacion.infrastructure
 
 import java.math.BigDecimal;
 
-public record CoeficienteInflacionRequest(BigDecimal coeficiente) {
+public record CoeficienteInflacionRequest(Long coeficienteinflacionId, Integer anho, Integer mes,
+                                          BigDecimal coeficiente) {
 }

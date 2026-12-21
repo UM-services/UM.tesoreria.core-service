@@ -11,8 +11,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.usecases.GetMateriasInscriptasUseCaseImpl;
@@ -20,9 +20,13 @@ import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.useca
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.EstadoMaterias;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.MateriasEstado;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.web.mapper.MateriasInscriptasDtoMapper;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.GetTipoChequeraByIdUseCase;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadByIdUseCase;
+import um.tesoreria.core.hexagonal.extern.guarani.cursada.domain.ports.in.FindInscripcionesGuaraniUseCase;
+import um.tesoreria.core.hexagonal.lectivo.domain.ports.in.GetLectivoByIdUseCase;
+import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.adapter.MateriasInscriptasGatewayAdapter;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.application.service.PendienteInfoFacultadService;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.application.usecases.FindInscripcionMateriasUseCaseImpl;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.infrastructure.web.consumer.PendienteInfoFacultadConsumer;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.infrastructure.web.mapper.PendienteInfoFacultadMapper;
@@ -35,9 +39,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpMethod.GET;
@@ -54,17 +60,22 @@ class MateriasInscriptasEnsambladoTest {
     private static final String PATH = "/pendienteinfo/info/1/37/4/30123456/2";
 
     private final JsonMapper json = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
-    private final FacultadUrlResolver urlResolver = mock(FacultadUrlResolver.class);
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final TipoChequeraService tipoChequeraService = mock(TipoChequeraService.class);
+    private final GetFacultadUrlUseCase urlResolver = mock(GetFacultadUrlUseCase.class);
+    private final GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase = mock(GetChequeraSerieByUniqueUseCase.class);
+    private final GetTipoChequeraByIdUseCase getTipoChequeraByIdUseCase = mock(GetTipoChequeraByIdUseCase.class);
+    private final GetFacultadByIdUseCase getFacultadByIdUseCase = mock(GetFacultadByIdUseCase.class);
+    private final GetLectivoByIdUseCase getLectivoByIdUseCase = mock(GetLectivoByIdUseCase.class);
+    private final FindInscripcionesGuaraniUseCase findInscripcionesGuaraniUseCase = mock(FindInscripcionesGuaraniUseCase.class);
 
     @BeforeEach
     void setUp() {
-        when(chequeraSerieService.findByUnique(1, 2, 12345L)).thenReturn(ChequeraSerie.builder().facultadId(1)
+        when(getChequeraSerieByUniqueUseCase.getByUnique(1, 2, 12345L)).thenReturn(Optional.of(ChequeraSerie.builder().facultadId(1)
                 .tipoChequeraId(2).chequeraSerieId(12345L).lectivoId(37).geograficaId(4)
-                .personaId(new BigDecimal("30123456")).documentoId(2).build());
-        when(tipoChequeraService.findByTipoChequeraId(2)).thenReturn(TipoChequera.builder().tipoChequeraId(2)
-                .claseChequera(ClaseChequera.builder().claseChequeraId(2).grado((byte) 1).build()).build());
+                .personaId(new BigDecimal("30123456")).documentoId(2).build()));
+        when(getTipoChequeraByIdUseCase.getTipoChequeraById(2)).thenReturn(Optional.of(TipoChequera.builder().tipoChequeraId(2)
+                .claseChequera(ClaseChequera.builder().claseChequeraId(2).grado((byte) 1).build()).build()));
+        when(getFacultadByIdUseCase.getById(1)).thenReturn(Optional.of(Facultad.builder().facultadId(1).build()));
+        when(findInscripcionesGuaraniUseCase.findByDocumentoAndAnioAcademico(any(), any(), any())).thenReturn(List.of());
     }
 
     // protects=control.json pasa por el consumer, el use case, el agrupador y el mapper y da el contrato materias-control.json;
@@ -133,11 +144,10 @@ class MateriasInscriptasEnsambladoTest {
     private GetMateriasInscriptasUseCaseImpl useCase(RestClient restClient) {
         var consumer = new PendienteInfoFacultadConsumer(restClient, urlResolver, new PendienteInfoFacultadMapper(),
                 Clock.systemUTC());
-        return new GetMateriasInscriptasUseCaseImpl(chequeraSerieService, tipoChequeraService,
-                new PendienteInfoFacultadService(new FindInscripcionMateriasUseCaseImpl(consumer)),
-                mock(um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService.class),
-                mock(um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService.class),
-                mock(um.tesoreria.core.hexagonal.extern.guarani.cursada.domain.ports.out.FindInscripcionesGuaraniPort.class));
+        var findInscripcionMaterias = new FindInscripcionMateriasUseCaseImpl(consumer);
+        return new GetMateriasInscriptasUseCaseImpl(new MateriasInscriptasGatewayAdapter(
+                getChequeraSerieByUniqueUseCase, getTipoChequeraByIdUseCase, findInscripcionMaterias,
+                getFacultadByIdUseCase, getLectivoByIdUseCase, findInscripcionesGuaraniUseCase));
     }
 
     private String fixture(String path) throws IOException {

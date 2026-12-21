@@ -1,0 +1,1 @@
+# Baseline explícita de archivos con @Query previos (Fase 0). No agregar @Query nuevos.

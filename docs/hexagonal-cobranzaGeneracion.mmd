@@ -256,6 +256,8 @@ classDiagram
 
     PagarFileGeneratorAdapter ..|> PagarFileGenerator : implements
     PayPerTicFileGeneratorAdapter ..|> PayPerTicFileGenerator : implements
+    PayPerTicFileGeneratorAdapter --> PayPerTicFileUseCase : generate
+    PagarFileGeneratorAdapter --> PagarFileUseCase : generateFiles
     JpaCuotaDeudaRepositoryAdapter ..|> CuotaDeudaRepository : implements
     JpaDebitoGeneracionRepositoryAdapter ..|> DebitoGeneracionRepository : implements
 
@@ -263,6 +265,14 @@ classDiagram
     GeneracionArchivoController --> GeneracionArchivoDtoMapper : uses
     GeneracionArchivoExceptionHandler ..> GeneracionArchivoController : 422 con boletas identificadas
 
+    class PayPerTicFileUseCase {
+        << external >>
+        +generate(OffsetDateTime, OffsetDateTime) String
+    }
+    class PagarFileUseCase {
+        << external >>
+        +generateFiles(OffsetDateTime, OffsetDateTime) String
+    }
     class CuotaDeudaView {
         << external >>
         vw_chequera_cuota_deuda

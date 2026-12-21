@@ -30,7 +30,7 @@ public class ChequeraSerieMapper {
 
     public ChequeraSerie toDomainModel(ChequeraSerieEntity entity) {
         if (entity == null) return null;
-        return ChequeraSerie.builder()
+        ChequeraSerie domain = ChequeraSerie.builder()
                 .chequeraId(entity.getChequeraId())
                 .facultadId(entity.getFacultadId())
                 .tipoChequeraId(entity.getTipoChequeraId())
@@ -69,6 +69,8 @@ public class ChequeraSerieMapper {
                 .importeDeuda(entity.getImporteDeuda() != null ? entity.getImporteDeuda() : BigDecimal.ZERO)
                 .ultimoEnvio(entity.getUltimoEnvio())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public ChequeraSerie toEstadoUsuarioDomain(ChequeraSerieEntity entity) {

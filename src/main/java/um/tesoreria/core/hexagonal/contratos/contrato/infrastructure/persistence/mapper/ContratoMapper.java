@@ -64,6 +64,13 @@ public class ContratoMapper {
                 .meses(entity.getMeses())
                 .mesesLetras(entity.getMesesLetras())
                 .ajuste(entity.getAjuste())
+                .persona(entity.getPersona() == null ? null : new um.tesoreria.core.hexagonal.contratos.contrato.domain.model.ContratoPersonaResumen(
+                        entity.getPersona().getPersonaId(), entity.getPersona().getApellido(),
+                        entity.getPersona().getNombre(), entity.getPersona().getCuit()))
+                .facultad(entity.getFacultad() == null ? null : new um.tesoreria.core.hexagonal.contratos.contrato.domain.model.ContratoFacultadResumen(
+                        entity.getFacultad().getNombre()))
+                .geografica(entity.getGeografica() == null ? null : new um.tesoreria.core.hexagonal.contratos.contrato.domain.model.ContratoGeograficaResumen(
+                        entity.getGeografica().getNombre()))
                 .build();
     }
 }

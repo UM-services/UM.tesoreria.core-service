@@ -7,7 +7,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraC
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.RecalcularBarrasLoteResultado;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.*;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -149,7 +149,7 @@ public class ChequeraCuotaService {
         return calculateTotalCuotasPagadasUseCase.calculateTotalCuotasPagadas(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId);
     }
 
-    public List<CuotaPeriodoDto> findAllPeriodosLectivo(Integer lectivoId) {
+    public List<CuotaPeriodo> findAllPeriodosLectivo(Integer lectivoId) {
         return findAllPeriodosLectivoUseCase.findAllPeriodosLectivo(lectivoId);
     }
 

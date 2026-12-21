@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.model.Permiso;
 
 import java.time.LocalDateTime;
 
@@ -22,7 +21,5 @@ public class UsuarioPermiso {
     private Byte otorgado;
     private LocalDateTime created;
     private LocalDateTime updated;
-    // Excepción cross-slice autorizada: anclaje al catálogo usuarios.permiso
-    // (mismo precedente que usuarioChequeraGeografica ancla dependencias.geografica).
-    private Permiso permiso;
+    private PermisoResumen permiso;
 }

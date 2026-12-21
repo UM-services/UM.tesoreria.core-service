@@ -13,17 +13,12 @@ import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.Calcular
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.PeriodoArancel;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.TipoArancel;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.ports.out.GuaraniArancelPort;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.application.service.GuaraniUbicacionService;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.domain.model.GuaraniUbicacion;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.ChequeraSerieArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.FacultadArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.GuaraniUbicacionArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.LectivoArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.TipoChequeraArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.ports.out.ArancelCalculoGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,15 +37,7 @@ import static org.mockito.Mockito.when;
 class CalcularArancelUseCaseImplTest {
 
     @Mock
-    private ChequeraSerieService chequeraSerieService;
-    @Mock
-    private TipoChequeraService tipoChequeraService;
-    @Mock
-    private FacultadService facultadService;
-    @Mock
-    private LectivoService lectivoService;
-    @Mock
-    private GuaraniUbicacionService guaraniUbicacionService;
+    private ArancelCalculoGateway gateway;
     @Mock
     private GuaraniArancelPort guaraniArancelPort;
 
@@ -59,22 +46,17 @@ class CalcularArancelUseCaseImplTest {
 
     @BeforeEach
     void setUp() {
-        var serie = ChequeraSerie.builder()
-                .facultadId(5).tipoChequeraId(101).chequeraSerieId(1L)
-                .personaId(new BigDecimal("48396723")).lectivoId(2027).geograficaId(1)
-                .build();
-        var clase = ClaseChequera.builder().claseChequeraId(1).grado((byte) 1).build();
-        var tipo = TipoChequera.builder().tipoChequeraId(101).claseChequera(clase).build();
-        var facultad = Facultad.builder().facultadId(5).guaraniResponsableAcademica(8).build();
-        var lectivo = Lectivo.builder().lectivoId(2027)
-                .fechaInicio(OffsetDateTime.of(2027, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)).build();
-        var ubicacion = GuaraniUbicacion.builder().ubicacion(1).geograficaId(1).build();
+        var serie = new ChequeraSerieArancel(5, 101, 1L, new BigDecimal("48396723"), 2027, 1);
+        var tipo = new TipoChequeraArancel(101, (byte) 1);
+        var facultad = new FacultadArancel(5, 8);
+        var lectivo = new LectivoArancel(2027, OffsetDateTime.of(2027, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC));
+        var ubicacion = new GuaraniUbicacionArancel(1, 1);
 
-        when(chequeraSerieService.findByUnique(5, 101, 1L)).thenReturn(serie);
-        when(tipoChequeraService.findByTipoChequeraId(101)).thenReturn(tipo);
-        when(facultadService.findByFacultadId(5)).thenReturn(facultad);
-        when(lectivoService.findByLectivoId(2027)).thenReturn(lectivo);
-        when(guaraniUbicacionService.findAll()).thenReturn(List.of(ubicacion));
+        when(gateway.findSerieByUnique(5, 101, 1L)).thenReturn(java.util.Optional.of(serie));
+        when(gateway.findTipoChequera(101)).thenReturn(java.util.Optional.of(tipo));
+        when(gateway.findFacultad(5)).thenReturn(java.util.Optional.of(facultad));
+        when(gateway.findLectivo(2027)).thenReturn(java.util.Optional.of(lectivo));
+        when(gateway.findAllGuaraniUbicaciones()).thenReturn(List.of(ubicacion));
     }
 
     @Test

@@ -1,0 +1,14 @@
+package um.tesoreria.core.hexagonal.chequera.producto.infrastructure.web.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ProductoDto {
+
+    private String nombre = "";
+
+}
