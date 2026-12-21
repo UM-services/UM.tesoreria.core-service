@@ -39,9 +39,10 @@ import java.util.Map;
 @Slf4j
 public class OrdenPagoEliminacionController {
 
-    private static final String ASIENTO_VINCULADO = "ASIENTO_VINCULADO";
-    private static final String MENSAJE_ASIENTO_VINCULADO =
-            "Un valor de la orden todavía referencia su asiento contable; Contabilidad debe desvincularlo antes de eliminarla";
+    static final int MAXIMO_POR_LOTE = 200;
+    private static final String INTEGRIDAD = "CONFLICTO_INTEGRIDAD";
+    private static final String MENSAJE_INTEGRIDAD =
+            "La base rechazó el borrado por una referencia existente; no se hizo ningún cambio";
 
     public record EliminarRequest(List<Long> proveedorMovimientoIds) {
     }
@@ -74,8 +75,8 @@ public class OrdenPagoEliminacionController {
         } catch (ContableException e) {
             return conflicto("ASIENTO_NO_ELIMINADO", e.getMessage());
         } catch (DataIntegrityViolationException e) {
-            log.warn("Orden de pago {} con asiento vinculado: {}", proveedorMovimientoId, e.getMostSpecificCause().getMessage());
-            return conflicto(ASIENTO_VINCULADO, MENSAJE_ASIENTO_VINCULADO);
+            log.warn("Orden de pago {}: integridad referencial: {}", proveedorMovimientoId, e.getMostSpecificCause().getMessage());
+            return conflicto(INTEGRIDAD, MENSAJE_INTEGRIDAD);
         }
     }
 
@@ -87,6 +88,13 @@ public class OrdenPagoEliminacionController {
                                                           HttpServletRequest request) {
         if (body == null || body.proveedorMovimientoIds() == null || body.proveedorMovimientoIds().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Indicá las órdenes a eliminar");
+        }
+        if (body.proveedorMovimientoIds().stream().anyMatch(java.util.Objects::isNull)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Hay órdenes sin identificador");
+        }
+        if (new LinkedHashSet<>(body.proveedorMovimientoIds()).size() > MAXIMO_POR_LOTE) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Se pueden eliminar hasta " + MAXIMO_POR_LOTE + " órdenes por vez");
         }
         Long userId = resolveUserId(request);
         List<Candidata> eliminadas = new ArrayList<>();
@@ -102,8 +110,8 @@ public class OrdenPagoEliminacionController {
             } catch (ContableException e) {
                 rechazadas.add(new Rechazada(id, "ASIENTO_NO_ELIMINADO", e.getMessage()));
             } catch (DataIntegrityViolationException e) {
-                log.warn("Orden de pago {} con asiento vinculado: {}", id, e.getMostSpecificCause().getMessage());
-                rechazadas.add(new Rechazada(id, ASIENTO_VINCULADO, MENSAJE_ASIENTO_VINCULADO));
+                log.warn("Orden de pago {}: integridad referencial: {}", id, e.getMostSpecificCause().getMessage());
+                rechazadas.add(new Rechazada(id, INTEGRIDAD, MENSAJE_INTEGRIDAD));
             } catch (ProveedorMovimientoException e) {
                 rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", e.getMessage()));
             } catch (ResponseStatusException e) {

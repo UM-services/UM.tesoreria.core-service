@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(OrdenPagoEliminacionController.class)
@@ -79,24 +80,37 @@ class OrdenPagoEliminacionControllerTest {
     }
 
     @Test
-    void unValorConAsientoVinculadoDevuelve409() {
+    void unaViolacionDeIntegridadDevuelve409Generico() {
         doThrow(new DataIntegrityViolationException("fk valores_ibfk_3")).when(service).eliminar(7L, 5L);
 
         mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
                 .assertThat().hasStatus(409)
-                .bodyJson().extractingPath("$.error").isEqualTo("ASIENTO_VINCULADO");
+                .bodyJson().extractingPath("$.error").isEqualTo("CONFLICTO_INTEGRIDAD");
     }
 
     @Test
-    void elBorradoMasivoInformaElAsientoVinculadoYSigue() {
+    void elBorradoMasivoInformaLaViolacionDeIntegridadYSigue() {
         doThrow(new DataIntegrityViolationException("fk valores_ibfk_3")).when(service).eliminar(7L, 5L, 2019);
         when(service.eliminar(9L, 5L, 2019)).thenReturn(candidata(9L));
 
         var respuesta = mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
                 .contentType("application/json").content("{\"proveedorMovimientoIds\":[7,9]}")
                 .assertThat().hasStatusOk();
-        respuesta.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("ASIENTO_VINCULADO");
+        respuesta.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("CONFLICTO_INTEGRIDAD");
         respuesta.bodyJson().extractingPath("$.eliminadas.length()").isEqualTo(1);
+    }
+
+    @Test
+    void elBorradoMasivoRechazaIdsNulosYLotesDemasiadoGrandes() {
+        mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[7,null]}")
+                .assertThat().hasStatus(422);
+        String ids = java.util.stream.IntStream.rangeClosed(1, 201).mapToObj(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+        mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[" + ids + "]}")
+                .assertThat().hasStatus(422);
+        verifyNoInteractions(service);
     }
 
     @Test
