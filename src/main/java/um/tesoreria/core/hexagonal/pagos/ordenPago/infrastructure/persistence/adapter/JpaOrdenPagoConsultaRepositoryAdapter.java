@@ -11,7 +11,6 @@ import um.tesoreria.core.hexagonal.pagos.ordenPago.infrastructure.persistence.en
 import um.tesoreria.core.hexagonal.pagos.ordenPago.infrastructure.persistence.repository.JpaOrdenPagoConsultaRepository;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
@@ -36,7 +35,7 @@ public class JpaOrdenPagoConsultaRepositoryAdapter implements OrdenPagoConsultaR
                 filtro.geograficaId(),
                 filtro.proveedorId(),
                 inicioDelDia(filtro.desde()),
-                finDelDia(filtro.hasta()),
+                inicioDelDiaSiguiente(filtro.hasta()),
                 filtro.numeroValor(),
                 patron(filtro.texto()));
         if (ids.isEmpty()) {
@@ -76,8 +75,11 @@ public class JpaOrdenPagoConsultaRepositoryAdapter implements OrdenPagoConsultaR
         return fecha == null ? null : fecha.atStartOfDay().atOffset(ZoneOffset.UTC);
     }
 
-    private static OffsetDateTime finDelDia(LocalDate fecha) {
-        return fecha == null ? null : fecha.atTime(LocalTime.MAX).atOffset(ZoneOffset.UTC);
+    private static OffsetDateTime inicioDelDiaSiguiente(LocalDate fecha) {
+        if (fecha == null || fecha.getYear() > 9998) {
+            return null;
+        }
+        return fecha.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
     }
 
     private static String patron(String texto) {

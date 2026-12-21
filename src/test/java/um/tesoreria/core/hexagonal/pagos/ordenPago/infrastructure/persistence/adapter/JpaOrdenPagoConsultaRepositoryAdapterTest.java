@@ -103,6 +103,17 @@ class JpaOrdenPagoConsultaRepositoryAdapterTest {
     }
 
     @Test
+    void elLimiteSuperiorNoIncluyeLaMedianocheDelDiaSiguiente() {
+        ordenPago(106L, 6, 14L, 3, "Luz del Sur SA", "Primera hora", "2025-03-11", null, 1);
+        valor(1006L, 106L, 559L, "Luz del Sur SA");
+
+        assertThat(ids(new OrdenPagoFiltro(2025, null, LocalDate.of(2025, 3, 10), LocalDate.of(2025, 3, 10), null, null, null)))
+                .containsExactly(102L);
+        assertThat(ids(new OrdenPagoFiltro(2025, null, LocalDate.of(2025, 3, 10), LocalDate.of(2025, 3, 11), null, null, null)))
+                .containsExactly(106L, 102L);
+    }
+
+    @Test
     void filtraPorNumeroYTitularDelValorConceptoOBeneficiario() {
         assertThat(ids(new OrdenPagoFiltro(2025, null, null, null, 556L, null, null))).containsExactly(102L);
         assertThat(ids(new OrdenPagoFiltro(2025, null, null, null, null, "Nación", null))).containsExactly(102L);

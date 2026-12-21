@@ -25,7 +25,7 @@ public interface JpaOrdenPagoConsultaRepository extends JpaRepository<OrdenPagoC
               AND (:geograficaId IS NULL OR m.geografica_id = :geograficaId)
               AND (:proveedorId IS NULL OR m.mvp_prv_id = :proveedorId)
               AND (:desde IS NULL OR m.mvp_fechacomprob >= :desde)
-              AND (:hasta IS NULL OR m.mvp_fechacomprob <= :hasta)
+              AND (:hastaExclusivo IS NULL OR m.mvp_fechacomprob < :hastaExclusivo)
               AND EXISTS (
                   SELECT 1
                   FROM movprov_detallevalores dv
@@ -42,7 +42,7 @@ public interface JpaOrdenPagoConsultaRepository extends JpaRepository<OrdenPagoC
                          @Param("geograficaId") Integer geograficaId,
                          @Param("proveedorId") Integer proveedorId,
                          @Param("desde") OffsetDateTime desde,
-                         @Param("hasta") OffsetDateTime hasta,
+                         @Param("hastaExclusivo") OffsetDateTime hastaExclusivo,
                          @Param("numeroValor") Long numeroValor,
                          @Param("texto") String texto);
 
