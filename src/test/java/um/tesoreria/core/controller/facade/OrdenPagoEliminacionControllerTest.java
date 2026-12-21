@@ -3,6 +3,7 @@ package um.tesoreria.core.controller.facade;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -75,6 +76,27 @@ class OrdenPagoEliminacionControllerTest {
                 .when(service).eliminar(7L, 5L);
 
         mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5").assertThat().hasStatus(403);
+    }
+
+    @Test
+    void unValorConAsientoVinculadoDevuelve409() {
+        doThrow(new DataIntegrityViolationException("fk valores_ibfk_3")).when(service).eliminar(7L, 5L);
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
+                .assertThat().hasStatus(409)
+                .bodyJson().extractingPath("$.error").isEqualTo("ASIENTO_VINCULADO");
+    }
+
+    @Test
+    void elBorradoMasivoInformaElAsientoVinculadoYSigue() {
+        doThrow(new DataIntegrityViolationException("fk valores_ibfk_3")).when(service).eliminar(7L, 5L, 2019);
+        when(service.eliminar(9L, 5L, 2019)).thenReturn(candidata(9L));
+
+        var respuesta = mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[7,9]}")
+                .assertThat().hasStatusOk();
+        respuesta.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("ASIENTO_VINCULADO");
+        respuesta.bodyJson().extractingPath("$.eliminadas.length()").isEqualTo(1);
     }
 
     @Test

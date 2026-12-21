@@ -3,6 +3,7 @@ package um.tesoreria.core.controller.facade;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,6 +39,10 @@ import java.util.Map;
 @Slf4j
 public class OrdenPagoEliminacionController {
 
+    private static final String ASIENTO_VINCULADO = "ASIENTO_VINCULADO";
+    private static final String MENSAJE_ASIENTO_VINCULADO =
+            "Un valor de la orden todavía referencia su asiento contable; Contabilidad debe desvincularlo antes de eliminarla";
+
     public record EliminarRequest(List<Long> proveedorMovimientoIds) {
     }
 
@@ -68,6 +73,9 @@ public class OrdenPagoEliminacionController {
             return conflicto("ASIENTO_CONFLICTO", e.getMessage());
         } catch (ContableException e) {
             return conflicto("ASIENTO_NO_ELIMINADO", e.getMessage());
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Orden de pago {} con asiento vinculado: {}", proveedorMovimientoId, e.getMostSpecificCause().getMessage());
+            return conflicto(ASIENTO_VINCULADO, MENSAJE_ASIENTO_VINCULADO);
         }
     }
 
@@ -93,6 +101,9 @@ public class OrdenPagoEliminacionController {
                 rechazadas.add(new Rechazada(id, "ASIENTO_CONFLICTO", e.getMessage()));
             } catch (ContableException e) {
                 rechazadas.add(new Rechazada(id, "ASIENTO_NO_ELIMINADO", e.getMessage()));
+            } catch (DataIntegrityViolationException e) {
+                log.warn("Orden de pago {} con asiento vinculado: {}", id, e.getMostSpecificCause().getMessage());
+                rechazadas.add(new Rechazada(id, ASIENTO_VINCULADO, MENSAJE_ASIENTO_VINCULADO));
             } catch (ProveedorMovimientoException e) {
                 rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", e.getMessage()));
             } catch (ResponseStatusException e) {
