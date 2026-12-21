@@ -32,6 +32,9 @@ public class Contrato {
     private Integer meses;
     private String mesesLetras;
     private Byte ajuste;
+    private ContratoPersonaResumen persona;
+    private ContratoFacultadResumen facultad;
+    private ContratoGeograficaResumen geografica;
 
     public String jsonify() {
         return Jsonifier.builder(this).build();

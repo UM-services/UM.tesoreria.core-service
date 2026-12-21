@@ -23,15 +23,16 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.CuotaPeriodoResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.mapper.ChequeraCuotaDtoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.kotlin.model.view.ChequeraCuotaDeuda;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeuda;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
 @RestController
 @RequestMapping({"/chequeraCuota", "/api/tesoreria/core/chequeraCuota"})
@@ -221,7 +222,7 @@ public class ChequeraCuotaController {
     }
 
     @GetMapping("/periodos/lectivo/{lectivoId}")
-    public ResponseEntity<List<CuotaPeriodoDto>> findAllPeriodosLectivo(@PathVariable Integer lectivoId) {
+    public ResponseEntity<List<CuotaPeriodo>> findAllPeriodosLectivo(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(service.findAllPeriodosLectivo(lectivoId));
     }
 

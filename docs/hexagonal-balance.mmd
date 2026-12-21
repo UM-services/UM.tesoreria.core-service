@@ -1,0 +1,98 @@
+---
+title: Arquitectura Hexagonal - Módulo Balance (Fase 5 parte 4b, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class SaldosCuenta
+        class EjercicioReporte
+        class CuentaReporte
+        class MovimientoReporte
+        class ComprobanteReporte
+        class ProveedorPagoReporte
+        class ProveedorMovimientoReporte
+        class ValorMovimientoReporte
+        class ProveedorValorReporte
+        class ValorReporte
+        class MayorConsultaRequest
+        class MayorConsultaResponse
+        class MayorCuentaResponse
+        class MayorSaldoInicialResponse
+        class MayorMovimientoResponse
+        class MayorErrorResponse
+        class SumasSaldosRequest
+        class SumasSaldosResponse
+        class SumasSaldosFila
+        class BalanceFechas
+        class ContabilidadReportesGateway {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class BalanceService
+        class MayorConsultaService
+        class SumasSaldosService
+        class MayorConsultaException
+    }
+
+    namespace infrastructure {
+        class BalanceController
+        class BalanceExceptionAdvice
+        class ContabilidadReportesGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class ContabilidadUseCase
+        class FindAllEjercicioUseCase
+        class GetCuentaByNumeroCuentaUseCase
+        class GetAllCuentasUseCase
+        class GetCuentasImputablesUseCase
+        class FindAllByNumeroCuentaAndFechaContableBetweenAndAperturaUseCase
+        class GetAllComprobantesUseCase
+        class GetProveedorPagosByProveedorMovimientoIdFacturaUseCase
+        class GetProveedorMovimientoByIdUseCase
+        class GetValorMovimientoByContableUseCase
+        class GetProveedorValorByValorMovimientoIdUseCase
+        class GetValorByIdUseCase
+    }
+
+    BalanceController --> BalanceService
+    BalanceController --> MayorConsultaService
+    BalanceController --> SumasSaldosService
+    BalanceExceptionAdvice --> MayorConsultaException
+    BalanceExceptionAdvice --> MayorErrorResponse
+    BalanceService --> ContabilidadReportesGateway
+    BalanceService --> SumasSaldosService
+    BalanceService --> MayorConsultaException
+    MayorConsultaService --> ContabilidadReportesGateway
+    MayorConsultaService --> MayorConsultaException
+    MayorConsultaService --> BalanceFechas
+    SumasSaldosService --> ContabilidadReportesGateway
+    SumasSaldosService --> MayorConsultaException
+    SumasSaldosService --> SumasSaldosFila
+    SumasSaldosFila --> SaldosCuenta
+    SumasSaldosFila --> CuentaReporte
+    BalanceService --> SumasSaldosFila
+    BalanceService --> MovimientoReporte
+    BalanceService --> ComprobanteReporte
+    BalanceService --> ProveedorMovimientoReporte
+    MayorConsultaService --> EjercicioReporte
+    MayorConsultaService --> CuentaReporte
+    MayorConsultaService --> MovimientoReporte
+    MayorConsultaService --> MayorConsultaResponse
+    ContabilidadReportesGatewayAdapter ..|> ContabilidadReportesGateway
+    ContabilidadReportesGatewayAdapter --> ContabilidadUseCase
+    ContabilidadReportesGatewayAdapter --> FindAllEjercicioUseCase
+    ContabilidadReportesGatewayAdapter --> GetCuentaByNumeroCuentaUseCase
+    ContabilidadReportesGatewayAdapter --> GetAllCuentasUseCase
+    ContabilidadReportesGatewayAdapter --> GetCuentasImputablesUseCase
+    ContabilidadReportesGatewayAdapter --> FindAllByNumeroCuentaAndFechaContableBetweenAndAperturaUseCase
+    ContabilidadReportesGatewayAdapter --> GetAllComprobantesUseCase
+    ContabilidadReportesGatewayAdapter --> GetProveedorPagosByProveedorMovimientoIdFacturaUseCase
+    ContabilidadReportesGatewayAdapter --> GetProveedorMovimientoByIdUseCase
+    ContabilidadReportesGatewayAdapter --> GetValorMovimientoByContableUseCase
+    ContabilidadReportesGatewayAdapter --> GetProveedorValorByValorMovimientoIdUseCase
+    ContabilidadReportesGatewayAdapter --> GetValorByIdUseCase

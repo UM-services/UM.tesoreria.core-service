@@ -30,4 +30,24 @@ public class CursoCargoContratadoMapper {
                 .build();
     }
 
+
+    public CursoCargoContratadoEntity toEntity(CursoCargoContratado domain) {
+        if (domain == null) return null;
+        CursoCargoContratadoEntity entity = new CursoCargoContratadoEntity();
+        entity.setCursoCargoContratadoId(domain.getCursoCargoContratadoId());
+        entity.setCursoId(domain.getCursoId());
+        entity.setAnho(domain.getAnho());
+        entity.setMes(domain.getMes());
+        entity.setContratoId(domain.getContratoId());
+        entity.setPersonaId(domain.getPersonaId());
+        entity.setDocumentoId(domain.getDocumentoId());
+        entity.setCargoTipoId(domain.getCargoTipoId());
+        entity.setHorasSemanales(domain.getHorasSemanales());
+        entity.setHorasTotales(domain.getHorasTotales());
+        entity.setDesignacionTipoId(domain.getDesignacionTipoId());
+        entity.setCategoriaId(domain.getCategoriaId());
+        entity.setCursoCargoNovedadId(domain.getCursoCargoNovedadId());
+        entity.setAcreditado(domain.getAcreditado());
+        return entity;
+    }
 }

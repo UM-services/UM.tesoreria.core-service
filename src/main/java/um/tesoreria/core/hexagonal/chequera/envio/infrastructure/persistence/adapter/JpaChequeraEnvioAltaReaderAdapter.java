@@ -18,7 +18,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.ent
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.service.facade.ToolService;
+import um.tesoreria.core.hexagonal.sistema.tool.domain.ports.in.ToolUseCase;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -31,7 +31,7 @@ import java.util.Optional;
  * (opcionales), igual que el SQL anterior.
  *
  * <p>{@code emailPersonalValido}/{@code emailInstitucionalValido} se resuelven con la misma
- * validación del resto del sistema ({@link ToolService#mailValidate}).</p>
+ * validación del resto del sistema ({@link ToolUseCase#mailValidate}).</p>
  */
 @Component
 @Slf4j
@@ -39,7 +39,7 @@ import java.util.Optional;
 public class JpaChequeraEnvioAltaReaderAdapter implements ChequeraEnvioAltaReader {
 
     private final EntityManager entityManager;
-    private final ToolService toolService;
+    private final ToolUseCase toolService;
 
     @Override
     public List<ChequeraEnvioAlta> findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer lectivoId,

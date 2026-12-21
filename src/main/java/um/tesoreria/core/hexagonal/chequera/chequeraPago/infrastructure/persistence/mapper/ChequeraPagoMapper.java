@@ -6,6 +6,8 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persist
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
 import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.persistence.mapper.ProductoMapper;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.persistence.entity.TipoPagoEntity;
 
 @Component
 @RequiredArgsConstructor
@@ -39,7 +41,7 @@ public class ChequeraPagoMapper {
         if (entity.getArchivo() != null) builder.archivo(entity.getArchivo());
         if (entity.getObservaciones() != null) builder.observaciones(entity.getObservaciones());
         if (entity.getVerificador() != null) builder.verificador(entity.getVerificador());
-        builder.tipoPago(entity.getTipoPago())
+        builder.tipoPago(toTipoPago(entity.getTipoPago()))
                 .producto(productoMapper.toDomainModel(entity.getProducto()))
                 .chequeraCuota(chequeraCuotaMapper.toDomain(entity.getChequeraCuota()));
         return builder.build();
@@ -70,6 +72,14 @@ public class ChequeraPagoMapper {
                 .verificador(domain.getVerificador())
                 .tipoPagoId(domain.getTipoPagoId())
                 .idMercadoPago(domain.getIdMercadoPago())
+                .build();
+    }
+
+    private TipoPago toTipoPago(TipoPagoEntity entity) {
+        if (entity == null) return null;
+        return TipoPago.builder()
+                .tipoPagoId(entity.getTipoPagoId())
+                .nombre(entity.getNombre())
                 .build();
     }
 

@@ -32,7 +32,7 @@ import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPag
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.application.service.ProveedorValorService;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.service.UbicacionArticuloService;
-import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -373,15 +373,15 @@ public class OrdenPagoPreparador {
                 proveedorId = factura.getProveedorId();
                 debita = debitaPorComprobante.computeIfAbsent(factura.getComprobanteId(),
                         comprobanteId -> comprobanteService.findByComprobanteId(comprobanteId).getDebita());
-                Optional<UbicacionArticulo> ubicacionArticulo = ubicacionArticuloService
+                Optional<UbicacionArticuloDetalle> ubicacionArticulo = ubicacionArticuloService
                         .getByUbicacionAndArticulo(entrega.ubicacionId(), detalle.articuloId());
                 Optional<Articulo> articulo = articuloService.getArticuloById(detalle.articuloId());
                 if (articulo.isEmpty() || articulo.get().getNumeroCuenta() == null) {
                     errores.add("ERROR: Artículo SIN Cuenta Contable (" + detalle.articuloId() + ")");
                     continue;
                 }
-                BigDecimal cuentaUbicacion = ubicacionArticulo.map(UbicacionArticulo::getNumeroCuenta).orElse(null);
-                String nombreUbicacion = ubicacionArticulo.map(UbicacionArticulo::getUbicacion)
+                BigDecimal cuentaUbicacion = ubicacionArticulo.map(UbicacionArticuloDetalle::getNumeroCuenta).orElse(null);
+                String nombreUbicacion = ubicacionArticulo.map(UbicacionArticuloDetalle::getUbicacion)
                         .map(ubicacion -> ubicacion.getNombre()).orElse("");
                 detalles.add(new ContextoEntregaDetalle(entrega.ubicacionId(), detalle.articuloId(),
                         detalle.cantidad(), articulo.get().getNumeroCuenta(), cuentaUbicacion,

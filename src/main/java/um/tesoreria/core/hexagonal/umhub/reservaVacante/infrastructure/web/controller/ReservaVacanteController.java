@@ -22,7 +22,7 @@ public class ReservaVacanteController {
 
     @PostMapping("/")
     public ResponseEntity<ReservaVacanteResponse> add(@RequestBody ReservaVacanteRequest request) {
-        ReservaVacante created = reservaVacanteService.createReservaVacante(request);
+        ReservaVacante created = reservaVacanteService.createReservaVacante(reservaVacanteDtoMapper.toSolicitud(request));
         return new ResponseEntity<>(reservaVacanteDtoMapper.toResponse(created), HttpStatus.CREATED);
     }
 

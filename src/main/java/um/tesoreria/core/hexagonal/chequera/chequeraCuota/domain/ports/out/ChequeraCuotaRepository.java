@@ -3,7 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -57,7 +57,7 @@ public interface ChequeraCuotaRepository {
 
     void deleteAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
-    List<CuotaPeriodoDto> findCuotaPeriodosByLectivoId(Integer lectivoId);
+    List<CuotaPeriodo> findCuotaPeriodosByLectivoId(Integer lectivoId);
 
     List<ChequeraCuota> findAllByChequeraIds(List<Long> chequeraIds);
 

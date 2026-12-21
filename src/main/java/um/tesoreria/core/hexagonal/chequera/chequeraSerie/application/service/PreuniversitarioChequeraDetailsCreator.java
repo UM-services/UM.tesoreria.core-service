@@ -9,13 +9,13 @@ import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.kotlin.model.ChequeraAlternativa;
-import um.tesoreria.core.kotlin.model.LectivoAlternativa;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.domain.model.ChequeraAlternativa;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.domain.model.LectivoAlternativa;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.model.LectivoTotal;
-import um.tesoreria.core.service.ChequeraAlternativaService;
-import um.tesoreria.core.service.LectivoAlternativaService;
-import um.tesoreria.core.service.LectivoTotalService;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.domain.model.LectivoTotal;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.application.service.ChequeraAlternativaService;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.application.service.LectivoTotalService;
 import um.tesoreria.core.util.Jsonifier;
 import um.tesoreria.core.util.Tool;
 

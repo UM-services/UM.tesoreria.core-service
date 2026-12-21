@@ -12,7 +12,7 @@ import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.domain.model.MateriaCursada;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.infrastructure.web.mapper.PendienteInfoFacultadMapper;
 
@@ -46,7 +46,7 @@ class PendienteInfoFacultadConsumerTest {
     private static final String INFO_URL = BASE + "/pendienteinfo/info/1/37/1/30123456/2";
 
     @Mock
-    private FacultadUrlResolver urlResolver;
+    private GetFacultadUrlUseCase urlResolver;
 
     private MockRestServiceServer server;
     private RelojDePrueba reloj;

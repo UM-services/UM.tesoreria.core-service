@@ -6,7 +6,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.web.dto.ClaseChequeraResponse;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.dto.ClaseChequeraResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.application.service.UsuarioChequeraClaseChequeraService;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.model.UsuarioChequeraClaseChequera;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.dto.UsuarioChequeraClaseChequeraResponse;
@@ -49,7 +49,7 @@ class UsuarioChequeraClaseChequeraControllerTest {
         var response = UsuarioChequeraClaseChequeraResponse.builder()
                 .usuarioChequeraClaseChequeraId(1L)
                 .claseChequeraId(20)
-                .claseChequera(ClaseChequeraResponse.builder().claseChequeraId(20).nombre("Planilla").build())
+                .claseChequera(ClaseChequeraResumenResponse.builder().claseChequeraId(20).nombre("Planilla").build())
                 .build();
 
         when(service.findAllByUserId(2L)).thenReturn(List.of(domain));

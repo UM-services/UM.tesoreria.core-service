@@ -6,7 +6,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.dto.GeograficaResponse;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.dto.GeograficaResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.application.service.UsuarioChequeraGeograficaService;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.model.UsuarioChequeraGeografica;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.dto.UsuarioChequeraGeograficaResponse;
@@ -49,7 +49,7 @@ class UsuarioChequeraGeograficaControllerTest {
         var response = UsuarioChequeraGeograficaResponse.builder()
                 .usuarioChequeraGeograficaId(1L)
                 .geograficaId(20)
-                .geografica(new GeograficaResponse(20, "Sede Norte", (byte) 0))
+                .geografica(new GeograficaResumenResponse(20, "Sede Norte", (byte) 0))
                 .build();
 
         when(service.findAllByUserId(2L)).thenReturn(List.of(domain));

@@ -1,14 +1,14 @@
 ---
-title: Arquitectura Hexagonal - Módulo ReservaVacante (v10.0.0)
+title: Arquitectura Hexagonal - Módulo ReservaVacante (v16.0.2)
 ---
 
 classDiagram
     direction TB
 
-    %% v10.0.0: claim de la notificación de pago. umhub-service no tiene base de datos, así que la
-    %% marca "ya notificado" vive acá (reserva_vacante.notificacion_pago, V416) y se reclama con un
-    %% SELECT ... FOR UPDATE dentro de una transacción. updateNotificacionPago persiste solo el flag
-    %% para no pisar estado/importe/vencimiento.
+    %% Punto 3 (2026-12-21): dominio puro (sin Jsonifyable/Jackson), entidad escalar y
+    %% gateways outbound sobre los puertos públicos de persona, domicilio, campanha y
+    %% mercadoPagoContext. La creación de la preferencia se separa en su propio gateway para
+    %% evitar un ciclo con ProcessPaymentEventUseCase (que depende de FindReservaVacanteUseCase).
 
     namespace domain {
         class ReservaVacante {
@@ -19,12 +19,68 @@ classDiagram
             +BigDecimal importe
             +OffsetDateTime vencimiento
             +Boolean notificacionPago
-            +Campanha campanha
-            +Persona persona
-            +Domicilio domicilio
+            +CampanhaReserva campanha
+            +PersonaReserva persona
+            +DomicilioReserva domicilio
             +LocalDateTime created
             +LocalDateTime updated
-            +jsonify() String
+        }
+
+        class SolicitudReservaVacante {
+            +Integer tipoDocumento
+            +String numeroDocumento
+            +String nombre
+            +String apellido
+            +String email
+            +UUID campanhaId
+            +BigDecimal importe
+        }
+
+        class PersonaReserva {
+            +Long uniqueId
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +String sexo
+            +Byte primero
+            +String cuit
+            +String cbu
+            +String password
+            +Byte hpum
+            +String numeroPrefijo
+            +String numeroPosfijo
+            +Long guaraniPersona
+        }
+
+        class DomicilioReserva {
+            +Long domicilioId
+            +BigDecimal personaId
+            +Integer documentoId
+            +OffsetDateTime fecha
+            +String calle
+            +String puerta
+            +String piso
+            +String dpto
+            +String telefono
+            +String movil
+            +String observaciones
+            +String codigoPostal
+            +Integer facultadId
+            +Integer provinciaId
+            +Integer localidadId
+            +String emailPersonal
+            +String emailInstitucional
+            +String laboral
+            +String emailPagador
+        }
+
+        class CampanhaReserva {
+            +UUID campanhaId
+            +String nombre
+            +Byte activa
+            +BigDecimal valorReserva
+            +LocalDateTime created
         }
 
         class ReservaVacanteRepository {
@@ -35,6 +91,44 @@ classDiagram
             +update(ReservaVacante, UUID) ReservaVacante
             +updateNotificacionPago(ReservaVacante, UUID) ReservaVacante
         }
+
+        class ReservaVacanteGateway {
+            << interface >>
+            +findPersona(BigDecimal, Integer) Optional~PersonaReserva~
+            +savePersona(PersonaReserva) PersonaReserva
+            +findDomicilio(BigDecimal, Integer) Optional~DomicilioReserva~
+            +saveDomicilio(DomicilioReserva) DomicilioReserva
+            +findCampanha(UUID) Optional~CampanhaReserva~
+            +findPersonaByUniqueId(Long) PersonaReserva
+            +findDomicilioByUnique(BigDecimal, Integer) DomicilioReserva
+            +findInitPoint(UUID) String
+        }
+
+        class ReservaVacantePreferenceGateway {
+            << interface >>
+            +createContext(ReservaVacante) Long
+            +createPreference(Long, ReservaVacante) void
+        }
+    }
+
+    namespace application_ports {
+        class CreateReservaVacanteUseCase {
+            << interface >>
+            +createReservaVacante(SolicitudReservaVacante) ReservaVacante
+        }
+        class FindReservaVacanteUseCase {
+            << interface >>
+            +findByReservaVacanteId(UUID) ReservaVacante
+        }
+        class UpdateReservaVacanteUseCase {
+            << interface >>
+            +update(ReservaVacante, UUID) ReservaVacante
+        }
+        class ReclamarNotificacionPagoUseCase {
+            << interface >>
+            +reclamar(UUID) boolean
+            +liberar(UUID) void
+        }
     }
 
     namespace application {
@@ -43,173 +137,208 @@ classDiagram
             -FindReservaVacanteUseCase findReservaVacanteUseCase
             -ReclamarNotificacionPagoUseCase reclamarNotificacionPagoUseCase
             -UpdateReservaVacanteUseCase updateReservaVacanteUseCase
-            +createReservaVacante(ReservaVacanteRequest) ReservaVacante
+            +createReservaVacante(SolicitudReservaVacante) ReservaVacante
             +findReservaVacante(UUID) ReservaVacante
             +updateReservaVacante(ReservaVacante, UUID) ReservaVacante
             +reclamarNotificacionPago(UUID) boolean
             +liberarNotificacionPago(UUID) void
         }
-
+        class ReservaVacanteRegistroService {
+            -ReservaVacanteRepository repository
+            -ReservaVacanteGateway gateway
+            -ReservaVacantePreferenceGateway preferenceGateway
+            +registrar(SolicitudReservaVacante, BigDecimal) ReservaVacanteRegistrada
+            +marcarPreferenciaFallida(UUID) void
+        }
+        class ReservaVacanteRegistrada {
+            +ReservaVacante reservaVacante
+            +Long mercadoPagoContextId
+        }
     }
 
     namespace application_usecases {
-            class CreateReservaVacanteUseCaseImpl {
-                -ReservaVacanteRepository repository
-                -GetPersonaByUniqueUseCase getPersonaByUniqueUseCase
-                -SavePersonaUseCase savePersonaUseCase
-                -DomicilioService domicilioService
-                -CampanhaService campanhaService
-                -MercadoPagoCoreService mercadoPagoCoreService
-                -PreferenceVacanteClient preferenceVacanteClient
-                +createReservaVacante(ReservaVacanteRequest) ReservaVacante
-            }
-            class FindReservaVacanteUseCaseImpl {
-                -ReservaVacanteRepository repository
-                -PersonaService personaService
-                -DomicilioService domicilioService
-                +findByReservaVacanteId(UUID) ReservaVacante
-            }
-            class ReclamarNotificacionPagoUseCaseImpl {
-                -ReservaVacanteRepository reservaVacanteRepository
-                +reclamar(UUID) boolean
-                +liberar(UUID) void
-            }
-            class UpdateReservaVacanteUseCaseImpl {
-                -ReservaVacanteRepository repository
-                +update(ReservaVacante, UUID) ReservaVacante
-            }
-    }
-
-    namespace application_ports {
-        class CreateReservaVacanteUseCase {
-            << interface >>
-            +createReservaVacante(ReservaVacanteRequest) ReservaVacante
+        class CreateReservaVacanteUseCaseImpl {
+            -ReservaVacanteRegistroService registroService
+            -ReservaVacantePreferenceGateway preferenceGateway
+            +createReservaVacante(SolicitudReservaVacante) ReservaVacante
         }
-        class FindReservaVacanteUseCase {
-            << interface >>
+        class FindReservaVacanteUseCaseImpl {
+            -ReservaVacanteRepository repository
+            -ReservaVacanteGateway gateway
             +findByReservaVacanteId(UUID) ReservaVacante
         }
-        class ReclamarNotificacionPagoUseCase {
-            << interface >>
+        class UpdateReservaVacanteUseCaseImpl {
+            -ReservaVacanteRepository repository
+            +update(ReservaVacante, UUID) ReservaVacante
+        }
+        class ReclamarNotificacionPagoUseCaseImpl {
+            -ReservaVacanteRepository reservaVacanteRepository
             +reclamar(UUID) boolean
             +liberar(UUID) void
-        }
-        class UpdateReservaVacanteUseCase {
-            << interface >>
-            +update(ReservaVacante, UUID) ReservaVacante
         }
     }
 
     namespace infrastructure_persistence {
-            class ReservaVacanteEntity {
-                +UUID reservaVacanteId
-                +Long personaUniqueId
-                +UUID campanhaId
-                +String estado
-                +BigDecimal importe
-                +OffsetDateTime vencimiento
-                +Boolean notificacionPago
-                +LocalDateTime created
-                +LocalDateTime updated
-            }
+        class ReservaVacanteEntity {
+            +UUID reservaVacanteId
+            +Long personaUniqueId
+            +UUID campanhaId
+            +String estado
+            +BigDecimal importe
+            +OffsetDateTime vencimiento
+            +Boolean notificacionPago
+            +LocalDateTime created
+            +LocalDateTime updated
+        }
+        class JpaReservaVacanteRepository {
+            << JpaRepository >>
+            +findByReservaVacanteId(UUID) Optional~ReservaVacanteEntity~
+            +findWithLockByReservaVacanteId(UUID) Optional~ReservaVacanteEntity~
+        }
+        class JpaReservaVacanteRepositoryAdapter {
+            -JpaReservaVacanteRepository repository
+            -ReservaVacanteMapper mapper
+            +create(ReservaVacante) ReservaVacante
+            +findByReservaVacanteId(UUID) Optional~ReservaVacante~
+            +findWithLockByReservaVacanteId(UUID) Optional~ReservaVacante~
+            +update(ReservaVacante, UUID) ReservaVacante
+            +updateNotificacionPago(ReservaVacante, UUID) ReservaVacante
+        }
+        class ReservaVacanteMapper {
+            +toEntity(ReservaVacante) ReservaVacanteEntity
+            +toDomainModel(ReservaVacanteEntity) ReservaVacante
+        }
+    }
 
-            class JpaReservaVacanteRepository {
-                << JpaRepository >>
-                +findByReservaVacanteId(UUID) Optional~ReservaVacanteEntity~
-                +findWithLockByReservaVacanteId(UUID) Optional~ReservaVacanteEntity~
-            }
-
-            class JpaReservaVacanteRepositoryAdapter {
-                -JpaReservaVacanteRepository repository
-                -ReservaVacanteMapper mapper
-                +create(ReservaVacante) ReservaVacante
-                +findByReservaVacanteId(UUID) Optional~ReservaVacante~
-                +findWithLockByReservaVacanteId(UUID) Optional~ReservaVacante~
-                +update(ReservaVacante, UUID) ReservaVacante
-                +updateNotificacionPago(ReservaVacante, UUID) ReservaVacante
-            }
-
-            class ReservaVacanteMapper {
-                +toEntity(ReservaVacante) ReservaVacanteEntity
-                +toDomainModel(ReservaVacanteEntity) ReservaVacante
-            }
+    namespace infrastructure_adapter {
+        class ReservaVacanteGatewayAdapter {
+            -GetPersonaByUniqueUseCase getPersonaByUniqueUseCase
+            -GetPersonaByUniqueIdUseCase getPersonaByUniqueIdUseCase
+            -CreatePersonaReservaVacanteUseCase createPersonaReservaVacanteUseCase
+            -GetDomicilioByUniqueUseCase getDomicilioByUniqueUseCase
+            -CreateDomicilioReservaVacanteUseCase createDomicilioReservaVacanteUseCase
+            -GetCampanhaByIdUseCase getCampanhaByIdUseCase
+            -FindActiveByReservaVacanteIdUseCase findActiveByReservaVacanteIdUseCase
+            +findPersona(BigDecimal, Integer) Optional~PersonaReserva~
+            +savePersona(PersonaReserva) PersonaReserva
+            +findDomicilio(BigDecimal, Integer) Optional~DomicilioReserva~
+            +saveDomicilio(DomicilioReserva) DomicilioReserva
+            +findCampanha(UUID) Optional~CampanhaReserva~
+            +findPersonaByUniqueId(Long) PersonaReserva
+            +findDomicilioByUnique(BigDecimal, Integer) DomicilioReserva
+            +findInitPoint(UUID) String
+        }
+        class ReservaVacantePreferenceGatewayAdapter {
+            -CreateReservaVacanteContextUseCase createReservaVacanteContextUseCase
+            -SendReservaVacantePreferenceUseCase sendReservaVacantePreferenceUseCase
+            +createContext(ReservaVacante) Long
+            +createPreference(Long, ReservaVacante) void
+        }
+        class ReservaVacantePreferenciaPayload {
+            +UUID reservaVacanteId
+            +Long personaUniqueId
+            +UUID campanhaId
+            +String estado
+            +BigDecimal importe
+            +OffsetDateTime vencimiento
+            +Boolean notificacionPago
+            +CampanhaPreferenciaPayload campanha
+            +PersonaPreferenciaPayload persona
+            +DomicilioPreferenciaPayload domicilio
+        }
     }
 
     namespace infrastructure_web {
-            class ReservaVacanteController {
-                -ReservaVacanteService reservaVacanteService
-                -ReservaVacanteDtoMapper reservaVacanteDtoMapper
-                +add(ReservaVacanteRequest) ResponseEntity~ReservaVacanteResponse~
-                +get(UUID) ResponseEntity~ReservaVacanteResponse~
-                +claimNotificacionPago(UUID) ResponseEntity~Boolean~
-                +releaseNotificacionPago(UUID) ResponseEntity~Void~
-            }
-
-            class ReservaVacanteRequest {
-                +Integer tipoDocumento
-                +String numeroDocumento
-                +String nombre
-                +String apellido
-                +String email
-                +UUID campanhaId
-                +BigDecimal importe
-            }
-
-            class ReservaVacanteResponse {
-                +UUID reservaVacanteId
-                +Integer tipoDocumento
-                +String numeroDocumento
-                +String nombre
-                +String apellido
-                +String email
-                +UUID campanhaId
-                +String estado
-                +BigDecimal importe
-                +OffsetDateTime vencimiento
-                +String initPoint
-                +LocalDateTime created
-                +LocalDateTime updated
-            }
-
-            class ReservaVacanteDtoMapper {
-                -MercadoPagoContextService mercadoPagoContextService
-                +toDomain(ReservaVacanteRequest) ReservaVacante
-                +toResponse(ReservaVacante) ReservaVacanteResponse
-            }
+        class ReservaVacanteController {
+            -ReservaVacanteService reservaVacanteService
+            -ReservaVacanteDtoMapper reservaVacanteDtoMapper
+            +add(ReservaVacanteRequest) ResponseEntity~ReservaVacanteResponse~
+            +get(UUID) ResponseEntity~ReservaVacanteResponse~
+            +claimNotificacionPago(UUID) ResponseEntity~Boolean~
+            +releaseNotificacionPago(UUID) ResponseEntity~Void~
+        }
+        class ReservaVacanteRequest {
+            +Integer tipoDocumento
+            +String numeroDocumento
+            +String nombre
+            +String apellido
+            +String email
+            +UUID campanhaId
+            +BigDecimal importe
+        }
+        class ReservaVacanteResponse {
+            +UUID reservaVacanteId
+            +Integer tipoDocumento
+            +String numeroDocumento
+            +String nombre
+            +String apellido
+            +String email
+            +UUID campanhaId
+            +String estado
+            +BigDecimal importe
+            +OffsetDateTime vencimiento
+            +String initPoint
+            +LocalDateTime created
+            +LocalDateTime updated
+        }
+        class ReservaVacanteDtoMapper {
+            -ReservaVacanteGateway gateway
+            +toSolicitud(ReservaVacanteRequest) SolicitudReservaVacante
+            +toResponse(ReservaVacante) ReservaVacanteResponse
+        }
     }
 
-    ReservaVacanteService --> CreateReservaVacanteUseCase : uses
-    ReservaVacanteService --> FindReservaVacanteUseCase : uses
-    ReservaVacanteService --> ReclamarNotificacionPagoUseCase : uses
-    ReservaVacanteService --> UpdateReservaVacanteUseCase : uses
-
-    CreateReservaVacanteUseCaseImpl ..|> CreateReservaVacanteUseCase : implements
-    FindReservaVacanteUseCaseImpl ..|> FindReservaVacanteUseCase : implements
-    ReclamarNotificacionPagoUseCaseImpl ..|> ReclamarNotificacionPagoUseCase : implements
-    UpdateReservaVacanteUseCaseImpl ..|> UpdateReservaVacanteUseCase : implements
-
-    CreateReservaVacanteUseCaseImpl --> ReservaVacanteRepository : uses
-    FindReservaVacanteUseCaseImpl --> ReservaVacanteRepository : uses
-    ReclamarNotificacionPagoUseCaseImpl --> ReservaVacanteRepository : uses
-    UpdateReservaVacanteUseCaseImpl --> ReservaVacanteRepository : uses
-
-    JpaReservaVacanteRepositoryAdapter ..|> ReservaVacanteRepository : implements
-    JpaReservaVacanteRepositoryAdapter --> JpaReservaVacanteRepository : uses
-    JpaReservaVacanteRepositoryAdapter --> ReservaVacanteMapper : uses
-
-    ReservaVacanteMapper --> ReservaVacante : maps
-    ReservaVacanteMapper --> ReservaVacanteEntity : maps
-    JpaReservaVacanteRepository --> ReservaVacanteEntity : persists
-
-    ReservaVacanteController --> ReservaVacanteService : calls
-    ReservaVacanteController --> ReservaVacanteDtoMapper : uses
-    ReservaVacanteDtoMapper --> ReservaVacante : maps
-    ReservaVacanteDtoMapper --> ReservaVacanteRequest : maps
-    ReservaVacanteDtoMapper --> ReservaVacanteResponse : maps
-
-    ReservaVacanteDtoMapper --> MercadoPagoContextService : uses
-
-    class MercadoPagoContextService {
-        << external >>
-        +findActiveByReservaVacanteId(UUID) MercadoPagoContext
+    namespace external_ports {
+        class CreateReservaVacanteContextUseCase {
+            << interface >>
+            +create(UUID, OffsetDateTime, BigDecimal) Long
+        }
+        class SendReservaVacantePreferenceUseCase {
+            << interface >>
+            +send(Long, Object) void
+        }
     }
+
+    ReservaVacante --> SolicitudReservaVacante : usa
+    ReservaVacante --> PersonaReserva : anida
+    ReservaVacante --> DomicilioReserva : anida
+    ReservaVacante --> CampanhaReserva : anida
+
+    ReservaVacanteService --> CreateReservaVacanteUseCase : usa
+    ReservaVacanteService --> FindReservaVacanteUseCase : usa
+    ReservaVacanteService --> UpdateReservaVacanteUseCase : usa
+    ReservaVacanteService --> ReclamarNotificacionPagoUseCase : usa
+
+    CreateReservaVacanteUseCaseImpl ..|> CreateReservaVacanteUseCase : implementa
+    FindReservaVacanteUseCaseImpl ..|> FindReservaVacanteUseCase : implementa
+    UpdateReservaVacanteUseCaseImpl ..|> UpdateReservaVacanteUseCase : implementa
+    ReclamarNotificacionPagoUseCaseImpl ..|> ReclamarNotificacionPagoUseCase : implementa
+
+    CreateReservaVacanteUseCaseImpl --> ReservaVacanteRegistroService : registra en transacción
+    CreateReservaVacanteUseCaseImpl --> ReservaVacantePreferenceGateway : crea preferencia fuera de transacción
+    ReservaVacanteRegistroService --> ReservaVacanteRepository : usa
+    ReservaVacanteRegistroService --> ReservaVacanteGateway : usa
+    ReservaVacanteRegistroService --> ReservaVacantePreferenceGateway : crea contexto en la transacción
+    ReservaVacanteRegistroService --> ReservaVacanteRegistrada : devuelve
+    FindReservaVacanteUseCaseImpl --> ReservaVacanteRepository : usa
+    FindReservaVacanteUseCaseImpl --> ReservaVacanteGateway : usa
+    UpdateReservaVacanteUseCaseImpl --> ReservaVacanteRepository : usa
+    ReclamarNotificacionPagoUseCaseImpl --> ReservaVacanteRepository : usa
+
+    ReservaVacanteGatewayAdapter ..|> ReservaVacanteGateway : implementa
+    ReservaVacantePreferenceGatewayAdapter ..|> ReservaVacantePreferenceGateway : implementa
+    ReservaVacantePreferenceGatewayAdapter --> ReservaVacantePreferenciaPayload : construye
+    ReservaVacantePreferenceGatewayAdapter --> CreateReservaVacanteContextUseCase : crea contexto
+    ReservaVacantePreferenceGatewayAdapter --> SendReservaVacantePreferenceUseCase : envía preferencia
+    JpaReservaVacanteRepositoryAdapter ..|> ReservaVacanteRepository : implementa
+    JpaReservaVacanteRepositoryAdapter --> JpaReservaVacanteRepository : usa
+    JpaReservaVacanteRepositoryAdapter --> ReservaVacanteMapper : usa
+    ReservaVacanteMapper --> ReservaVacante : mapea
+    ReservaVacanteMapper --> ReservaVacanteEntity : mapea
+
+    ReservaVacanteController --> ReservaVacanteService : llama
+    ReservaVacanteController --> ReservaVacanteDtoMapper : usa
+    ReservaVacanteDtoMapper --> ReservaVacante : mapea
+    ReservaVacanteDtoMapper --> ReservaVacanteRequest : mapea
+    ReservaVacanteDtoMapper --> ReservaVacanteResponse : mapea
+    ReservaVacanteDtoMapper --> ReservaVacanteGateway : consulta initPoint

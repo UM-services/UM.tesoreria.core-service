@@ -27,7 +27,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.rep
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.service.facade.ToolService;
+import um.tesoreria.core.hexagonal.sistema.tool.domain.ports.in.ToolUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -62,7 +62,7 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
             EnvioSolicitudEstado.RETENIDA);
 
     private final EntityManager entityManager;
-    private final ToolService toolService;
+    private final ToolUseCase toolService;
     private final JpaEnvioSolicitudRepository solicitudRepository;
     private final JpaEnvioJobRepository jobRepository;
 

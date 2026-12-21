@@ -3,7 +3,7 @@ package um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructur
 import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.kotlin.model.view.ContratadoPersona;
+import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.entity.ContratadoPersonaEntity;
 import um.tesoreria.core.util.Jsonifier;
 
 import java.math.BigDecimal;
@@ -44,7 +44,7 @@ public class CursoCargoContratadoEntity extends Auditable {
             @JoinColumn(name = "personaId", referencedColumnName = "personaId", insertable = false, updatable = false),
             @JoinColumn(name = "documentoId", referencedColumnName = "documentoId", insertable = false, updatable = false)
     })
-    private ContratadoPersona contratadoPersona = null;
+    private ContratadoPersonaEntity contratadoPersona = null;
 
     public String jsonify() {
         return Jsonifier.builder(this).build();

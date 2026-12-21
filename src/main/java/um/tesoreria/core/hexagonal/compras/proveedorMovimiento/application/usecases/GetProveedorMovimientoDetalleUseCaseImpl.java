@@ -4,17 +4,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoDetalle;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoDetalleUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
-import um.tesoreria.core.kotlin.model.ProveedorValor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
-import um.tesoreria.core.service.EntregaDetalleService;
-import um.tesoreria.core.service.ProveedorPagoService;
-import um.tesoreria.core.service.ProveedorValorService;
+import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -31,9 +33,12 @@ import java.util.Objects;
 public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMovimientoDetalleUseCase {
 
     private final ProveedorMovimientoRepository repository;
-    private final ProveedorPagoService proveedorPagoService;
-    private final ProveedorValorService proveedorValorService;
-    private final EntregaDetalleService entregaDetalleService;
+    private final GetProveedorPagosByProveedorMovimientoIdFacturaUseCase getProveedorPagosByFactura;
+    private final GetProveedorValoresByProveedorMovimientoIdUseCase getProveedorValoresByProveedorMovimientoId;
+    private final GetValorMovimientosByIdInUseCase getValorMovimientosByIdIn;
+    private final GetValorByIdUseCase getValorById;
+    private final GetBancariaByIdUseCase getBancariaById;
+    private final CostosAsignadosRepository costosAsignadosRepository;
 
     @Override
     public ProveedorMovimientoDetalle getProveedorMovimientoDetalle(Long proveedorMovimientoId) {
@@ -42,17 +47,15 @@ public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMov
 
         boolean esOrdenPago = ComprobanteFormato.esOrdenPago(movimiento);
 
-        List<ProveedorPago> pagos = esOrdenPago
+        List<PagoAplicado> pagos = esOrdenPago
                 ? List.of()
-                : proveedorPagoService.findAllByFactura(proveedorMovimientoId);
+                : proveedorPagosDeFactura(proveedorMovimientoId);
 
-        List<ValorMovimiento> valores = esOrdenPago
+        List<ValorAplicado> valores = esOrdenPago
                 ? valoresDeOrdenPago(proveedorMovimientoId)
                 : List.of();
 
-        boolean tieneCostos = !entregaDetalleService
-                .findAllByProveedorMovimientoId(proveedorMovimientoId)
-                .isEmpty();
+        boolean tieneCostos = costosAsignadosRepository.existsByProveedorMovimientoId(proveedorMovimientoId);
 
         return ProveedorMovimientoDetalle.builder()
                 .proveedorMovimientoId(proveedorMovimientoId)
@@ -66,10 +69,81 @@ public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMov
                 .build();
     }
 
-    private List<ValorMovimiento> valoresDeOrdenPago(Long proveedorMovimientoId) {
-        return proveedorValorService.findAllByProveedorMovimientoId(proveedorMovimientoId).stream()
-                .map(ProveedorValor::getValorMovimiento)
+    private List<PagoAplicado> proveedorPagosDeFactura(Long proveedorMovimientoId) {
+        return getProveedorPagosByFactura.getProveedorPagosByFactura(proveedorMovimientoId).stream()
+                .map(pago -> {
+                    ProveedorMovimiento orden = pago.proveedorMovimientoIdPago() == null ? null
+                            : repository.findById(pago.proveedorMovimientoIdPago()).orElse(null);
+                    PagoAplicado.OrdenPagoResumen resumen = orden == null ? null
+                            : new PagoAplicado.OrdenPagoResumen(
+                                    orden.getProveedorMovimientoId(),
+                                    orden.getProveedorId(),
+                                    orden.getNombreBeneficiario(),
+                                    orden.getComprobanteId(),
+                                    orden.getComprobante() != null ? orden.getComprobante().getDescripcion() : "",
+                                    orden.getFechaComprobante(),
+                                    orden.getPrefijo(),
+                                    orden.getNumeroComprobante(),
+                                    orden.getImporte(),
+                                    orden.getCancelado(),
+                                    orden.getFechaAnulacion());
+                    return PagoAplicado.builder()
+                            .proveedorPagoId(pago.proveedorPagoId())
+                            .proveedorMovimientoIdPago(pago.proveedorMovimientoIdPago())
+                            .proveedorMovimientoIdFactura(pago.proveedorMovimientoIdFactura())
+                            .importeAplicado(pago.importeAplicado())
+                            .fechaPago(pago.fechaPago())
+                            .trazaContable(pago.trazaContable())
+                            .created(pago.created())
+                            .updated(pago.updated())
+                            .ordenPago(resumen)
+                            .build();
+                })
+                .toList();
+    }
+
+    private List<ValorAplicado> valoresDeOrdenPago(Long proveedorMovimientoId) {
+        List<Long> ids = getProveedorValoresByProveedorMovimientoId
+                .getProveedorValores(proveedorMovimientoId).stream()
+                .map(pv -> pv.valorMovimientoId())
                 .filter(Objects::nonNull)
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return getValorMovimientosByIdIn.getValorMovimientos(ids).stream()
+                .map(vm -> {
+                    String concepto = vm.valorId() == null ? null
+                            : getValorById.getValorById(vm.valorId()).map(v -> v.concepto()).orElse(null);
+                    String banco = null;
+                    String numeroBancaria = null;
+                    if (vm.bancariaIdOrigen() != null) {
+                        var bancaria = getBancariaById.getBancariaById(vm.bancariaIdOrigen());
+                        banco = bancaria.getBanco();
+                        numeroBancaria = bancaria.getNumero();
+                    }
+                    return ValorAplicado.builder()
+                            .valorMovimientoId(vm.valorMovimientoId())
+                            .valorId(vm.valorId())
+                            .fechaEmision(vm.fechaEmision())
+                            .numero(vm.numero())
+                            .bancariaIdOrigen(vm.bancariaIdOrigen())
+                            .fechaEfectivizacion(vm.fechaEfectivizacion())
+                            .importe(vm.importe())
+                            .estado(vm.estado())
+                            .nombreTitular(vm.nombreTitular())
+                            .cuitTitular(vm.cuitTitular())
+                            .reemplazo(vm.reemplazo())
+                            .fechaContable(vm.fechaContable())
+                            .ordenContable(vm.ordenContable())
+                            .letras(vm.letras())
+                            .fechaContableAnulacion(vm.fechaContableAnulacion())
+                            .ordenContableAnulacion(vm.ordenContableAnulacion())
+                            .concepto(concepto)
+                            .banco(banco)
+                            .numeroBancaria(numeroBancaria)
+                            .build();
+                })
                 .toList();
     }
 

@@ -13,7 +13,7 @@ import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persis
 import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.kotlin.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.persistence.entity.TipoPagoEntity;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -116,7 +116,7 @@ class JpaChequeraPagoRepositoryAdapterPlanillaTest {
                 .anho(2026)
                 .fecha(OffsetDateTime.parse("2026-03-01T10:00:00-03:00"))
                 .importe(BigDecimal.valueOf(1000))
-                .tipoPago(new TipoPago(1, "Efectivo"))
+                .tipoPago(new TipoPagoEntity(1, "Efectivo"))
                 .chequeraCuota(cuota)
                 .build();
     }

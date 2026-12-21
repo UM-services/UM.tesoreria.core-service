@@ -15,4 +15,9 @@ public class CreateTrackUseCaseImpl implements CreateTrackUseCase {
     public Track createTrack(Track track) {
         return repository.create(track);
     }
+
+    @Override
+    public Track createTrack(String descripcion) {
+        return repository.create(Track.builder().descripcion(descripcion).build());
+    }
 }

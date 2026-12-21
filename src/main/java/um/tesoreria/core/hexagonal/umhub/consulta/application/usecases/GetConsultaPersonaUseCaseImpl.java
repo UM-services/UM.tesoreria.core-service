@@ -13,8 +13,7 @@ import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDomicilio
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.TipoDocumentoConsulta;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.in.GetConsultaPersonaUseCase;
-import um.tesoreria.core.service.LocalidadService;
-import um.tesoreria.core.service.ProvinciaService;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.out.UbicacionNombrePort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -35,8 +34,7 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
     private final PersonaService personaService;
     private final DomicilioService domicilioService;
     private final DocumentoService documentoService;
-    private final ProvinciaService provinciaService;
-    private final LocalidadService localidadService;
+    private final UbicacionNombrePort ubicacionNombrePort;
 
     @Override
     public Optional<ConsultaPersona> findByNumeroDocumento(BigDecimal numeroDocumento) {
@@ -116,7 +114,8 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
             return null;
         }
         try {
-            return provinciaService.findByUnique(domicilio.getFacultadId(), domicilio.getProvinciaId()).getNombre();
+            return ubicacionNombrePort.findProvinciaNombre(domicilio.getFacultadId(), domicilio.getProvinciaId())
+                    .orElse(null);
         } catch (RuntimeException e) {
             log.debug("No se pudo resolver la provincia facultad={} provincia={}",
                     domicilio.getFacultadId(), domicilio.getProvinciaId());
@@ -130,9 +129,10 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
             return null;
         }
         try {
-            return localidadService
-                    .findByUnique(domicilio.getFacultadId(), domicilio.getProvinciaId(), domicilio.getLocalidadId())
-                    .getNombre();
+            return ubicacionNombrePort
+                    .findLocalidadNombre(domicilio.getFacultadId(), domicilio.getProvinciaId(),
+                            domicilio.getLocalidadId())
+                    .orElse(null);
         } catch (RuntimeException e) {
             log.debug("No se pudo resolver la localidad facultad={} provincia={} localidad={}",
                     domicilio.getFacultadId(), domicilio.getProvinciaId(), domicilio.getLocalidadId());

@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -17,12 +18,46 @@ public class JpaCursoCargoContratadoRepositoryAdapter implements CursoCargoContr
     private final CursoCargoContratadoMapper cursoCargoContratadoMapper;
 
     @Override
-    public List<CursoCargoContratado> findAllByContrato(Long contratoId, Integer anho, Integer mes, BigDecimal personaId, Integer documentoId) {
+    public List<CursoCargoContratado> findAllByContrato(Long contratoId, Integer anho, Integer mes,
+                                                        BigDecimal personaId, Integer documentoId) {
         return jpaCursoCargoContratadoRepository
-                .findAllByContratoIdAndAnhoAndMesAndPersonaIdAndDocumentoId(contratoId, anho, mes, personaId, documentoId)
-                .stream()
-                .map(cursoCargoContratadoMapper::toDomainModel)
-                .toList();
+                .findAllByContratoIdAndAnhoAndMesAndPersonaIdAndDocumentoId(contratoId, anho, mes, personaId,
+                        documentoId)
+                .stream().map(cursoCargoContratadoMapper::toDomainModel).toList();
     }
 
+    @Override
+    public List<CursoCargoContratado> findAllByCursoIdAndContratoId(Long cursoId, Long contratoId) {
+        return jpaCursoCargoContratadoRepository.findAllByCursoIdAndContratoId(cursoId, contratoId).stream()
+                .map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
+    public List<CursoCargoContratado> findAllByAnhoAndMes(Integer anho, Integer mes) {
+        return jpaCursoCargoContratadoRepository.findAllByAnhoAndMes(anho, mes).stream()
+                .map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
+    public Optional<CursoCargoContratado> findByCursoCargoContratadoId(Long cursoCargoContratadoId) {
+        return jpaCursoCargoContratadoRepository.findByCursoCargoContratadoId(cursoCargoContratadoId)
+                .map(cursoCargoContratadoMapper::toDomainModel);
+    }
+
+    @Override
+    public List<CursoCargoContratado> saveAll(List<CursoCargoContratado> cargos) {
+        return jpaCursoCargoContratadoRepository.saveAll(cargos.stream()
+                        .map(cursoCargoContratadoMapper::toEntity).toList())
+                .stream().map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
+    public void deleteAllByCursoIdAndContratoId(Long cursoId, Long contratoId) {
+        jpaCursoCargoContratadoRepository.deleteAllByCursoIdAndContratoId(cursoId, contratoId);
+    }
+
+    @Override
+    public void deleteAllByContratoIdAndAnhoAndMes(Long contratoId, Integer anho, Integer mes) {
+        jpaCursoCargoContratadoRepository.deleteAllByContratoIdAndAnhoAndMes(contratoId, anho, mes);
+    }
 }

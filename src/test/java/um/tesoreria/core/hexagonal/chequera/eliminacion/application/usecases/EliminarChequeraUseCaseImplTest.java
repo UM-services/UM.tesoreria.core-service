@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.eliminacion.application.exception.ChequeraConPagosException;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +21,7 @@ class EliminarChequeraUseCaseImplTest {
     @Mock
     private ChequeraPagoService chequeraPagoService;
     @Mock
-    private ChequeraService chequeraService;
+    private ChequeraFacadeUseCase chequeraService;
     @InjectMocks
     private EliminarChequeraUseCaseImpl useCase;
 

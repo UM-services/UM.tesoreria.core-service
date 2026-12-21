@@ -5,18 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.in.CaptureDomicilioUseCase;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.DomicilioRepository;
+import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.UbicacionDomicilioPort;
 import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.extern.consumer.DomicilioFacultadConsumer;
-import um.tesoreria.core.extern.consumer.LocalidadFacultadConsumer;
-import um.tesoreria.core.extern.consumer.ProvinciaFacultadConsumer;
-import um.tesoreria.core.exception.LocalidadException;
-import um.tesoreria.core.exception.ProvinciaException;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.model.Localidad;
-import um.tesoreria.core.model.Provincia;
-import um.tesoreria.core.service.LocalidadService;
-import um.tesoreria.core.service.ProvinciaService;
 
 import java.math.BigDecimal;
 
@@ -31,10 +24,7 @@ public class CaptureDomicilioUseCaseImpl implements CaptureDomicilioUseCase {
     private final DomicilioRepository repository;
     private final FacultadService facultadService;
     private final DomicilioFacultadConsumer domicilioFacultadConsumer;
-    private final ProvinciaService provinciaService;
-    private final ProvinciaFacultadConsumer provinciaFacultadConsumer;
-    private final LocalidadService localidadService;
-    private final LocalidadFacultadConsumer localidadFacultadConsumer;
+    private final UbicacionDomicilioPort ubicacionDomicilioPort;
 
     @Override
     public Integer capture(BigDecimal personaId, Integer documentoId) {
@@ -132,33 +122,7 @@ public class CaptureDomicilioUseCaseImpl implements CaptureDomicilioUseCase {
             log.warn("CAPTURE[usecase] -> sincronizeProvinciaAndLocalidad omitido: provinciaId null");
             return;
         }
-        try {
-            provinciaService.findByUnique(domicilio.getFacultadId(), domicilio.getProvinciaId());
-            log.info("CAPTURE[usecase] -> provincia local OK (facultadId={}, provinciaId={})",
-                    domicilio.getFacultadId(), domicilio.getProvinciaId());
-        } catch (ProvinciaException e) {
-            log.warn("CAPTURE[usecase] -> provincia no existe local, se lee EXTERNA (facultadId={}, provinciaId={})",
-                    domicilio.getFacultadId(), domicilio.getProvinciaId());
-            Provincia provincia = provinciaFacultadConsumer.findByUnique(
-                    domicilio.getFacultadId(), domicilio.getProvinciaId());
-            log.info("CAPTURE[usecase] -> provincia externa leída: {}", provincia);
-            provincia.setUniqueId(null);
-            provinciaService.add(provincia);
-        }
-        try {
-            localidadService.findByUnique(domicilio.getFacultadId(),
-                    domicilio.getProvinciaId(), domicilio.getLocalidadId());
-            log.info("CAPTURE[usecase] -> localidad local OK (facultadId={}, provinciaId={}, localidadId={})",
-                    domicilio.getFacultadId(), domicilio.getProvinciaId(), domicilio.getLocalidadId());
-        } catch (LocalidadException e) {
-            log.warn("CAPTURE[usecase] -> localidad no existe local, se lee EXTERNA (facultadId={}, provinciaId={}, localidadId={})",
-                    domicilio.getFacultadId(), domicilio.getProvinciaId(), domicilio.getLocalidadId());
-            Localidad localidad = localidadFacultadConsumer.findByUnique(
-                    domicilio.getFacultadId(), domicilio.getProvinciaId(),
-                    domicilio.getLocalidadId());
-            log.info("CAPTURE[usecase] -> localidad externa leída: {}", localidad);
-            localidad.setUniqueId(null);
-            localidadService.add(localidad);
-        }
+        ubicacionDomicilioPort.sincronizarProvinciaYLocalidad(
+                domicilio.getFacultadId(), domicilio.getProvinciaId(), domicilio.getLocalidadId());
     }
 }

@@ -13,8 +13,8 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.Comp
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetCompraImpresionUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.service.ProveedorArticuloService;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorArticuloCompraRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ public class GetCompraImpresionUseCaseImpl implements GetCompraImpresionUseCase 
     private static final int DEBE_Y_HABER = 2;
 
     private final ProveedorMovimientoRepository repository;
-    private final ProveedorArticuloService proveedorArticuloService;
+    private final ProveedorArticuloCompraRepository proveedorArticuloCompraRepository;
     private final FindAllByAsientoUseCase findAllByAsientoUseCase;
     private final FindAllByProveedorMovimientoIdUseCase findAllByProveedorMovimientoIdUseCase;
 
@@ -77,15 +77,15 @@ public class GetCompraImpresionUseCaseImpl implements GetCompraImpresionUseCase 
     }
 
     private List<DetalleImpreso> detalle(Long proveedorMovimientoId) {
-        return proveedorArticuloService.findAllByProveedorMovimientoId(proveedorMovimientoId, false).stream()
+        return proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(proveedorMovimientoId, false).stream()
                 .map(this::renglon)
                 .toList();
     }
 
-    private DetalleImpreso renglon(ProveedorArticulo articulo) {
+    private DetalleImpreso renglon(ProveedorArticuloCompra articulo) {
         return new DetalleImpreso(
                 articulo.getOrden(),
-                articulo.getArticulo() != null ? articulo.getArticulo().getNombre() : null,
+                articulo.getArticuloNombre(),
                 articulo.getConcepto(),
                 articulo.getCantidad(),
                 articulo.getPrecioUnitario(),

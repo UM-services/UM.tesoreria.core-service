@@ -7,6 +7,7 @@ import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.dom
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface TrabajoFacturacionRepository {
 
@@ -15,6 +16,8 @@ public interface TrabajoFacturacionRepository {
     Optional<TrabajoFacturacion> findByChequeraPagoId(Long chequeraPagoId);
 
     boolean existsByChequeraPagoId(Long chequeraPagoId);
+
+    Set<Long> findChequeraPagoIdsEnCola(List<Long> chequeraPagoIds);
 
     TrabajoFacturacion save(TrabajoFacturacion trabajo);
 

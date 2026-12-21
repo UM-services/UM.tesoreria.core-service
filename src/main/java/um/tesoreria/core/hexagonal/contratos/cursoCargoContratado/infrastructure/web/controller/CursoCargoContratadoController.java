@@ -20,8 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.domain.ports.in.GetAllCargosByPersonaUseCase;
+import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.dto.CursoCargoContratadoRegistroResponse;
+import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.dto.CursoCargoContratadoRequest;
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.dto.CursoCargoContratadoResponse;
-import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.persistence.entity.CursoCargoContratadoEntity;
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.application.service.CursoCargoContratadoService;
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.mapper.CursoCargoContratadoDtoMapper;
 
@@ -54,40 +55,47 @@ public class CursoCargoContratadoController {
     }
 
     @GetMapping("/cursos/persona/{personaId}/{documentoId}/periodo/{anho}/{mes}")
-    public ResponseEntity<List<CursoCargoContratadoEntity>> findAllByPersona(@PathVariable BigDecimal personaId,
-                                                                             @PathVariable Integer documentoId,
-                                                                             @PathVariable Integer anho,
-                                                                             @PathVariable Integer mes) {
-        return ResponseEntity.ok(service.findAllByPersona(personaId, documentoId, anho, mes));
+    public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByPersona(@PathVariable BigDecimal personaId,
+                                                                                      @PathVariable Integer documentoId,
+                                                                                      @PathVariable Integer anho,
+                                                                                      @PathVariable Integer mes) {
+        return ResponseEntity.ok(service.findAllByPersona(personaId, documentoId, anho, mes).stream()
+                .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
     @GetMapping("/curso/{cursoId}/{anho}/{mes}")
-    public ResponseEntity<List<CursoCargoContratadoEntity>> findAllByCurso(@PathVariable Long cursoId,
-                                                                           @PathVariable Integer anho,
-                                                                           @PathVariable Integer mes) {
-        return ResponseEntity.ok(service.findAllByCurso(cursoId, anho, mes));
+    public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByCurso(@PathVariable Long cursoId,
+                                                                                    @PathVariable Integer anho,
+                                                                                    @PathVariable Integer mes) {
+        return ResponseEntity.ok(service.findAllByCurso(cursoId, anho, mes).stream()
+                .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
     @GetMapping("/periodo/{anho}/{mes}")
-    public ResponseEntity<List<CursoCargoContratadoEntity>> findAllByPeriodo(@PathVariable Integer anho,
-                                                                             @PathVariable Integer mes) {
-        return ResponseEntity.ok(service.findAllByPeriodo(anho, mes));
+    public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByPeriodo(@PathVariable Integer anho,
+                                                                                      @PathVariable Integer mes) {
+        return ResponseEntity.ok(service.findAllByPeriodo(anho, mes).stream()
+                .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
     @GetMapping("/{cursocargocontratadoId}")
-    public ResponseEntity<CursoCargoContratadoEntity> findByCursoCargo(@PathVariable Long cursocargocontratadoId) {
-        return ResponseEntity.ok(service.findByCursoCargo(cursocargocontratadoId));
+    public ResponseEntity<CursoCargoContratadoRegistroResponse> findByCursoCargo(@PathVariable Long cursocargocontratadoId) {
+        return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
+                service.findByCursoCargo(cursocargocontratadoId)));
     }
 
     @PostMapping("/")
-    public ResponseEntity<CursoCargoContratadoEntity> add(@RequestBody CursoCargoContratadoEntity cursocargocontratado) {
-        return ResponseEntity.ok(service.add(cursocargocontratado));
+    public ResponseEntity<CursoCargoContratadoRegistroResponse> add(@RequestBody CursoCargoContratadoRequest cursocargocontratado) {
+        return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
+                service.add(cursoCargoContratadoDtoMapper.toEntity(cursocargocontratado))));
     }
 
     @PutMapping("/{cursoCargoContratadoId}")
-    public ResponseEntity<CursoCargoContratadoEntity> update(@RequestBody CursoCargoContratadoEntity cursoCargoContratadoEntity,
-                                                             @PathVariable Long cursoCargoContratadoId) {
-        return ResponseEntity.ok(service.update(cursoCargoContratadoEntity, cursoCargoContratadoId));
+    public ResponseEntity<CursoCargoContratadoRegistroResponse> update(@RequestBody CursoCargoContratadoRequest cursoCargoContratadoRequest,
+                                                                       @PathVariable Long cursoCargoContratadoId) {
+        return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
+                service.update(cursoCargoContratadoDtoMapper.toEntity(cursoCargoContratadoRequest),
+                        cursoCargoContratadoId)));
     }
 
     @DeleteMapping("/{cursoCargoContratadoId}")

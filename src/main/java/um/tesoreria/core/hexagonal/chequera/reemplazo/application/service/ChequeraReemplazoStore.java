@@ -2,6 +2,8 @@ package um.tesoreria.core.hexagonal.chequera.reemplazo.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.application.service.ChequeraAlternativaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.domain.model.ChequeraAlternativa;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
@@ -11,39 +13,19 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
 import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraReemplazoException;
-import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.persistence.entity.ChequeraAlternativaReemplazoEntity;
-import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.persistence.repository.JpaChequeraAlternativaReemplazoRepository;
-import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.persistence.entity.ReemplazoTotalEntity;
-import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.persistence.repository.JpaReemplazoTotalRepository;
-import um.tesoreria.core.kotlin.model.ChequeraAlternativa;
-import um.tesoreria.core.kotlin.model.ChequeraCuotaReemplazo;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
-import um.tesoreria.core.kotlin.repository.ChequeraCuotaReemplazoRepository;
-import um.tesoreria.core.kotlin.repository.ChequeraSerieReemplazoRepository;
-import um.tesoreria.core.model.ChequeraPagoReemplazo;
-import um.tesoreria.core.repository.ChequeraPagoReemplazoRepository;
-import um.tesoreria.core.service.ChequeraAlternativaService;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.*;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.ports.out.ChequeraReemplazoRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Movimiento de filas entre las tablas reales y las tablas {@code *_reemplazo}.
- *
- * <p>Se apoya en las entidades JPA legacy de las tablas de reemplazo para no declarar
- * segundos mapeos (Hibernate rechaza dos entidades sobre la misma tabla).</p>
- */
 @Component
 @RequiredArgsConstructor
 public class ChequeraReemplazoStore {
 
-    private final ChequeraSerieReemplazoRepository serieReemplazoRepository;
-    private final ChequeraCuotaReemplazoRepository cuotaReemplazoRepository;
-    private final ChequeraPagoReemplazoRepository pagoReemplazoRepository;
-    private final JpaReemplazoTotalRepository totalReemplazoRepository;
-    private final JpaChequeraAlternativaReemplazoRepository alternativaReemplazoRepository;
+    private final ChequeraReemplazoRepository reemplazoRepository;
     private final ChequeraSerieService chequeraSerieService;
     private final ChequeraTotalService chequeraTotalService;
     private final ChequeraAlternativaService chequeraAlternativaService;
@@ -52,32 +34,25 @@ public class ChequeraReemplazoStore {
 
     public Optional<ChequeraSerieReemplazo> findSerieReemplazo(Integer facultadId, Integer tipoChequeraId,
                                                                Long chequeraSerieId) {
-        Optional<ChequeraSerieReemplazo> encontrada = serieReemplazoRepository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId);
-        return encontrada == null ? Optional.empty() : encontrada;
+        return reemplazoRepository.findSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
     }
 
     public ChequeraSerieReemplazo findSerieReemplazoById(Long chequeraReemplazoId) {
-        return serieReemplazoRepository.findById(chequeraReemplazoId)
+        return reemplazoRepository.findSerieById(chequeraReemplazoId)
                 .orElseThrow(() -> new ChequeraReemplazoException(chequeraReemplazoId));
     }
 
     public List<ChequeraSerieReemplazo> findReemplazadas(BigDecimal personaId, Integer documentoId,
                                                          Integer lectivoId) {
-        return serieReemplazoRepository.findAllByPersonaIdAndDocumentoIdAndLectivoId(personaId, documentoId,
-                lectivoId);
+        return reemplazoRepository.findSeriesByPersonaIdAndDocumentoIdAndLectivoId(personaId, documentoId, lectivoId);
     }
 
-    /**
-     * Copia la chequera real a las tablas de reemplazo. La serie se guarda primero
-     * para que las FKs de cuotas/totales/alternativas encuentren su fila.
-     */
     public void copiar(ChequeraSerie serie) {
-        serieReemplazoRepository.save(toSerieReemplazo(serie));
+        reemplazoRepository.saveSerie(toSerieReemplazo(serie));
 
         for (ChequeraTotal total : chequeraTotalService.findAllByChequera(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId())) {
-            totalReemplazoRepository.save(ReemplazoTotalEntity.builder()
+            reemplazoRepository.saveTotal(ChequeraTotalReemplazo.builder()
                     .facultadId(total.getFacultadId())
                     .tipoChequeraId(total.getTipoChequeraId())
                     .chequeraSerieId(total.getChequeraSerieId())
@@ -89,7 +64,7 @@ public class ChequeraReemplazoStore {
 
         for (ChequeraAlternativa alternativa : chequeraAlternativaService.findAllByChequera(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId())) {
-            alternativaReemplazoRepository.save(ChequeraAlternativaReemplazoEntity.builder()
+            reemplazoRepository.saveAlternativa(ChequeraAlternativaReemplazo.builder()
                     .facultadId(alternativa.getFacultadId())
                     .tipoChequeraId(alternativa.getTipoChequeraId())
                     .chequeraSerieId(alternativa.getChequeraSerieId())
@@ -102,20 +77,15 @@ public class ChequeraReemplazoStore {
 
         for (ChequeraCuota cuota : chequeraCuotaService.findAllByChequera(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId())) {
-            cuotaReemplazoRepository.save(toCuotaReemplazo(cuota));
+            reemplazoRepository.saveCuota(toCuotaReemplazo(cuota));
         }
 
         for (ChequeraPago pago : chequeraPagoService.findAllByChequera(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId())) {
-            pagoReemplazoRepository.save(toPagoReemplazo(pago));
+            reemplazoRepository.savePago(toPagoReemplazo(pago));
         }
     }
 
-    /**
-     * Restaura la chequera desde las tablas de reemplazo a las tablas reales y borra
-     * las filas de reemplazo. La serie se guarda primero para obtener el nuevo
-     * {@code chequeraId} que referencian las cuotas.
-     */
     public void restaurar(ChequeraSerieReemplazo reemplazo) {
         Integer facultadId = reemplazo.getFacultadId();
         Integer tipoChequeraId = reemplazo.getTipoChequeraId();
@@ -124,74 +94,62 @@ public class ChequeraReemplazoStore {
         ChequeraSerie serie = chequeraSerieService.add(toSerieReal(reemplazo));
         Long chequeraId = serie.getChequeraId();
 
-        List<ChequeraTotal> totales = totalReemplazoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
-                .stream()
-                .map(this::toTotalReal)
-                .toList();
+        List<ChequeraTotal> totales = reemplazoRepository
+                .findTotalesByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
+                .map(this::toTotalReal).toList();
         if (!totales.isEmpty()) {
             chequeraTotalService.saveAll(totales);
         }
 
-        List<ChequeraAlternativa> alternativas = alternativaReemplazoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
-                .stream()
-                .map(this::toAlternativaReal)
-                .toList();
+        List<ChequeraAlternativa> alternativas = reemplazoRepository
+                .findAlternativasByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
+                .map(this::toAlternativaReal).toList();
         if (!alternativas.isEmpty()) {
             chequeraAlternativaService.saveAll(alternativas);
         }
 
-        List<ChequeraCuota> cuotas = cuotaReemplazoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
-                .stream()
+        List<ChequeraCuota> cuotas = reemplazoRepository
+                .findCuotasByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
                 .filter(java.util.Objects::nonNull)
-                .map(cuota -> toCuotaReal(cuota, chequeraId))
-                .toList();
+                .map(cuota -> toCuotaReal(cuota, chequeraId)).toList();
         if (!cuotas.isEmpty()) {
             chequeraCuotaService.saveAll(cuotas);
         }
 
-        pagoReemplazoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
+        reemplazoRepository.findPagosByChequera(facultadId, tipoChequeraId, chequeraSerieId)
                 .forEach(pago -> chequeraPagoService.create(toPagoReal(pago)));
 
         borrarReemplazo(facultadId, tipoChequeraId, chequeraSerieId);
     }
 
     public void borrarReemplazo(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        pagoReemplazoRepository.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-        cuotaReemplazoRepository.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-        alternativaReemplazoRepository.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId,
-                tipoChequeraId, chequeraSerieId);
-        totalReemplazoRepository.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
-        serieReemplazoRepository.deleteByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
-                chequeraSerieId);
+        reemplazoRepository.deletePagosByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        reemplazoRepository.deleteCuotasByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        reemplazoRepository.deleteAlternativasByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        reemplazoRepository.deleteTotalesByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        reemplazoRepository.deleteSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
     }
 
     private ChequeraSerieReemplazo toSerieReemplazo(ChequeraSerie serie) {
-        ChequeraSerieReemplazo reemplazo = new ChequeraSerieReemplazo();
-        reemplazo.setFacultadId(serie.getFacultadId());
-        reemplazo.setTipoChequeraId(serie.getTipoChequeraId());
-        reemplazo.setChequeraSerieId(serie.getChequeraSerieId());
-        reemplazo.setPersonaId(serie.getPersonaId());
-        reemplazo.setDocumentoId(serie.getDocumentoId());
-        reemplazo.setLectivoId(serie.getLectivoId());
-        reemplazo.setArancelTipoId(serie.getArancelTipoId() == null ? null : serie.getArancelTipoId().longValue());
-        reemplazo.setCursoId(serie.getCursoId());
-        reemplazo.setAsentado(serie.getAsentado() == null ? 0 : serie.getAsentado().intValue());
-        reemplazo.setGeograficaId(serie.getGeograficaId());
-        reemplazo.setFecha(serie.getFecha() == null ? OffsetDateTime.now() : serie.getFecha());
-        reemplazo.setCuotasPagadas(serie.getCuotasPagadas() == null ? 0 : serie.getCuotasPagadas());
-        reemplazo.setObservaciones(nvl(serie.getObservaciones()));
-        reemplazo.setAlternativaId(serie.getAlternativaId());
-        reemplazo.setAlgoPagado(serie.getAlgoPagado() == null ? (byte) 0 : serie.getAlgoPagado());
-        reemplazo.setTipoImpresionId(serie.getTipoImpresionId());
-        reemplazo.setUsuarioId(serie.getUsuarioId());
-        return reemplazo;
+        return ChequeraSerieReemplazo.builder()
+                .facultadId(serie.getFacultadId())
+                .tipoChequeraId(serie.getTipoChequeraId())
+                .chequeraSerieId(serie.getChequeraSerieId())
+                .personaId(serie.getPersonaId())
+                .documentoId(serie.getDocumentoId())
+                .lectivoId(serie.getLectivoId())
+                .arancelTipoId(serie.getArancelTipoId() == null ? null : serie.getArancelTipoId().longValue())
+                .cursoId(serie.getCursoId())
+                .asentado(serie.getAsentado() == null ? 0 : serie.getAsentado().intValue())
+                .geograficaId(serie.getGeograficaId())
+                .fecha(serie.getFecha() == null ? OffsetDateTime.now() : serie.getFecha())
+                .cuotasPagadas(serie.getCuotasPagadas() == null ? 0 : serie.getCuotasPagadas())
+                .observaciones(nvl(serie.getObservaciones()))
+                .alternativaId(serie.getAlternativaId())
+                .algoPagado(serie.getAlgoPagado() == null ? (byte) 0 : serie.getAlgoPagado())
+                .tipoImpresionId(serie.getTipoImpresionId())
+                .usuarioId(serie.getUsuarioId())
+                .build();
     }
 
     private ChequeraSerie toSerieReal(ChequeraSerieReemplazo reemplazo) {
@@ -217,33 +175,33 @@ public class ChequeraReemplazoStore {
     }
 
     private ChequeraCuotaReemplazo toCuotaReemplazo(ChequeraCuota cuota) {
-        ChequeraCuotaReemplazo reemplazo = new ChequeraCuotaReemplazo();
-        reemplazo.setFacultadId(cuota.getFacultadId());
-        reemplazo.setTipoChequeraId(cuota.getTipoChequeraId());
-        reemplazo.setChequeraSerieId(cuota.getChequeraSerieId());
-        reemplazo.setProductoId(cuota.getProductoId());
-        reemplazo.setAlternativaId(cuota.getAlternativaId());
-        reemplazo.setCuotaId(cuota.getCuotaId());
-        reemplazo.setMes(nvl(cuota.getMes()));
-        reemplazo.setAnho(nvl(cuota.getAnho()));
-        reemplazo.setArancelTipoId(cuota.getArancelTipoId());
-        reemplazo.setVencimiento1(cuota.getVencimiento1());
-        reemplazo.setImporte1(nvl(cuota.getImporte1()));
-        reemplazo.setImporte1Original(nvl(cuota.getImporte1Original()));
-        reemplazo.setVencimiento2(cuota.getVencimiento2());
-        reemplazo.setImporte2(nvl(cuota.getImporte2()));
-        reemplazo.setImporte2Original(nvl(cuota.getImporte2Original()));
-        reemplazo.setVencimiento3(cuota.getVencimiento3());
-        reemplazo.setImporte3(nvl(cuota.getImporte3()));
-        reemplazo.setImporte3Original(nvl(cuota.getImporte3Original()));
-        reemplazo.setCodigoBarras(nvl(cuota.getCodigoBarras()));
-        reemplazo.setI2Of5(nvl(cuota.getI2Of5()));
-        reemplazo.setPagado(nvl(cuota.getPagado()));
-        reemplazo.setBaja(nvl(cuota.getBaja()));
-        reemplazo.setManual(nvl(cuota.getManual()));
-        reemplazo.setCompensada(nvl(cuota.getCompensada()));
-        reemplazo.setTramoId(cuota.getTramoId());
-        return reemplazo;
+        return ChequeraCuotaReemplazo.builder()
+                .facultadId(cuota.getFacultadId())
+                .tipoChequeraId(cuota.getTipoChequeraId())
+                .chequeraSerieId(cuota.getChequeraSerieId())
+                .productoId(cuota.getProductoId())
+                .alternativaId(cuota.getAlternativaId())
+                .cuotaId(cuota.getCuotaId())
+                .mes(nvl(cuota.getMes()))
+                .anho(nvl(cuota.getAnho()))
+                .arancelTipoId(cuota.getArancelTipoId())
+                .vencimiento1(cuota.getVencimiento1())
+                .importe1(nvl(cuota.getImporte1()))
+                .importe1Original(nvl(cuota.getImporte1Original()))
+                .vencimiento2(cuota.getVencimiento2())
+                .importe2(nvl(cuota.getImporte2()))
+                .importe2Original(nvl(cuota.getImporte2Original()))
+                .vencimiento3(cuota.getVencimiento3())
+                .importe3(nvl(cuota.getImporte3()))
+                .importe3Original(nvl(cuota.getImporte3Original()))
+                .codigoBarras(nvl(cuota.getCodigoBarras()))
+                .i2Of5(nvl(cuota.getI2Of5()))
+                .pagado(nvl(cuota.getPagado()))
+                .baja(nvl(cuota.getBaja()))
+                .manual(nvl(cuota.getManual()))
+                .compensada(nvl(cuota.getCompensada()))
+                .tramoId(cuota.getTramoId())
+                .build();
     }
 
     private ChequeraCuota toCuotaReal(ChequeraCuotaReemplazo reemplazo, Long chequeraId) {
@@ -325,7 +283,7 @@ public class ChequeraReemplazoStore {
                 .build();
     }
 
-    private ChequeraTotal toTotalReal(ReemplazoTotalEntity total) {
+    private ChequeraTotal toTotalReal(ChequeraTotalReemplazo total) {
         return ChequeraTotal.builder()
                 .facultadId(total.getFacultadId())
                 .tipoChequeraId(total.getTipoChequeraId())
@@ -336,7 +294,7 @@ public class ChequeraReemplazoStore {
                 .build();
     }
 
-    private ChequeraAlternativa toAlternativaReal(ChequeraAlternativaReemplazoEntity alternativa) {
+    private ChequeraAlternativa toAlternativaReal(ChequeraAlternativaReemplazo alternativa) {
         ChequeraAlternativa resultado = new ChequeraAlternativa();
         resultado.setFacultadId(alternativa.getFacultadId());
         resultado.setTipoChequeraId(alternativa.getTipoChequeraId());
@@ -348,20 +306,8 @@ public class ChequeraReemplazoStore {
         return resultado;
     }
 
-    private static BigDecimal nvl(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
-    }
-
-    private static String nvl(String value) {
-        return value == null ? "" : value;
-    }
-
-    private static Integer nvl(Integer value) {
-        return value == null ? 0 : value;
-    }
-
-    private static Byte nvl(Byte value) {
-        return value == null ? (byte) 0 : value;
-    }
-
+    private static BigDecimal nvl(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
+    private static String nvl(String value) { return value == null ? "" : value; }
+    private static Integer nvl(Integer value) { return value == null ? 0 : value; }
+    private static Byte nvl(Byte value) { return value == null ? (byte) 0 : value; }
 }

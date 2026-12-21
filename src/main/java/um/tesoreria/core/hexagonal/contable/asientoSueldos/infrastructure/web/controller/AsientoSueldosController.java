@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosConflictoException;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosException;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.ConsultarAsientoSueldosUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.EliminarAsientoSueldosUseCase;
@@ -23,7 +24,6 @@ import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.Regis
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.infrastructure.web.dto.AsientoSueldosRequest;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.infrastructure.web.dto.AsientoSueldosResponse;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.infrastructure.web.mapper.AsientoSueldosDtoMapper;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.exception.AsientoConflictoException;
 
 /**
  * Asiento de sueldos de haberes.
@@ -50,8 +50,8 @@ public class AsientoSueldosController {
                 "message", ex.getMessage()));
     }
 
-    @ExceptionHandler(AsientoConflictoException.class)
-    public ResponseEntity<Map<String, Object>> conflicto(AsientoConflictoException ex) {
+    @ExceptionHandler(AsientoSueldosConflictoException.class)
+    public ResponseEntity<Map<String, Object>> conflicto(AsientoSueldosConflictoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "status", 409,
                 "error", "CONFLICTO",

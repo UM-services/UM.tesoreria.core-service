@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Ejercicio (v11.2.0)
+title: Arquitectura Hexagonal - Módulo Ejercicio (Fase 4, 2026-12-20)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -9,30 +9,32 @@ flowchart TD
         ER["EjercicioRepository<br/>Puerto de salida"]
         EH["EjercicioHistorialPort<br/>Puerto de salida"]
         EU["EjercicioUsoPort<br/>Hay movimientos o asientos en el período"]
-        IP["Puertos de entrada<br/>Create, Update y Delete"]
+        IP["Puertos de entrada<br/>Create, Update, Delete, FindByFecha, FindAll, GetById y GetLast"]
     end
     subgraph Aplicacion ["Aplicación (Application)"]
         UC["Casos de uso<br/>TransactionOperations y Clock"]
         EX["EjercicioConflictoException(codigo)<br/>NoEncontrado y SolicitudInvalida"]
     end
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        CC["EjercicioController (legacy)<br/>Fachada de POST, PUT y DELETE; GET sin cambios"]
+        CC["EjercicioController (legacy)<br/>GET con EjercicioResponse y JSON legacy; POST, PUT y DELETE"]
         DTO["EjercicioRequest / EjercicioResponse<br/>EjercicioErrorResponse"]
         JPA["JpaEjercicioRepositoryAdapter<br/>persist+flush en el alta, delete+flush, locks"]
         ENT["EjercicioEntity<br/>DynamicUpdate, columnas explícitas"]
         JR["JpaEjercicioRepository<br/>Métodos derivados y PESSIMISTIC_WRITE"]
         HA["EjercicioHistorialAdapter<br/>Entidad ejercicio, clave eje_id"]
         UA["EjercicioUsoAdapter<br/>Consulta movimientos y asientos por fecha"]
+        SVG["EjercicioService del slice<br/>FindAll, GetById, GetLast y FindByFecha"]
     end
     subgraph Externo ["Externo (External)"]
         HIST["RegistrarEscrituraHistorialUseCase<br/>Puerto público de historial 404"]
         MOV["ExistsByFechaContableBetweenUseCase<br/>Slice contable/cuentaMovimiento"]
         ASI["ExistsAsientoByFechaBetweenUseCase<br/>Slice contable/asiento"]
         INF["AsientoInflacionService<br/>Cambia solo la orden contable"]
-        LEG["EjercicioService (legacy)<br/>Lecturas y consumidores del flag bloqueado"]
     end
     CC --> DTO
     CC --> IP
+    CC --> SVG
+    SVG --> IP
     UC -. implementa .-> IP
     UC --> ES
     UC --> ER
@@ -50,4 +52,3 @@ flowchart TD
     UA --> MOV
     UA --> ASI
     INF --> IP
-    CC --> LEG

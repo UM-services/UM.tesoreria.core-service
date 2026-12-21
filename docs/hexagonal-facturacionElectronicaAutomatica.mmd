@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturacionElectronicaAutomatica (v15.1.0)
+title: Arquitectura Hexagonal - Módulo FacturacionElectronicaAutomatica (v16.0.2)
 ---
 
 classDiagram
@@ -9,6 +9,8 @@ classDiagram
     %% chequera/facturacionElectronicaAutomatica: detección periódica de pagos
     %% facturables, worker con lease/backoff/circuit breaker, emisión AFIP vía
     %% tesoreria-facturador-service, reconciliación y backfill manual.
+    %% Punto 4 (2026-12-21): PagoFacturableAdapter usa FindPagosFacturablesCandidatosUseCase
+    %% (Criteria en chequeraPago) y excluye facturas/cola con puertos públicos y su repositorio.
 
     namespace domain {
         class TrabajoFacturacion {
@@ -301,24 +303,20 @@ classDiagram
         }
 
         class PagoFacturableAdapter {
-            -PagoFacturableCriteriaRepository criteriaRepository
-            -ChequeraPagoService chequeraPagoService
-            -ChequeraFacturacionElectronicaService delegacionService
-            -ComprobanteService comprobanteService
-            -FacturacionElectronicaService facturacionElectronicaService
-            -FacturacionElectronicaRepository facturacionElectronicaRepository
+            -FindPagosFacturablesCandidatosUseCase findPagosFacturablesCandidatosUseCase
+            -TrabajoFacturacionRepository trabajoFacturacionRepository
+            -GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase
+            -GetComprobanteByIdUseCase getComprobanteByIdUseCase
+            -FacturacionElectronicaPublicUseCase facturacionElectronicaPublicUseCase
             +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
             +findPago(Long) Optional~PagoFacturable~
+            +findDatosFiscales(Long) Optional~DatosFiscalesFacturacion~
+            +findComprobante(Integer) Optional~ComprobanteFacturacion~
             +guardarFactura(FacturaElectronicaRegistro) FacturaElectronicaRegistro
         }
 
         class JsonFacturacionAdapter {
             +serializar(Object) String
-        }
-
-        class PagoFacturableCriteriaRepositoryImpl {
-            -EntityManager entityManager
-            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
         }
 
         class TrabajoFacturacionMapper {
@@ -364,10 +362,6 @@ classDiagram
             +findFirstByTrabajoIdOrderByNumeroIntentoDesc(Long) Optional~IntentoFacturacionEntity~
         }
 
-        class PagoFacturableCriteriaRepository {
-            << interface >>
-            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
-        }
     }
 
     namespace infrastructure_client {
@@ -486,31 +480,29 @@ classDiagram
             +consultar(Integer, Integer, Long) FacturadorConsultarResponse
         }
 
-        class ChequeraPagoService {
-            << external >>
-            +findByChequeraPagoId(Long) ChequeraPago
+        class FindPagosFacturablesCandidatosUseCase {
+            << interface >>
+            +findCandidatos(OffsetDateTime, OffsetDateTime, int, Long, int) List~Long~
         }
 
-        class ChequeraFacturacionElectronicaService {
-            << external >>
-            +findOptionalByChequeraId(Long) Optional~ChequeraFacturacionElectronica~
+        class GetChequeraPagoByIdUseCase {
+            << interface >>
+            +getChequeraPagoById(Long) Optional~ChequeraPago~
         }
 
-        class ComprobanteService {
-            << external >>
-            +findByComprobanteId(Integer) Comprobante
+        class GetComprobanteByIdUseCase {
+            << interface >>
+            +getComprobanteById(Integer) Optional~Comprobante~
         }
 
-        class FacturacionElectronicaService {
-            << external >>
+        class FacturacionElectronicaPublicUseCase {
+            << interface >>
+            +findChequeraPagoIdsFacturados(List~Long~) List~Long~
             +existsByChequeraPagoId(Long) boolean
-            +add(FacturacionElectronica) FacturacionElectronica
-        }
-
-        class FacturacionElectronicaRepository {
-            << external >>
-            +findByChequeraPagoId(Long) Optional~FacturacionElectronica~
-            +findTopByComprobanteIdAndNumeroComprobanteIsNotNullOrderByNumeroComprobanteDesc(Integer) Optional~FacturacionElectronica~
+            +findFacturacionElectronicaIdByChequeraPagoId(Long) Optional~Long~
+            +findUltimoNumeroComprobante(Integer) Optional~Long~
+            +findDelegacionByChequeraId(Long) Optional~DelegacionFacturacionElectronica~
+            +addFacturacion(FacturacionElectronicaSolicitud) FacturacionElectronica
         }
 
         class Jsonifier {
@@ -550,13 +542,11 @@ classDiagram
     JpaIntentoFacturacionRepository ..> IntentoFacturacionEntity : persiste
 
     PagoFacturableAdapter ..|> PagoFacturableRepository : implements
-    PagoFacturableAdapter --> PagoFacturableCriteriaRepositoryImpl : candidatos por Criteria
-    PagoFacturableAdapter --> ChequeraPagoService : pago
-    PagoFacturableAdapter --> ChequeraFacturacionElectronicaService : datos fiscales
-    PagoFacturableAdapter --> ComprobanteService : comprobante AFIP
-    PagoFacturableAdapter --> FacturacionElectronicaService : alta de factura
-    PagoFacturableAdapter --> FacturacionElectronicaRepository : número y factura existente
-    PagoFacturableCriteriaRepositoryImpl ..|> PagoFacturableCriteriaRepository : implements
+    PagoFacturableAdapter --> FindPagosFacturablesCandidatosUseCase : candidatos con Criteria en chequeraPago
+    PagoFacturableAdapter --> TrabajoFacturacionRepository : excluye pagos en cola
+    PagoFacturableAdapter --> GetChequeraPagoByIdUseCase : pago
+    PagoFacturableAdapter --> GetComprobanteByIdUseCase : comprobante AFIP
+    PagoFacturableAdapter --> FacturacionElectronicaPublicUseCase : datos fiscales, factura y numeración
 
     JsonFacturacionAdapter ..|> SerializadorFacturacionPort : implements
     JsonFacturacionAdapter --> Jsonifier : serializa JSON

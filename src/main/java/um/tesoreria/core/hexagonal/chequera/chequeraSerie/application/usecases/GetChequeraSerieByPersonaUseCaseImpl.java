@@ -7,7 +7,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.Calcul
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.service.ChequeraImpresionCabeceraService;
+import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionCabeceraService;
 
 import java.math.BigDecimal;
 import java.util.List;

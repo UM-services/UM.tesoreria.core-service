@@ -2,9 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.ma
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieResumen;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.FacultadSedeChequeraResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieResumenResponse;
 
 @Component
@@ -109,5 +111,11 @@ public class ChequeraSerieDtoMapper {
                 resumen.bajaFecha(),
                 resumen.cuotasDeuda(),
                 resumen.importeDeuda());
+    }
+
+    public FacultadSedeChequeraResponse toResumenLectivoResponse(FacultadSedeChequera domain) {
+        if (domain == null) return null;
+        return new FacultadSedeChequeraResponse(domain.getFacultadId(), domain.getFacultad(),
+                domain.getGeograficaId(), domain.getGeografica(), domain.getCantidad());
     }
 }

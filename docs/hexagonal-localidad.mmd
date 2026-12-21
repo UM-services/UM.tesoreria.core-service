@@ -1,0 +1,80 @@
+---
+title: Arquitectura Hexagonal - Módulo Localidad (Fase 5 parte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Localidad {
+            +Long uniqueId
+            +Integer facultadId
+            +Integer provinciaId
+            +Integer localidadId
+            +String nombre
+        }
+        class LocalidadRepository {
+            << interface >>
+            +findAllByFacultadIdAndProvinciaId(Integer, Integer) List~Localidad~
+            +findByFacultadIdAndProvinciaIdAndLocalidadId(Integer, Integer, Integer) Optional~Localidad~
+            +findByFacultadIdAndProvinciaIdAndNombre(Integer, Integer, String) Optional~Localidad~
+            +findTopByFacultadIdAndProvinciaId(Integer, Integer) Optional~Localidad~
+            +save(Localidad) Localidad
+        }
+        class LocalidadFacultadClient {
+            << interface >>
+            +findByUnique(Integer, Integer, Integer) Localidad
+        }
+        class SyncLocalidadUseCase {
+            << interface >>
+            +sync(Integer, Integer, Integer) void
+        }
+    }
+
+    namespace application {
+        class LocalidadService {
+            +findAllByProvinciaId(Integer, Integer) List~Localidad~
+            +findByUnique(Integer, Integer, Integer) Localidad
+            +findByNombre(Integer, Integer, String) Localidad
+            +findLast(Integer, Integer) Localidad
+            +add(Localidad) Localidad
+        }
+        class SyncLocalidadUseCaseImpl
+        class LocalidadException
+    }
+
+    namespace infrastructure {
+        class LocalidadController {
+            +add(LocalidadRequest) ResponseEntity~LocalidadResponse~
+            +findAllByProvinciaId(Integer, Integer) ResponseEntity~List~LocalidadResponse~~
+            +findByNombre(LocalidadRequest) ResponseEntity~LocalidadResponse~
+            +findByUnique(Integer, Integer, Integer) ResponseEntity~LocalidadResponse~
+            +findLast(Integer, Integer) ResponseEntity~LocalidadResponse~
+        }
+        class LocalidadRequest
+        class LocalidadResponse
+        class LocalidadDtoMapper
+        class LocalidadEntity
+        class LocalidadMapper
+        class JpaLocalidadRepository
+        class JpaLocalidadRepositoryAdapter
+        class LocalidadFacultadClientAdapter {
+            -RestClient restClient
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+        }
+    }
+
+    LocalidadService --> LocalidadRepository
+    LocalidadService --> LocalidadFacultadClient
+    SyncLocalidadUseCaseImpl ..|> SyncLocalidadUseCase
+    SyncLocalidadUseCaseImpl --> LocalidadRepository
+    SyncLocalidadUseCaseImpl --> LocalidadFacultadClient
+    JpaLocalidadRepositoryAdapter ..|> LocalidadRepository
+    JpaLocalidadRepositoryAdapter --> JpaLocalidadRepository
+    JpaLocalidadRepositoryAdapter --> LocalidadMapper
+    LocalidadMapper --> Localidad
+    LocalidadMapper --> LocalidadEntity
+    LocalidadFacultadClientAdapter ..|> LocalidadFacultadClient
+    LocalidadController --> LocalidadService
+    LocalidadController --> LocalidadDtoMapper
+    LocalidadDtoMapper --> LocalidadResponse

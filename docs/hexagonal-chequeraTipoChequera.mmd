@@ -243,3 +243,25 @@ classDiagram
     TipoChequeraController --> TipoChequeraDtoMapper : uses
     TipoChequeraDtoMapper --> TipoChequera : maps
     TipoChequeraDtoMapper --> TipoChequeraResponse : maps
+
+    namespace tipoChequeraViews {
+        class TipoChequeraSedeController {
+            +findAll()
+            +findAllByGeograficaId(Integer, String)
+            +findAllByLectivoIdAndFacultadId(Integer, Integer, Integer, String)
+            +findAllByPersonaId(BigDecimal, Integer, Integer, Integer)
+            +findAllByLectivoIdAndGeograficaId(Integer, Integer)
+            +findByTipoChequeraId(Integer)
+        }
+        class TipoChequeraSedeUseCase { << interface >> }
+        class TipoChequeraLectivoSedeController {
+            +findAllByDisenho(Integer, Integer, Integer)
+        }
+        class TipoChequeraLectivoSedeUseCase { << interface >> }
+        class TipoChequeraSedeGateway { << interface >> }
+        class JpaTipoChequeraSearchRepositoryCustomImpl
+    }
+    TipoChequeraSedeController --> TipoChequeraSedeUseCase
+    TipoChequeraLectivoSedeController --> TipoChequeraLectivoSedeUseCase
+    TipoChequeraSedeGateway --> GetChequeraSerieByFacultadUseCase
+    TipoChequeraSedeGateway --> GetChequeraSerieByPersonaUseCase

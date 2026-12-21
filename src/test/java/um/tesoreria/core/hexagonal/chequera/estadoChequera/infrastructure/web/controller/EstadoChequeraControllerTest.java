@@ -8,8 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.ChequeraSerieEstadoException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.HabilitacionDeudorException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.TesoreriaEstadoGatewayException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.service.EstadoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
@@ -84,7 +85,7 @@ class EstadoChequeraControllerTest {
 
     @Test
     void respondsBadRequestWhenTheChequeraDoesNotExist() {
-        when(service.getEstadoChequera(1, 2, 12345L, 1)).thenThrow(new ChequeraSerieException(1, 2, 12345L));
+        when(service.getEstadoChequera(1, 2, 12345L, 1)).thenThrow(new ChequeraSerieEstadoException(1, 2, 12345L));
 
         mockMvc.get().uri(URL)
                 .accept(MediaType.APPLICATION_JSON)
@@ -152,7 +153,7 @@ class EstadoChequeraControllerTest {
     @Test
     void respondeNotFoundCuandoLaChequeraNoExisteEnHabilitacion() {
         when(service.findHabilitacionDeudor(1, 2, 12345L))
-                .thenThrow(new ChequeraSerieException(1, 2, 12345L));
+                .thenThrow(new ChequeraSerieEstadoException(1, 2, 12345L));
 
         mockMvc.get().uri(
                         "/api/tesoreria/core/chequera/estado/1/2/12345/habilitacionDeudor")

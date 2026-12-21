@@ -7,8 +7,8 @@ import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.Tip
 import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
 import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.kotlin.model.TipoPago;
-import um.tesoreria.core.service.TipoPagoService;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.application.service.TipoPagoService;
 
 /**
  * Resuelve los nombres que el legacy mostraba en la grilla de faltantes y en el combo de tipos de

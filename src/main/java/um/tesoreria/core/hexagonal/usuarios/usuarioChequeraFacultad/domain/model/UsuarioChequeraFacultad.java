@@ -4,8 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 
 import java.time.LocalDateTime;
 
@@ -19,6 +17,6 @@ public class UsuarioChequeraFacultad {
     private Integer facultadId;
     private LocalDateTime created;
     private LocalDateTime updated;
-    private Usuario usuario;
-    private Facultad facultad;
+    private UsuarioResumen usuario;
+    private FacultadResumen facultad;
 }

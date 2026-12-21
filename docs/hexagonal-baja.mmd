@@ -1,25 +1,80 @@
 ---
-title: Arquitectura Hexagonal - Baja (v13.3.0)
+title: Arquitectura Hexagonal - Baja (v13.3.0 + punto 3 cierre, 2026-12-21)
 ---
 flowchart TD
     subgraph Aplicacion ["Aplicación (Application)"]
-        S["BajaService<br/>(Servicio de Aplicación)<br/>findAllByLectivoAndGeografica<br/>findReporteByLectivoAndGeografica"]
+        S["BajaService<br/>(consulta/alta/edición/baja)"]
+        AU["AnularBajaService<br/>(anulación transaccional)"]
+        DTOs["BajaDtoMapper / BajaRequest"]
+        PB["ProcessBajaController<br/>(/processBaja)"]
+        PBS["ProcessBajaService<br/>makeBaja / undoBaja"]
+    end
+
+    subgraph Dominio ["Dominio (Domain)"]
+        B["Baja / BajaReporte / DatosBaja / DebitoBaja"]
+        BR["BajaRepository"]
+        ABG["AnulacionBajaGateway"]
+        DBRepo["DebitoBajaRepository"]
+        SRepo["SeguroBajaRepository"]
+        JsonUC["BajaJsonUseCase"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        C["BajaController<br/>(Controlador REST)"]
-        R["JpaBajaRepository<br/>(Repositorio JPA)"]
-        E["BajaEntity<br/>(Entidad JPA)"]
-        P["BajaReporteProjection<br/>(Proyección de reporte)"]
+        C["BajaController<br/>(/baja + alias)"]
+        JBA["JpaBajaRepositoryAdapter + BajaMapper"]
+        JBAJson["BajaLegacyJsonAdapter"]
+        ABA["AnulacionBajaGatewayAdapter"]
+        DBA["JpaDebitoBajaRepositoryAdapter"]
+        SBA["JpaSeguroBajaRepositoryAdapter"]
+        E["BajaEntity (sólo escalares) -> JpaBajaRepository"]
+        PBA["ProcessBajaGatewayAdapter"]
+    end
+
+    subgraph Externos ["Puertos públicos de otros slices"]
+        CC["chequeraCuota: FindAllCuotasByChequera / GetById /<br/>UpdateChequeraCuota / CalculateTotalCuotas*"]
+        CT["chequeraTotal: FindByUnique / Update"]
+        CD["cobranza/debito: ProcesoBajaDebitoUseCase"]
+        CS["chequeraSerie: GetChequeraSerieByIdUseCase"]
+        FA["facultad: GetFacultadByIdUseCase"]
+        TC["tipoChequera: GetTipoChequeraByIdUseCase"]
+        LE["lectivo: GetLectivoByIdUseCase"]
+        PE["persona: GetPersonaByUniqueUseCase"]
+        BC["BajaConsultaUseCase.findReporteByLectivoAndGeografica"]
     end
 
     C --> S
-    S --> R
-    R --> E
-    R --> P
+    C --> DTOs
+    C --> JsonUC
+    C --> AU
+    S --> BR
+    JBA --> BR
+    JBA --> E
+    JBA --> CS
+    BC --> BR
+    JBAJson --> JsonUC
+    JBAJson --> BR
+    JBAJson --> CS
+    JBAJson --> FA
+    JBAJson --> TC
+    JBAJson --> LE
+    JBAJson --> PE
+    AU --> ABG
+    ABA --> ABG
+    ABA --> CC
+    ABA --> CT
+    AU --> DBRepo
+    DBA --> DBRepo
+    DBA --> CD
+    AU --> SRepo
+    SBA --> SRepo
+    PB --> PBS
+    PBS --> PBA
+    PBA --> E
+    PBA --> CC
+    PBA --> CD
 
     style S fill:#f3e5f5
+    style AU fill:#f3e5f5
     style C fill:#e8f5e8
-    style R fill:#e8f5e8
-    style E fill:#e8f5e8
-    style P fill:#e8f5e8
+    style E fill:#ffe0b2
+    style BC fill:#fce4ec

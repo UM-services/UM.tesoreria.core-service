@@ -22,7 +22,7 @@ public class JpaReservaVacanteRepositoryAdapter implements ReservaVacanteReposit
 
     @Override
     public ReservaVacante create(ReservaVacante reservaVacante) {
-        log.debug("ReservaVacante -> {}", reservaVacante.jsonify());
+        log.debug("ReservaVacante -> {}", reservaVacante.getReservaVacanteId());
         ReservaVacanteEntity entity = reservaVacanteMapper.toEntity(reservaVacante);
         ReservaVacanteEntity saved = jpaReservaVacanteRepository.save(entity);
         return reservaVacanteMapper.toDomainModel(saved);
@@ -42,7 +42,7 @@ public class JpaReservaVacanteRepositoryAdapter implements ReservaVacanteReposit
 
     @Override
     public ReservaVacante update(ReservaVacante reservaVacante, UUID reservaVacanteId) {
-        log.debug("Updating ReservaVacante -> {} with ID {}", reservaVacante.jsonify(), reservaVacanteId);
+        log.debug("Updating ReservaVacante -> {} with ID {}", reservaVacante.getReservaVacanteId(), reservaVacanteId);
         ReservaVacanteEntity entity = jpaReservaVacanteRepository.findByReservaVacanteId(reservaVacanteId)
                 .orElseThrow(() -> new RuntimeException("ReservaVacante not found for id: " + reservaVacanteId));
         

@@ -3,16 +3,16 @@ package um.tesoreria.core.hexagonal.chequera.reemplazo.application.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.exception.ChequeraSerieControlException;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieControlException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieControl;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraYaReemplazadaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ReemplazoInvalidoException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ReemplazoChequeraRequest;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.service.ChequeraSerieControlService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,8 +24,8 @@ public class ChequeraReemplazoService {
 
     private final ChequeraReemplazoStore store;
     private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraSerieControlService chequeraSerieControlService;
-    private final ChequeraService chequeraService;
+    private final ChequeraSerieControlUseCase chequeraSerieControlUseCase;
+    private final ChequeraFacadeUseCase chequeraService;
 
     @Transactional
     public void reemplazar(ReemplazoChequeraRequest request) {
@@ -49,7 +49,7 @@ public class ChequeraReemplazoService {
         control.setTipoChequeraIdNueva(destino.getTipoChequeraId());
         control.setChequeraSerieIdNueva(destino.getChequeraSerieId());
         control.setEliminada((byte) 0);
-        chequeraSerieControlService.update(control, control.getChequeraSerieControlId());
+        chequeraSerieControlUseCase.update(control, control.getChequeraSerieControlId());
 
         // Borra las filas reales sin marcarla como eliminada: el reemplazo es reversible.
         chequeraService.deleteRowsByChequera(origen.getFacultadId(), origen.getTipoChequeraId(),
@@ -68,7 +68,7 @@ public class ChequeraReemplazoService {
         control.setTipoChequeraIdNueva(null);
         control.setChequeraSerieIdNueva(null);
         control.setEliminada((byte) 0);
-        chequeraSerieControlService.update(control, control.getChequeraSerieControlId());
+        chequeraSerieControlUseCase.update(control, control.getChequeraSerieControlId());
     }
 
     public List<ChequeraSerieReemplazo> reemplazadas(BigDecimal personaId, Integer documentoId, Integer lectivoId) {
@@ -101,9 +101,9 @@ public class ChequeraReemplazoService {
     private ChequeraSerieControl findOrCreateControl(Integer facultadId, Integer tipoChequeraId,
                                                      Long chequeraSerieId) {
         try {
-            return chequeraSerieControlService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+            return chequeraSerieControlUseCase.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
         } catch (ChequeraSerieControlException e) {
-            return chequeraSerieControlService.add(new ChequeraSerieControl(null, facultadId, tipoChequeraId,
+            return chequeraSerieControlUseCase.add(new ChequeraSerieControl(null, facultadId, tipoChequeraId,
                     chequeraSerieId, (byte) 0, null, null, null, (byte) 0));
         }
     }

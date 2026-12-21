@@ -9,8 +9,8 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.Anul
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.EntregaDetalle;
-import um.tesoreria.core.service.EntregaDetalleService;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
+import java.util.Set;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -32,10 +32,10 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
     @Mock
     private ProveedorMovimientoRepository repository;
     @Mock
-    private EntregaDetalleService entregaDetalleService;
+    private CostosAsignadosRepository costosAsignadosRepository;
 
     private GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImpl useCase() {
-        return new GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImpl(repository, entregaDetalleService);
+        return new GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImpl(repository, costosAsignadosRepository);
     }
 
     private static ProveedorMovimiento movimiento(Long id, Integer prefijo, Long numero, String fecha,
@@ -66,7 +66,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
         ProveedorMovimiento vieja = movimiento(3L, 1, 5L, "2026-09-01T00:00:00-03:00", "80", "0", (byte) 0, null);
         when(repository.findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA))
                 .thenReturn(List.of(factura, ordenPago, vieja));
-        when(entregaDetalleService.findAllByProveedorMovimientoIds(anyList())).thenReturn(List.of());
+        when(costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(anyList())).thenReturn(Set.of());
 
         List<ProveedorMovimientoResumen> resumenes = useCase().getProveedorMovimientos(7, DESDE, HASTA, 0);
 
@@ -79,7 +79,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
         ProveedorMovimiento factura = movimiento(1L, 1, 10L, "2026-10-02T00:00:00-03:00", "100.50", "30.25", (byte) 0, null);
         when(repository.findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA))
                 .thenReturn(List.of(factura));
-        when(entregaDetalleService.findAllByProveedorMovimientoIds(anyList())).thenReturn(List.of());
+        when(costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(anyList())).thenReturn(Set.of());
 
         ProveedorMovimientoResumen resumen = useCase().getProveedorMovimientos(7, DESDE, HASTA, 0).get(0);
 
@@ -96,9 +96,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
         ProveedorMovimiento factura = movimiento(1L, 1, 10L, "2026-10-02T00:00:00-03:00", "100", "0", (byte) 0, null);
         when(repository.findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA))
                 .thenReturn(List.of(factura));
-        EntregaDetalle detalle = new EntregaDetalle();
-        detalle.setProveedorMovimientoId(1L);
-        when(entregaDetalleService.findAllByProveedorMovimientoIds(anyList())).thenReturn(List.of(detalle));
+        when(costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(anyList())).thenReturn(Set.of(1L));
 
         ProveedorMovimientoResumen resumen = useCase().getProveedorMovimientos(7, DESDE, HASTA, 0).get(0);
 
@@ -112,7 +110,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
                 OffsetDateTime.parse("2026-10-05T00:00:00-03:00"));
         when(repository.findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA))
                 .thenReturn(List.of(anulada));
-        when(entregaDetalleService.findAllByProveedorMovimientoIds(anyList())).thenReturn(List.of());
+        when(costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(anyList())).thenReturn(Set.of());
 
         ProveedorMovimientoResumen resumen = useCase().getProveedorMovimientos(7, DESDE, HASTA, 0).get(0);
 
@@ -125,7 +123,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
         ProveedorMovimiento ordenPago = movimiento(2L, 2, 20L, "2026-10-02T00:00:00-03:00", "50", "50", (byte) 1, null);
         when(repository.findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA))
                 .thenReturn(List.of(ordenPago));
-        when(entregaDetalleService.findAllByProveedorMovimientoIds(anyList())).thenReturn(List.of());
+        when(costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(anyList())).thenReturn(Set.of());
 
         ProveedorMovimientoResumen resumen = useCase().getProveedorMovimientos(7, DESDE, HASTA, 0).get(0);
 
@@ -141,6 +139,6 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
         assertThat(useCase().getProveedorMovimientos(7, DESDE, HASTA, 3)).isEmpty();
 
         verify(repository, never()).findAllByProveedorIdAndFechaComprobanteBetween(7, DESDE, HASTA);
-        verifyNoInteractions(entregaDetalleService);
+        verifyNoInteractions(costosAsignadosRepository);
     }
 }

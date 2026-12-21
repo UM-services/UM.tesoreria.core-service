@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PayPerTicFileGenerator;
-import um.tesoreria.core.service.facade.PayPerTicFileService;
+import um.tesoreria.core.hexagonal.cobranza.payPerTic.domain.ports.in.PayPerTicFileUseCase;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -19,7 +19,7 @@ public class PayPerTicFileGeneratorAdapter implements PayPerTicFileGenerator {
     private static final String CONTENT_TYPE =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    private final PayPerTicFileService payPerTicFileService;
+    private final PayPerTicFileUseCase payPerTicFileService;
 
     @Override
     public ResultadoGeneracion generar(OffsetDateTime desde, OffsetDateTime hasta) {

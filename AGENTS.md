@@ -13,7 +13,7 @@ Distributed context — who it talks to:
 | Faculty services (multi-tenant) | REST via `*FacultadConsumer` (`core/extern/consumer/`, 13 classes + variants under `view/`) | Dynamic base URL per `facultad.apiserver`+`facultad.apiport` (default 80) using `extern/resolver/FacultadUrlResolver` |
 | `tesoreria-mercadopago-service` | Feign (`core/client/tesoreria/mercadopago/`) | `PreferenceClient`/`PreferenceVacanteClient` create payment preferences |
 | Mercado Pago → core | Kafka | Consumes topic `payment-processed` (group `tesoreria-core-group`) → `PaymentEventListener` → `MercadoPagoContextService.processPaymentEvent`. Type mapping: `um.tesoreria.mercadopago.service.domain.event.PaymentProcessedEvent` → `um.tesoreria.core.event.PaymentProcessedEvent` |
-| Core → correo | Kafka | `CorreoEventPublisher` (`service/CorreoEventPublisher`) is the only publisher: `send-correo` (envelope `CorreoEvent` + `CorreoPayload`), `send-chequera` (`SendChequeraEvent`, JSON without `__TypeId__`) and `send-cuota` (`SendCuotaEvent` with only `chequeraCuotaId`). The legacy `MailChequeraService`/`NotificacionService` answer `202 Accepted` and do not open SMTP |
+| Core → correo | Kafka | `CorreoEventPublisher` (`hexagonal/chequera/chequera/application/service/CorreoEventPublisher`) is the only publisher: `send-correo` (envelope `CorreoEvent` + `CorreoPayload`), `send-chequera` (`SendChequeraEvent`, JSON without `__TypeId__`) and `send-cuota` (`SendCuotaEvent` with only `chequeraCuotaId`). `MailChequeraService` (slice `chequera/chequera`) and the legacy `NotificacionService` answer `202 Accepted` and do not open SMTP |
 | `haberes-core-service` | Feign (`core/client/haberes/`) | `CargoTipoClient`, `CursoClient`; both declare `configuration = HaberesServiceTokenFeignConfig.class`, which adds `Authorization: Bearer ${HABERES_SERVICE_TOKEN}` when the variable is set (blank ⇒ no header, and an existing `Authorization` is never overwritten) |
 | `tesoreria-sender-service` | Kafka | core publishes `send-correo`/`send-chequera`/`send-cuota`; the sender publishes `notificacion-resultado`, which is what marks `persona_suspendido.notificado = 1`. No Feign client any more (11.0.0 removed `ChequeraClient`) |
 | `report-service` | HTTP (consumer) | Served the JSON of the `chequera/estadoChequera` slice (field by field: the contract names are NOT changed without breaking the reader) |
@@ -24,12 +24,12 @@ Distributed context — who it talks to:
 
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
-- Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5), Kotlin **2.4.21** (legacy only, §4)
-- Artifact version = service version: **14.3.1** (SemVer; bumped on release, §7)
+- Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5)
+- Artifact version = service version: **16.0.3** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
 - Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
 - Docs/exports: Apache POI + `openpdf` (reports), `modelmapper` (legacy only), Guava, Caffeine (`starter-cache`)
-- `spring-boot-starter-kafka`, `jakarta.mail-api`, `starter-actuator` + `micrometer-registry-prometheus`, `json-path`; Jackson 3 (`tools.jackson`, con jsr310 integrado) + `tools.jackson.module:jackson-module-kotlin`
+- `spring-boot-starter-kafka`, `jakarta.mail-api`, `starter-actuator` + `micrometer-registry-prometheus`, `json-path`; Jackson 3 (`tools.jackson`, con jsr310 integrado). Sin fuentes ni dependencias Kotlin (migración completa a Java el 2026-12-19).
 - Quality: JaCoCo (report at `target/site/jacoco/jacoco.xml`) → **SonarCloud** (org `um-services`, projectKey `UM-services_UM.tesoreria.core-service`)
 - The README §"Versiones de Dependencias" may be outdated vs `pom.xml` (e.g. connector/springdoc): when in doubt, `pom.xml`.
 
@@ -57,6 +57,8 @@ Three layers coexist. **Working rule: new development goes to the hexagonal laye
 ```
 TesoreriaCoreApplication.java        # single @SpringBootApplication, no extra profiles
 hexagonal/        (51 slices, ~1186 files) → §5
+                  Modelos y repositorios legacy migrados desde Kotlin en
+                  <slice>/legacy/{model,repository} (transitorio hasta el refactor)
 controller/       67 legacy controllers (+ facade/, dto/, view/) — endpoints still active
 service/          106 legacy services (+ facade/, dto/, transactional/, view/)
 repository/       85 legacy repos · model/ 74 legacy JPA entities (base Auditable)
@@ -66,8 +68,6 @@ extern/           REST consumers to faculty services + FacultadUrlResolver
 client/           Feign: haberes/core, tesoreria/mercadopago
 listener/ event/  PaymentEventListener + PaymentProcessedEvent and NotificacionResultadoListener (consume) · CorreoEvent/SendChequeraEvent/SendCuotaEvent (produce)
 configuration/    KafkaConsumerConfig, KafkaProducerConfig, RestClientConfig, TesoreriaConfiguration
-kotlin/           60 legacy .kt files (model + repository) being migrated to slices
-                  (e.g. arancelTipo/arancelPorcentaje/asiento migrated, docs/README.md)
 util/             Tool, Jsonifyable, etc.
 resources/        bootstrap.yml (main config), config/tesoreria.properties (path.files=/tmp/), banner.txt
 ```
@@ -79,9 +79,9 @@ resources/        bootstrap.yml (main config), config/tesoreria.properties (path
 Real state to keep in mind:
 
 - **Strict slices (role models):** `chequera/estadoChequera`, `usuarios/usuario`, `auth` — `domain/` with no import outside `java.*`/Lombok (or `java.*` in record models).
-- **Tolerated deviations (do not copy without reason):** `personas/persona` — `domain/model/Persona` implements the legacy `core.util.Jsonifyable` and its `in` ports return types from `infrastructure.web.dto` (`DeudaPersonaDto`, `InscripcionFullDto`); `extern/facultad/tesoreriaEstado` — `TesoreriaEstadoFacultad implements Jsonifyable`. If you touch those slices, reduce that dependency instead of increasing it.
-- **Migration debt (151 files under `hexagonal/` import legacy packages or other slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie`, `chequera/arancelTipo` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
-- **Existing composition ("application service composition" pattern):** `estadoChequera` orchestrates `ChequeraSerieService`, `ChequeraTotalService`, `TipoChequeraService`, `ArancelTipoService`, `FacultadService` (application services of other slices, not their ports); `personas/persona` exposes `GET /persona/deudaExamen/...` using `TesoreriaEstadoFacultadService`. If you need something analogous and new, ask first.
+- **Tolerated deviations (do not copy without reason):** `personas/persona` — `domain/model/Persona` implements the legacy `core.util.Jsonifyable` and its `in` ports return types from `infrastructure.web.dto` (`DeudaPersonaDto`, `InscripcionFullDto`). If you touch that slice, reduce that dependency instead of increasing it.
+- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 272 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
+- **Existing composition ("application service composition" pattern):** `estadoChequera` composes its own use cases with `EstadoChequeraGateway`/`RecalcularPagadoGateway` over public ports; `personas/persona` exposes `GET /persona/deudaExamen/...` using `TesoreriaEstadoFacultadService`. If you need something analogous and new, ask first.
 - **Spec tests in old packages:** `src/test/.../hexagonal/persona/` vs `personas/persona`, `hexagonal/lectivoTotalImputacion` vs `contable/...` — leftovers from package renames; the test's real `package` imports what it tests. Do not assume the test directory reflects the main package.
 
 ### Slice → REST base route table (47 expose endpoints; short + long alias coexist)
@@ -93,6 +93,10 @@ Real state to keep in mind:
 | root | `lectivo` | `/lectivo` + alias |
 | root | `matriculacionContext` | `/matriculacionContext` + alias (controller without a `controller/` subpackage) |
 | root | `mercadoPagoContext` | `/api/tesoreria/core/mercadoPagoContext` |
+| root | `notificacion` | `/notificacion` + alias `/api/tesoreria/core/notificacion` (mail de chequera delegado a `MailChequeraUseCase`, notificaciones de deudor suspendido y pago a proveedor; gateway de notificación y persistencia `notificacion_examen`) |
+| root | `sistema/ldap` | `/usuarioldap` + alias `/api/tesoreria/core/usuarioldap` (GET por documento, POST, GET `/add` con `@RequestParam` preexistente; `usuarios_ldap`/`info_ldap`) |
+| root | `sistema/tool` | `/tool` + alias `/api/tesoreria/core/tool` (`POST /mailvalidate`); `sistema/tipoImpresion` sin REST (puerto `TipoImpresionNombrePort`) |
+| root | `sheet` | `/sheet` + alias `/api/tesoreria/core/sheet` (13 reportes XLSX con POI: ingresos, deuda, ejercicio OP/ingreso, eficiencia/comparativo pre, matriculados, inscriptos, suspendidos, contratados, libro IVA, proveedores y facturas pendientes; `SheetGateway`/`Adapter`, `SheetFacultadClient`; `RecibosEmitidosReportAdapter` consume `SheetUseCase.generarLibroIvaXlsx`) |
 | root | `setup` | `/setup` + alias |
 | root | `track` | `/track` + alias |
 | root | `ubicacionArticulo` | `/ubicacionArticulo` + alias |
@@ -102,6 +106,9 @@ Real state to keep in mind:
 | `chequera/` | `chequeraCuota` | `/chequeraCuota` + alias |
 | `chequera/` | `chequeraPago` | `/chequeraPago` + alias |
 | `chequera/` | `chequeraSerie` | `/chequeraserie` + alias |
+| `chequera/` | `chequera` | `/chequera` + alias `/api/tesoreria/core/chequera` (fachada legacy: delete, sendChequera/sendCuota/notificaDeudor, generatePdf/generateCuotaPdf, extendDebito, track, spoter, lastPre, cuotas/pagos, status; `ChequeraGateway`/`ChequeraGatewayAdapter` + `LegacyChequeraGateway`; `LegacyChequeraGatewayAdapter` en `infrastructure/adapter` consume `SpoterUseCase` y `SincronizeUseCase`) |
+| `chequera/` | `sincronizacion` | `/sincronize` + alias `/api/tesoreria/core/sincronize` (institucional, carreraalumno, carrera; `SincronizacionGateway`/`SincronizacionFacultadClient`) |
+| `chequera/` | `spoter` | — no REST; `SpoterUseCase`/`SpoterService` y `SpoterGateway`/`SpoterGatewayAdapter` consumidos por `LegacyChequeraGatewayAdapter` |
 | `chequera/` | `emision` | `/api/tesoreria/core/emision/chequera` + alias `/api/tesoreria/core/emisionChequera` (contexto, borrador, completar, política, emisión e impresión del borrador; `.../incompletas` con `borradores`, `job/{id}/emision`, `job/{id}`, `job/{id}/cancelar` y `job/pendientes`; `.../borradores/resumen/lectivo/{lectivoId}` y `.../borradores/sede/facultad/{facultadId}/lectivo/{lectivoId}/geografica/{geograficaId}` para la exportación de borradores abiertos por facultad y sede; `.../generacion` con `preview`, `borradores`, `emision`, `job/{id}`, `job/{id}/emision`, `job/{id}/cancelar` y `job/pendientes`) |
 | `chequera/` | `eliminacion` | `/api/tesoreria/core/chequera` (long only): `DELETE /eliminar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (`409` si la chequera tiene pagos, permiso `chequeras.eliminar`) y `POST /desasignar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}` (persona y documento en `0`, permiso `chequeras.modificar`); ambos validan la sede con `SedeAccessValidator` |
 | `chequera/` | `reemplazo` | `/api/tesoreria/core/chequera/reemplazo` (long only): `POST /` (mueve la chequera a las tablas `*_reemplazo` y marca `chequera_serie_control`), `POST /deshacer/{chequeraReemplazoId}` y `GET /reemplazadas/{personaId}/{documentoId}/{lectivoId}`; permisos `chequeras.reemplazo.consultar`/`.ejecutar`/`.deshacer` |
@@ -112,9 +119,12 @@ Real state to keep in mind:
 | `chequera/` | `lectivoCuota` | — no REST; internal port (consumed by `politicaArancelaria`) |
 | `chequera/` | `politicaArancelaria` | `/api/tesoreria/core/politicaArancelaria` (long only): recálculo legacy por índice único y **P.A. automática** (`POST /persona/{personaId}`, `POST /masiva`, `GET /masiva/{jobId}`, `POST /masiva/{jobId}/detalle`, `POST /masiva/{jobId}/cancelar`, `GET /masiva/pendientes`; permisos `chequeras.politica.consultar`/`.ejecutar`; tablas de `docs/sql/V451__politica_arancelaria_masiva.sql`) |
 | `chequera/` | `producto` | `/producto` + alias |
-| `chequera/` | `tipoChequera` | `/tipoChequera` + alias |
+| `chequera/` | `pagarFile` | `/pagarfile` + alias `/api/tesoreria/core/pagarfile` (generación del ZIP PAGAR; `PagarFileUseCase` sobre `ChequeraCuotaDeudaQueryUseCase`) |
+| `chequera/` | `plantillaArancel` | `/plantillaarancel` + alias (GET `/plantilla/{facultadId}/{lectivoId}/{tipochequeraId}/{aranceltipoId}`; `PlantillaArancelUseCase`, gateway sobre `lectivoCuota` y `arancelPorcentaje`) |
+| `chequera/` | `tipoChequera` | `/tipoChequera` + alias y vistas `/tipochequerasede` + alias (6 GET), `/tipochequeralectivosede` + alias (GET `/disenho/{facultadId}/{lectivoId}/{geograficaId}`); búsqueda y diseños por sede |
 | `cobranza/` | `importacionPago` | `/api/tesoreria/core/cobranza/importacion` (long only): `GET /canal`, `POST /{canal}/preview` y `POST /{canal}` (multipart; PMC, PAGAR, Rapipago, Click de Pagos, Débito Directo, Débito VISA y PayPerTIC por período), `POST /pay-per-tic/archivo` (subida del XLSX), `POST /{canal}/{id}/reacreditar` (Rapipago), `POST /buscar`, `GET /{id}`, `GET /{id}/no-registrados`, `GET /{id}/rechazos`, `DELETE /{id}`. Sin cambios de esquema; compone los application services de `chequera/*` (patrón `estadoChequera`). Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` en el root del workspace |
 | `cobranza/` | `generacionArchivo` | `/api/tesoreria/core/cobranza/generacion` (long only): `GET /canal`, `POST /{canal}/preview`, `POST /{canal}`, `POST /debito-directo/anulacion`, `POST /debito-visa/anulacion`, `POST /debito-directo/reprogramacion`. Layouts de PMC, Click de Pagos, Débito Directo y VISA en memoria; PAGAR/PayPerTIC delegados a los generadores existentes. Sin cambios de esquema. Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` |
+| `cobranza/` | `payPerTic` | `/paypertic` + alias (GET `/periodo/{desde}/{hasta}`, PUT `/{payperticId}`) y `/payperticfile` + alias (GET `/generate/{filename_return}/{desde}/{hasta}`, POST `/upload`); persistencia `paypertic`/`vw_cuota_deuda_ppt`, `PayPerTicFileGateway` sobre puertos públicos y consumidores de importación/generación adaptados |
 | `compras/` | `articulo` | `/articulo` + alias |
 | `compras/` | `autorizanteEnvio` | `/api/tesoreria/core/compras/autorizanteEnvio` (long only): `GET /usuario/{usuarioId}`, `PUT /usuario/{usuarioId}` (body `dependenciaIds[]`), `POST`/`DELETE /usuario/{usuarioId}/dependencia/{dependenciaId}`, `GET` (listado). Alias deprecado `/api/tesoreria/core/compraPedidoAutorizante` durante una release |
 | `compras/` | `facturaPendiente` | — no REST; exposed by the legacy `FacturacionElectronicaController` (`/api/tesoreria/core/facturacionElectronica`) |
@@ -125,18 +135,27 @@ Real state to keep in mind:
 | `compras/pedidos/` | `compraPedidoSecuencia` | — no REST; internal port (correlativo anual) |
 | `compras/pedidos/` | `compraPedidoHistorial` | `/api/tesoreria/core/compraPedidoHistorial` (long only) |
 | `contable/` | `asiento` | — no REST (empty web/controller) |
+| `contable/` | `balance` | `/balance` + alias `/api/tesoreria/core/balance` (Excel de sumas y saldos/mayor y consultas JSON; gateway `ContabilidadReportesGateway`/`ContabilidadReportesGatewayAdapter`) |
+| `contable/` | `coeficienteInflacion` | `/coeficienteinflacion` + alias (catálogo de coeficientes; persistencia JPA con `findByAnhoAndMes`) |
+| `contable/` | `lectivoTotal` | `/lectivototal` + alias (consulta por tipo y producto; `lectivo_total`) |
+| `contable/` | `contabilidad` | `/contabilidad` + alias `/api/tesoreria/core/contabilidad` (ajuste de asiento de costo; base de saldos, asientos y bloqueo por ejercicio) |
 | `contable/` | `asientoIngreso` | `/api/tesoreria/core/asientoIngreso` + alias `/asientoIngreso` (consulta, regeneración y job masivo por rango) |
-| `contable/` | `cuenta` | `/cuenta` + alias |
-| `contable/` | `cuentaMovimiento` | `/cuentaMovimiento` + alias |
+| `contable/` | `asientoInflacion` | `/asientoinflacion` + alias (GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}`; `AsientoInflacionUseCase`, `AsientoInflacionGatewayAdapter` y `EjercicioExceptionAdvice` en `ejercicio` cubre ambos controllers) |
+| `contable/` | `ingresoPeriodo` | — no REST; vista `vw_ingreso_periodo` (`IngresoPeriodoUseCase`) consumida por `SheetService` |
+| `contable/` | `cuenta` | `/cuenta` + alias y `/cuentamensual` + alias (GET ingresos/gastos por mes; vistas `vw_cuenta_search`/`vw_cuentamensual`) |
+| `contable/` | `cuentaMovimiento` | `/cuentaMovimiento` + alias (incluye `entregaDetalle` sobre `vw_cuenta_movimiento_asiento`) |
 | `contable/` | `lectivoTotalImputacion` | `/lectivototalimputacion` + alias |
-| `contratos/` | `contrato` | `/contrato` (+ alias) |
+| `contratos/` | `contrato` | `/contrato`, `/contratofactura`, `/contratoperiodo`, `/contratoexcluido`, `/contratotool` (+ alias largos `/api/tesoreria/core/...`, y `/api/core/contratotool` legacy) |
 | `contratos/` | `cursoCargoContratado` | `/cursocargocontratado` + alias `/api/core/cursocargocontratado` (careful: **without** `/tesoreria`) |
 | `dependencias/` | `dependencia`, `facultad`, `geografica`, `ubicacion` | each `/{entidad}` + long alias |
 | `extern/facultad/` | `tesoreriaEstado` | — no REST; the adapter is a consumer to the faculty service |
 | `guarani/` | `alumnoGuarani` | `/api/tesoreria/core/guarani/alumno` (long only) |
 | `guarani/` | `guaraniBeneficio`, `guaraniPropuestaTipoChequera`, `guaraniUbicacion` | each `/api/tesoreria/core/{slice}` (long only) |
-| `personas/` | `documento`, `domicilio`, `persona` | each `/{entidad}` + alias |
-| `personas/` | `legajo` | `/api/tesoreria/core/legajo` (long only) |
+| `personas/` | `documento`, `domicilio`, `persona` | each `/{entidad}` + alias; `domicilio` expone `POST /domicilio/unifieds` sobre `vw_domicilio_key` |
+| `personas/` | `personaBeneficiario` | `/personaBeneficiario` + alias `/api/tesoreria/core/personaBeneficiario` (GET por personaUniqueId, POST, PUT, DELETE; persona anidada por puerto público) |
+| `personas/` | `personaSuspendido` | `/personaSuspendido` + alias `/api/tesoreria/core/personaSuspendido` (listado por sede, GET por id/unique, POST, DELETE; persistencia `persona_suspendido`) |
+| `personas/` | `postal` | `/postal` + alias `/api/tesoreria/core/postal` (GET por código postal) |
+| `personas/` | `legajo` | `/api/tesoreria/core/legajo` (long only) y puerto interno `LegajoKeyUseCase` sobre `vw_legajo_key` |
 | `umhub/` | `campanha`, `reservaVacante`, `consulta` | each `/api/tesoreria/core/umhub/{slice}` (long only) |
 | `usuarios/` | `usuario` | `/usuario` + alias |
 | `usuarios/` | `solicitudAcceso` | `/api/tesoreria/core/solicitudAcceso` (long only): `POST /` (alta del pedido), `GET /pendiente`, `GET /usuario/{userId}`, `PUT /{id}/resolver`. DDL externo: `docs/sql/V419__solicitud_acceso.sql` (tabla `solicitud_acceso`) |
@@ -150,10 +169,10 @@ Rules about routes:
 
 ## 6. Legacy layer (what there is, what not to do)
 
-The ~67 legacy controllers still serve areas without an equivalent slice: `chequera` (creations/deletions/replacements/printing), `pago`, `debito`, `balance`, `contabilidad`, `cuentaMensual`, `compra`, `costo`, `carrera/plan/materia/curso/cargoMateria`, `notificacion`/`examen`, `payPerTic`, `postales`, `bancaria`/`bancoMovimiento`/`valorMovimiento`, `proveedor*` (articles/payments/values/track), `contrato*` (period/excluded/person), `reciboMessageCheck`/`chequeraMessageCheck` (message verification, issues 101/105), `sincronize`, `tool` (`/tool/mailvalidate`), LDAP (`InfoLdapService`/`UsuarioLdapService`). Legacy JPA models in `model/` (extend `Auditable`), mapping with ModelMapper, DTOs suffixed `Dto`.
+The ~67 legacy controllers still serve areas without an equivalent slice: `chequera` (creations/deletions/replacements/printing), `pago`, `debito`, `compra`, `costo`, `carrera/plan/materia/curso/cargoMateria`, `bancaria`/`bancoMovimiento`/`valorMovimiento`, `proveedor*` (articles/payments/values/track), `contrato*` legacy residuales (sólo slices ya migrados), `reciboMessageCheck`/`chequeraMessageCheck` (message verification, issues 101/105), `tool` (`/tool/mailvalidate`), LDAP (`InfoLdapService`/`UsuarioLdapService`) — `sincronize` ya vive en `chequera/sincronizacion`. Legacy JPA models in `model/` (extend `Auditable`), mapping with ModelMapper, DTOs suffixed `Dto`.
 
 - Legacy **may** import hexagonal application services (current pattern: `FacturacionElectronicaController`, `SheetService`). A slice **must not** import legacy (§5).
-- Do not migrate "just to migrate": migrating a legacy/kotlin module to a slice is explicitly requested and documented in CHANGELOG + diagram.
+- Do not migrate "just to migrate": migrating a legacy module to a slice is explicitly requested and documented in CHANGELOG + diagram.
 
 ## 7. Workflow and release (Git + docs)
 

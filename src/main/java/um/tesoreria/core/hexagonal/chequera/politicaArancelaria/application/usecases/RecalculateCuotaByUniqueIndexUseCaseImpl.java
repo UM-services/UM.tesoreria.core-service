@@ -142,7 +142,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.findCuotaEnRevisionFromLectivo\n\n");
         var lectivo = lectivoService.findByFecha(ahora);
         var lectivoCuota = lectivoCuotaService.findCuotaByFecha(facultadId, lectivo.getLectivoId(), tipoChequeraId, productoId, alternativaId, ahora);
-        log.debug("LectivoCuota: {}", lectivoCuota.jsonify());
+        log.debug("LectivoCuota: {}", lectivoCuota);
         return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
     }
 
@@ -157,7 +157,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
             LectivoCuota lectivoCuota;
             try {
                 lectivoCuota = lectivoCuotaService.findCuotaByFecha(facultadId, lectivo.getLectivoId(), tipoChequeraId, productoId, alternativaId, ahora);
-                log.debug("LectivoCuota: {}", lectivoCuota.jsonify());
+                log.debug("LectivoCuota: {}", lectivoCuota);
             } catch (LectivoCuotaException ex) {
                 log.error("No hay LectivoCuota de referencia");
                 lectivoCuota = LectivoCuota.builder()

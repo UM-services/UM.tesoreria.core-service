@@ -9,11 +9,13 @@ public class GeograficaMapper {
 
     public Geografica toDomainModel(GeograficaEntity entity) {
         if (entity == null) return null;
-        return new Geografica(
+        Geografica domain = new Geografica(
                 entity.getGeograficaId(),
                 entity.getNombre(),
                 entity.getSinChequera()
         );
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public GeograficaEntity toEntity(Geografica domain) {

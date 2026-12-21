@@ -16,11 +16,11 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.*;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAlta;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAltaFull;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
-import um.tesoreria.core.model.view.ChequeraIncompleta;
-import um.tesoreria.core.model.view.ChequeraKey;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAlta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAltaFull;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraKey;
 
 @Service
 @Slf4j
@@ -143,8 +143,8 @@ public class ChequeraSerieService {
         return getChequeraSerieAltasUseCase.getAllAltas(lectivoId, facultadId, geograficaId);
     }
 
-    public List<ChequeraSerieAltaFull> findAllAltasFull(Integer lectivoId, Integer facultadId, Integer geograficaId, Integer tipoChequeraId, OffsetDateTime fechaDesdePrimerVencimiento, ChequeraCuotaService chequeraCuotaService) {
-        return getChequeraSerieAltasUseCase.getAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento, chequeraCuotaService);
+    public List<ChequeraSerieAltaFull> findAllAltasFull(Integer lectivoId, Integer facultadId, Integer geograficaId, Integer tipoChequeraId, OffsetDateTime fechaDesdePrimerVencimiento) {
+        return getChequeraSerieAltasUseCase.getAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento);
     }
 
     public List<ChequeraKey> findAllByCbu(String cbu, Integer debitoTipoId) {
@@ -252,7 +252,7 @@ public class ChequeraSerieService {
                 chequeraSerieId);
     }
 
-    public List<FacultadSedeChequeraDto> resumenLectivo(Integer lectivoId) {
+    public List<FacultadSedeChequera> resumenLectivo(Integer lectivoId) {
         return getResumenLectivoUseCase.resumenLectivo(lectivoId);
     }
 

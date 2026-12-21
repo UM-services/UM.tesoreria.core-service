@@ -1,0 +1,45 @@
+---
+title: Arquitectura Hexagonal - Sincronización de serie/legajo con facultad - Fase 5 parte 5b-5 (2026-12-20)
+---
+
+flowchart TB
+    subgraph Web
+        C["SincronizeController<br/>GET /sincronize/institucional/{lectivoId}/{facultadId}<br/>GET /sincronize/carreraalumno/{facultadId}/{personaId}/{documentoId}<br/>GET /sincronize/carrera/{facultadId}<br/>alias /api/tesoreria/core/sincronize/..."]
+    end
+
+    subgraph Aplicacion
+        UC["SincronizeUseCase<br/>sincronizeInstitucional<br/>sincronizeCarreraAlumno<br/>sincronizeCarrera"]
+        S["SincronizeService<br/>email institucional<br/>asegura plan/carrera/legajo"]
+    end
+
+    subgraph PuertoSalida
+        G["SincronizacionGateway<br/>series, info LDAP, legajo facultad,<br/>plan/carrera facultad, persistencia local"]
+    end
+
+    subgraph Adapter
+        A["SincronizacionGatewayAdapter"]
+        CL["SincronizacionFacultadClient<br/>RestClient + GetFacultadByIdUseCase"]
+    end
+
+    subgraph PuertosPublicos
+        P1["GetChequeraSerieByFacultadUseCase"]
+        P2["InfoLdapUseCase"]
+        P3["SincronizacionDomicilioUseCase"]
+        P4["SyncPlanUseCase"]
+        P5["SyncCarreraUseCase"]
+        P6["SyncLegajoUseCase"]
+        P7["GetFacultadByIdUseCase"]
+    end
+
+    C --> UC
+    S -.-> UC
+    S --> G
+    A -.-> G
+    A --> P1
+    A --> P2
+    A --> P3
+    A --> P4
+    A --> P5
+    A --> P6
+    A --> CL
+    CL --> P7

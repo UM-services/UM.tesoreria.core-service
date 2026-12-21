@@ -12,8 +12,8 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoI
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTareaEstado;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.in.IniciarRegeneracionMasivaUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoJobRepository;
-import um.tesoreria.core.kotlin.model.TipoPago;
-import um.tesoreria.core.service.TipoPagoService;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.application.service.TipoPagoService;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
