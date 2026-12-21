@@ -1,0 +1,102 @@
+package um.tesoreria.core.controller.facade;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.web.server.ResponseStatusException;
+import um.tesoreria.core.exception.OrdenPagoNoEliminableException;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
+import um.tesoreria.core.service.facade.OrdenPagoEliminacionService;
+import um.tesoreria.core.service.facade.OrdenPagoEliminacionService.Candidata;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@WebMvcTest(OrdenPagoEliminacionController.class)
+class OrdenPagoEliminacionControllerTest {
+
+    private static final String BASE = "/api/tesoreria/core/pagos/ordenPago/eliminables";
+
+    @Autowired
+    private MockMvcTester mockMvc;
+
+    @MockitoBean
+    private OrdenPagoEliminacionService service;
+
+    private static Candidata candidata(Long id) {
+        return new Candidata(id, 2019, id, null, "Proveedor", "Concepto", BigDecimal.TEN, null, "ANULADA", 1, false);
+    }
+
+    @Test
+    void listaLasCandidatasDelEjercicio() {
+        when(service.candidatas(2019, 5L)).thenReturn(List.of(candidata(7L)));
+
+        mockMvc.get().uri(BASE + "/2019").header("X-User-Id", "5")
+                .assertThat().hasStatusOk()
+                .bodyJson().extractingPath("$[0].proveedorMovimientoId").isEqualTo(7);
+    }
+
+    @Test
+    void eliminaUnaOrden() {
+        when(service.eliminar(7L, 5L)).thenReturn(candidata(7L));
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
+                .assertThat().hasStatusOk()
+                .bodyJson().extractingPath("$.motivo").isEqualTo("ANULADA");
+    }
+
+    @Test
+    void unaOrdenNoEliminableDevuelve409ConSuCodigo() {
+        doThrow(new OrdenPagoNoEliminableException("EJERCICIO_BLOQUEADO", "El ejercicio 2019 está bloqueado"))
+                .when(service).eliminar(7L, 5L);
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
+                .assertThat().hasStatus(409)
+                .bodyJson().extractingPath("$.error").isEqualTo("EJERCICIO_BLOQUEADO");
+    }
+
+    @Test
+    void unaOrdenInexistenteDevuelve404() {
+        doThrow(new ProveedorMovimientoException(7L)).when(service).eliminar(7L, 5L);
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5").assertThat().hasStatus(404);
+    }
+
+    @Test
+    void unaSedeAjenaDevuelve403() {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "No puede operar sobre otra sede"))
+                .when(service).eliminar(7L, 5L);
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5").assertThat().hasStatus(403);
+    }
+
+    @Test
+    void elBorradoMasivoSigueConLasDemasCuandoUnaSeRechaza() {
+        when(service.eliminar(7L, 5L, 2019)).thenReturn(candidata(7L));
+        doThrow(new OrdenPagoNoEliminableException("EJERCICIO_BLOQUEADO", "bloqueado"))
+                .when(service).eliminar(8L, 5L, 2019);
+        when(service.eliminar(9L, 5L, 2019)).thenReturn(candidata(9L));
+
+        var respuesta = mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[7,8,9,7]}")
+                .assertThat().hasStatusOk();
+        respuesta.bodyJson().extractingPath("$.eliminadas.length()").isEqualTo(2);
+        respuesta.bodyJson().extractingPath("$.rechazadas[0].proveedorMovimientoId").isEqualTo(8);
+        respuesta.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("EJERCICIO_BLOQUEADO");
+        verify(service).eliminar(9L, 5L, 2019);
+    }
+
+    @Test
+    void elBorradoMasivoExigeLasOrdenesAEliminar() {
+        mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[]}")
+                .assertThat().hasStatus(422);
+    }
+}

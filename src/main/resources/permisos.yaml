@@ -627,6 +627,12 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: pagos.orden_pago.eliminar
+    modulo: pagos
+    descripcion: "Eliminar órdenes de pago anuladas y sueldos pendientes en 0 (Mantenimiento)"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: pagos.traza.consultar
     modulo: pagos
     descripcion: "Consultar la traza contable de una orden de pago y su plan de reconstrucción"

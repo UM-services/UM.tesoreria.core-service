@@ -1,0 +1,123 @@
+package um.tesoreria.core.controller.facade;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import um.tesoreria.core.configuration.security.RequierePermiso;
+import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
+import um.tesoreria.core.exception.OrdenPagoNoEliminableException;
+import um.tesoreria.core.exception.facade.ContableException;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.exception.AsientoConflictoException;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
+import um.tesoreria.core.service.facade.OrdenPagoEliminacionService;
+import um.tesoreria.core.service.facade.OrdenPagoEliminacionService.Candidata;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Mantenimiento: eliminación de órdenes de pago anuladas y de sueldos pendientes en 0
+ * (`frmEliminarOrdenPago`). No reemplaza ni cambia `/compra/deleteComprobante` ni
+ * `/proveedorMovimiento/eliminables`, que siguen sirviendo al VB6.
+ */
+@RestController
+@RequestMapping("/api/tesoreria/core/pagos/ordenPago/eliminables")
+@RequiredArgsConstructor
+@Slf4j
+public class OrdenPagoEliminacionController {
+
+    public record EliminarRequest(List<Long> proveedorMovimientoIds) {
+    }
+
+    public record Rechazada(Long proveedorMovimientoId, String codigo, String mensaje) {
+    }
+
+    public record EliminarResponse(List<Candidata> eliminadas, List<Rechazada> rechazadas) {
+    }
+
+    private final OrdenPagoEliminacionService service;
+
+    @GetMapping("/{ejercicioId}")
+    @RequierePermiso("pagos.orden_pago.eliminar")
+    public ResponseEntity<List<Candidata>> candidatas(@PathVariable Integer ejercicioId, HttpServletRequest request) {
+        return ResponseEntity.ok(service.candidatas(ejercicioId, resolveUserId(request)));
+    }
+
+    @DeleteMapping("/{proveedorMovimientoId}")
+    @RequierePermiso("pagos.orden_pago.eliminar")
+    public ResponseEntity<?> eliminar(@PathVariable Long proveedorMovimientoId, HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(service.eliminar(proveedorMovimientoId, resolveUserId(request)));
+        } catch (ProveedorMovimientoException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (OrdenPagoNoEliminableException e) {
+            return conflicto(e.getCodigo(), e.getMessage());
+        } catch (AsientoConflictoException e) {
+            return conflicto("ASIENTO_CONFLICTO", e.getMessage());
+        } catch (ContableException e) {
+            return conflicto("ASIENTO_NO_ELIMINADO", e.getMessage());
+        }
+    }
+
+    /** Elimina las órdenes indicadas del ejercicio, una transacción por orden; una rechazada no frena a las demás. */
+    @PostMapping("/{ejercicioId}/eliminar")
+    @RequierePermiso("pagos.orden_pago.eliminar")
+    public ResponseEntity<EliminarResponse> eliminarVarias(@PathVariable Integer ejercicioId,
+                                                          @RequestBody EliminarRequest body,
+                                                          HttpServletRequest request) {
+        if (body == null || body.proveedorMovimientoIds() == null || body.proveedorMovimientoIds().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Indicá las órdenes a eliminar");
+        }
+        Long userId = resolveUserId(request);
+        List<Candidata> eliminadas = new ArrayList<>();
+        List<Rechazada> rechazadas = new ArrayList<>();
+        for (Long id : new LinkedHashSet<>(body.proveedorMovimientoIds())) {
+            try {
+                Candidata eliminada = service.eliminar(id, userId, ejercicioId);
+                eliminadas.add(eliminada);
+            } catch (OrdenPagoNoEliminableException e) {
+                rechazadas.add(new Rechazada(id, e.getCodigo(), e.getMessage()));
+            } catch (AsientoConflictoException e) {
+                rechazadas.add(new Rechazada(id, "ASIENTO_CONFLICTO", e.getMessage()));
+            } catch (ContableException e) {
+                rechazadas.add(new Rechazada(id, "ASIENTO_NO_ELIMINADO", e.getMessage()));
+            } catch (ProveedorMovimientoException e) {
+                rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", e.getMessage()));
+            } catch (ResponseStatusException e) {
+                rechazadas.add(new Rechazada(id, "SIN_ALCANCE", e.getReason()));
+            } catch (Exception e) {
+                log.warn("No se pudo eliminar la orden de pago {}: {}", id, e.getMessage());
+                rechazadas.add(new Rechazada(id, "ERROR", "No se pudo eliminar la orden de pago"));
+            }
+        }
+        return ResponseEntity.ok(new EliminarResponse(eliminadas, rechazadas));
+    }
+
+    private static ResponseEntity<Map<String, Object>> conflicto(String codigo, String mensaje) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", codigo, "message", mensaje));
+    }
+
+    private Long resolveUserId(HttpServletRequest request) {
+        String header = request.getHeader(RequierePermisoInterceptor.USER_ID_HEADER);
+        if (header == null || header.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(header.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+}

@@ -2,6 +2,18 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.5] - 2026-12-21
+
+### Added
+
+- feat(pagos/ordenPago): eliminación de órdenes de pago anuladas y de sueldos pendientes en 0 (`frmEliminarOrdenPago`), con clave nueva `pagos.orden_pago.eliminar`. `GET /api/tesoreria/core/pagos/ordenPago/eliminables/{ejercicioId}` lista las candidatas (mismo criterio que `/proveedorMovimiento/eliminables`, acotadas a la sede del usuario); `DELETE .../eliminables/{id}` elimina una y `POST .../eliminables/{ejercicioId}/eliminar` (`{proveedorMovimientoIds}`) elimina varias con una transacción por orden y el resultado de cada una (eliminadas y rechazadas con su código).
+- El servidor revalida siempre: comprobante 6 candidata (anulada o sueldo pendiente en 0), alcance de sede y ejercicios no bloqueados (el de la orden, el de su fecha y los de los asientos que se borrarían; 409 `EJERCICIO_BLOQUEADO`, 409 `NO_ELIMINABLE`).
+- El borrado reutiliza `CompraService.deleteComprobante` sin modificarla, siguiendo el precedente de `anularComprobante` (`OrdenPagoEliminacionService` en el facade); no cambia `/compra/deleteComprobante` ni `/proveedorMovimiento/eliminables`. La cascada borra, en la misma transacción: las aplicaciones de la orden (devolviendo su importe al `cancelado` de cada factura), por cada valor su asiento, su libro banco, `movprov_detallevalores` y `valorMovimiento`, el asiento propio de la orden y la fila de `movprov`.
+
+### Tests
+
+- test(pagos/ordenPago): `OrdenPagoEliminacionServiceTest` y `OrdenPagoEliminacionControllerTest`.
+
 ## [16.0.3] - 2026-12-17
 
 ### Added
