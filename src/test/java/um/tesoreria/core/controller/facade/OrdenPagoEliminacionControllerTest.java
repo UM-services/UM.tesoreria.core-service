@@ -3,6 +3,7 @@ package um.tesoreria.core.controller.facade;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -98,6 +99,20 @@ class OrdenPagoEliminacionControllerTest {
                 .assertThat().hasStatusOk();
         respuesta.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("CONFLICTO_INTEGRIDAD");
         respuesta.bodyJson().extractingPath("$.eliminadas.length()").isEqualTo(1);
+    }
+
+    @Test
+    void unConflictoDeConcurrenciaDevuelve409YEnElMasivoQuedaRechazada() {
+        doThrow(new CannotAcquireLockException("lock wait timeout")).when(service).eliminar(7L, 5L);
+        doThrow(new CannotAcquireLockException("lock wait timeout")).when(service).eliminar(7L, 5L, 2019);
+
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
+                .assertThat().hasStatus(409)
+                .bodyJson().extractingPath("$.error").isEqualTo("CONFLICTO_CONCURRENCIA");
+        mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[7]}")
+                .assertThat().hasStatusOk()
+                .bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("CONFLICTO_CONCURRENCIA");
     }
 
     @Test

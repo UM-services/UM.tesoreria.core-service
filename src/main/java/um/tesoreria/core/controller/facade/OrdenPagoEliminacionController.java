@@ -3,6 +3,7 @@ package um.tesoreria.core.controller.facade;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,9 @@ import java.util.Map;
 public class OrdenPagoEliminacionController {
 
     static final int MAXIMO_POR_LOTE = 200;
+    private static final String CONCURRENCIA = "CONFLICTO_CONCURRENCIA";
+    private static final String MENSAJE_CONCURRENCIA =
+            "La orden o una de sus facturas está siendo modificada por otra operación; reintentá en unos instantes";
     private static final String INTEGRIDAD = "CONFLICTO_INTEGRIDAD";
     private static final String MENSAJE_INTEGRIDAD =
             "La base rechazó el borrado por una referencia existente; no se hizo ningún cambio";
@@ -77,6 +81,9 @@ public class OrdenPagoEliminacionController {
         } catch (DataIntegrityViolationException e) {
             log.warn("Orden de pago {}: integridad referencial: {}", proveedorMovimientoId, e.getMostSpecificCause().getMessage());
             return conflicto(INTEGRIDAD, MENSAJE_INTEGRIDAD);
+        } catch (ConcurrencyFailureException e) {
+            log.warn("Orden de pago {}: conflicto de concurrencia: {}", proveedorMovimientoId, e.getMessage());
+            return conflicto(CONCURRENCIA, MENSAJE_CONCURRENCIA);
         }
     }
 
@@ -112,6 +119,9 @@ public class OrdenPagoEliminacionController {
             } catch (DataIntegrityViolationException e) {
                 log.warn("Orden de pago {}: integridad referencial: {}", id, e.getMostSpecificCause().getMessage());
                 rechazadas.add(new Rechazada(id, INTEGRIDAD, MENSAJE_INTEGRIDAD));
+            } catch (ConcurrencyFailureException e) {
+                log.warn("Orden de pago {}: conflicto de concurrencia: {}", id, e.getMessage());
+                rechazadas.add(new Rechazada(id, CONCURRENCIA, MENSAJE_CONCURRENCIA));
             } catch (ProveedorMovimientoException e) {
                 rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", e.getMessage()));
             } catch (ResponseStatusException e) {
