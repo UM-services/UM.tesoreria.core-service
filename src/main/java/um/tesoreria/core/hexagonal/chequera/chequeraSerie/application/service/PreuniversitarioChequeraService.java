@@ -4,13 +4,13 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.exception.ChequeraSerieControlException;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieControlException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieControl;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.PreuniversitarioChequeraData;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.CreatePreuniversitarioChequeraUseCase;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.service.ChequeraSerieControlService;
 
 import java.math.BigDecimal;
 
@@ -22,7 +22,7 @@ public class PreuniversitarioChequeraService implements CreatePreuniversitarioCh
     private final PreuniversitarioDataResolver dataResolver;
     private final PreuniversitarioLegajoManager legajoManager;
     private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraSerieControlService chequeraSerieControlService;
+    private final ChequeraSerieControlUseCase chequeraSerieControlUseCase;
     private final PreuniversitarioChequeraDetailsCreator detailsCreator;
     private final PreuniversitarioChequeraPolicy policy;
 
@@ -50,10 +50,10 @@ public class PreuniversitarioChequeraService implements CreatePreuniversitarioCh
         var becaPorcentaje = BigDecimal.ZERO;
 
         long chequeraSerieId = nextChequeraSerieId(data);
-        var control = chequeraSerieControlService.add(new ChequeraSerieControl(
+        var control = chequeraSerieControlUseCase.add(new ChequeraSerieControl(
                 null, data.facultadId(), data.tipoChequeraId(), chequeraSerieId,
                 (byte) 0, 0, 0, 0L, (byte) 0));
-        log.debug("ChequeraSerieControl -> {}", control.jsonify());
+        log.debug("ChequeraSerieControl -> {}", control);
 
         var chequeraSerie = chequeraSerieService.add(policy.createSerie(data, control, becaPorcentaje));
         chequeraSerie.setJustCreated(true);
@@ -65,7 +65,7 @@ public class PreuniversitarioChequeraService implements CreatePreuniversitarioCh
 
     private long nextChequeraSerieId(PreuniversitarioChequeraContext context) {
         try {
-            return chequeraSerieControlService
+            return chequeraSerieControlUseCase
                     .findLastByTipoChequera(context.facultadId(), context.tipoChequeraId())
                     .getChequeraSerieId() + 1L;
         } catch (ChequeraSerieControlException exception) {

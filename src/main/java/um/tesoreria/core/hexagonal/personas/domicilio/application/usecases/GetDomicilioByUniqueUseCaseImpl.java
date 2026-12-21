@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.in.GetDomicil
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.DomicilioRepository;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -18,5 +19,10 @@ public class GetDomicilioByUniqueUseCaseImpl implements GetDomicilioByUniqueUseC
     public Domicilio getDomicilioByUnique(BigDecimal personaId, Integer documentoId) {
         return repository.findByUnique(personaId, documentoId)
                 .orElseThrow(() -> new DomicilioException(personaId, documentoId));
+    }
+
+    @Override
+    public Optional<Domicilio> findOptionalByUnique(BigDecimal personaId, Integer documentoId) {
+        return repository.findByUnique(personaId, documentoId);
     }
 }

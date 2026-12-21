@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.FindPagosPendientesFacturaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoRepository;
-import um.tesoreria.core.service.FacturacionElectronicaService;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.FacturacionElectronicaPublicUseCase;
 
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -28,7 +28,7 @@ public class FindPagosPendientesFacturaUseCaseImpl implements FindPagosPendiente
     private static final int FACTURAS_CHUNK = 1000;
 
     private final ChequeraPagoRepository repository;
-    private final FacturacionElectronicaService facturacionElectronicaService;
+    private final FacturacionElectronicaPublicUseCase facturacionElectronicaPublicUseCase;
 
     @Override
     public List<ChequeraPago> findPagosPendientesFactura(OffsetDateTime fechaPago) {
@@ -55,8 +55,8 @@ public class FindPagosPendientesFacturaUseCaseImpl implements FindPagosPendiente
         Set<Long> yaFacturados = new HashSet<>();
         for (int inicio = 0; inicio < pagoIds.size(); inicio += FACTURAS_CHUNK) {
             int fin = Math.min(inicio + FACTURAS_CHUNK, pagoIds.size());
-            facturacionElectronicaService.findAllByChequeraPagoIds(pagoIds.subList(inicio, fin))
-                    .forEach(factura -> yaFacturados.add(factura.getChequeraPagoId()));
+            yaFacturados.addAll(facturacionElectronicaPublicUseCase
+                    .findChequeraPagoIdsFacturados(pagoIds.subList(inicio, fin)));
         }
 
         return pagos.stream()

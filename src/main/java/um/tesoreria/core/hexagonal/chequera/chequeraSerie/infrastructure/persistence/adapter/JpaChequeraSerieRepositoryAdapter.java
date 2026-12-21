@@ -12,7 +12,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.Chequ
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.mapper.ChequeraSerieMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.repository.JpaChequeraSerieRepository;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -277,7 +277,7 @@ public class JpaChequeraSerieRepositoryAdapter implements ChequeraSerieRepositor
     }
 
     @Override
-    public List<FacultadSedeChequeraDto> findAllFacultadSedeByLectivo(Integer lectivoId) {
+    public List<FacultadSedeChequera> findAllFacultadSedeByLectivo(Integer lectivoId) {
         return jpaRepository.findAllFacultadSedeByLectivo(lectivoId);
     }
 

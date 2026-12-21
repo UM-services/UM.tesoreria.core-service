@@ -1,17 +1,14 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.web.mapper.ClaseChequeraDtoMapper;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.model.ClaseChequeraResumen;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.model.UsuarioChequeraClaseChequera;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.dto.ClaseChequeraResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.dto.UsuarioChequeraClaseChequeraRequest;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.infrastructure.web.dto.UsuarioChequeraClaseChequeraResponse;
 
 @Component
-@RequiredArgsConstructor
 public class UsuarioChequeraClaseChequeraDtoMapper {
-
-    private final ClaseChequeraDtoMapper claseChequeraDtoMapper;
 
     public UsuarioChequeraClaseChequera toDomain(UsuarioChequeraClaseChequeraRequest request) {
         if (request == null) return null;
@@ -29,7 +26,22 @@ public class UsuarioChequeraClaseChequeraDtoMapper {
                 .claseChequeraId(domain.getClaseChequeraId())
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
-                .claseChequera(claseChequeraDtoMapper.toResponse(domain.getClaseChequera()))
+                .claseChequera(toClaseChequeraResponse(domain.getClaseChequera()))
+                .build();
+    }
+
+    private ClaseChequeraResumenResponse toClaseChequeraResponse(ClaseChequeraResumen claseChequera) {
+        if (claseChequera == null) return null;
+        return ClaseChequeraResumenResponse.builder()
+                .claseChequeraId(claseChequera.getClaseChequeraId())
+                .nombre(claseChequera.getNombre())
+                .preuniversitario(claseChequera.getPreuniversitario())
+                .grado(claseChequera.getGrado())
+                .posgrado(claseChequera.getPosgrado())
+                .curso(claseChequera.getCurso())
+                .secundario(claseChequera.getSecundario())
+                .titulo(claseChequera.getTitulo())
+                .tramite(claseChequera.getTramite())
                 .build();
     }
 }

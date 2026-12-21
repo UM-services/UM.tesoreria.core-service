@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persis
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraSearch;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraSearchEntity;
 
 @Component
 public class TipoChequeraMapper {
@@ -24,7 +25,7 @@ public class TipoChequeraMapper {
         if (entity == null) return null;
         Geografica geografica = geograficaMapper.toDomainModel(entity.getGeografica());
         ClaseChequera claseChequera = claseChequeraMapper.toDomainModel(entity.getClaseChequera());
-        return TipoChequera.builder()
+        TipoChequera domain = TipoChequera.builder()
                 .tipoChequeraId(entity.getTipoChequeraId())
                 .nombre(entity.getNombre())
                 .prefijo(entity.getPrefijo())
@@ -37,6 +38,8 @@ public class TipoChequeraMapper {
                 .geografica(geografica)
                 .claseChequera(claseChequera)
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public TipoChequeraEntity toEntity(TipoChequera domain) {
@@ -56,7 +59,7 @@ public class TipoChequeraMapper {
         return builder.build();
     }
 
-    public TipoChequeraSearch toSearchDomain(um.tesoreria.core.model.view.TipoChequeraSearch entity) {
+    public TipoChequeraSearch toSearchDomain(TipoChequeraSearchEntity entity) {
         if (entity == null) return null;
         return TipoChequeraSearch.builder()
                 .tipoChequeraId(entity.getTipoChequeraId())

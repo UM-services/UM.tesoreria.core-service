@@ -1,0 +1,42 @@
+---
+title: Arquitectura Hexagonal - Vistas de chequera migradas - Fase 5 parte 5b-6 (2026-12-20)
+---
+
+flowchart TB
+    subgraph ChequeraSerie
+        CIncompleta["ChequeraIncompleta<br/>vw_chequera_incompleta"]
+        CKey["ChequeraKey<br/>vw_chequera_key"]
+        CPreuniv["ChequeraPreuniv<br/>vw_chequera_preuniv"]
+        CClase["ChequeraClase<br/>vw_chequera_clase"]
+        RSerie["Entidades/mappers/repositorios/adapter<br/>de las 4 vistas"]
+        UIncompleta["GetChequeraSerieIncompletasUseCase"]
+        UCbuVisa["GetChequeraSerieByCbuOrVisaUseCase"]
+        UPreuniv["ChequeraPreunivUseCase"]
+        UClase["ChequeraClaseUseCase"]
+    end
+
+    subgraph ChequeraCuota
+        CCuotaPersona["ChequeraCuotaPersona<br/>vw_chequera_cuota_persona"]
+        UCuotaPersona["ChequeraCuotaPersonaUseCase"]
+    end
+
+    subgraph Consumidores
+        Sheet["SheetUseCase / SheetGatewayAdapter"]
+        Emision["CompletarChequerasIncompletasService<br/>(chequera/emision)"]
+        Controller["ChequeraSerieController<br/>/incompletas, /cbu, /visa"]
+    end
+
+    RSerie --> CIncompleta
+    RSerie --> CKey
+    RSerie --> CPreuniv
+    RSerie --> CClase
+    UIncompleta --> CIncompleta
+    UCbuVisa --> CKey
+    UPreuniv --> CPreuniv
+    UClase --> CClase
+    UCuotaPersona --> CCuotaPersona
+    Sheet --> UPreuniv
+    Sheet --> UCuotaPersona
+    Emision --> UIncompleta
+    Controller --> UIncompleta
+    Controller --> UCbuVisa

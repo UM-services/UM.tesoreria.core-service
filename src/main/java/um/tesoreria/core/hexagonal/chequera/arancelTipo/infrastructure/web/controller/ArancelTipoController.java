@@ -4,6 +4,7 @@
 package um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.controller;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,8 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.exception.ArancelTipoException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
-import um.tesoreria.core.model.view.ArancelTipoLectivo;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetArancelTipoLectivoByLectivoIdUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoLectivoResponse;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoRequest;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoResponse;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.mapper.ArancelTipoDtoMapper;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
 
 /**
@@ -33,54 +37,59 @@ import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.Aran
 public class ArancelTipoController {
 
 	private final ArancelTipoService service;
+	private final GetArancelTipoLectivoByLectivoIdUseCase getArancelTipoLectivoByLectivoIdUseCase;
+	private final ArancelTipoDtoMapper arancelTipoDtoMapper;
 
 	@GetMapping("/")
-	public ResponseEntity<List<ArancelTipoEntity>> findAll() {
-		return ResponseEntity.ok(service.findAll());
+	public ResponseEntity<List<ArancelTipoResponse>> findAll() {
+		return ResponseEntity.ok(service.findAll().stream()
+				.map(arancelTipoDtoMapper::toResponse).collect(Collectors.toList()));
 	}
 
 	@GetMapping("/habilitados")
-	public ResponseEntity<List<ArancelTipoEntity>> findAllHabilitados() {
-		return ResponseEntity.ok(service.findAllHabilitados());
+	public ResponseEntity<List<ArancelTipoResponse>> findAllHabilitados() {
+		return ResponseEntity.ok(service.findAllHabilitados().stream()
+				.map(arancelTipoDtoMapper::toResponse).collect(Collectors.toList()));
 	}
 
 	@GetMapping("/lectivo/{lectivoId}")
-	public ResponseEntity<List<ArancelTipoLectivo>> findAllByLectivoId(@PathVariable Integer lectivoId) {
-		return ResponseEntity.ok(service.findAllByLectivoId(lectivoId));
+	public ResponseEntity<List<ArancelTipoLectivoResponse>> findAllByLectivoId(@PathVariable Integer lectivoId) {
+		return ResponseEntity.ok(getArancelTipoLectivoByLectivoIdUseCase.findAllByLectivoId(lectivoId)
+				.stream().map(arancelTipoDtoMapper::toResponse).toList());
 	}
 
 	@GetMapping("/{arancelTipoId}")
-	public ResponseEntity<ArancelTipoEntity> findByArancelTipoId(@PathVariable Integer arancelTipoId) {
+	public ResponseEntity<ArancelTipoResponse> findByArancelTipoId(@PathVariable Integer arancelTipoId) {
 		try {
-			return ResponseEntity.ok(service.findByArancelTipoId(arancelTipoId));
+			return ResponseEntity.ok(arancelTipoDtoMapper.toResponse(service.findByArancelTipoId(arancelTipoId)));
 		} catch (ArancelTipoException e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
 	@GetMapping("/completo/{arancelTipoIdCompleto}")
-	public ResponseEntity<ArancelTipoEntity> findByArancelTipoIdCompleto(@PathVariable Integer arancelTipoIdCompleto) {
+	public ResponseEntity<ArancelTipoResponse> findByArancelTipoIdCompleto(@PathVariable Integer arancelTipoIdCompleto) {
 		try {
-			return ResponseEntity.ok(service.findByArancelTipoIdCompleto(arancelTipoIdCompleto));
+			return ResponseEntity.ok(arancelTipoDtoMapper.toResponse(service.findByArancelTipoIdCompleto(arancelTipoIdCompleto)));
 		} catch (ArancelTipoException e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
 	@GetMapping("/last")
-	public ResponseEntity<ArancelTipoEntity> findLast() {
-		return ResponseEntity.ok(service.findLast());
+	public ResponseEntity<ArancelTipoResponse> findLast() {
+		return ResponseEntity.ok(arancelTipoDtoMapper.toResponse(service.findLast()));
 	}
 
 	@PostMapping("/")
-	public ResponseEntity<ArancelTipoEntity> add(@RequestBody ArancelTipoEntity arancelTipo) {
-		return ResponseEntity.ok(service.add(arancelTipo));
+	public ResponseEntity<ArancelTipoResponse> add(@RequestBody ArancelTipoRequest arancelTipo) {
+		return ResponseEntity.ok(arancelTipoDtoMapper.toResponse(service.add(arancelTipoDtoMapper.toDomain(arancelTipo))));
 	}
 
 	@PutMapping("/{arancelTipoId}")
-	public ResponseEntity<ArancelTipoEntity> update(@RequestBody ArancelTipoEntity arancelTipo,
+	public ResponseEntity<ArancelTipoResponse> update(@RequestBody ArancelTipoRequest arancelTipo,
 	                                                @PathVariable Integer arancelTipoId) {
-		return ResponseEntity.ok(service.update(arancelTipo, arancelTipoId));
+		return ResponseEntity.ok(arancelTipoDtoMapper.toResponse(service.update(arancelTipoDtoMapper.toDomain(arancelTipo), arancelTipoId)));
 	}
 
 	@DeleteMapping("/{arancelTipoId}")

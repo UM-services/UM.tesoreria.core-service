@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.contable.asientoSueldos.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
@@ -13,25 +14,24 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosConflictoException;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosException;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosCabecera;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosLinea;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosMovimiento;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosResultado;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.out.AsientoSueldosGateway;
 
 @ExtendWith(MockitoExtension.class)
 class AsientoSueldosServiceTest {
@@ -39,23 +39,23 @@ class AsientoSueldosServiceTest {
     private static final OffsetDateTime FECHA =
             OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC);
 
-    @Mock AsientoService asientoService;
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ReservarOrdenContableUseCase reservarOrdenContable;
+    @Mock
+    private AsientoSueldosGateway gateway;
 
-    AsientoSueldosService service;
+    private AsientoSueldosService service;
 
     @BeforeEach
     void preparar() {
-        service = new AsientoSueldosService(asientoService, cuentaMovimientoService, cuentaService,
-                reservarOrdenContable);
-        lenient().when(cuentaService.findAllByNumeroCuentaIn(any())).thenAnswer(invocacion -> {
+        service = new AsientoSueldosService(gateway);
+        lenient().doAnswer(invocacion -> {
             List<BigDecimal> numeros = invocacion.getArgument(0);
-            return numeros.stream().map(numero -> Cuenta.builder().numeroCuenta(numero).nombre("Cuenta").build())
-                    .toList();
-        });
-        lenient().when(cuentaMovimientoService.createCuentaMovimiento(any()))
+            return new HashSet<>(numeros);
+        }).when(gateway).findCuentasExistentes(any());
+        lenient().when(gateway.findCabecera(eq(FECHA), any())).thenReturn(Optional.empty());
+        lenient().when(gateway.findMovimientosByAsiento(eq(FECHA), any(), eq(0), eq(2)))
+                .thenReturn(List.of());
+        lenient().when(gateway.deleteLineasAsiento(any(), any(), any())).thenReturn(Optional.empty());
+        lenient().when(gateway.createMovimiento(any()))
                 .thenAnswer(invocacion -> invocacion.getArgument(0));
     }
 
@@ -67,9 +67,18 @@ class AsientoSueldosServiceTest {
                         new BigDecimal("100.00"), "Sueldos 11/2026"));
     }
 
+    private AsientoSueldosCabecera cabecera(Long id, String vinculo) {
+        return new AsientoSueldosCabecera(id, FECHA, 9, vinculo, null, null, null);
+    }
+
+    private AsientoSueldosMovimiento movimiento(Long id, BigDecimal cuenta, Byte debita) {
+        return new AsientoSueldosMovimiento(id, FECHA, 7, id.intValue(), cuenta, null, debita, 1,
+                "Sueldos 11/2026", new BigDecimal("100.00"));
+    }
+
     @Test
     void registraConOrdenReservadoYCabeceraDeSueldos() {
-        when(reservarOrdenContable.reservar(FECHA)).thenReturn(7);
+        when(gateway.reservarOrdenContable(FECHA)).thenReturn(7);
 
         AsientoSueldosResultado resultado = service.registrar(FECHA, null, null, "Sueldos 11/2026", lineas());
 
@@ -79,12 +88,9 @@ class AsientoSueldosServiceTest {
         assertThat(resultado.totalHaber()).isEqualByComparingTo("100.00");
         assertThat(resultado.cuadra()).isTrue();
         assertThat(resultado.lineas()).hasSize(2);
-
-        ArgumentCaptor<AsientoEntity> cabecera = ArgumentCaptor.forClass(AsientoEntity.class);
-        verify(asientoService).add(cabecera.capture());
-        assertThat(cabecera.getValue().getVinculo()).isEqualTo("Asiento de Sueldos 11/2026");
-        verify(cuentaMovimientoService).deleteAsiento(FECHA, 7, 1);
-        verify(reservarOrdenContable, never()).registrarUso(any(), any());
+        verify(gateway).createCabecera(FECHA, 7, "Asiento de Sueldos 11/2026");
+        verify(gateway).deleteLineasAsiento(FECHA, 7, 1);
+        verify(gateway, never()).registrarUsoOrdenContable(any(), any());
     }
 
     @Test
@@ -92,46 +98,45 @@ class AsientoSueldosServiceTest {
         AsientoSueldosResultado resultado = service.registrar(FECHA, 9, null, "Sueldos 11/2026", lineas());
 
         assertThat(resultado.orden()).isEqualTo(9);
-        verify(reservarOrdenContable, never()).reservar(any());
-        verify(reservarOrdenContable).registrarUso(FECHA, 9);
-        verify(cuentaMovimientoService).deleteAsiento(FECHA, 9, 1);
+        verify(gateway, never()).reservarOrdenContable(any());
+        verify(gateway).registrarUsoOrdenContable(FECHA, 9);
+        verify(gateway).deleteLineasAsiento(FECHA, 9, 1);
     }
 
     @Test
     void rechazaAsientoConOtroVinculo() {
-        when(asientoService.findByAsiento(FECHA, 9)).thenReturn(AsientoEntity.builder()
-                .asientoId(1L).fecha(FECHA).orden(9).vinculo("Asiento Apertura").build());
+        when(gateway.findCabecera(FECHA, 9))
+                .thenReturn(Optional.of(cabecera(1L, "Asiento Apertura")));
 
         assertThatThrownBy(() -> service.registrar(FECHA, 9, null, "Sueldos 11/2026", lineas()))
                 .isInstanceOfSatisfying(AsientoSueldosException.class,
                         ex -> assertThat(ex.getCodigo()).isEqualTo(AsientoSueldosException.Codigo.ORDEN_AJENO));
 
-        verify(cuentaMovimientoService, never()).deleteAsiento(any(), any(), any());
-        verify(asientoService, never()).add(any());
+        verify(gateway, never()).deleteLineasAsiento(any(), any(), any());
+        verify(gateway, never()).createCabecera(any(), any(), any());
     }
 
     @Test
     void aceptaLaCabeceraCreadaDesdeElAsientoManual() {
-        when(asientoService.findByAsiento(FECHA, 9)).thenReturn(AsientoEntity.builder()
-                .asientoId(3L).fecha(FECHA).orden(9).vinculo("Registro de Asiento").build());
+        when(gateway.findCabecera(FECHA, 9))
+                .thenReturn(Optional.of(cabecera(3L, "Registro de Asiento")));
 
         AsientoSueldosResultado resultado = service.registrar(FECHA, 9, null, "Sueldos 11/2026", lineas());
 
         assertThat(resultado.orden()).isEqualTo(9);
-        verify(cuentaMovimientoService).deleteAsiento(FECHA, 9, 1);
-        verify(asientoService).update(any(AsientoEntity.class), eq(3L));
+        verify(gateway).deleteLineasAsiento(FECHA, 9, 1);
+        verify(gateway).updateCabecera(3L, FECHA, 9, "Asiento de Sueldos 11/2026", null, null, null);
     }
 
     @Test
     void rechazaCuentaInexistente() {
-        doReturn(List.of(Cuenta.builder().numeroCuenta(new BigDecimal("20101010002")).nombre("Cuenta").build()))
-                .when(cuentaService).findAllByNumeroCuentaIn(any());
+        doReturn(Set.of(new BigDecimal("20101010002"))).when(gateway).findCuentasExistentes(any());
 
         assertThatThrownBy(() -> service.registrar(FECHA, null, null, "Sueldos 11/2026", lineas()))
                 .isInstanceOfSatisfying(AsientoSueldosException.class,
                         ex -> assertThat(ex.getCodigo()).isEqualTo(AsientoSueldosException.Codigo.CUENTA_INEXISTENTE));
 
-        verify(cuentaMovimientoService, never()).deleteAsiento(any(), any(), any());
+        verify(gateway, never()).deleteLineasAsiento(any(), any(), any());
     }
 
     @Test
@@ -143,42 +148,55 @@ class AsientoSueldosServiceTest {
 
     @Test
     void eliminaSoloSuAsiento() {
-        when(cuentaMovimientoService.findAllByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of(
-                CuentaMovimiento.builder().cuentaMovimientoId(1L).fechaContable(FECHA).ordenContable(7)
-                        .comprobanteId(1).build()));
+        when(gateway.findMovimientosByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of(
+                movimiento(1L, new BigDecimal("20101010002"), (byte) 0)));
 
         service.eliminar(FECHA, 7);
 
-        verify(cuentaMovimientoService).deleteAsiento(FECHA, 7, 1);
-        verify(asientoService, never()).deleteByAsientoId(any());
+        verify(gateway).deleteLineasAsiento(FECHA, 7, 1);
+        verify(gateway, never()).deleteCabecera(any());
     }
 
     @Test
     void eliminaCabeceraDeSueldos() {
-        when(asientoService.findByAsiento(FECHA, 7)).thenReturn(AsientoEntity.builder()
-                .asientoId(3L).fecha(FECHA).orden(7).vinculo("Asiento de Sueldos 11/2026").build());
-        when(cuentaMovimientoService.findAllByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of());
+        when(gateway.findCabecera(FECHA, 7))
+                .thenReturn(Optional.of(new AsientoSueldosCabecera(3L, FECHA, 7,
+                        "Asiento de Sueldos 11/2026", null, null, null)));
+        when(gateway.findMovimientosByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of());
 
         service.eliminar(FECHA, 7);
 
-        verify(asientoService).deleteByAsientoId(3L);
+        verify(gateway).deleteCabecera(3L);
     }
 
     @Test
     void noEliminaUnAsientoAjeno() {
-        when(asientoService.findByAsiento(FECHA, 7)).thenReturn(AsientoEntity.builder()
-                .asientoId(3L).fecha(FECHA).orden(7).vinculo("Asiento Apertura").build());
+        when(gateway.findCabecera(FECHA, 7))
+                .thenReturn(Optional.of(new AsientoSueldosCabecera(3L, FECHA, 7,
+                        "Asiento Apertura", null, null, null)));
 
         assertThatThrownBy(() -> service.eliminar(FECHA, 7))
                 .isInstanceOfSatisfying(AsientoSueldosException.class,
                         ex -> assertThat(ex.getCodigo()).isEqualTo(AsientoSueldosException.Codigo.ORDEN_AJENO));
 
-        verify(cuentaMovimientoService, never()).deleteAsiento(any(), any(), any());
+        verify(gateway, never()).deleteLineasAsiento(any(), any(), any());
+    }
+
+    @Test
+    void traduceConflictoDeLineasEnConflicto() {
+        when(gateway.findMovimientosByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of(
+                movimiento(1L, new BigDecimal("20101010002"), (byte) 0)));
+        when(gateway.deleteLineasAsiento(FECHA, 7, 1))
+                .thenReturn(Optional.of("El asiento tiene líneas de otro comprobante"));
+
+        assertThatThrownBy(() -> service.eliminar(FECHA, 7))
+                .isInstanceOf(AsientoSueldosConflictoException.class)
+                .hasMessageContaining("otro comprobante");
     }
 
     @Test
     void consultarSinAsientoLanzaInexistente() {
-        when(cuentaMovimientoService.findAllByAsiento(FECHA, 77, 0, 2)).thenReturn(List.of());
+        when(gateway.findMovimientosByAsiento(FECHA, 77, 0, 2)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.consultar(FECHA, 77))
                 .isInstanceOfSatisfying(AsientoSueldosException.class,
@@ -188,13 +206,9 @@ class AsientoSueldosServiceTest {
 
     @Test
     void consultarDevuelveLineasYCuadre() {
-        when(cuentaMovimientoService.findAllByAsiento(eq(FECHA), eq(7), eq(0), eq(2))).thenReturn(List.of(
-                CuentaMovimiento.builder().cuentaMovimientoId(1L).fechaContable(FECHA).ordenContable(7)
-                        .item(1).numeroCuenta(new BigDecimal("20101010002")).debita((byte) 0)
-                        .importe(new BigDecimal("100.00")).comprobanteId(1).build(),
-                CuentaMovimiento.builder().cuentaMovimientoId(2L).fechaContable(FECHA).ordenContable(7)
-                        .item(2).numeroCuenta(new BigDecimal("30101020002")).debita((byte) 1)
-                        .importe(new BigDecimal("100.00")).comprobanteId(1).build()));
+        when(gateway.findMovimientosByAsiento(eq(FECHA), eq(7), eq(0), eq(2))).thenReturn(List.of(
+                movimiento(1L, new BigDecimal("20101010002"), (byte) 0),
+                movimiento(2L, new BigDecimal("30101020002"), (byte) 1)));
 
         AsientoSueldosResultado resultado = service.consultar(FECHA, 7);
 

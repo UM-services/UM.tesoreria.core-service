@@ -1,14 +1,8 @@
 package um.tesoreria.core.hexagonal.consultas.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.kotlin.model.view.ChequeraCuotaDeuda;
-import um.tesoreria.core.repository.view.ChequeraCuotaDeudaRepository;
+import um.tesoreria.core.hexagonal.consultas.domain.model.CuotaDeudaConsulta;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.CuotaDeudaConsultaRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -21,11 +15,9 @@ import static org.mockito.Mockito.when;
 
 class DeudoresPeriodoUseCaseImplTest {
 
-    private final ChequeraCuotaDeudaRepository repository = mock(ChequeraCuotaDeudaRepository.class);
+    private final CuotaDeudaConsultaRepository repository = mock(CuotaDeudaConsultaRepository.class);
     private final DeudoresPeriodoUseCaseImpl useCase = new DeudoresPeriodoUseCaseImpl(repository);
 
-    // protects=el modo resumen agrupa por chequera y suma importes, mientras el detalle lista cada cuota;
-    // fails_when=mezcla modos, pierde el total o no agrupa por chequera.
     @Test
     void generaDetalleYResumenDelPeriodo() {
         when(repository.findAllByChequeraSerieGeograficaIdAndMesAndAnhoAndBajaAndPagadoAndImporte1GreaterThan(
@@ -47,39 +39,23 @@ class DeudoresPeriodoUseCaseImplTest {
         assertThat(resumen.getFilas().get(1).get(0)).isEqualTo("TOTAL");
     }
 
-    private ChequeraCuotaDeuda cuota(int importe) {
-        var persona = PersonaEntity.builder()
+    private CuotaDeudaConsulta cuota(int importe) {
+        return CuotaDeudaConsulta.builder()
+                .facultadId(14)
+                .facultadNombre("Facultad")
+                .tipoChequeraId(38)
+                .tipoChequeraNombre("Tipo")
+                .chequeraSerieId(1L)
                 .personaId(BigDecimal.valueOf(111))
                 .documentoId(111)
                 .apellido("Pérez")
                 .nombre("Ana")
+                .lectivoNombre("Lectivo")
+                .geograficaNombre("Sede 1")
+                .mes(1)
+                .anho(2026)
+                .vencimiento1(OffsetDateTime.parse("2026-01-10T10:00:00-03:00"))
+                .importe1(BigDecimal.valueOf(importe))
                 .build();
-        var geografica = new GeograficaEntity();
-        geografica.setGeograficaId(1);
-        geografica.setNombre("Sede 1");
-        var serie = ChequeraSerieEntity.builder()
-                .facultadId(14)
-                .tipoChequeraId(38)
-                .chequeraSerieId(1L)
-                .personaId(BigDecimal.valueOf(111))
-                .documentoId(111)
-                .lectivoId(1)
-                .geograficaId(1)
-                .persona(persona)
-                .facultad(FacultadEntity.builder().facultadId(14).nombre("Facultad").build())
-                .tipoChequera(TipoChequeraEntity.builder().tipoChequeraId(38).nombre("Tipo").build())
-                .lectivo(LectivoEntity.builder().lectivoId(1).nombre("Lectivo").build())
-                .geografica(geografica)
-                .build();
-        var cuota = new ChequeraCuotaDeuda();
-        cuota.setFacultadId(14);
-        cuota.setTipoChequeraId(38);
-        cuota.setChequeraSerieId(1L);
-        cuota.setMes(1);
-        cuota.setAnho(2026);
-        cuota.setVencimiento1(OffsetDateTime.parse("2026-01-10T10:00:00-03:00"));
-        cuota.setImporte1(BigDecimal.valueOf(importe));
-        cuota.setChequeraSerie(serie);
-        return cuota;
     }
 }

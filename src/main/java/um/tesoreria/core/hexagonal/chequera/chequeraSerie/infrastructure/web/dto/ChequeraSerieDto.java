@@ -10,12 +10,12 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DomicilioDto;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.PersonaDto;
-import um.tesoreria.core.kotlin.model.dto.ArancelTipoDto;
-import um.tesoreria.core.kotlin.model.dto.ChequeraCuotaDto;
-import um.tesoreria.core.kotlin.model.dto.FacultadDto;
-import um.tesoreria.core.kotlin.model.dto.GeograficaDto;
-import um.tesoreria.core.kotlin.model.dto.LectivoDto;
-import um.tesoreria.core.kotlin.model.dto.TipoChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaDto;
+import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.web.dto.FacultadDto;
+import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.dto.GeograficaDto;
+import um.tesoreria.core.hexagonal.lectivo.infrastructure.web.dto.LectivoDto;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.dto.TipoChequeraDto;
 import um.tesoreria.core.util.Jsonifier;
 
 @Data

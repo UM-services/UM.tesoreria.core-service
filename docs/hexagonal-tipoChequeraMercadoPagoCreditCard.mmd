@@ -1,0 +1,36 @@
+---
+title: Arquitectura Hexagonal - TipoChequeraMercadoPagoCreditCard (Fase 5 parte 3b, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class TipoChequeraMercadoPagoCreditCard
+        class TipoChequeraMercadoPagoCreditCardRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class TipoChequeraMercadoPagoCreditCardService
+        class TipoChequeraMercadoPagoCreditCardException
+    }
+
+    namespace infrastructure {
+        class TipoChequeraMercadoPagoCreditCardController
+        class TipoChequeraMercadoPagoCreditCardEntity
+        class TipoChequeraMercadoPagoCreditCardMapper
+        class JpaTipoChequeraMercadoPagoCreditCardRepository
+        class TipoChequeraMercadoPagoCreditCardRepositoryAdapter
+    }
+
+    TipoChequeraMercadoPagoCreditCardController --> TipoChequeraMercadoPagoCreditCardService
+    TipoChequeraMercadoPagoCreditCardService --> TipoChequeraMercadoPagoCreditCardRepository
+    TipoChequeraMercadoPagoCreditCardService --> TipoChequeraMercadoPagoCreditCardException
+    TipoChequeraMercadoPagoCreditCardRepositoryAdapter ..|> TipoChequeraMercadoPagoCreditCardRepository
+    TipoChequeraMercadoPagoCreditCardRepositoryAdapter --> JpaTipoChequeraMercadoPagoCreditCardRepository
+    TipoChequeraMercadoPagoCreditCardRepositoryAdapter --> TipoChequeraMercadoPagoCreditCardMapper
+    JpaTipoChequeraMercadoPagoCreditCardRepository --> TipoChequeraMercadoPagoCreditCardEntity
+    TipoChequeraMercadoPagoCreditCardMapper --> TipoChequeraMercadoPagoCreditCard
+    TipoChequeraMercadoPagoCreditCardMapper --> TipoChequeraMercadoPagoCreditCardEntity

@@ -23,8 +23,7 @@ import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.in.Impo
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.in.ListarImportacionesUseCase;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.in.PreviewImportacionUseCase;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.mapper.ImportacionPagoDtoMapper;
-import um.tesoreria.core.service.facade.PayPerTicFileService;
-import um.tesoreria.core.util.transfer.FileInfo;
+import um.tesoreria.core.hexagonal.cobranza.payPerTic.domain.ports.in.PayPerTicFileUseCase;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
@@ -61,7 +61,7 @@ class ImportacionPagoControllerTest {
     @MockitoBean
     private ImportacionPagoService importacionPagoService;
     @MockitoBean
-    private PayPerTicFileService payPerTicFileService;
+    private PayPerTicFileUseCase payPerTicFileService;
 
     @Test
     void previewDeArchivoTomaElNombreDelMultipart() {
@@ -175,17 +175,16 @@ class ImportacionPagoControllerTest {
 
     @Test
     void subirPayPerTicDelegaElXlsxComoBase64() {
-        doNothing().when(payPerTicFileService).upload(any());
+        doNothing().when(payPerTicFileService).upload(anyString(), anyString());
 
         var respuesta = mockMvc.perform(multipart(BASE + "/pay-per-tic/archivo")
                 .file(archivo("rendicion.xlsx", "abc")));
 
         assertThat(respuesta).hasStatus(204);
-        ArgumentCaptor<FileInfo> fileInfo = ArgumentCaptor.forClass(FileInfo.class);
-        verify(payPerTicFileService).upload(fileInfo.capture());
-        assertThat(fileInfo.getValue().getFilename()).isEqualTo("rendicion.xlsx");
-        assertThat(new String(java.util.Base64.getDecoder().decode(fileInfo.getValue().getBase64()),
-                StandardCharsets.UTF_8)).isEqualTo("abc");
+        ArgumentCaptor<String> base64 = ArgumentCaptor.forClass(String.class);
+        verify(payPerTicFileService).upload(eq("rendicion.xlsx"), base64.capture());
+        assertThat(new String(java.util.Base64.getDecoder().decode(base64.getValue()), StandardCharsets.UTF_8))
+                .isEqualTo("abc");
     }
 
     @Test

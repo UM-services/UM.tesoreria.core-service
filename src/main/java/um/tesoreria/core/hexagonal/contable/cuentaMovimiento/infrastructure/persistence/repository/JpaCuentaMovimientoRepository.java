@@ -17,7 +17,7 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.pers
  * @author daniel
  *
  */
-public interface JpaCuentaMovimientoRepository extends JpaRepository<CuentaMovimientoEntity, Long> {
+public interface JpaCuentaMovimientoRepository extends JpaRepository<CuentaMovimientoEntity, Long>, JpaCuentaMovimientoRepositoryCustom {
 
 	List<CuentaMovimientoEntity> findAllByNumeroCuenta(BigDecimal numeroCuenta);
 

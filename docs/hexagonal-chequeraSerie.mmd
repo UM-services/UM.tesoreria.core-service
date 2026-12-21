@@ -103,7 +103,7 @@ classDiagram
             +findFirstByPersonaIdAndDocumentoIdAndFacultadIdAndTipoChequeraIdIn(BigDecimal, Integer, Integer, List~Integer~, Sort) Optional~ChequeraSerie~
             +findAllByPersonaIdAndDocumentoIdAndFacultadIdAndTipoChequeraIdIn(BigDecimal, Integer, Integer, List~Integer~, Sort) List~ChequeraSerie~
             +deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long)
-            +findAllFacultadSedeByLectivo(Integer) List~FacultadSedeChequeraDto~
+            +findAllFacultadSedeByLectivo(Integer) List~FacultadSedeChequera~
             +save(ChequeraSerie) ChequeraSerie
         }
     }
@@ -393,3 +393,4 @@ classDiagram
     ChequeraEstadoUsuarioResponse --> ChequeraSerie : maps
     ChequeraSerieDtoMapper --> ChequeraSerie : maps
     ChequeraSerieDtoMapper --> ChequeraSerieResponse : maps
+    note for JpaChequeraSerieRepository "Punto 2: findAllFacultadSedeByLectivo con Criteria y proyeccion de tupla en JpaChequeraSerieRepositoryCustomImpl."

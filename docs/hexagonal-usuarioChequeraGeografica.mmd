@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo UsuarioChequeraGeografica (v4.7.0)
+title: Arquitectura Hexagonal - Módulo UsuarioChequeraGeografica (v4.7.0 + punto 3, 2026-12-21)
 ---
 
 classDiagram
@@ -12,20 +12,14 @@ classDiagram
             +Integer geograficaId
             +LocalDateTime created
             +LocalDateTime updated
-            +Geografica geografica
+            +GeograficaResumen geografica
         }
 
-        class Usuario {
-            << domain >>
-            +Long userId
-            +String login
-            +String nombre
-        }
-
-        class Geografica {
+        class GeograficaResumen {
             << domain >>
             +Integer geograficaId
             +String nombre
+            +Byte sinChequera
         }
 
         class UsuarioChequeraGeograficaRepository {
@@ -34,6 +28,13 @@ classDiagram
             +findByUserIdAndGeograficaId(Long, Integer) Optional~UsuarioChequeraGeografica~
             +save(UsuarioChequeraGeografica) UsuarioChequeraGeografica
             +deleteByUserIdAndGeograficaId(Long, Integer) void
+        }
+
+        class UsuarioChequeraGeograficaCatalogoGateway {
+            << interface >>
+            +existsUsuario(Long) boolean
+            +findGeografica(Integer) Optional~GeograficaResumen~
+            +findAllGeograficas() List~GeograficaResumen~
         }
     }
 
@@ -81,6 +82,22 @@ classDiagram
             << external >>
             +getGeograficaById(Integer) Optional~Geografica~
         }
+
+        class GetAllGeograficasUseCase {
+            << external >>
+            +getAllGeograficas() List~Geografica~
+        }
+    }
+
+    namespace infrastructure_adapter {
+        class UsuarioChequeraGeograficaCatalogoGatewayAdapter {
+            -GetUsuarioByIdUseCase getUsuarioByIdUseCase
+            -GetGeograficaByIdUseCase getGeograficaByIdUseCase
+            -GetAllGeograficasUseCase getAllGeograficasUseCase
+            +existsUsuario(Long) boolean
+            +findGeografica(Integer) Optional~GeograficaResumen~
+            +findAllGeograficas() List~GeograficaResumen~
+        }
     }
 
     namespace infrastructure_persistence {
@@ -88,7 +105,6 @@ classDiagram
             +Long usuarioChequeraGeograficaId
             +Long userId
             +Integer geograficaId
-            +GeograficaEntity geografica
         }
 
         class JpaUsuarioChequeraGeograficaRepository {
@@ -108,7 +124,6 @@ classDiagram
         }
 
         class UsuarioChequeraGeograficaMapper {
-            -GeograficaMapper geograficaMapper
             +toDomain(UsuarioChequeraGeograficaEntity) UsuarioChequeraGeografica
             +toEntity(UsuarioChequeraGeografica) UsuarioChequeraGeograficaEntity
         }
@@ -134,18 +149,18 @@ classDiagram
             +Integer geograficaId
             +LocalDateTime created
             +LocalDateTime updated
-            +GeograficaResponse geografica
+            +GeograficaResumenResponse geografica
         }
 
+        class GeograficaResumenResponse
+
         class UsuarioChequeraGeograficaDtoMapper {
-            -GeograficaDtoMapper geograficaDtoMapper
             +toDomain(UsuarioChequeraGeograficaRequest) UsuarioChequeraGeografica
             +toResponse(UsuarioChequeraGeografica) UsuarioChequeraGeograficaResponse
         }
     }
 
-    UsuarioChequeraGeografica --> Usuario : referencia
-    UsuarioChequeraGeografica --> Geografica : referencia
+    UsuarioChequeraGeografica --> GeograficaResumen : read model local
 
     UsuarioChequeraGeograficaService --> GetUsuarioChequeraGeograficasByUserIdUseCase : uses
     UsuarioChequeraGeograficaService --> CreateUsuarioChequeraGeograficaUseCase : uses
@@ -154,15 +169,19 @@ classDiagram
     CreateUsuarioChequeraGeograficaUseCaseImpl ..|> CreateUsuarioChequeraGeograficaUseCase : implements
     DeleteUsuarioChequeraGeograficaUseCaseImpl ..|> DeleteUsuarioChequeraGeograficaUseCase : implements
     GetUsuarioChequeraGeograficasByUserIdUseCaseImpl --> UsuarioChequeraGeograficaRepository : uses
+    GetUsuarioChequeraGeograficasByUserIdUseCaseImpl --> UsuarioChequeraGeograficaCatalogoGateway : enriquece en bloque
     CreateUsuarioChequeraGeograficaUseCaseImpl --> UsuarioChequeraGeograficaRepository : uses
+    CreateUsuarioChequeraGeograficaUseCaseImpl --> UsuarioChequeraGeograficaCatalogoGateway : valida y enriquece
     DeleteUsuarioChequeraGeograficaUseCaseImpl --> UsuarioChequeraGeograficaRepository : uses
-    CreateUsuarioChequeraGeograficaUseCaseImpl --> GetUsuarioByIdUseCase : valida userId
-    CreateUsuarioChequeraGeograficaUseCaseImpl --> GetGeograficaByIdUseCase : valida geograficaId
+
+    UsuarioChequeraGeograficaCatalogoGatewayAdapter ..|> UsuarioChequeraGeograficaCatalogoGateway : implements
+    UsuarioChequeraGeograficaCatalogoGatewayAdapter --> GetUsuarioByIdUseCase : usuario
+    UsuarioChequeraGeograficaCatalogoGatewayAdapter --> GetGeograficaByIdUseCase : geografica
+    UsuarioChequeraGeograficaCatalogoGatewayAdapter --> GetAllGeograficasUseCase : geograficas en bloque
 
     JpaUsuarioChequeraGeograficaRepositoryAdapter ..|> UsuarioChequeraGeograficaRepository : implements
     JpaUsuarioChequeraGeograficaRepositoryAdapter --> JpaUsuarioChequeraGeograficaRepository : uses
     JpaUsuarioChequeraGeograficaRepositoryAdapter --> UsuarioChequeraGeograficaMapper : uses
-
     UsuarioChequeraGeograficaMapper --> UsuarioChequeraGeografica : maps
     UsuarioChequeraGeograficaMapper --> UsuarioChequeraGeograficaEntity : maps
     JpaUsuarioChequeraGeograficaRepository --> UsuarioChequeraGeograficaEntity : persists
@@ -172,3 +191,4 @@ classDiagram
     UsuarioChequeraGeograficaDtoMapper --> UsuarioChequeraGeografica : maps
     UsuarioChequeraGeograficaDtoMapper --> UsuarioChequeraGeograficaRequest : maps
     UsuarioChequeraGeograficaDtoMapper --> UsuarioChequeraGeograficaResponse : maps
+    UsuarioChequeraGeograficaDtoMapper --> GeograficaResumenResponse : maps

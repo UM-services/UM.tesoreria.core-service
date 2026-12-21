@@ -7,6 +7,8 @@ import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.model.ProveedorArticulo;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.infrastructure.persistence.entity.ProveedorArticuloEntity;
 
 import java.util.stream.Collectors;
 
@@ -44,8 +46,25 @@ public class ProveedorMovimientoMapper {
                 .comprobante(comprobanteMapper.toDomainModel(entity.getComprobante()))
                 .proveedor(proveedorMapper.toDomainModel(entity.getProveedor()))
                 .geografica(geograficaMapper.toDomainModel(entity.getGeografica()))
-                .proveedorArticulos(entity.getProveedorArticulos() != null ? entity.getProveedorArticulos().stream().map(a -> a).collect(Collectors.toList()) : null)
-                .ordenPagos(entity.getOrdenPagos() != null ? entity.getOrdenPagos().stream().map(p -> p).collect(Collectors.toList()) : null)
+                .proveedorArticulos(entity.getProveedorArticulos() != null ? entity.getProveedorArticulos().stream().map(this::toProveedorArticulo).collect(Collectors.toList()) : null)
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
+                .build();
+    }
+
+    private ProveedorArticulo toProveedorArticulo(ProveedorArticuloEntity entity) {
+        if (entity == null) return null;
+        return ProveedorArticulo.builder()
+                .proveedorArticuloId(entity.getProveedorArticuloId())
+                .proveedorMovimientoId(entity.getProveedorMovimientoId())
+                .orden(entity.getOrden())
+                .articuloId(entity.getArticuloId())
+                .cantidad(entity.getCantidad())
+                .concepto(entity.getConcepto())
+                .precioUnitario(entity.getPrecioUnitario())
+                .precioFinal(entity.getPrecioFinal())
+                .entregado(entity.getEntregado())
+                .asignado(entity.getAsignado())
                 .build();
     }
 

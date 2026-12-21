@@ -4,9 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.dependencias.ubicacion.domain.model.Ubicacion;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloCuenta;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloUbicacion;
 
 import java.math.BigDecimal;
 
@@ -19,7 +19,7 @@ public class UbicacionArticuloResponse {
     private Integer ubicacionId;
     private Long articuloId;
     private BigDecimal numeroCuenta;
-    private Ubicacion ubicacion;
-    private Articulo articulo;
-    private Cuenta cuenta;
+    private UbicacionArticuloUbicacion ubicacion;
+    private UbicacionArticuloArticulo articulo;
+    private UbicacionArticuloCuenta cuenta;
 }

@@ -1,19 +1,14 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.model.GeograficaResumen;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.model.UsuarioChequeraGeografica;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.dto.GeograficaResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.dto.UsuarioChequeraGeograficaRequest;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.infrastructure.web.dto.UsuarioChequeraGeograficaResponse;
 
 @Component
-@RequiredArgsConstructor
 public class UsuarioChequeraGeograficaDtoMapper {
-
-    // Excepción cross-slice autorizada: reutiliza el DTO mapper de dependencias.geografica
-    // (patrón de los slices hermanos usuarioChequeraClaseChequera / usuarioChequeraFacultad).
-    private final GeograficaDtoMapper geograficaDtoMapper;
 
     public UsuarioChequeraGeografica toDomain(UsuarioChequeraGeograficaRequest request) {
         if (request == null) return null;
@@ -31,7 +26,16 @@ public class UsuarioChequeraGeograficaDtoMapper {
                 .geograficaId(domain.getGeograficaId())
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
-                .geografica(geograficaDtoMapper.toResponse(domain.getGeografica()))
+                .geografica(toGeograficaResponse(domain.getGeografica()))
+                .build();
+    }
+
+    private GeograficaResumenResponse toGeograficaResponse(GeograficaResumen geografica) {
+        if (geografica == null) return null;
+        return GeograficaResumenResponse.builder()
+                .geograficaId(geografica.getGeograficaId())
+                .nombre(geografica.getNombre())
+                .sinChequera(geografica.getSinChequera())
                 .build();
     }
 }

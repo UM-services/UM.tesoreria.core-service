@@ -15,6 +15,8 @@ public class ArancelTipoMapper {
                 .medioArancel(entity.getMedioArancel())
                 .arancelTipoIdCompleto(entity.getArancelTipoIdCompleto())
                 .habilitado(entity.getHabilitado())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
                 .build();
     }
 
@@ -23,11 +25,12 @@ public class ArancelTipoMapper {
         ArancelTipoEntity.ArancelTipoEntityBuilder builder = ArancelTipoEntity.builder()
                 .arancelTipoId(domain.getArancelTipoId())
                 .arancelTipoIdCompleto(domain.getArancelTipoIdCompleto());
-        
         if (domain.getDescripcion() != null) builder.descripcion(domain.getDescripcion());
         if (domain.getMedioArancel() != null) builder.medioArancel(domain.getMedioArancel());
         if (domain.getHabilitado() != null) builder.habilitado(domain.getHabilitado());
-        
-        return builder.build();
+        ArancelTipoEntity entity = builder.build();
+        entity.setCreated(domain.getCreated());
+        entity.setUpdated(domain.getUpdated());
+        return entity;
     }
 }

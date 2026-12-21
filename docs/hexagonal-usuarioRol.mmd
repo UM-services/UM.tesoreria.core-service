@@ -1,31 +1,35 @@
 ---
-title: Arquitectura Hexagonal - Módulo UsuarioRol (v6.3.0)
+title: Arquitectura Hexagonal - Módulo UsuarioRol (v6.3.0 + punto 3, 2026-12-21)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["UsuarioRol<br/>userId, rolId, rol"]
+        RM["RolResumen<br/>read model local del catálogo"]
         IN["CreateUsuarioRolUseCase<br/>GetUsuarioRolesByUserIdUseCase<br/>DeleteUsuarioRolUseCase"]
         OUT["UsuarioRolRepository<br/>(Puerto de Salida)"]
+        GW["UsuarioRolCatalogoGateway<br/>(Puerto de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
         Svc["UsuarioRolService"]
-        UCs["*UseCaseImpl<br/>alta idempotente"]
+        UCs["*UseCaseImpl<br/>alta idempotente y enriquecimiento"]
         Exc["UsuarioRolException"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         Ctrl["UsuarioRolController<br/>/api/tesoreria/core/usuarioRol"]
-        DTO["UsuarioRolRequest<br/>UsuarioRolResponse"]
+        DTO["UsuarioRolRequest<br/>UsuarioRolResponse<br/>RolResumenResponse"]
         Map["UsuarioRolDtoMapper<br/>UsuarioRolMapper"]
         Adp["JpaUsuarioRolRepositoryAdapter"]
-        Ent["UsuarioRolEntity<br/>tabla usuario_rol"]
+        Ent["UsuarioRolEntity<br/>tabla usuario_rol (escalar)"]
         Jpa["JpaUsuarioRolRepository"]
+        CatAdp["UsuarioRolCatalogoGatewayAdapter"]
     end
 
     subgraph CrossSlice ["Puertos de entrada de otros slices"]
         Usu["GetUsuarioByIdUseCase<br/>(usuarios/usuario)"]
         Rol["GetRolByIdUseCase<br/>(usuarios/rol)"]
+        Roles["GetAllRolesUseCase<br/>(usuarios/rol)"]
     end
 
     Ctrl --> Svc
@@ -36,17 +40,23 @@ flowchart TD
     Svc --> Exc
     UCs --> IN
     UCs --> OUT
-    UCs --> Usu
-    UCs --> Rol
+    UCs --> GW
+    UCs --> RM
     Adp --> OUT
     Adp --> Map
     Adp --> Jpa
     Jpa --> Ent
     Svc --> M
+    CatAdp -.-> GW
+    CatAdp --> Usu
+    CatAdp --> Rol
+    CatAdp --> Roles
 
     style M fill:#e1f5fe
+    style RM fill:#e1f5fe
     style IN fill:#f3e5f5
     style OUT fill:#f3e5f5
+    style GW fill:#f3e5f5
     style Svc fill:#e8f5e8
     style UCs fill:#e8f5e8
     style Exc fill:#e8f5e8
@@ -56,5 +66,7 @@ flowchart TD
     style Adp fill:#fff3e0
     style Ent fill:#fff3e0
     style Jpa fill:#fff3e0
+    style CatAdp fill:#fff3e0
     style Usu fill:#fce4ec
     style Rol fill:#fce4ec
+    style Roles fill:#fce4ec

@@ -12,7 +12,7 @@ import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.UpdateMerc
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.FindReservaVacanteUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.UpdateReservaVacanteUseCase;
-import um.tesoreria.core.service.facade.PagoService;
+import um.tesoreria.core.hexagonal.pagos.pago.domain.ports.in.PagoConsultaUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -43,7 +43,7 @@ class ProcessPaymentEventUseCaseImplTest {
     @Mock
     private UpdateMercadoPagoContextUseCase updateMercadoPagoContextUseCase;
     @Mock
-    private PagoService pagoService;
+    private PagoConsultaUseCase pagoConsultaUseCase;
     @Mock
     private FindReservaVacanteUseCase findReservaVacanteUseCase;
     @Mock
@@ -62,7 +62,7 @@ class ProcessPaymentEventUseCaseImplTest {
         assertThat(context.getIdMercadoPago()).isEqualTo(PAGO_ID);
         assertThat(context.getStatus()).isEqualTo("approved");
         assertThat(context.getImportePagado()).isEqualByComparingTo("1500.00");
-        verify(pagoService).registraPagoMP(CONTEXTO_ID);
+        verify(pagoConsultaUseCase).registraPagoMP(CONTEXTO_ID);
         verifyNoInteractions(findReservaVacanteUseCase);
     }
 
@@ -74,7 +74,7 @@ class ProcessPaymentEventUseCaseImplTest {
         useCase.processPaymentEvent(eventoCuota("rejected"));
 
         assertThat(context.getStatus()).isEqualTo("rejected");
-        verify(pagoService, never()).registraPagoMP(any());
+        verify(pagoConsultaUseCase, never()).registraPagoMP(any());
     }
 
     /**
@@ -93,7 +93,7 @@ class ProcessPaymentEventUseCaseImplTest {
 
         assertThat(context.getStatus()).isEqualTo("refunded");
         assertThat(context.getChequeraPagoId()).isEqualTo(99L);
-        verify(pagoService, never()).registraPagoMP(any());
+        verify(pagoConsultaUseCase, never()).registraPagoMP(any());
     }
 
     @Test
@@ -110,7 +110,7 @@ class ProcessPaymentEventUseCaseImplTest {
         useCase.processPaymentEvent(evento);
 
         verify(updateMercadoPagoContextUseCase, never()).update(any(), any());
-        verifyNoInteractions(pagoService);
+        verifyNoInteractions(pagoConsultaUseCase);
     }
 
     @Test
@@ -124,7 +124,7 @@ class ProcessPaymentEventUseCaseImplTest {
 
         assertThat(reserva.getEstado()).isEqualTo("pagado");
         verify(updateReservaVacanteUseCase).update(reserva, RESERVA_ID);
-        verifyNoInteractions(pagoService);
+        verifyNoInteractions(pagoConsultaUseCase);
     }
 
     @Test
@@ -148,7 +148,7 @@ class ProcessPaymentEventUseCaseImplTest {
         var context = contextoCuota();
         cuandoSeCargaYActualizaElContexto(context);
         var error = new IllegalStateException("no se pudo insertar el pago");
-        when(pagoService.registraPagoMP(CONTEXTO_ID)).thenThrow(error);
+        when(pagoConsultaUseCase.registraPagoMP(CONTEXTO_ID)).thenThrow(error);
 
         assertThatThrownBy(() -> useCase.processPaymentEvent(eventoCuota("approved")))
                 .isSameAs(error);
@@ -170,7 +170,7 @@ class ProcessPaymentEventUseCaseImplTest {
         assertThat(context.getStatus()).isEqualTo("approved");
         assertThat(context.getDateLastUpdated()).isEqualTo(ACTUALIZADO);
         verify(updateMercadoPagoContextUseCase, never()).update(any(), any());
-        verifyNoInteractions(pagoService);
+        verifyNoInteractions(pagoConsultaUseCase);
     }
 
     @Test
@@ -182,7 +182,7 @@ class ProcessPaymentEventUseCaseImplTest {
         useCase.processPaymentEvent(eventoCuota("approved", ACTUALIZADO));
 
         assertThat(context.getDateLastUpdated()).isEqualTo(ACTUALIZADO);
-        verify(pagoService).registraPagoMP(CONTEXTO_ID);
+        verify(pagoConsultaUseCase).registraPagoMP(CONTEXTO_ID);
     }
 
     /**
@@ -198,7 +198,7 @@ class ProcessPaymentEventUseCaseImplTest {
         useCase.processPaymentEvent(eventoCuota("approved"));
 
         assertThat(context.getDateLastUpdated()).isEqualTo(ACTUALIZADO);
-        verify(pagoService).registraPagoMP(CONTEXTO_ID);
+        verify(pagoConsultaUseCase).registraPagoMP(CONTEXTO_ID);
     }
 
     private void cuandoSeCargaYActualizaElContexto(MercadoPagoContext context) {

@@ -37,7 +37,7 @@ public class JpaUsuarioAuthRepositoryAdapter implements UsuarioAuthRepository {
     @Override
     @Transactional
     public void updateLastLog(Long userId, OffsetDateTime lastLog) {
-        usuarioRepository.updateLastLog(userId, lastLog);
+        usuarioRepository.findByUserId(userId).ifPresent(usuario -> usuario.setLastLog(lastLog));
     }
 
     @Override

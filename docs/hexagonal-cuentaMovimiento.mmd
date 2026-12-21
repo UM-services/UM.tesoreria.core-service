@@ -42,6 +42,8 @@ flowchart TD
         ENT[CuentaMovimientoEntity<br/>Entidad JPA]
         PR[MovimientoImporteProjection<br/>cuenta, sentido e importe]
         PL[LineaMovimientoProjection<br/>columnas de movcon, rango semiabierto o asiento]
+        CMA[CuentaMovimientoAsientoRepository / Adapter<br/>vw_cuenta_movimiento_asiento]
+        CMAD[CuentaMovimientoAsientoDtoMapper]
     end
 
     subgraph Externo ["Externo (External)"]
@@ -53,6 +55,9 @@ flowchart TD
     CC -->|recibe| Req
     CC -->|envía| Resp
     CC -->|usa| DM
+    CC -->|usa| CMAD
+    CMA -->|enriquece por puertos públicos| Svc
+    CMAD -->|convierte| CMA
 
     Svc -->|depende| CR
     Svc -->|ejecuta| UC1

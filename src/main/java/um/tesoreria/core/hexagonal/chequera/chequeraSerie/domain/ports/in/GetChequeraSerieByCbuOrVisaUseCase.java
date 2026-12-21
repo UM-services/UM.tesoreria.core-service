@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in;
 
-import um.tesoreria.core.model.view.ChequeraKey;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraKey;
+
 import java.util.List;
 
 public interface GetChequeraSerieByCbuOrVisaUseCase {

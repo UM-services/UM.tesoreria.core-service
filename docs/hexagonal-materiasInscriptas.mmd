@@ -1,15 +1,8 @@
 ---
-title: Arquitectura Hexagonal - Módulo MateriasInscriptas bajo chequera/ (v11.7.0)
+title: Arquitectura Hexagonal - Módulo MateriasInscriptas bajo chequera/ (v16.0.2)
 ---
-
 classDiagram
     direction TB
-
-    %% GET /api/tesoreria/core/materiasInscriptas/{facultadId}/{tipoChequeraId}/{chequeraSerieId}
-    %% Endpoint aparte del estado de chequera: el estado no llama a la facultad.
-    %% Chequera inexistente: HTTP 400. Chequera que no es de grado: 200 con lista vacía, sin llamar a la facultad.
-    %% Falla de la facultad (llamada, conversión o agrupado): 200 con SIUM/NO_DISPONIBLE y un warn
-    %% (facultad, chequera, clase de la excepción y status HTTP).
 
     namespace domain {
         class MateriasEstado {
@@ -21,22 +14,18 @@ classDiagram
             +String observaciones
             +List~CursoMaterias~ cursos
         }
-
         class CursoMaterias {
             +Integer curso
             +List~PeriodoMaterias~ periodos
         }
-
         class PeriodoMaterias {
             +PeriodoCursada periodo
             +List~MateriaInscripta~ materias
         }
-
         class MateriaInscripta {
             +String materiaId
             +String nombre
         }
-
         class MateriaAgrupable {
             +Integer facultadId
             +Integer planId
@@ -46,63 +35,114 @@ classDiagram
             +PeriodoCursada periodo
             +Integer periodoLectivo
         }
-
+        class ChequeraSerieMaterias {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer lectivoId
+            +Integer geograficaId
+            +BigDecimal personaId
+            +Integer documentoId
+        }
+        class TipoChequeraMaterias {
+            +Integer tipoChequeraId
+            +Byte grado
+        }
+        class InscripcionMateriasSium {
+            +Integer curso
+            +String plan
+            +String carrera
+            +String observaciones
+            +List~MateriaCursadaSium~ materias
+        }
+        class MateriaCursadaSium {
+            +Integer facultadId
+            +Integer planId
+            +String materiaId
+            +String nombre
+            +Integer curso
+            +Integer periodo
+        }
+        class FacultadMaterias {
+            +Integer facultadId
+            +Integer guaraniResponsableAcademica
+        }
+        class LectivoMaterias {
+            +Integer lectivoId
+            +OffsetDateTime fechaInicio
+        }
+        class InscripcionGuaraniMaterias {
+            +Integer propuesta
+            +Integer planVersion
+            +String carrera
+            +Integer cursoInscripcion
+            +List~MateriaGuaraniCursada~ materias
+        }
+        class MateriaGuaraniCursada {
+            +String actividadCodigo
+            +String nombre
+            +Integer curso
+            +String periodo
+            +Integer periodoLectivo
+        }
         class PeriodoCursada {
             << enumeration >>
             ANUAL
             PRIMER_SEMESTRE
             SEGUNDO_SEMESTRE
             SIN_PERIODO
-            +desde(Integer codigo) PeriodoCursada
         }
-
         class EstadoMaterias {
             << enumeration >>
             OK
             SIN_INSCRIPCION
             NO_DISPONIBLE
         }
-
         class FuenteMaterias {
             << enumeration >>
             SIUM
             GUARANI
         }
-
         class AgrupadorMaterias {
             +agrupar(List~MateriaAgrupable~) List~CursoMaterias~
-            +agrupar(List~MateriaAgrupable~, Comparator~String~) List~CursoMaterias~
         }
-
         class GetMateriasInscriptasUseCase {
             << interface >>
-            +getMateriasInscriptas(facultadId, tipoChequeraId, chequeraSerieId) List~MateriasEstado~
+            +getMateriasInscriptas(Integer, Integer, Long) List~MateriasEstado~
+        }
+        class MateriasInscriptasGateway {
+            << interface >>
+            +findSerieByUnique(Integer, Integer, Long) Optional~ChequeraSerieMaterias~
+            +findTipoChequera(Integer) Optional~TipoChequeraMaterias~
+            +findInscripcionSium(Integer, Integer, Integer, BigDecimal, Integer) Optional~InscripcionMateriasSium~
+            +findFacultad(Integer) Optional~FacultadMaterias~
+            +findLectivo(Integer) Optional~LectivoMaterias~
+            +findInscripcionesGuarani(String, Integer, Integer) List~InscripcionGuaraniMaterias~
         }
     }
 
     namespace application {
-        class GetMateriasInscriptasUseCaseImpl
+        class GetMateriasInscriptasUseCaseImpl {
+            -MateriasInscriptasGateway gateway
+        }
         class MateriasInscriptasService
+        class MateriasInscriptasException
     }
 
     namespace infrastructure {
+        class MateriasInscriptasGatewayAdapter {
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -GetTipoChequeraByIdUseCase getTipoChequeraByIdUseCase
+            -FindInscripcionMateriasUseCase findInscripcionMateriasUseCase
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+            -GetLectivoByIdUseCase getLectivoByIdUseCase
+            -FindInscripcionesGuaraniUseCase findInscripcionesGuaraniUseCase
+        }
         class MateriasInscriptasController {
-            +GET materiasInscriptas/facultadId/tipoChequeraId/chequeraSerieId
-            +400 si la chequera no existe
+            +getMateriasInscriptas(Integer, Integer, Long) ResponseEntity~List~MateriasEstadoResponse~~
         }
         class MateriasInscriptasDtoMapper
         class MateriasEstadoResponse
-    }
-
-    namespace otros_slices {
-        class ChequeraSerieService
-        class TipoChequeraService
-        class FindInscripcionesGuaraniPort {
-            << interface >>
-        }
-        class FacultadService
-        class LectivoService
-        class PendienteInfoFacultadService
     }
 
     MateriasEstado o-- CursoMaterias
@@ -112,17 +152,11 @@ classDiagram
     MateriasEstado --> EstadoMaterias
     AgrupadorMaterias --> MateriaAgrupable
     AgrupadorMaterias --> CursoMaterias
-    MateriaAgrupable --> PeriodoCursada
     GetMateriasInscriptasUseCaseImpl ..|> GetMateriasInscriptasUseCase
+    GetMateriasInscriptasUseCaseImpl --> MateriasInscriptasGateway
     GetMateriasInscriptasUseCaseImpl --> AgrupadorMaterias
-    GetMateriasInscriptasUseCaseImpl --> ChequeraSerieService
-    GetMateriasInscriptasUseCaseImpl --> TipoChequeraService
-    GetMateriasInscriptasUseCaseImpl --> PendienteInfoFacultadService
+    MateriasInscriptasGatewayAdapter ..|> MateriasInscriptasGateway
     MateriasInscriptasService --> GetMateriasInscriptasUseCase
     MateriasInscriptasController --> MateriasInscriptasService
     MateriasInscriptasController --> MateriasInscriptasDtoMapper
     MateriasInscriptasDtoMapper --> MateriasEstadoResponse
-
-    GetMateriasInscriptasUseCaseImpl --> FindInscripcionesGuaraniPort
-    GetMateriasInscriptasUseCaseImpl --> FacultadService
-    GetMateriasInscriptasUseCaseImpl --> LectivoService

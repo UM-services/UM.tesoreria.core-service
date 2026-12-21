@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.exception.FacultadException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.lectivo.application.exception.LectivoException;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.exception.TipoChequeraException;
@@ -102,7 +101,7 @@ public class ChequeraCuotaCalculoDeudaService implements CalculateDeudaUseCase {
         if (extended) {
             try {
                 facultadNombre = facultadService.findByFacultadId(serie.getFacultadId()).getNombre();
-            } catch (FacultadException e) {
+            } catch (RuntimeException e) {
                 // Ignore
             }
             try {

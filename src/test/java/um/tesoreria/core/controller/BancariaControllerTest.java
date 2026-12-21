@@ -18,12 +18,15 @@ import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.BancariaCambio
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.BancariaUso;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.CreateBancariaUseCase;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.DeleteBancariaUseCase;
+import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.FindAllBancariasUseCase;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaUsoUseCase;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.UpdateBancariaUseCase;
+import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.controller.BancariaController;
+import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.advice.BancariaExceptionAdvice;
 import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.mapper.BancariaDtoMapper;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.service.BancariaService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,12 +44,13 @@ import static org.mockito.Mockito.when;
 @Import({BancariaDtoMapper.class, BancariaExceptionAdvice.class})
 class BancariaControllerTest {
     @Autowired MockMvcTester mvc;
-    @MockitoBean BancariaService service;
+    @MockitoBean FindAllBancariasUseCase findAll;
     @MockitoBean GetBancariaByIdUseCase get;
     @MockitoBean GetBancariaUsoUseCase uso;
     @MockitoBean CreateBancariaUseCase create;
     @MockitoBean UpdateBancariaUseCase update;
     @MockitoBean DeleteBancariaUseCase delete;
+    @MockitoBean GetCuentaByNumeroCuentaUseCase getCuenta;
 
     static final String JSON = MediaType.APPLICATION_JSON_VALUE;
 
@@ -73,19 +77,11 @@ class BancariaControllerTest {
 
     @Test
     void elListadoLegacyConservaExactamenteLasClavesYLosValores() {
-        um.tesoreria.core.kotlin.model.Bancaria legada = new um.tesoreria.core.kotlin.model.Bancaria();
-        legada.setBancariaId(8L);
-        legada.setBanco("Santander");
-        legada.setNumero("123-4");
-        legada.setCbu("0070999000001234567891");
-        legada.setTitular("Universidad");
-        legada.setCuit("30-51859446-6");
-        legada.setNumeroCuenta(new BigDecimal("11101010001"));
-        legada.setProveedorId(12);
-        legada.setCuenta(CuentaEntity.builder().numeroCuenta(new BigDecimal("11101010001")).nombre("Banco Santander").build());
-        legada.setCreated(LocalDateTime.parse("2024-01-01T10:00:00"));
-        legada.setUpdated(LocalDateTime.parse("2026-10-01T09:30:15"));
-        when(service.findAll()).thenReturn(List.of(legada));
+        Bancaria legada = cuenta();
+        when(findAll.findAll()).thenReturn(List.of(legada));
+        when(getCuenta.getCuentaByNumeroCuenta(new BigDecimal("11101010001")))
+                .thenReturn(java.util.Optional.of(Cuenta.builder()
+                        .numeroCuenta(new BigDecimal("11101010001")).nombre("Banco Santander").build()));
 
         var json = mvc.get().uri("/bancaria/").assertThat().hasStatus(HttpStatus.OK).bodyJson();
         json.extractingPath("$[0]").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
@@ -277,7 +273,7 @@ class BancariaControllerTest {
 
     @Test
     void lasRutasTambienRespondenConElPrefijoDelGateway() {
-        when(service.findAll()).thenReturn(List.of());
+        when(findAll.findAll()).thenReturn(List.of());
         when(get.getBancariaById(8L)).thenReturn(cuenta());
         when(uso.getBancariaUso(8L)).thenReturn(new BancariaUso(0, 0));
         when(create.createBancaria(any())).thenReturn(cuenta());

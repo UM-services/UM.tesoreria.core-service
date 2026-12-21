@@ -5,6 +5,8 @@ flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["PermisoEfectivo<br/>userId, permisos"]
         IN["GetPermisosEfectivosUseCase<br/>(Puerto de Entrada)"]
+        GW["PermisoEfectivoGateway<br/>(Puerto de Salida)"]
+        RM["Read models locales<br/>PermisoEfectivoUsuario<br/>PermisoEfectivoPermiso<br/>PermisoEfectivoOverride"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -17,6 +19,7 @@ flowchart TD
         Ctrl["PermisoEfectivoController<br/>/api/tesoreria/core/permisoEfectivo"]
         DTO["PermisoEfectivoResponse"]
         Map["PermisoEfectivoDtoMapper"]
+        Adp["PermisoEfectivoGatewayAdapter<br/>compone puertos públicos"]
     end
 
     subgraph CrossSlice ["Puertos de entrada de otros slices"]
@@ -39,10 +42,13 @@ flowchart TD
     Svc --> UC
     Svc --> Exc
     UC --> IN
-    UC --> UR
-    UC --> RP
-    UC --> UP
-    UC --> U
+    UC --> GW
+    UC --> RM
+    GW --> Adp
+    Adp --> UR
+    Adp --> RP
+    Adp --> UP
+    Adp --> U
     UC --> Legacy
     UC --> M
     Cfg --> Int
@@ -54,6 +60,9 @@ flowchart TD
     style Svc fill:#e8f5e8
     style UC fill:#e8f5e8
     style Exc fill:#e8f5e8
+    style GW fill:#f3e5f5
+    style RM fill:#e1f5fe
+    style Adp fill:#fff3e0
     style Ctrl fill:#fff3e0
     style DTO fill:#fff3e0
     style Map fill:#fff3e0

@@ -23,12 +23,12 @@ import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.rep
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioJobTareaRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioSolicitudRepository;
 import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.kotlin.model.ChequeraImpresionCabecera;
-import um.tesoreria.core.kotlin.model.ChequeraImpresionDetalle;
-import um.tesoreria.core.kotlin.repository.ChequeraMessageCheckRepository;
-import um.tesoreria.core.model.ChequeraMessageCheck;
-import um.tesoreria.core.repository.ChequeraImpresionCabeceraRepository;
-import um.tesoreria.core.repository.ChequeraImpresionDetalleRepository;
+import um.tesoreria.core.hexagonal.chequera.impresion.domain.model.ChequeraImpresionCabecera;
+import um.tesoreria.core.hexagonal.chequera.impresion.domain.model.ChequeraImpresionDetalle;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.ports.out.ChequeraMessageCheckRepository;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.ChequeraMessageCheck;
+import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionCabeceraService;
+import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionDetalleService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -70,8 +70,8 @@ public class JpaAuditoriaEnvioReaderAdapter implements AuditoriaEnvioReader {
     private final JpaEnvioJobRepository jobRepository;
     private final JpaEnvioJobTareaRepository tareaRepository;
     private final ChequeraMessageCheckRepository messageCheckRepository;
-    private final ChequeraImpresionCabeceraRepository impresionCabeceraRepository;
-    private final ChequeraImpresionDetalleRepository impresionDetalleRepository;
+    private final ChequeraImpresionCabeceraService impresionCabeceraService;
+    private final ChequeraImpresionDetalleService impresionDetalleService;
 
     @Override
     public List<AuditoriaEnvio> findAll(AuditoriaEnvioFiltro filtro) {
@@ -256,15 +256,14 @@ public class JpaAuditoriaEnvioReaderAdapter implements AuditoriaEnvioReader {
 
     /** Copia de lo impreso/emitido: cabecera + cuotas del momento. */
     private List<AuditoriaEvento> eventosDeImpresiones(ChequeraSerie serie) {
-        List<ChequeraImpresionCabecera> cabeceras = impresionCabeceraRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdOrderByChequeraImpresionCabeceraIdDesc(
-                        serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId());
+        List<ChequeraImpresionCabecera> cabeceras = impresionCabeceraService
+                .findAllByChequera(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId());
         if (cabeceras.isEmpty()) {
             return List.of();
         }
         List<Long> cabeceraIds = cabeceras.stream().map(ChequeraImpresionCabecera::getChequeraImpresionCabeceraId)
                 .toList();
-        Map<Long, List<ChequeraImpresionDetalle>> detallesPorCabecera = impresionDetalleRepository
+        Map<Long, List<ChequeraImpresionDetalle>> detallesPorCabecera = impresionDetalleService
                 .findAllByChequeraImpresionCabeceraIdIn(cabeceraIds).stream()
                 .collect(Collectors.groupingBy(ChequeraImpresionDetalle::getChequeraImpresionCabeceraId));
         return cabeceras.stream().map(cabecera -> AuditoriaEvento.builder()

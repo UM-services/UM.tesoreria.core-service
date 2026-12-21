@@ -3,9 +3,9 @@ package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.RecalcularPagoEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.in.RecalcularPagadoUseCase;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.RecalcularPagadoGateway;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,20 +23,19 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class RecalcularPagadoUseCaseImpl implements RecalcularPagadoUseCase {
 
-    private final ChequeraPagoService chequeraPagoService;
+    private final RecalcularPagadoGateway gateway;
 
     @Override
     @Transactional
     public int recalcular(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        List<ChequeraPago> pagos = chequeraPagoService.findAllByChequera(facultadId, tipoChequeraId,
-                chequeraSerieId);
+        List<RecalcularPagoEstado> pagos = gateway.findPagos(facultadId, tipoChequeraId, chequeraSerieId);
         Set<String> cuotas = new LinkedHashSet<>();
-        for (ChequeraPago pago : pagos) {
+        for (RecalcularPagoEstado pago : pagos) {
             String clave = pago.getProductoId() + "/" + pago.getAlternativaId() + "/" + pago.getCuotaId();
             if (!cuotas.add(clave)) {
                 continue;
             }
-            chequeraPagoService.marcarPago(facultadId, tipoChequeraId, chequeraSerieId,
+            gateway.marcarPago(facultadId, tipoChequeraId, chequeraSerieId,
                     pago.getProductoId(), pago.getAlternativaId(), pago.getCuotaId());
         }
         return cuotas.size();

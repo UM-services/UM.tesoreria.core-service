@@ -44,7 +44,7 @@ import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.servic
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization.JacksonEscrituraValorSerializer;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 import static org.assertj.core.api.Assertions.*;
 
 /**
@@ -95,7 +95,7 @@ class CuentasConcurrenciaDevE2E {
     @Autowired CuentaRepository cuentas;
     @Autowired TransactionOperations transaction;
     @Autowired EntityManager entityManager;
-    @MockitoBean CuentaSearchService search;
+    @MockitoBean CuentaSearchRepository search;
 
     @TestConfiguration
     @EnableJpaAuditing

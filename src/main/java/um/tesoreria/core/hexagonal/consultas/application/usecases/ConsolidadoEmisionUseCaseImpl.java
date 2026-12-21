@@ -2,14 +2,11 @@ package um.tesoreria.core.hexagonal.consultas.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
 import um.tesoreria.core.hexagonal.consultas.domain.model.ConsolidadoEmisionChequera;
+import um.tesoreria.core.hexagonal.consultas.domain.model.CuotaActiva;
 import um.tesoreria.core.hexagonal.consultas.domain.ports.in.ConsolidadoEmisionUseCase;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.model.view.CuotaActiva;
-import um.tesoreria.core.repository.view.CuotaActivaRepository;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.ConsolidadoCatalogoGateway;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.CuotaActivaRepository;
 
 import java.math.BigDecimal;
 import java.time.temporal.ChronoUnit;
@@ -18,7 +15,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Replica el "Consolidado de Emisión de Chequeras" del legacy:
@@ -35,10 +31,7 @@ import java.util.stream.Collectors;
 public class ConsolidadoEmisionUseCaseImpl implements ConsolidadoEmisionUseCase {
 
     private final CuotaActivaRepository cuotaActivaRepository;
-    private final FacultadService facultadService;
-    private final LectivoService lectivoService;
-    private final TipoChequeraService tipoChequeraService;
-    private final GeograficaService geograficaService;
+    private final ConsolidadoCatalogoGateway catalogoGateway;
 
     @Override
     public List<ConsolidadoEmisionChequera> consolidar(Integer anho, Integer mes, Integer plazo) {
@@ -48,22 +41,10 @@ public class ConsolidadoEmisionUseCaseImpl implements ConsolidadoEmisionUseCase 
             return List.of();
         }
 
-        Map<Integer, String> facultades = facultadService.findAll().stream()
-                .collect(Collectors.toMap(facultad -> facultad.getFacultadId(),
-                        facultad -> facultad.getNombre() == null ? "" : facultad.getNombre(),
-                        (a, b) -> a));
-        Map<Integer, String> lectivos = lectivoService.findAll().stream()
-                .collect(Collectors.toMap(lectivo -> lectivo.getLectivoId(),
-                        lectivo -> lectivo.getNombre() == null ? "" : lectivo.getNombre(),
-                        (a, b) -> a));
-        Map<Integer, String> tipos = tipoChequeraService.findAll().stream()
-                .collect(Collectors.toMap(tipo -> tipo.getTipoChequeraId(),
-                        tipo -> tipo.getNombre() == null ? "" : tipo.getNombre(),
-                        (a, b) -> a));
-        Map<Integer, String> sedes = geograficaService.findAll().stream()
-                .collect(Collectors.toMap(sede -> sede.getGeograficaId(),
-                        sede -> sede.getNombre() == null ? "" : sede.getNombre(),
-                        (a, b) -> a));
+        Map<Integer, String> facultades = catalogoGateway.facultadesNombres();
+        Map<Integer, String> lectivos = catalogoGateway.lectivosNombres();
+        Map<Integer, String> tipos = catalogoGateway.tiposChequeraNombres();
+        Map<Integer, String> sedes = catalogoGateway.geograficasNombres();
 
         Map<Clave, Acumulador> acumulados = new LinkedHashMap<>();
         for (CuotaActiva cuota : cuotas) {

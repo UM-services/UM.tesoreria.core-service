@@ -7,7 +7,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
+import um.tesoreria.core.hexagonal.chequera.baja.domain.model.Baja;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
@@ -23,10 +23,9 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoIncomp
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.model.view.ChequeraIncompleta;
-import um.tesoreria.core.service.facade.ChequeraService;
-import um.tesoreria.core.service.view.ChequeraIncompletaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieIncompletasUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -45,7 +44,7 @@ import static org.mockito.Mockito.when;
 class CompletarChequerasIncompletasServiceTest {
 
     @Mock
-    private ChequeraIncompletaService chequeraIncompletaService;
+    private GetChequeraSerieIncompletasUseCase chequeraIncompletaService;
     @Mock
     private BajaService bajaService;
     @Mock
@@ -61,7 +60,7 @@ class CompletarChequerasIncompletasServiceTest {
     @Mock
     private EmisionChequeraService emisionChequeraService;
     @Mock
-    private ChequeraService chequeraService;
+    private ChequeraFacadeUseCase chequeraService;
 
     @InjectMocks
     private CompletarChequerasIncompletasService service;
@@ -71,10 +70,10 @@ class CompletarChequerasIncompletasServiceTest {
         ChequeraIncompleta primera = incompleta(1L, (byte) 0, "Pérez", "Ana");
         ChequeraIncompleta enviada = incompleta(2L, (byte) 1, "Gómez", "Luis");
         ChequeraIncompleta deBaja = incompleta(3L, (byte) 0, "Ruiz", "Eva");
-        when(chequeraIncompletaService.findAllByLectivoIdAndFacultadIdAndGeograficaIdAndClaseChequeraId(38, 5, 1, 2))
+        when(chequeraIncompletaService.getAllIncompletas(38, 5, 1, 2))
                 .thenReturn(List.of(primera, enviada, deBaja));
         when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of(
-                BajaEntity.builder().chequeraId(3L).build()));
+                Baja.builder().chequeraId(3L).build()));
 
         List<IncompletasJobTarea> tareas = service.seleccionar(filtro(true, null));
 
@@ -85,7 +84,7 @@ class CompletarChequerasIncompletasServiceTest {
 
     @Test
     void seleccionarRespetaLaListaExplicitaDeChequeras() {
-        when(chequeraIncompletaService.findAllByLectivoIdAndFacultadIdAndGeograficaIdAndClaseChequeraId(38, 5, 1, 2))
+        when(chequeraIncompletaService.getAllIncompletas(38, 5, 1, 2))
                 .thenReturn(List.of(incompleta(1L, (byte) 0, "Pérez", "Ana"),
                         incompleta(2L, (byte) 0, "Gómez", "Luis")));
         when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of());
@@ -226,7 +225,7 @@ class CompletarChequerasIncompletasServiceTest {
         serie.setTipoChequeraId(2);
         serie.setChequeraSerieId(10L);
         serie.setEnviado(enviado);
-        serie.setPersona(PersonaEntity.builder().apellido(apellido).nombre(nombre).build());
+        serie.setPersona(ChequeraIncompleta.PersonaResumen.builder().apellido(apellido).nombre(nombre).build());
         return serie;
     }
 

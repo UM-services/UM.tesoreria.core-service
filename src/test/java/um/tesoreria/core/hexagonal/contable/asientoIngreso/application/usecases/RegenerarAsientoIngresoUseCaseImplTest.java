@@ -9,7 +9,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
 import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
-import um.tesoreria.core.exception.FacultadPagoCuentaException;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
@@ -29,13 +28,12 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.Cheq
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.IngresoAsientoMapaRepository;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.IngresoItemRepository;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.kotlin.model.Ejercicio;
-import um.tesoreria.core.model.FacultadPagoCuenta;
-import um.tesoreria.core.model.dto.ItemAsientoDto;
-import um.tesoreria.core.model.dto.PagoDto;
-import um.tesoreria.core.service.EjercicioService;
-import um.tesoreria.core.service.FacultadPagoCuentaService;
-import um.tesoreria.core.service.facade.PagoService;
+import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
+import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.in.GetEjercicioByFechaUseCase;
+import um.tesoreria.core.hexagonal.pagos.pago.domain.model.ItemAsiento;
+import um.tesoreria.core.hexagonal.pagos.pago.domain.model.Pago;
+import um.tesoreria.core.hexagonal.pagos.pago.domain.ports.in.PagoConsultaUseCase;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.FacultadPagoCuentaPort;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -64,13 +62,13 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Mock IngresoAsientoMapaRepository mapaRepository;
     @Mock IngresoItemRepository ingresoItemRepository;
     @Mock ChequeraPagoAsientoEscrituraRepository chequeraPagoAsientoRepository;
-    @Mock PagoService pagoService;
+    @Mock PagoConsultaUseCase pagoConsultaUseCase;
     @Mock ReservarOrdenContableUseCase reservarOrdenContable;
     @Mock AsientoService asientoService;
     @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock FacultadPagoCuentaService facultadPagoCuentaService;
+    @Mock FacultadPagoCuentaPort facultadPagoCuentaPort;
     @Mock AsientoIngresoReferenciaRepository referenciaRepository;
-    @Mock EjercicioService ejercicioService;
+    @Mock GetEjercicioByFechaUseCase ejercicioService;
     @Mock AsientoIngresoCatalogo catalogo;
     @Mock AsientoIngresoResumenBuilder resumenBuilder;
     @Mock AuditBulkService auditBulkService;
@@ -83,11 +81,11 @@ class RegenerarAsientoIngresoUseCaseImplTest {
                 mapaRepository,
                 ingresoItemRepository,
                 chequeraPagoAsientoRepository,
-                pagoService,
+                pagoConsultaUseCase,
                 reservarOrdenContable,
                 asientoService,
                 cuentaMovimientoService,
-                facultadPagoCuentaService,
+                facultadPagoCuentaPort,
                 referenciaRepository,
                 ejercicioService,
                 catalogo,
@@ -98,13 +96,12 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     }
 
     private void ejercicioHabilitado() {
-        Ejercicio ejercicio = new Ejercicio();
-        ejercicio.setBloqueado((byte) 0);
-        when(ejercicioService.findByFecha(FECHA)).thenReturn(ejercicio);
+        Ejercicio ejercicio = Ejercicio.builder().bloqueado((byte) 0).build();
+        when(ejercicioService.getEjercicioByFecha(FECHA.toLocalDate())).thenReturn(java.util.Optional.of(ejercicio));
     }
 
-    private PagoDto pago(int facultadId, BigDecimal importe) {
-        return PagoDto.builder()
+    private Pago pago(int facultadId, BigDecimal importe) {
+        return Pago.builder()
                 .facultadId(facultadId)
                 .tipoChequeraId(1)
                 .chequeraSerieId(10L)
@@ -121,9 +118,9 @@ class RegenerarAsientoIngresoUseCaseImplTest {
 
     private void prepararPagoConImputacion(Boolean conImputacion) {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
-        when(facultadPagoCuentaService.findByUnique(1, TIPO_PAGO))
-                .thenReturn(new FacultadPagoCuenta(1L, 1, TIPO_PAGO, new BigDecimal("11100000001")));
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
+        when(facultadPagoCuentaPort.findCuentaByFacultadIdAndTipoPagoId(1, TIPO_PAGO))
+                .thenReturn(Optional.of(new BigDecimal("11100000001")));
         when(referenciaRepository.findLectivosBySeries(any()))
                 .thenReturn(Map.of(new ClaveSerie(1, 1, 10L), 2026));
         when(referenciaRepository.findCuentasByFacultades(any()))
@@ -137,7 +134,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
         when(reservarOrdenContable.reservar(FECHA)).thenReturn(7);
         when(asientoService.findByAsiento(FECHA, 7)).thenReturn(AsientoEntity.builder()
                 .asientoId(1L).fecha(FECHA).orden(7).vinculo("Asiento Ingreso").build());
-        when(pagoService.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsientoDto.builder()
+        when(pagoConsultaUseCase.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsiento.builder()
                 .fecha(FECHA)
                 .numeroCuenta(new BigDecimal("11100000001"))
                 .debita((byte) 1)
@@ -189,7 +186,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void sinItemsNiIngresoItemsBorraElMapaYDevuelveSinMovimientos() {
         prepararPagoConImputacion(true);
-        when(pagoService.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of());
+        when(pagoConsultaUseCase.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of());
         when(resumenBuilder.build(FECHA, TIPO_PAGO, null)).thenReturn(AsientoIngresoResumen.builder()
                 .fecha(FECHA).tipoPagoId(TIPO_PAGO).existe(false)
                 .totalDebe(BigDecimal.ZERO).totalHaber(BigDecimal.ZERO).cuadra(true).lineas(List.of()).build());
@@ -204,7 +201,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void sinPagosNiIngresoItemsNoReservaNiCreaMapa() {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
         when(ingresoItemRepository.findAllByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(List.of());
         when(mapaRepository.findWithLockByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(Optional.empty());
         when(resumenBuilder.build(FECHA, TIPO_PAGO, null)).thenReturn(AsientoIngresoResumen.builder()
@@ -224,7 +221,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void sinPagosNiIngresoItemsLimpiaElAsientoYElMapaExistente() {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of());
         when(ingresoItemRepository.findAllByFechaAndTipoPago(FECHA, TIPO_PAGO)).thenReturn(List.of());
         var registro = um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro
                 .builder().id(1L).fechaContable(FECHA).tipoPagoId(TIPO_PAGO).ordenContable(7).build();
@@ -247,9 +244,9 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void siElOrdenReservadoEstaOcupadoReservaElSiguiente() {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
-        when(facultadPagoCuentaService.findByUnique(1, TIPO_PAGO))
-                .thenReturn(new FacultadPagoCuenta(1L, 1, TIPO_PAGO, new BigDecimal("11100000001")));
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
+        when(facultadPagoCuentaPort.findCuentaByFacultadIdAndTipoPagoId(1, TIPO_PAGO))
+                .thenReturn(Optional.of(new BigDecimal("11100000001")));
         when(referenciaRepository.findLectivosBySeries(any()))
                 .thenReturn(Map.of(new ClaveSerie(1, 1, 10L), 2026));
         when(referenciaRepository.findCuentasByFacultades(any()))
@@ -263,7 +260,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
         var registro = um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro
                 .builder().id(1L).fechaContable(FECHA).tipoPagoId(TIPO_PAGO).ordenContable(8).build();
         when(mapaRepository.create(FECHA, TIPO_PAGO, 8)).thenReturn(registro);
-        when(pagoService.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsientoDto.builder()
+        when(pagoConsultaUseCase.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsiento.builder()
                 .fecha(FECHA)
                 .numeroCuenta(new BigDecimal("11100000001"))
                 .debita((byte) 1)
@@ -283,9 +280,9 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void sinCuentaDePagoNoEscribeNada() {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
-        when(facultadPagoCuentaService.findByUnique(1, TIPO_PAGO))
-                .thenThrow(new FacultadPagoCuentaException(1, TIPO_PAGO));
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
+        when(facultadPagoCuentaPort.findCuentaByFacultadIdAndTipoPagoId(1, TIPO_PAGO))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.regenerar(FECHA, TIPO_PAGO))
                 .isInstanceOf(AsientoIngresoException.class)
@@ -297,9 +294,8 @@ class RegenerarAsientoIngresoUseCaseImplTest {
 
     @Test
     void ejercicioBloqueadoNoTocaDatos() {
-        Ejercicio ejercicio = new Ejercicio();
-        ejercicio.setBloqueado((byte) 1);
-        when(ejercicioService.findByFecha(FECHA)).thenReturn(ejercicio);
+        Ejercicio ejercicio = Ejercicio.builder().bloqueado((byte) 1).build();
+        when(ejercicioService.getEjercicioByFecha(FECHA.toLocalDate())).thenReturn(java.util.Optional.of(ejercicio));
 
         assertThatThrownBy(() -> useCase.regenerar(FECHA, TIPO_PAGO))
                 .isInstanceOf(AsientoIngresoException.class)
@@ -312,7 +308,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     void guardaElDiaContableDelPagoAunqueVengaConHora() {
         prepararPagoConImputacion(true);
         OffsetDateTime conHora = FECHA.withHour(0).withMinute(3).withSecond(20);
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(PagoDto.builder()
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(Pago.builder()
                 .facultadId(1)
                 .tipoChequeraId(1)
                 .chequeraSerieId(10L)
@@ -336,9 +332,9 @@ class RegenerarAsientoIngresoUseCaseImplTest {
     @Test
     void cuandoElOrdenDelMapaEstaOcupadoReservaUnoNuevo() {
         ejercicioHabilitado();
-        when(pagoService.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
-        when(facultadPagoCuentaService.findByUnique(1, TIPO_PAGO))
-                .thenReturn(new FacultadPagoCuenta(1L, 1, TIPO_PAGO, new BigDecimal("11100000001")));
+        when(pagoConsultaUseCase.getPagos(TIPO_PAGO, FECHA)).thenReturn(List.of(pago(1, new BigDecimal("100.00"))));
+        when(facultadPagoCuentaPort.findCuentaByFacultadIdAndTipoPagoId(1, TIPO_PAGO))
+                .thenReturn(Optional.of(new BigDecimal("11100000001")));
         when(referenciaRepository.findLectivosBySeries(any()))
                 .thenReturn(Map.of(new ClaveSerie(1, 1, 10L), 2026));
         when(referenciaRepository.findCuentasByFacultades(any()))
@@ -356,7 +352,7 @@ class RegenerarAsientoIngresoUseCaseImplTest {
         when(mapaRepository.updateOrden(registro, 8)).thenReturn(reasignado);
         when(asientoService.findByAsiento(FECHA, 8)).thenThrow(new AsientoException(FECHA, 8));
 
-        when(pagoService.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsientoDto.builder()
+        when(pagoConsultaUseCase.getItems(TIPO_PAGO, FECHA)).thenReturn(List.of(ItemAsiento.builder()
                 .fecha(FECHA)
                 .numeroCuenta(new BigDecimal("11100000001"))
                 .debita((byte) 1)

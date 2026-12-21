@@ -84,4 +84,10 @@ public class ValorMovimientoEntity extends Auditable {
     @Column(name = "val_letras")
     @Builder.Default
     private String letras = "";
+
+    @Column(name = "fecha_contable_anulacion")
+    private OffsetDateTime fechaContableAnulacion;
+
+    @Column(name = "orden_contable_anulacion")
+    private Integer ordenContableAnulacion;
 }

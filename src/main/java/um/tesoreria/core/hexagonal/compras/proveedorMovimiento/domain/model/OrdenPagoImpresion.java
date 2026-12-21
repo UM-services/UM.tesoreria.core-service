@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -43,7 +42,7 @@ public class OrdenPagoImpresion {
     private List<ComprobanteImpreso> comprobantes = new ArrayList<>();
     private BigDecimal totalComprobantes;
     @Builder.Default
-    private List<ValorMovimiento> valores = new ArrayList<>();
+    private List<ValorAplicado> valores = new ArrayList<>();
     private BigDecimal totalValores;
     @Builder.Default
     private List<TrazaLinea> traza = new ArrayList<>();

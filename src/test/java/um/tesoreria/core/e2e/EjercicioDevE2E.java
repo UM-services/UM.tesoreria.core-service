@@ -44,8 +44,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.controller.EjercicioController;
-import um.tesoreria.core.exception.EjercicioBloqueadoException;
+import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.controller.EjercicioController;
+import um.tesoreria.core.hexagonal.contable.contabilidad.application.exception.EjercicioBloqueadoException;
+import um.tesoreria.core.hexagonal.contable.contabilidad.domain.model.EjercicioContable;
+import um.tesoreria.core.hexagonal.contable.contabilidad.domain.ports.out.ContabilidadGateway;
+import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.application.usecases.ExistsAsientoByFechaBetweenUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.adapter.JpaAsientoRepositoryAdapter;
@@ -56,7 +59,12 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.pers
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.persistence.mapper.CuentaMovimientoMapper;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.exception.EjercicioConflictoException;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.exception.EjercicioConflictoException.Codigo;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.CreateEjercicioUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.FindAllEjercicioUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.GetEjercicioByFechaUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.GetEjercicioByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.GetLastEjercicioUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.DeleteEjercicioUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.usecases.UpdateEjercicioUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
@@ -71,12 +79,14 @@ import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.servic
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization.JacksonEscrituraValorSerializer;
-import um.tesoreria.core.service.EjercicioService;
-import um.tesoreria.core.service.facade.ContabilidadService;
+import um.tesoreria.core.hexagonal.contable.contabilidad.application.service.ContabilidadService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -106,7 +116,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         JpaEjercicioRepositoryAdapter.class, EjercicioMapper.class, EjercicioHistorialAdapter.class,
         EjercicioUsoAdapter.class, ExistsByFechaContableBetweenUseCaseImpl.class, JpaCuentaMovimientoRepositoryAdapter.class,
         CuentaMovimientoMapper.class, ExistsAsientoByFechaBetweenUseCaseImpl.class, JpaAsientoRepositoryAdapter.class,
-        EjercicioDtoMapper.class, EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class,
+        EjercicioDtoMapper.class, FindAllEjercicioUseCaseImpl.class, GetEjercicioByIdUseCaseImpl.class,
+        GetLastEjercicioUseCaseImpl.class, GetEjercicioByFechaUseCaseImpl.class, EjercicioService.class,
+        EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class,
         EscrituraHistorialMapper.class, JacksonEscrituraValorSerializer.class, EjercicioDevE2E.Config.class})
 class EjercicioDevE2E {
     static final String PREFIJO = "E2E-408-";
@@ -145,7 +157,7 @@ class EjercicioDevE2E {
     @Autowired EjercicioUsoAdapter uso;
     @Autowired TransactionOperations transaction;
     @Autowired EntityManager entityManager;
-    @Autowired um.tesoreria.core.repository.EjercicioRepository repositorioLegacy;
+    @Autowired EjercicioService ejercicioService;
     @Autowired JpaAsientoRepository asientosJpa;
     @Autowired Clock clock;
 
@@ -238,9 +250,9 @@ class EjercicioDevE2E {
             limpiarPropio(db);
             assertThat(contar(db, "SELECT MAX(Eje_ID) FROM ejercicios")).as("el último ejercicio de dev tiene que ser el 15").isEqualTo(15);
         }
-        http = MockMvcBuilders.standaloneSetup(new EjercicioController(new EjercicioService(repositorioLegacy),
+        http = MockMvcBuilders.standaloneSetup(new EjercicioController(ejercicioService,
                 crear, editar, borrar, dtoMapper))
-                .setControllerAdvice(new um.tesoreria.core.controller.EjercicioExceptionAdvice()).build();
+                .setControllerAdvice(new um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.controller.EjercicioExceptionAdvice()).build();
     }
 
     @AfterEach
@@ -490,9 +502,31 @@ class EjercicioDevE2E {
     @Test
     void elFlagBloqueadoDetieneSaveAsientoYDeleteAsientoDesdeEnContabilidadService() throws Exception {
         alta();
-        // Real: el flag leído de MySQL por EjercicioService legacy y AsientoService con su repositorio JPA. Simulado: el resto.
-        var contabilidad = new ContabilidadService(new AsientoService(asientosJpa), null, new EjercicioService(repositorioLegacy),
-                mock(CuentaMovimientoService.class), null, null, null, null);
+        // Real: el flag leído de MySQL por EjercicioService y AsientoService con su repositorio JPA.
+        // Simulado: el resto de los colaboradores del gateway de contabilidad.
+        var asientoService = new AsientoService(asientosJpa);
+        var gateway = mock(ContabilidadGateway.class);
+        when(gateway.findEjercicioByFecha(any())).thenAnswer(invocation -> {
+            LocalDate fecha = invocation.getArgument(0);
+            return ejercicioService.findByFecha(fecha).map(e -> EjercicioContable.builder()
+                    .ejercicioId(e.getEjercicioId()).fechaInicio(e.getFechaInicio())
+                    .fechaFinal(e.getFechaFinal()).bloqueado(e.getBloqueado()).build());
+        });
+        doAnswer(invocation -> {
+            asientoService.add(new AsientoEntity(null, invocation.getArgument(0), invocation.getArgument(1),
+                    invocation.getArgument(2), null, null, null, null));
+            return null;
+        }).when(gateway).createAsiento(any(), any(), any(), any());
+        doAnswer(invocation -> {
+            try {
+                var asiento = asientoService.findByAsiento(invocation.getArgument(0), invocation.getArgument(1));
+                asientoService.deleteByAsientoId(asiento.getAsientoId());
+            } catch (Exception ignored) {
+            }
+            return null;
+        }).when(gateway).deleteAsiento(any(), any());
+        when(gateway.findAllByAsiento(any(), any(), any(), any())).thenReturn(List.of());
+        var contabilidad = new ContabilidadService(gateway);
         OffsetDateTime fecha = OffsetDateTime.parse("2027-09-15T00:00:00Z");
         http.perform(put("/ejercicio/16").contentType(MediaType.APPLICATION_JSON).content("{\"bloqueado\":1}"));
         assertThatThrownBy(() -> transaction.execute(status -> {
@@ -557,6 +591,16 @@ class EjercicioDevE2E {
     /** Mutante: lee sin bloqueo el último ejercicio y la fila editada; el resto delega en el adaptador real. */
     EjercicioRepository mutante() {
         return new EjercicioRepository() {
+            @Override
+            public java.util.List<Ejercicio> findAll() {
+                return repositorio.findAll();
+            }
+
+            @Override
+            public java.util.Optional<Ejercicio> findLast() {
+                return repositorio.findLast();
+            }
+
             @Override
             public java.util.Optional<Ejercicio> findLastWithLock() {
                 return entityManager.createQuery("select e from EjercicioEntity e order by e.ejercicioId desc", EjercicioEntity.class)

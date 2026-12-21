@@ -2,6 +2,8 @@ package um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto;
 
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -12,4 +14,6 @@ public class ArancelTipoResponse {
     private Byte medioArancel;
     private Integer arancelTipoIdCompleto;
     private Byte habilitado;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

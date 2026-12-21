@@ -1,15 +1,15 @@
 package um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.mapper.AsientoContableDtoMapper;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompra;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompraArticulo;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompraArticuloDetalle;
+import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompraAsientoLinea;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompraDetalle;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.domain.model.FacturaCompraResultado;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraArticuloRequest;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraArticuloResponse;
+import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraAsientoLineaResponse;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraDetalleResponse;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraRequest;
 import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.FacturaCompraResponse;
@@ -17,10 +17,7 @@ import um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto.Fa
 import java.util.List;
 
 @Component
-@RequiredArgsConstructor
 public class FacturaCompraDtoMapper {
-
-    private final AsientoContableDtoMapper asientoMapper;
 
     public FacturaCompra toDomain(FacturaCompraRequest request) {
         return new FacturaCompra(
@@ -48,7 +45,7 @@ public class FacturaCompraDtoMapper {
                 resultado.totalDebe(),
                 resultado.totalHaber(),
                 resultado.cuadra(),
-                resultado.lineas().stream().map(asientoMapper::toLineaResponse).toList());
+                resultado.lineas().stream().map(this::toLineaResponse).toList());
     }
 
     public FacturaCompraDetalleResponse toResponse(FacturaCompraDetalle detalle) {
@@ -69,7 +66,7 @@ public class FacturaCompraDtoMapper {
                 detalle.fechaContable(),
                 detalle.ordenContable(),
                 detalle.articulos().stream().map(this::toResponse).toList(),
-                detalle.lineas().stream().map(asientoMapper::toLineaResponse).toList());
+                detalle.lineas().stream().map(this::toLineaResponse).toList());
     }
 
     private FacturaCompraArticulo toArticulo(FacturaCompraArticuloRequest request) {
@@ -93,4 +90,11 @@ public class FacturaCompraDtoMapper {
                 articulo.asignado());
     }
 
+    private FacturaCompraAsientoLineaResponse toLineaResponse(FacturaCompraAsientoLinea linea) {
+        return new FacturaCompraAsientoLineaResponse(
+                linea.numeroCuenta(),
+                linea.nombreCuenta(),
+                linea.debita(),
+                linea.importe());
+    }
 }

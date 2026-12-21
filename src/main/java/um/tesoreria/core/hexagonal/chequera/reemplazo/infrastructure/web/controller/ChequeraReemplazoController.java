@@ -22,7 +22,7 @@ import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.Reem
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.service.ChequeraReemplazoService;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ChequeraReemplazadaResponse;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ReemplazoChequeraRequest;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
 
 import java.math.BigDecimal;
 import java.util.List;
