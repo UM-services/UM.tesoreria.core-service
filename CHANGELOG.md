@@ -2,6 +2,17 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.4] - 2026-12-21
+
+### Added
+
+- feat(pagos/ordenPago): listado de órdenes de pago (`frmListadoOrdenesPago`) con `POST /api/tesoreria/core/pagos/ordenPago/search` (`pagos.orden_pago.consultar`): comprobante 6 dentro del ejercicio, sólo órdenes con al menos un valor, vigentes y anuladas, filtros por proveedor, fechas, número de valor y texto (titular, concepto o beneficiario), orden por número descendente. Un usuario de sede sólo ve las órdenes de su sede.
+- feat(pagos/ordenPago): `PUT /api/tesoreria/core/pagos/ordenPago/{id}/datos` (clave nueva `pagos.orden_pago.editar` en `permisos.yaml`) edita beneficiario y concepto; sólo actualiza esas dos columnas de `movprov` y un usuario de sede recibe 403.
+
+### Tests
+
+- test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `JpaOrdenPagoConsultaRepositoryAdapterTest` y `OrdenPagoConsultaControllerTest`.
+
 ## [16.0.3] - 2026-12-17
 
 ### Added
