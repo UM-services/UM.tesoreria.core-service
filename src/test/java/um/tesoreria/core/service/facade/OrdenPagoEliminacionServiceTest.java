@@ -67,6 +67,8 @@ class OrdenPagoEliminacionServiceTest {
     private SedeAccessValidator sedeAccessValidator;
     @Mock
     private OrdenPagoBloqueo bloqueo;
+    @Mock
+    private OrdenPagoAsientos asientos;
     @InjectMocks
     private OrdenPagoEliminacionService service;
 
@@ -115,6 +117,7 @@ class OrdenPagoEliminacionServiceTest {
         ValorMovimiento valor = new ValorMovimiento();
         valor.setValorMovimientoId(id);
         valor.setFechaEmision(FECHA);
+        valor.setEstado("Anulado");
         return valor;
     }
 
@@ -254,6 +257,51 @@ class OrdenPagoEliminacionServiceTest {
         assertThatThrownBy(() -> service.eliminar(15L, 5L))
                 .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
                         e -> assertThat(e.getCodigo()).isEqualTo("ASIENTO_PROPIO"));
+        sinEfectos();
+    }
+
+    @Test
+    void rechazaUnAsientoQueReferenciaALaOrdenAunqueFalteElPuntero() {
+        anuladaSinNada(40L);
+        when(asientos.referenciadaPorAsientos(40L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.eliminar(40L, 5L))
+                .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("ASIENTO_PROPIO"));
+        sinEfectos();
+    }
+
+    @Test
+    void rechazaUnValorQueNoFiguraAnuladoYUnaOrdenSinFechaDeComprobante() {
+        anuladaSinNada(41L);
+        conValor(41L, 96L).setEstado("Emitido");
+        assertThatThrownBy(() -> service.eliminar(41L, 5L))
+                .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("VALOR_NO_ANULADO"));
+
+        ProveedorMovimiento sinFecha = anuladaSinNada(42L);
+        sinFecha.setFechaComprobante(null);
+        assertThatThrownBy(() -> service.eliminar(42L, 5L))
+                .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("NO_ELIMINABLE"));
+        sinEfectos();
+    }
+
+    @Test
+    void rechazaSiLaFechaContableDeLaFacturaCaeEnUnEjercicioCerrado() {
+        anuladaSinNada(43L);
+        ProveedorMovimiento factura = factura(70L, "60");
+        factura.setFechaContable(FECHA_CERRADA);
+        when(proveedorPagoService.findAllByPago(43L)).thenReturn(List.of(aplicacion(43L, 70L, "60")));
+        when(proveedorPagoService.findAllByFactura(70L)).thenReturn(List.of(aplicacion(43L, 70L, "60")));
+        when(proveedorMovimientoService.findByProveedorMovimientoId(70L)).thenReturn(factura);
+        when(ejercicioService.findByEjercicioId(2019)).thenReturn(ejercicio(2019, 0));
+        when(ejercicioService.findByFecha(FECHA)).thenReturn(ejercicio(2019, 0));
+        when(ejercicioService.findByFecha(FECHA_CERRADA)).thenReturn(ejercicio(2018, 1));
+
+        assertThatThrownBy(() -> service.eliminar(43L, 5L))
+                .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("EJERCICIO_BLOQUEADO"));
         sinEfectos();
     }
 

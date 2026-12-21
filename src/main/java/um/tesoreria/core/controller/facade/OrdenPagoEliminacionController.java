@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mantenimiento: eliminación de órdenes de pago anuladas y de sueldos pendientes en 0
+ * Mantenimiento: eliminación de órdenes de pago anuladas
  * (`frmEliminarOrdenPago`). No reemplaza ni cambia `/compra/deleteComprobante` ni
  * `/proveedorMovimiento/eliminables`, que siguen sirviendo al VB6.
  */

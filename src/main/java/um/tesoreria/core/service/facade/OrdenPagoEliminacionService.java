@@ -55,6 +55,7 @@ public class OrdenPagoEliminacionService {
 
     static final Integer COMPROBANTE_ORDEN_PAGO = 6;
     public static final String MOTIVO_ANULADA = "ANULADA";
+    static final String ESTADO_ANULADO = "Anulado";
 
     private final ProveedorMovimientoService proveedorMovimientoService;
     private final CompraService compraService;
@@ -66,6 +67,7 @@ public class OrdenPagoEliminacionService {
     private final EntregaDetalleService entregaDetalleService;
     private final SedeAccessValidator sedeAccessValidator;
     private final OrdenPagoBloqueo bloqueo;
+    private final OrdenPagoAsientos asientos;
 
     public record Candidata(Long proveedorMovimientoId, Integer prefijo, Long numeroComprobante,
                             OffsetDateTime fechaComprobante, String nombreBeneficiario, String concepto,
@@ -108,6 +110,7 @@ public class OrdenPagoEliminacionService {
         List<ValorMovimiento> valores = valoresDe(proveedorMovimientoId);
         validarSinCostos(proveedorMovimientoId);
         validarSinAsientos(pm, valores);
+        validarValoresAnulados(valores);
         validarValoresPropios(proveedorMovimientoId, valores);
         List<BancoMovimiento> bancos = bancosDe(valores);
         validarBancos(bancos);
@@ -146,6 +149,9 @@ public class OrdenPagoEliminacionService {
         if (pm.getPrefijo() == null || pm.getPrefijo() <= 0) {
             throw noEliminable("La orden de pago no tiene un ejercicio válido");
         }
+        if (pm.getFechaComprobante() == null) {
+            throw noEliminable("La orden de pago no tiene fecha de comprobante");
+        }
     }
 
     private List<ValorMovimiento> valoresDe(Long proveedorMovimientoId) {
@@ -166,10 +172,23 @@ public class OrdenPagoEliminacionService {
             throw rechazo(OrdenPagoNoEliminableException.ASIENTO_PROPIO,
                     "La orden de pago tiene un asiento contable propio; Contabilidad debe revisarlo");
         }
+        if (asientos.referenciadaPorAsientos(pm.getProveedorMovimientoId())) {
+            throw rechazo(OrdenPagoNoEliminableException.ASIENTO_PROPIO,
+                    "Hay asientos contables que referencian a la orden de pago; Contabilidad debe revisarlos");
+        }
         for (ValorMovimiento valor : valores) {
             if (valor.getFechaContable() != null || valor.getFechaContableAnulacion() != null) {
                 throw rechazo(OrdenPagoNoEliminableException.ASIENTO_VALOR,
                         "Un valor de la orden tiene asiento o contraasiento contable; Contabilidad debe revisarlo");
+            }
+        }
+    }
+
+    private void validarValoresAnulados(List<ValorMovimiento> valores) {
+        for (ValorMovimiento valor : valores) {
+            if (!ESTADO_ANULADO.equalsIgnoreCase(valor.getEstado())) {
+                throw rechazo(OrdenPagoNoEliminableException.VALOR_NO_ANULADO,
+                        "Un valor de la orden no figura como anulado");
             }
         }
     }
@@ -251,7 +270,10 @@ public class OrdenPagoEliminacionService {
         Set<OffsetDateTime> fechas = new LinkedHashSet<>();
         fechas.add(pm.getFechaComprobante());
         fechas.add(pm.getFechaAnulacion());
-        facturas.forEach(f -> fechas.add(f.getFechaComprobante()));
+        facturas.forEach(f -> {
+            fechas.add(f.getFechaComprobante());
+            fechas.add(f.getFechaContable());
+        });
         valores.forEach(v -> {
             fechas.add(v.getFechaEmision());
             fechas.add(v.getFechaEfectivizacion());

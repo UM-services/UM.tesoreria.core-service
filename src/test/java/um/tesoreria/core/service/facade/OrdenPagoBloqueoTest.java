@@ -117,6 +117,44 @@ class OrdenPagoBloqueoTest {
         assertThat(cancelado(10)).isEqualByComparingTo("0");
     }
 
+    @Test
+    void unBloqueoQueVenceSalePorLaExcepcionDeSpringYNoPorLaDeJpa() throws Exception {
+        movprov(1, "0");
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        CountDownLatch tomado = new CountDownLatch(1);
+        CountDownLatch soltar = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> dueno = pool.submit(() -> tx.execute(s -> {
+                bloqueo.bloquear(1L);
+                tomado.countDown();
+                try {
+                    soltar.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }));
+            tomado.await();
+            Future<?> espera = pool.submit(() -> tx.execute(s -> {
+                jdbc.execute("SET LOCK_TIMEOUT 300");
+                try {
+                    return bloqueo.bloquear(1L);
+                } finally {
+                    jdbc.execute("SET LOCK_TIMEOUT 2000");
+                }
+            }));
+            assertThatThrownBy(() -> espera.get(10, TimeUnit.SECONDS))
+                    .cause()
+                    .isInstanceOf(org.springframework.dao.CannotAcquireLockException.class);
+            soltar.countDown();
+            dueno.get(10, TimeUnit.SECONDS);
+        } finally {
+            soltar.countDown();
+            pool.shutdownNow();
+        }
+    }
+
     private static void dormir(long ms) {
         try {
             Thread.sleep(ms);
