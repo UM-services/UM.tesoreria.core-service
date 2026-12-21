@@ -10,10 +10,10 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraYaReemplazadaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ReemplazoInvalidoException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ReemplazoChequeraRequest;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.service.ChequeraSerieControlService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieControl;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -33,9 +33,9 @@ class ChequeraReemplazoServiceTest {
     @Mock
     private ChequeraSerieService chequeraSerieService;
     @Mock
-    private ChequeraSerieControlService chequeraSerieControlService;
+    private ChequeraSerieControlUseCase chequeraSerieControlUseCase;
     @Mock
-    private ChequeraService chequeraService;
+    private ChequeraFacadeUseCase chequeraService;
     @InjectMocks
     private ChequeraReemplazoService service;
 
@@ -49,7 +49,7 @@ class ChequeraReemplazoServiceTest {
         when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
         when(chequeraSerieService.findByUnique(1, 5, 9L)).thenReturn(destino);
         when(store.findSerieReemplazo(1, 2, 3L)).thenReturn(Optional.empty());
-        when(chequeraSerieControlService.findByUnique(1, 2, 3L)).thenReturn(control);
+        when(chequeraSerieControlUseCase.findByUnique(1, 2, 3L)).thenReturn(control);
 
         service.reemplazar(request);
 
@@ -58,7 +58,7 @@ class ChequeraReemplazoServiceTest {
         assertThat(control.getFacultadIdNueva()).isEqualTo(1);
         assertThat(control.getTipoChequeraIdNueva()).isEqualTo(5);
         assertThat(control.getChequeraSerieIdNueva()).isEqualTo(9L);
-        verify(chequeraSerieControlService).update(control, control.getChequeraSerieControlId());
+        verify(chequeraSerieControlUseCase).update(control, control.getChequeraSerieControlId());
         verify(chequeraService).deleteRowsByChequera(1, 2, 3L);
     }
 
@@ -119,7 +119,7 @@ class ChequeraReemplazoServiceTest {
         control.setChequeraSerieIdNueva(9L);
 
         when(store.findSerieReemplazoById(10L)).thenReturn(reemplazo);
-        when(chequeraSerieControlService.findByUnique(1, 2, 3L)).thenReturn(control);
+        when(chequeraSerieControlUseCase.findByUnique(1, 2, 3L)).thenReturn(control);
 
         service.deshacer(10L);
 
@@ -128,7 +128,7 @@ class ChequeraReemplazoServiceTest {
         assertThat(control.getFacultadIdNueva()).isNull();
         assertThat(control.getTipoChequeraIdNueva()).isNull();
         assertThat(control.getChequeraSerieIdNueva()).isNull();
-        verify(chequeraSerieControlService).update(control, control.getChequeraSerieControlId());
+        verify(chequeraSerieControlUseCase).update(control, control.getChequeraSerieControlId());
     }
 
     private ChequeraSerie serie(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {

@@ -20,9 +20,11 @@ classDiagram
     %% (6 a 10 digitos) y 404 "Persona no encontrada" si ninguna fila coincide.
     %% Deuda cross-slice documentada en CHANGELOG 6.1.0: domain/model/ConsultaDeuda
     %% usa DeudaChequeraDto/VencimientoDto de personas/persona (precedente:
-    %% ChequeraCuotaController ya los expone) y la implementacion consume los
-    %% servicios legacy ProvinciaService/LocalidadService (precedente:
-    %% personas/domicilio CaptureDomicilioUseCaseImpl).
+    %% ChequeraCuotaController ya los expone). Los nombres de provincia y
+    %% localidad se resuelven por UbicacionNombrePort, implementado por
+    %% UbicacionNombreAdapter en infrastructure/persistence/adapter, que consume
+    %% los puertos publicos de dependencias/provincia y dependencias/localidad
+    %% (Fase 5 parte 1, 2026-12-20).
 
     namespace domain {
         class ConsultaPersona {
@@ -80,8 +82,7 @@ classDiagram
             -PersonaService personaService
             -DomicilioService domicilioService
             -DocumentoService documentoService
-            -ProvinciaService provinciaService
-            -LocalidadService localidadService
+            -UbicacionNombrePort ubicacionNombrePort
         }
         class GetConsultaDeudaUseCaseImpl {
             -GetConsultaPersonaUseCase personaUseCase
@@ -106,6 +107,15 @@ classDiagram
         }
         class ConsultaPersonaResponse
         class ConsultaDeudaResponse
+        class UbicacionNombrePort {
+            << interface >>
+            +findProvinciaNombre(Integer, Integer) Optional~String~
+            +findLocalidadNombre(Integer, Integer, Integer) Optional~String~
+        }
+        class UbicacionNombreAdapter {
+            +findProvinciaNombre(Integer, Integer) Optional~String~
+            +findLocalidadNombre(Integer, Integer, Integer) Optional~String~
+        }
     }
 
     namespace external {
@@ -147,8 +157,10 @@ classDiagram
     GetConsultaPersonaUseCaseImpl --> PersonaService : personas slice
     GetConsultaPersonaUseCaseImpl --> DomicilioService : personas slice
     GetConsultaPersonaUseCaseImpl --> DocumentoService : personas slice
-    GetConsultaPersonaUseCaseImpl --> ProvinciaService : legacy
-    GetConsultaPersonaUseCaseImpl --> LocalidadService : legacy
+    GetConsultaPersonaUseCaseImpl --> UbicacionNombrePort : usa
+    UbicacionNombreAdapter ..|> UbicacionNombrePort : implementa
+    UbicacionNombreAdapter --> ProvinciaService : puerto publico slice provincia
+    UbicacionNombreAdapter --> LocalidadService : puerto publico slice localidad
     GetConsultaDeudaUseCaseImpl --> GetDeudaPersonaUseCase : personas slice
     GetConsultaDeudaUseCaseImpl --> GetConsultaPersonaUseCase : usa
     GetConsultaPersonaUseCaseImpl ..> ConsultaPersona : devuelve

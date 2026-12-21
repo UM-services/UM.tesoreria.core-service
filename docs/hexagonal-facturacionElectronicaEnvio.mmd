@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturacionElectronicaEnvio (v16.0.0)
+title: Arquitectura Hexagonal - Módulo FacturacionElectronicaEnvio (v16.0.2)
 ---
 
 classDiagram
@@ -59,18 +59,40 @@ classDiagram
             +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
             +resumen() ResumenEnvioFacturacion
         }
+
+        class ChequeraEnvioFacturacion {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+        }
+
+        class EnvioFacturacionGateway {
+            << interface >>
+            +findChequeraDeRecibo(Long) Optional~ChequeraEnvioFacturacion~
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
+        }
+
+        class EnvioFacturacionConsultaUseCase {
+            << interface >>
+            +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
+        }
     }
 
     namespace application {
         class EnvioFacturacionService {
             -EnvioFacturacionRepository repository
-            -FacturacionElectronicaDataPort dataPort
-            -SedeAccessPort sedeAccessPort
+            -EnvioFacturacionGateway gateway
             -Clock clock
             +reclamar(Integer, Long) List~EnvioFacturacion~
             +registrarResultado(Long, String, EstadoEnvioFacturacion, String, String, OffsetDateTime) EnvioFacturacion
             +reenviar(Long, Long) EnvioFacturacion
             +resumen(Long) ResumenEnvioFacturacion
+        }
+
+        class EnvioFacturacionConsultaUseCaseImpl {
+            -EnvioFacturacionRepository repository
+            +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
         }
 
         class EnvioFacturacionException
@@ -117,6 +139,14 @@ classDiagram
         class EnvioFacturacionCriteriaRepositoryImpl {
             -EntityManager entityManager
             +findReclamables(int, OffsetDateTime) List~Long~
+        }
+
+        class EnvioFacturacionGatewayAdapter {
+            -FindChequeraDeReciboUseCase findChequeraDeReciboUseCase
+            -SedeAccessUseCase sedeAccessUseCase
+            +findChequeraDeRecibo(Long) Optional~ChequeraEnvioFacturacion~
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
         }
 
         class EnvioFacturacionRepositoryAdapter {
@@ -207,29 +237,26 @@ classDiagram
     }
 
     namespace external {
-        class FacturacionElectronicaDataPort {
+        class FindChequeraDeReciboUseCase {
             << interface >>
-            +findChequeraDeRecibo(Long) Optional~DatosChequera~
-            +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
+            +findChequeraDeRecibo(Long) Optional~Chequera~
         }
 
-        class SedeAccessPort {
+        class SedeAccessUseCase {
             << interface >>
             +validarChequera(Long, Integer, Integer, Long) void
             +validarAlcanceGlobal(Long) void
         }
-
-        class DatosChequera {
-            +Integer facultadId
-            +Integer tipoChequeraId
-            +Long chequeraSerieId
-        }
     }
 
     EnvioFacturacionService --> EnvioFacturacionRepository : usa
-    EnvioFacturacionService --> FacturacionElectronicaDataPort : ubica chequera del recibo
-    EnvioFacturacionService --> SedeAccessPort : valida sede y alcance
+    EnvioFacturacionService --> EnvioFacturacionGateway : ubica chequera y valida sede/alcance
     EnvioFacturacionService ..> EnvioFacturacionException : lanza
+    EnvioFacturacionConsultaUseCaseImpl ..|> EnvioFacturacionConsultaUseCase : implements
+    EnvioFacturacionConsultaUseCaseImpl --> EnvioFacturacionRepository : consulta envíos
+    EnvioFacturacionGatewayAdapter ..|> EnvioFacturacionGateway : implements
+    EnvioFacturacionGatewayAdapter --> FindChequeraDeReciboUseCase : puerto público
+    EnvioFacturacionGatewayAdapter --> SedeAccessUseCase : puerto público
     EnvioFacturacionConflictException --|> EnvioFacturacionException
     EnvioFacturacionNotFoundException --|> EnvioFacturacionException
 
@@ -257,11 +284,12 @@ classDiagram
     EnvioFacturacionDtoMapper --> ResumenEnvioFacturacionResponse : mapea
     ReenvioReciboResponse *-- EnvioFacturacionResponse : envio
     ResumenEnvioFacturacionResponse *-- EnvioFacturacionResponse : ultimosErrores
-    EnvioFacturacionService --> DatosChequera : lee
+    EnvioFacturacionService --> ChequeraEnvioFacturacion : lee
 
     style EnvioFacturacion fill:#e1f5fe
     style EnvioFacturacionRepository fill:#f3e5f5
     style EnvioFacturacionService fill:#fff3e0
+    style EnvioFacturacionGatewayAdapter fill:#e8f5e8
     style EnvioFacturacionRepositoryAdapter fill:#e8f5e8
     style EnvioFacturacionController fill:#e8f5e8
     style EnvioFacturacionDtoMapper fill:#e8f5e8

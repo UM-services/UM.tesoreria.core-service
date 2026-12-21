@@ -17,8 +17,8 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEst
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioEventoRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSolicitudRepository;
-import um.tesoreria.core.model.ChequeraMessageCheck;
-import um.tesoreria.core.service.ChequeraMessageCheckService;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.ChequeraMessageCheck;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.application.service.ChequeraMessageCheckService;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

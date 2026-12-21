@@ -15,16 +15,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.EntityGraph;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
 /**
  * @author daniel
  *
  */
-public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaEntity, Long> {
+public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaEntity, Long>, JpaChequeraCuotaRepositoryCustom {
 
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
@@ -102,19 +101,12 @@ public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaE
 	void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
 			Long chequeraSerieId);
 
-	@Query("SELECT new um.tesoreria.core.model.internal.CuotaPeriodoDto(cc.mes, cc.anho, COUNT(*)) " +
-		   "FROM ChequeraCuotaEntity cc " +
-		   "JOIN ChequeraSerieEntity cs ON cc.chequeraId = cs.chequeraId " +
-		   "WHERE cs.lectivoId = :lectivoId " +
-		   "AND cc.importe1 > 0 " +
-		   "GROUP BY cc.mes, cc.anho " +
-		   "ORDER BY cc.anho, cc.mes")
-	List<CuotaPeriodoDto> findCuotaPeriodosByLectivoId(@Param("lectivoId") Integer lectivoId);
+	@EntityGraph(attributePaths = {"producto"})
+	List<ChequeraCuotaEntity> findAllByChequeraIdIn(List<Long> chequeraIds);
 
-	@Query("SELECT c FROM ChequeraCuotaEntity c LEFT JOIN FETCH c.producto WHERE c.chequeraId IN :chequeraIds")
-	List<ChequeraCuotaEntity> findAllByChequeraIdIn(@Param("chequeraIds") List<Long> chequeraIds);
+	@EntityGraph(attributePaths = {"producto"})
+	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds);
 
-	@Query("SELECT c FROM ChequeraCuotaEntity c LEFT JOIN FETCH c.producto WHERE c.facultadId = :facultadId AND c.tipoChequeraId = :tipoChequeraId AND c.chequeraSerieId IN :chequeraSerieIds")
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(@Param("facultadId") Integer facultadId, @Param("tipoChequeraId") Integer tipoChequeraId, @Param("chequeraSerieIds") List<Long> chequeraSerieIds);
 
+	List<ChequeraCuotaEntity> findAllByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta);
 }

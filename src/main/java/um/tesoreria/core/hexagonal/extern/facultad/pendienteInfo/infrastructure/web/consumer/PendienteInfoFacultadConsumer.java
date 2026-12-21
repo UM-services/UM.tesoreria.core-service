@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.domain.model.InscripcionMaterias;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.domain.ports.out.PendienteInfoRepository;
 import um.tesoreria.core.hexagonal.extern.facultad.pendienteInfo.infrastructure.web.dto.PendienteInfoFacultadResponse;
@@ -20,7 +20,7 @@ import java.util.Optional;
 public class PendienteInfoFacultadConsumer implements PendienteInfoRepository {
 
     private final RestClient restClient;
-    private final FacultadUrlResolver urlResolver;
+    private final GetFacultadUrlUseCase urlResolver;
     private final PendienteInfoFacultadMapper mapper;
     private final Clock clock;
 

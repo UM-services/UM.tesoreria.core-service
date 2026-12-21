@@ -12,6 +12,7 @@ import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.domain.ports.i
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.persistence.entity.CursoCargoContratadoEntity;
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.controller.CursoCargoContratadoController;
 import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.mapper.CursoCargoContratadoDtoMapper;
+import um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.dto.CursoCargoContratadoResponse;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -30,8 +31,8 @@ class CursoCargoContratadoControllerTest {
     @Mock
     private GetAllCargosByPersonaUseCase getAllCargosByPersonaUseCase;
 
-    @Mock
-    private CursoCargoContratadoDtoMapper cursoCargoContratadoDtoMapper;
+    private CursoCargoContratadoDtoMapper cursoCargoContratadoDtoMapper =
+            new CursoCargoContratadoDtoMapper(null, null, null);
 
     private MockMvc mockMvc;
 
@@ -65,6 +66,7 @@ class CursoCargoContratadoControllerTest {
                 .andExpect(jsonPath("$[0].cursoCargoContratadoId").value(1))
                 .andExpect(jsonPath("$[0].cursoId").value(301))
                 .andExpect(jsonPath("$[0].cargoTipoId").value(2))
-                .andExpect(jsonPath("$[0].horasSemanales").value(6.50));
+                .andExpect(jsonPath("$[0].horasSemanales").value(6.50))
+                .andExpect(jsonPath("$[0].periodo").value("2026.9"));
     }
 }

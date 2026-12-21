@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructu
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.SedeAccessUseCase;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.SedeAccessPort;
 
 /**
@@ -10,7 +11,7 @@ import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.
  */
 @Component
 @RequiredArgsConstructor
-public class SedeAccessAdapter implements SedeAccessPort {
+public class SedeAccessAdapter implements SedeAccessPort, SedeAccessUseCase {
 
     private final SedeAccessValidator sedeAccessValidator;
 

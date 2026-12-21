@@ -1,31 +1,61 @@
 ---
-title: Arquitectura Hexagonal - ArancelTipo (v3.29.0)
+title: Arquitectura Hexagonal - ArancelTipo (v3.29.0 + punto 3, 2026-12-21)
 ---
 flowchart TD
     subgraph Aplicacion ["Aplicación (Application)"]
-        S["ArancelTipoService<br/>(Servicio de Aplicación)"]
-        E["ArancelTipoException<br/>(Excepción de Dominio)"]
+        S["ArancelTipoService<br/>(compone use cases públicos)"]
+        E["ArancelTipoException"]
+        U["GetArancelTipoLectivoByLectivoIdUseCaseImpl"]
+    end
+
+    subgraph Dominio ["Dominio (Domain)"]
+        ATL["ArancelTipoLectivo"]
+        ATLR["ArancelTipoLectivoRepository<br/>(puerto de salida)"]
+        AT["ArancelTipo<br/>(created, updated)"]
+        ATRepo["ArancelTipoRepository<br/>(puerto de salida)"]
+    end
+
+    subgraph CasosUso ["Casos de uso (ports/in)"]
+        UC["GetAll / GetAllHabilitados / GetById / GetByIdCompleto /<br/>GetLast / Create / Update / DeleteArancelTipo"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         C["ArancelTipoController<br/>(Controlador REST)"]
-        R["JpaArancelTipoRepository<br/>(Repositorio JPA)"]
-        Ent["ArancelTipoEntity<br/>(Entidad JPA)"]
-    end
-
-    subgraph Externa ["Módulos Externos"]
-        ATL["ArancelTipoLectivoRepository<br/>(Vista Lectivo)"]
+        R["JpaArancelTipoRepository"]
+        Ent["ArancelTipoEntity"]
+        RepoAdapter["JpaArancelTipoRepositoryAdapter"]
+        Mapper["ArancelTipoMapper"]
+        ATLE["ArancelTipoLectivoEntity<br/>(vw_aranceltipo_lectivo)"]
+        JATLR["JpaArancelTipoLectivoRepository"]
+        ATLA["JpaArancelTipoLectivoRepositoryAdapter"]
+        ATLM["ArancelTipoLectivoMapper"]
+        DTO["ArancelTipoResponse / ArancelTipoLectivoResponse"]
+        MAP["ArancelTipoDtoMapper"]
     end
 
     C --> S
-    S --> R
-    S --> ATL
+    C --> U
+    C --> MAP
+    MAP --> DTO
+    S --> UC
+    S -.-> E
+    UC --> ATRepo
+    RepoAdapter --> ATRepo
+    RepoAdapter --> R
+    RepoAdapter --> Mapper
     R --> Ent
-    S -.->|"lanza"| E
+    Mapper --> AT
+    Mapper --> Ent
+    U --> ATLR
+    ATLA --> ATLR
+    ATLA --> JATLR
+    ATLA --> ATLM
+    JATLR --> ATLE
+    ATLM --> ATL
+    ATLM --> ATLE
 
     style S fill:#f3e5f5
     style E fill:#fce4ec
     style C fill:#e8f5e8
     style R fill:#e8f5e8
     style Ent fill:#e8f5e8
-    style ATL fill:#ffe0b2

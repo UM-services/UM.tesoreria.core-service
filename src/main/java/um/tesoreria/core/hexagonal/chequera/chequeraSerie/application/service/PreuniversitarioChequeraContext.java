@@ -1,6 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 
-import um.tesoreria.core.kotlin.model.Build;
+import um.tesoreria.core.hexagonal.build.domain.model.Build;
 
 import java.math.BigDecimal;
 

@@ -1,0 +1,58 @@
+---
+title: Arquitectura Hexagonal - Spoter y puente LegacyChequeraGateway - Fase 5 parte 5b-5 (2026-12-20)
+---
+
+flowchart TB
+    subgraph Chequera
+        LG["LegacyChequeraGateway<br/>(puerto de chequera/chequera)"]
+        LGA["LegacyChequeraGatewayAdapter<br/>en chequera/chequera/infrastructure/adapter"]
+        MS["MailChequeraService<br/>FormulariosToPdfService"]
+    end
+
+    subgraph Spoter
+        SU["SpoterUseCase<br/>makeChequeraSpoter"]
+        SS["SpoterService<br/>control, serie, totales, alternativas y cuotas"]
+        SG["SpoterGateway"]
+        SGA["SpoterGatewayAdapter"]
+    end
+
+    subgraph Sincronizacion
+        SCU["SincronizeUseCase"]
+    end
+
+    subgraph PuertosPublicos
+        P1["GetCarreraChequeraByUniqueUseCase"]
+        P2["GetCursoByIdUseCase"]
+        P3["GetLastBuildUseCase"]
+        P4["SpoterChequeraSerieUseCase"]
+        P5["SpoterPersonaUseCase"]
+        P6["SincronizacionDomicilioUseCase"]
+        P7["SyncLegajoUseCase"]
+        P8["LectivoTotalUseCase"]
+        P9["SpoterChequeraTotalUseCase"]
+        P10["GetLectivoAlternativaByTipoUseCase"]
+        P11["SpoterChequeraAlternativaUseCase"]
+        P12["GetLectivoCuotasByTipoUseCase"]
+        P13["SpoterChequeraCuotaUseCase"]
+    end
+
+    MS --> LG
+    LGA -.-> LG
+    LGA --> SU
+    LGA --> SCU
+    SS -.-> SU
+    SS --> SG
+    SGA -.-> SG
+    SGA --> P1
+    SGA --> P2
+    SGA --> P3
+    SGA --> P4
+    SGA --> P5
+    SGA --> P6
+    SGA --> P7
+    SGA --> P8
+    SGA --> P9
+    SGA --> P10
+    SGA --> P11
+    SGA --> P12
+    SGA --> P13

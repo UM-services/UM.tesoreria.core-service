@@ -1,0 +1,137 @@
+---
+title: Arquitectura Hexagonal - Módulo Compra (Fase 5 parte 2, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class AsignacionCosto
+        class CompraGateway {
+            << interface >>
+            +hasPermission(Long, String) boolean
+            +findMovimiento(Long) Optional~MovimientoData~
+            +deleteComprobante(Long) void
+            +saveAsiento(OffsetDateTime, Integer, Long, String, List~LineaAsiento~) void
+            +contraAsiento(OffsetDateTime, Integer, OffsetDateTime) AsientoData
+        }
+        class CompraGatewayMovimientoData {
+            << record >>
+        }
+        class CompraGatewayLineaAsiento {
+            << record >>
+        }
+    }
+
+    namespace application {
+        class CompraService {
+            +anularComprobante(Long, Long) void
+            +deleteComprobante(Long) void
+            +anulateValor(Long, OffsetDateTime) void
+            +deleteValor(Long) void
+            +anulateOPago(Long) void
+            +addValores(Long, List~ValorMovimientoData~) void
+        }
+        class CostoService {
+            +addAsignacion(AsignacionCosto) Boolean
+            +deleteDesignacion(Long) Boolean
+            +depurarGastosProveedor(Integer, Integer) Boolean
+            +recalcularAsignado(Long) void
+        }
+        class ComprobanteAnulacionException
+        class PermisoInsuficienteException
+        class ContableException
+        class AsientoConflictoException
+        class CompraNoEncontradoException
+        class EjercicioBloqueadoException
+    }
+
+    namespace infrastructure {
+        class CompraController {
+            +deleteComprobante(Long) ResponseEntity
+            +anularComprobante(Long, HttpServletRequest) ResponseEntity
+            +anulateValor(Long, OffsetDateTime) ResponseEntity
+            +deleteValor(Long) ResponseEntity
+            +addValores(List~ValorMovimientoRequest~, Long) ResponseEntity
+            +anulateOPago(Long) ResponseEntity
+        }
+        class CostoController {
+            +addAsignacion(AsignacionCosto) ResponseEntity
+            +deleteAsignacion(Long) ResponseEntity
+            +depurarGastosProveedor(Integer, Integer) ResponseEntity
+            +recalcularAsignado(Long) ResponseEntity
+        }
+        class ValorMovimientoRequest
+        class CompraDtoMapper
+        class CompraGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class GetProveedorMovimientoByIdUseCase
+        class ProveedorMovimientoComando
+        class GetProveedorPagosByProveedorMovimientoIdPagoUseCase
+        class CreateProveedorValorUseCase
+        class GetProveedorValoresByProveedorMovimientoIdUseCase
+        class GetValorMovimientoByIdUseCase
+        class CreateValorMovimientoUseCase
+        class UpdateValorMovimientoUseCase
+        class GetBancoMovimientoByValorMovimientoIdUseCase
+        class BancoMovimientoRequest
+        class GetProveedorArticulosByProveedorMovimientoIdUseCase
+        class ProveedorArticuloComandoUseCase
+        class GetEntregaByIdUseCase
+        class EntregaComandoUseCase
+        class GetEntregaDetallesByProveedorMovimientoIdUseCase
+        class CreateTrackUseCase
+        class AsientoHeaderUseCase
+        class ReservarOrdenContableUseCase
+        class DeleteAsientoUseCase
+        class GetEjercicioByFechaUseCase
+        class GetComprobanteByTipoTransaccionIdUseCase
+        class FindAllByAsientoUseCase
+        class CreateCuentaMovimientoLineaUseCase
+        class GetValorByIdUseCase
+        class GetBancariaByIdUseCase
+        class GetPermisosEfectivosUseCase
+    }
+
+    CompraController --> CompraService
+    CompraController --> CompraDtoMapper
+    CompraDtoMapper --> ValorMovimientoRequest
+    CompraDtoMapper --> CompraGateway
+    CostoController --> CostoService
+    CompraService --> CompraGateway
+    CostoService --> CompraGateway
+    CostoService --> AsignacionCosto
+    CompraService --> ComprobanteAnulacionException
+    CompraService --> PermisoInsuficienteException
+    CompraService --> ContableException
+    CompraService --> CompraNoEncontradoException
+    CostoService --> AsientoConflictoException
+    CompraGatewayAdapter ..|> CompraGateway
+    CompraGatewayAdapter --> GetProveedorMovimientoByIdUseCase
+    CompraGatewayAdapter --> ProveedorMovimientoComando
+    CompraGatewayAdapter --> GetProveedorPagosByProveedorMovimientoIdPagoUseCase
+    CompraGatewayAdapter --> CreateProveedorValorUseCase
+    CompraGatewayAdapter --> GetProveedorValoresByProveedorMovimientoIdUseCase
+    CompraGatewayAdapter --> GetValorMovimientoByIdUseCase
+    CompraGatewayAdapter --> CreateValorMovimientoUseCase
+    CompraGatewayAdapter --> UpdateValorMovimientoUseCase
+    CompraGatewayAdapter --> GetBancoMovimientoByValorMovimientoIdUseCase
+    CompraGatewayAdapter --> BancoMovimientoRequest
+    CompraGatewayAdapter --> GetProveedorArticulosByProveedorMovimientoIdUseCase
+    CompraGatewayAdapter --> ProveedorArticuloComandoUseCase
+    CompraGatewayAdapter --> GetEntregaByIdUseCase
+    CompraGatewayAdapter --> EntregaComandoUseCase
+    CompraGatewayAdapter --> GetEntregaDetallesByProveedorMovimientoIdUseCase
+    CompraGatewayAdapter --> CreateTrackUseCase
+    CompraGatewayAdapter --> AsientoHeaderUseCase
+    CompraGatewayAdapter --> ReservarOrdenContableUseCase
+    CompraGatewayAdapter --> DeleteAsientoUseCase
+    CompraGatewayAdapter --> GetEjercicioByFechaUseCase
+    CompraGatewayAdapter --> GetComprobanteByTipoTransaccionIdUseCase
+    CompraGatewayAdapter --> FindAllByAsientoUseCase
+    CompraGatewayAdapter --> CreateCuentaMovimientoLineaUseCase
+    CompraGatewayAdapter --> GetValorByIdUseCase
+    CompraGatewayAdapter --> GetBancariaByIdUseCase
+    CompraGatewayAdapter --> GetPermisosEfectivosUseCase

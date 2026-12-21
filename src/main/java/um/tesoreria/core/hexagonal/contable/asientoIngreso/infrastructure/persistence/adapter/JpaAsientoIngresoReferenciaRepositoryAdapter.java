@@ -13,7 +13,7 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.ClaveImp
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.ClaveSerie;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoReferenciaRepository;
 import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.persistence.entity.LectivoTotalImputacionEntity;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.persistence.entity.ChequeraSerieReemplazoEntity;
 
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -46,7 +46,7 @@ public class JpaAsientoIngresoReferenciaRepositoryAdapter implements AsientoIngr
 
     @Override
     public Map<ClaveSerie, Integer> findLectivosReemplazoBySeries(Collection<ClaveSerie> claves) {
-        return lectivos(ChequeraSerieReemplazo.class, claves);
+        return lectivos(ChequeraSerieReemplazoEntity.class, claves);
     }
 
     @Override

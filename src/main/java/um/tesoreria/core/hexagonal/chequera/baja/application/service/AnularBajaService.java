@@ -8,16 +8,11 @@ import um.tesoreria.core.hexagonal.chequera.baja.application.exception.BajaExcep
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DatosBaja;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DebitoBaja;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.ResultadoAnulacionBaja;
+import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.out.AnulacionBajaGateway;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.out.DebitoBajaRepository;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.out.SeguroBajaRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.exception.ChequeraTotalException;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
 
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -30,8 +25,7 @@ import java.util.Set;
 public class AnularBajaService {
 
     private final BajaService bajaService;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraTotalService chequeraTotalService;
+    private final AnulacionBajaGateway anulacionBajaGateway;
     private final DebitoBajaRepository debitoBajaRepository;
     private final SeguroBajaRepository seguroBajaRepository;
 
@@ -40,43 +34,26 @@ public class AnularBajaService {
         DatosBaja baja = bajaService.findDatosByUnique(facultadId, tipoChequeraId, chequeraSerieId)
                 .orElseThrow(() -> new BajaException(facultadId, tipoChequeraId, chequeraSerieId));
 
-        List<ChequeraCuota> cuotas = chequeraCuotaService.findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        var cuotas = anulacionBajaGateway.findCuotas(facultadId, tipoChequeraId, chequeraSerieId);
         Set<ClaveProducto> productos = new LinkedHashSet<>();
         int debitosActualizados = 0;
-        for (ChequeraCuota cuota : cuotas) {
-            cuota.setBaja((byte) 0);
-            chequeraCuotaService.update(cuota, cuota.getChequeraCuotaId());
-            productos.add(new ClaveProducto(cuota.getProductoId(), cuota.getAlternativaId()));
-            for (DebitoBaja debito : debitoBajaRepository.findAllAsociados(cuota.getFacultadId(),
-                    cuota.getTipoChequeraId(), cuota.getChequeraSerieId(), cuota.getProductoId(),
-                    cuota.getAlternativaId(), cuota.getCuotaId())) {
+        for (var cuota : cuotas) {
+            anulacionBajaGateway.marcarCuotaActiva(cuota.chequeraCuotaId());
+            productos.add(new ClaveProducto(cuota.productoId(), cuota.alternativaId()));
+            for (DebitoBaja debito : debitoBajaRepository.findAllAsociados(cuota.facultadId(),
+                    cuota.tipoChequeraId(), cuota.chequeraSerieId(), cuota.productoId(),
+                    cuota.alternativaId(), cuota.cuotaId())) {
                 debitoBajaRepository.limpiarFechaBaja(debito.getDebitoId());
                 debitosActualizados++;
             }
         }
 
         seguroBajaRepository.resetBaja(baja.documentoId(), baja.personaId(), baja.lectivoId());
-        productos.forEach(clave -> recalcularTotal(facultadId, tipoChequeraId, chequeraSerieId,
+        productos.forEach(clave -> anulacionBajaGateway.recalcularTotal(facultadId, tipoChequeraId, chequeraSerieId,
                 clave.productoId(), clave.alternativaId()));
         bajaService.deleteByUnique(facultadId, tipoChequeraId, chequeraSerieId);
 
         return new ResultadoAnulacionBaja(cuotas.size(), debitosActualizados, true);
-    }
-
-    private void recalcularTotal(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                                 Integer productoId, Integer alternativaId) {
-        try {
-            ChequeraTotal total = chequeraTotalService.findByUnique(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId);
-            total.setTotal(chequeraCuotaService.calculateTotalCuotasActivas(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId, alternativaId));
-            total.setPagado(chequeraCuotaService.calculateTotalCuotasPagadas(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId, alternativaId));
-            chequeraTotalService.update(total, total.getChequeraTotalId());
-        } catch (ChequeraTotalException e) {
-            log.warn("No existe chequera_total para {}.{}.{}.{}; se omite el recálculo",
-                    facultadId, tipoChequeraId, chequeraSerieId, productoId);
-        }
     }
 
     private record ClaveProducto(Integer productoId, Integer alternativaId) {

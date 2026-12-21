@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-import um.tesoreria.core.extern.model.kotlin.PreInscripcionFacultad;
+import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.PreInscripcionFacultad;
 import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
 
 @Service

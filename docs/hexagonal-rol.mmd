@@ -8,6 +8,9 @@ flowchart TD
         Res["SyncRolesResultado"]
         IN["CreateRolUseCase<br/>GetRolByIdUseCase<br/>GetAllRolesUseCase<br/>UpdateRolUseCase<br/>DeleteRolUseCase<br/>SyncRolesUseCase<br/>(Puertos de Entrada)"]
         OUT["RolRepository<br/>findByAplicacionAndNombre<br/>(Puerto de Salida)"]
+        PC["PermisoCatalogo<br/>permisoId, aplicacion, clave"]
+        CPG["CatalogoPermisosGateway<br/>(Puerto de Salida)"]
+        RPSG["RolPermisoSyncGateway<br/>(Puerto de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -27,11 +30,13 @@ flowchart TD
         Loader["RolManifestLoader<br/>roles.yaml"]
         Runner["RolesManifestSyncRunner<br/>@Order(2)"]
         Sql["docs/sql/V424__roles_semilla.sql<br/>camino offline idempotente"]
+        CPGAdp["CatalogoPermisosGatewayAdapter"]
+        RPSGAdp["RolPermisoSyncGatewayAdapter"]
     end
 
     subgraph Otros ["Slices consumidos"]
         Perm["GetAllPermisosUseCase<br/>(usuarios.permiso)"]
-        RolePerm["RolPermisoRepository<br/>(usuarios.rolPermiso)"]
+        RPS["RolPermisoSyncUseCase<br/>(usuarios.rolPermiso)"]
     end
 
     Ctrl --> Svc
@@ -51,8 +56,13 @@ flowchart TD
     Sync --> Sem
     Sync --> Res
     Sync --> OUT
-    Sync --> Perm
-    Sync --> RolePerm
+    Sync --> CPG
+    Sync --> RPSG
+    Sync --> PC
+    CPGAdp -.-> CPG
+    CPGAdp --> Perm
+    RPSGAdp -.-> RPSG
+    RPSGAdp --> RPS
     Runner --> Loader
     Runner --> Sync
     Loader --> Sem
@@ -77,4 +87,9 @@ flowchart TD
     style Runner fill:#fff3e0
     style Sql fill:#fff3e0
     style Perm fill:#f5f5f5
-    style RolePerm fill:#f5f5f5
+    style RPS fill:#f5f5f5
+    style PC fill:#e1f5fe
+    style CPG fill:#f3e5f5
+    style RPSG fill:#f3e5f5
+    style CPGAdp fill:#fff3e0
+    style RPSGAdp fill:#fff3e0

@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.controller.EjercicioController;
+import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.controller.EjercicioExceptionAdvice;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -17,7 +19,7 @@ import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.in.CreateEjer
 import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.in.DeleteEjercicioUseCase;
 import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.in.UpdateEjercicioUseCase;
 import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.mapper.EjercicioDtoMapper;
-import um.tesoreria.core.service.EjercicioService;
+import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
 
 import java.time.LocalDate;
 

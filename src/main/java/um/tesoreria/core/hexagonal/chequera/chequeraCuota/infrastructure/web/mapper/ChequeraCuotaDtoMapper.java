@@ -2,8 +2,10 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.ma
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.CuotaPeriodoResponse;
 
 @Component
 public class ChequeraCuotaDtoMapper {
@@ -76,5 +78,10 @@ public class ChequeraCuotaDtoMapper {
                 .producto(domain.getProducto())
                 .chequeraSerie(domain.getChequeraSerie())
                 .build();
+    }
+
+    public CuotaPeriodoResponse toPeriodoResponse(CuotaPeriodo domain) {
+        if (domain == null) return null;
+        return new CuotaPeriodoResponse(domain.getMes(), domain.getAnho(), domain.getCantidad());
     }
 }

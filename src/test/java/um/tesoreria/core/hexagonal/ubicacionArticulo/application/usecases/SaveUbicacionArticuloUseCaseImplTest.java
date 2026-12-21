@@ -3,16 +3,16 @@ package um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
-import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.GetArticuloByIdUseCase;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
-import um.tesoreria.core.hexagonal.dependencias.ubicacion.domain.model.Ubicacion;
-import um.tesoreria.core.hexagonal.dependencias.ubicacion.domain.ports.in.GetUbicacionByIdUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloValidationException;
-import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.in.RegistrarEscrituraHistorialUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.AsignacionGuardada;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloCuenta;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloEstado;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloUbicacion;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.RegistroHistorialUbicacionArticuloPort;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.UbicacionArticuloReferenciasGateway;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.UbicacionArticuloRepository;
 
 import java.math.BigDecimal;
@@ -33,23 +33,31 @@ import static org.mockito.Mockito.when;
 class SaveUbicacionArticuloUseCaseImplTest {
 
     private UbicacionArticuloRepository repository;
-    private GetUbicacionByIdUseCase ubicaciones;
-    private GetArticuloByIdUseCase articulos;
-    private GetCuentaByNumeroCuentaUseCase cuentas;
-    private RegistrarEscrituraHistorialUseCase historial;
+    private UbicacionArticuloReferenciasGateway referencias;
+    private RegistroHistorialUbicacionArticuloPort historial;
     private SaveUbicacionArticuloUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         repository = mock(UbicacionArticuloRepository.class);
-        ubicaciones = mock(GetUbicacionByIdUseCase.class);
-        articulos = mock(GetArticuloByIdUseCase.class);
-        cuentas = mock(GetCuentaByNumeroCuentaUseCase.class);
-        historial = mock(RegistrarEscrituraHistorialUseCase.class);
-        useCase = new SaveUbicacionArticuloUseCaseImpl(repository, ubicaciones, articulos, cuentas, historial);
-        when(ubicaciones.getUbicacionById(anyInt())).thenAnswer(inv -> Optional.of(Ubicacion.builder().ubicacionId(inv.getArgument(0)).build()));
-        when(articulos.getArticuloById(anyLong())).thenAnswer(inv -> Optional.of(Articulo.builder().articuloId(inv.getArgument(0)).build()));
-        when(cuentas.getCuentaByNumeroCuenta(any())).thenAnswer(inv -> Optional.of(Cuenta.builder().numeroCuenta(inv.getArgument(0)).build()));
+        referencias = mock(UbicacionArticuloReferenciasGateway.class);
+        historial = mock(RegistroHistorialUbicacionArticuloPort.class);
+        useCase = new SaveUbicacionArticuloUseCaseImpl(repository, referencias, historial);
+        when(referencias.findUbicacion(anyInt())).thenAnswer(inv ->
+                Optional.of(UbicacionArticuloUbicacion.builder().ubicacionId(inv.getArgument(0)).build()));
+        when(referencias.findArticulo(anyLong())).thenAnswer(inv ->
+                Optional.of(UbicacionArticuloArticulo.builder().articuloId(inv.getArgument(0)).build()));
+        when(referencias.findCuenta(any())).thenAnswer(inv ->
+                Optional.of(UbicacionArticuloCuenta.builder().numeroCuenta(inv.getArgument(0)).build()));
+        when(referencias.completar(any(UbicacionArticulo.class))).thenAnswer(inv -> {
+            UbicacionArticulo ua = inv.getArgument(0);
+            return UbicacionArticuloDetalle.builder()
+                    .ubicacionArticuloId(ua.getUbicacionArticuloId())
+                    .ubicacionId(ua.getUbicacionId())
+                    .articuloId(ua.getArticuloId())
+                    .numeroCuenta(ua.getNumeroCuenta())
+                    .build();
+        });
     }
 
     @Test
@@ -103,27 +111,27 @@ class SaveUbicacionArticuloUseCaseImplTest {
         var pedido = UbicacionArticulo.builder().ubicacionId(1).articuloId(2L).build();
         when(repository.save(pedido)).thenReturn(new AsignacionGuardada(null, pedido));
 
-        assertThat(useCase.save(pedido)).isSameAs(pedido);
+        assertThat(useCase.save(pedido).getUbicacionId()).isEqualTo(1);
         verify(repository).save(pedido);
     }
 
     @Test
     void ubicacionInexistente_400SinEscribir() {
-        when(ubicaciones.getUbicacionById(1051)).thenReturn(Optional.empty());
+        when(referencias.findUbicacion(1051)).thenReturn(Optional.empty());
 
         rechaza(UbicacionArticulo.builder().ubicacionId(1051).articuloId(2L).build(), "ubicacionId", "La ubicación indicada no existe.");
     }
 
     @Test
     void articuloInexistente_400SinEscribir() {
-        when(articulos.getArticuloById(999404L)).thenReturn(Optional.empty());
+        when(referencias.findArticulo(999404L)).thenReturn(Optional.empty());
 
         rechaza(UbicacionArticulo.builder().ubicacionId(1).articuloId(999404L).build(), "articuloId", "El artículo indicado no existe.");
     }
 
     @Test
     void cuentaInexistente_400SinEscribir() {
-        when(cuentas.getCuentaByNumeroCuenta(new BigDecimal("99999999999"))).thenReturn(Optional.empty());
+        when(referencias.findCuenta(new BigDecimal("99999999999"))).thenReturn(Optional.empty());
 
         rechaza(UbicacionArticulo.builder().ubicacionId(1).articuloId(2L).numeroCuenta(new BigDecimal("99999999999")).build(),
                 "numeroCuenta", "La cuenta indicada no existe en el plan de cuentas.");
@@ -131,8 +139,8 @@ class SaveUbicacionArticuloUseCaseImplTest {
 
     @Test
     void variasReferenciasInexistentes_seInformaLaPrimeraDelPedido() {
-        when(ubicaciones.getUbicacionById(1051)).thenReturn(Optional.empty());
-        when(articulos.getArticuloById(999404L)).thenReturn(Optional.empty());
+        when(referencias.findUbicacion(1051)).thenReturn(Optional.empty());
+        when(referencias.findArticulo(999404L)).thenReturn(Optional.empty());
 
         rechaza(UbicacionArticulo.builder().ubicacionId(1051).articuloId(999404L).build(), "ubicacionId", "La ubicación indicada no existe.");
     }
@@ -144,10 +152,10 @@ class SaveUbicacionArticuloUseCaseImplTest {
 
         useCase.save(pedido);
 
-        InOrder orden = inOrder(ubicaciones, articulos, cuentas, repository);
-        orden.verify(ubicaciones).getUbicacionById(1);
-        orden.verify(articulos).getArticuloById(2L);
-        orden.verify(cuentas).getCuentaByNumeroCuenta(new BigDecimal("51010000"));
+        InOrder orden = inOrder(referencias, repository);
+        orden.verify(referencias).findUbicacion(1);
+        orden.verify(referencias).findArticulo(2L);
+        orden.verify(referencias).findCuenta(new BigDecimal("51010000"));
         orden.verify(repository).save(pedido);
     }
 
@@ -158,24 +166,24 @@ class SaveUbicacionArticuloUseCaseImplTest {
 
         useCase.save(pedido);
 
-        verifyNoInteractions(cuentas);
+        verify(referencias, never()).findCuenta(any());
     }
 
     @Test
     void datoMalFormado_400SinConsultarReferencias() {
         assertThatThrownBy(() -> useCase.save(UbicacionArticulo.builder().ubicacionId(1).articuloId(0L).build()))
                 .isInstanceOf(UbicacionArticuloValidationException.class);
-        verifyNoInteractions(ubicaciones, articulos, cuentas, repository);
+        verifyNoInteractions(referencias, repository);
     }
 
     @Test
     void vinculoNuevo_registraAltaConLaClaveDelPar() {
         var pedido = UbicacionArticulo.builder().ubicacionId(3).articuloId(5L).numeroCuenta(new BigDecimal("51010000")).build();
         var guardada = UbicacionArticulo.builder().ubicacionArticuloId(77L).ubicacionId(3).articuloId(5L)
-                .numeroCuenta(new BigDecimal("51010000")).cuenta(Cuenta.builder().numeroCuenta(new BigDecimal("51010000")).build()).build();
+                .numeroCuenta(new BigDecimal("51010000")).build();
         when(repository.save(pedido)).thenReturn(new AsignacionGuardada(null, guardada));
 
-        assertThat(useCase.save(pedido)).isSameAs(guardada);
+        assertThat(useCase.save(pedido).getUbicacionArticuloId()).isEqualTo(77L);
 
         verify(historial).registrarAlta("ubicacion_articulo", "3:5", new UbicacionArticuloEstado(77L, 3, 5L, new BigDecimal("51010000")));
     }
@@ -206,7 +214,7 @@ class SaveUbicacionArticuloUseCaseImplTest {
 
     @Test
     void asignacionRechazada_noRegistra() {
-        when(ubicaciones.getUbicacionById(1051)).thenReturn(Optional.empty());
+        when(referencias.findUbicacion(1051)).thenReturn(Optional.empty());
 
         rechaza(UbicacionArticulo.builder().ubicacionId(1051).articuloId(2L).build(), "ubicacionId", "La ubicación indicada no existe.");
         verifyNoInteractions(historial);

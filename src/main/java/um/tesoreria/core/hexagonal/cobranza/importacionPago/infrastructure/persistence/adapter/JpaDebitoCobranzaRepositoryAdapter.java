@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.DebitoCobranza;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.DebitoCobranzaRepository;
-import um.tesoreria.core.model.Debito;
-import um.tesoreria.core.repository.DebitoRepository;
+import um.tesoreria.core.hexagonal.cobranza.debito.application.service.DebitoService;
+import um.tesoreria.core.hexagonal.cobranza.debito.domain.model.Debito;
 
 import java.util.Collection;
 import java.util.List;
@@ -22,39 +22,38 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class JpaDebitoCobranzaRepositoryAdapter implements DebitoCobranzaRepository {
 
-    private final DebitoRepository repository;
+    private final DebitoService debitoService;
 
     @Override
     public Optional<DebitoCobranza> findById(Long debitoId) {
-        return repository.findByDebitoId(debitoId).map(this::toDomain);
+        return debitoService.findOptionalByDebitoId(debitoId).map(this::toDomain);
     }
 
     @Override
     public Optional<DebitoCobranza> findByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                                 Integer productoId, Integer alternativaId, Integer cuotaId,
                                                 Integer debitoTipoId) {
-        return repository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaIdAndDebitoTipoId(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId, debitoTipoId)
+        return debitoService.findOptionalByCuota(facultadId, tipoChequeraId, chequeraSerieId, productoId,
+                        alternativaId, cuotaId, debitoTipoId)
                 .map(this::toDomain);
     }
 
     @Override
     public void marcarArchivoBanco(Long debitoId, Long archivoBancoId) {
-        Debito debito = repository.findByDebitoId(debitoId)
+        Debito debito = debitoService.findOptionalByDebitoId(debitoId)
                 .orElseThrow(() -> new IllegalArgumentException("No existe el débito " + debitoId));
         debito.setArchivoBancoId(archivoBancoId);
-        repository.save(debito);
+        debitoService.save(debito);
     }
 
     @Override
     public void marcarRechazado(Long debitoId, String motivoRechazo, Long archivoBancoId) {
-        Debito debito = repository.findByDebitoId(debitoId)
+        Debito debito = debitoService.findOptionalByDebitoId(debitoId)
                 .orElseThrow(() -> new IllegalArgumentException("No existe el débito " + debitoId));
         debito.setRechazado((byte) 1);
         debito.setMotivoRechazo(motivoRechazo);
         debito.setArchivoBancoId(archivoBancoId);
-        repository.save(debito);
+        debitoService.save(debito);
     }
 
     @Override
@@ -62,7 +61,7 @@ public class JpaDebitoCobranzaRepositoryAdapter implements DebitoCobranzaReposit
         if (archivoBancoIds == null || archivoBancoIds.isEmpty()) {
             return List.of();
         }
-        return repository.findAllByArchivoBancoIdIn(archivoBancoIds).stream()
+        return debitoService.findAllByArchivoBancoIds(archivoBancoIds).stream()
                 .map(this::toDomain)
                 .toList();
     }

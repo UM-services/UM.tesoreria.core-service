@@ -14,7 +14,7 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.pers
 import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.persistence.entity.EjercicioEntity;
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.entity.EntregaEntity;
 import um.tesoreria.core.hexagonal.pagos.valorMovimiento.infrastructure.persistence.entity.ValorMovimientoEntity;
-import um.tesoreria.core.model.IngresoAsiento;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persistence.entity.IngresoAsientoEntity;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -45,7 +45,7 @@ public class JpaAsientoOrdenMaximoRepositoryAdapter implements AsientoOrdenMaxim
                         max(CuentaMovimientoEntity.class, "fechaContable", "ordenContable", contable)),
                 Math.max(
                         Math.max(
-                                Math.max(max(IngresoAsiento.class, "fechaContable", "ordenContable", contable),
+                                Math.max(max(IngresoAsientoEntity.class, "fechaContable", "ordenContable", contable),
                                         max(ValorMovimientoEntity.class, "fechaContable", "ordenContable", contable)),
                                 Math.max(max(ProveedorMovimientoEntity.class, "fechaContable", "ordenContable", contable),
                                         max(EntregaEntity.class, "fechaContable", "ordenContable", contable))),

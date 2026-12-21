@@ -16,4 +16,10 @@ public class CreateProveedorValorUseCaseImpl implements CreateProveedorValorUseC
     public ProveedorValor createProveedorValor(ProveedorValor proveedorValor) {
         return proveedorValorRepository.save(proveedorValor);
     }
+
+    @Override
+    public ProveedorValor createProveedorValor(Long proveedorMovimientoId, Integer orden, Long valorMovimientoId) {
+        return proveedorValorRepository.save(
+                new ProveedorValor(null, proveedorMovimientoId, orden, valorMovimientoId));
+    }
 }

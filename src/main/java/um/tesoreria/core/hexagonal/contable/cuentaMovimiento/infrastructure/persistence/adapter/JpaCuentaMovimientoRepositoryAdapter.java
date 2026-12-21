@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.ClaveMovimientoContable;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.SumaCuenta;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
@@ -34,6 +36,11 @@ public class JpaCuentaMovimientoRepositoryAdapter implements CuentaMovimientoRep
     @Override
     public boolean existsByFechaContableBetween(OffsetDateTime desde, OffsetDateTime hasta) {
         return jpaCuentaMovimientoRepository.existsByFechaContableBetween(desde, hasta);
+    }
+
+    @Override
+    public Set<ClaveMovimientoContable> findClavesDesde(OffsetDateTime fechaContableDesde) {
+        return jpaCuentaMovimientoRepository.findClavesDesde(fechaContableDesde);
     }
 
     @Override

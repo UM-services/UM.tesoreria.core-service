@@ -9,9 +9,9 @@ import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.out.TipoCh
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.mapper.TipoChequeraMapper;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.repository.JpaTipoChequeraRepository;
-import um.tesoreria.core.repository.view.TipoChequeraSearchRepository;
-import um.tesoreria.core.service.LectivoTotalService;
-import um.tesoreria.core.model.LectivoTotal;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.repository.JpaTipoChequeraSearchRepository;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.application.service.LectivoTotalService;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.domain.model.LectivoTotal;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 public class JpaTipoChequeraRepositoryAdapter implements TipoChequeraRepository {
 
     private final JpaTipoChequeraRepository jpaTipoChequeraRepository;
-    private final TipoChequeraSearchRepository tipoChequeraSearchRepository;
+    private final JpaTipoChequeraSearchRepository tipoChequeraSearchRepository;
     private final LectivoTotalService lectivoTotalService;
     private final TipoChequeraMapper tipoChequeraMapper;
 

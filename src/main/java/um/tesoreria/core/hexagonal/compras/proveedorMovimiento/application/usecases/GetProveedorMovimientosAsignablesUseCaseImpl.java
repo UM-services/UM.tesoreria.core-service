@@ -7,8 +7,8 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.G
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
 import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.service.ProveedorArticuloService;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorArticuloCompraRepository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 public class GetProveedorMovimientosAsignablesUseCaseImpl implements GetProveedorMovimientosAsignablesUseCase {
     private final ProveedorMovimientoRepository repository;
     private final ComprobanteService comprobanteService;
-    private final ProveedorArticuloService proveedorArticuloService;
+    private final ProveedorArticuloCompraRepository proveedorArticuloCompraRepository;
 
     @Override
     public List<ProveedorMovimiento> getProveedorMovimientosAsignables(
@@ -48,7 +48,7 @@ public class GetProveedorMovimientosAsignablesUseCaseImpl implements GetProveedo
                     .collect(Collectors.toList());
         }
 
-        List<ProveedorArticulo> proveedorArticulos = proveedorArticuloService
+        List<ProveedorArticuloCompra> proveedorArticulos = proveedorArticuloCompraRepository
                 .findAllByProveedorMovimientoIds(proveedorMovimientoIds, true);
 
         if (todos) {
@@ -58,7 +58,7 @@ public class GetProveedorMovimientosAsignablesUseCaseImpl implements GetProveedo
         }
 
         proveedorMovimientoIds = proveedorArticulos.stream()
-                .map(ProveedorArticulo::getProveedorMovimientoId)
+                .map(ProveedorArticuloCompra::getProveedorMovimientoId)
                 .collect(Collectors.toList());
 
         return repository.findAllByIdsSortedByFechaComprobanteDesc(proveedorMovimientoIds);

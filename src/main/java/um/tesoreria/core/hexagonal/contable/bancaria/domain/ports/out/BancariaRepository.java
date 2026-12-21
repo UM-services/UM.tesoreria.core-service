@@ -2,9 +2,12 @@ package um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface BancariaRepository {
+    List<Bancaria> findAll();
+
     Optional<Bancaria> findByBancariaId(Long bancariaId);
 
     /** Lee la cuenta con bloqueo de escritura; tiene que ser la primera lectura de esa fila en la transacción. */

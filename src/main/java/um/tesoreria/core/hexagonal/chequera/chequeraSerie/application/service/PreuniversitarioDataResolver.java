@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.exception.FacultadException;
 import um.tesoreria.core.exception.GeograficaException;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.exception.TipoChequeraException;
 import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
@@ -11,8 +10,8 @@ import um.tesoreria.core.hexagonal.guarani.guaraniPropuestaTipoChequera.applicat
 import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.application.service.GuaraniUbicacionService;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.PreuniversitarioChequeraData;
-import um.tesoreria.core.kotlin.model.Build;
-import um.tesoreria.core.service.BuildService;
+import um.tesoreria.core.hexagonal.build.domain.model.Build;
+import um.tesoreria.core.hexagonal.build.application.service.BuildService;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -47,7 +46,7 @@ class PreuniversitarioDataResolver {
             facultadId = facultadService
                     .findByGuaraniResponsableAcademica(data.responsableAcademica())
                     .getFacultadId();
-        } catch (FacultadException exception) {
+        } catch (RuntimeException exception) {
             log.error("No se encontró la facultad: {}", exception.getMessage());
             return Optional.empty();
         }

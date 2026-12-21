@@ -23,9 +23,9 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmisio
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.model.view.ChequeraIncompleta;
-import um.tesoreria.core.service.facade.ChequeraService;
-import um.tesoreria.core.service.view.ChequeraIncompletaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieIncompletasUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.util.List;
 import java.util.Objects;
@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CompletarChequerasIncompletasService {
 
-    private final ChequeraIncompletaService chequeraIncompletaService;
+    private final GetChequeraSerieIncompletasUseCase chequeraIncompletaService;
     private final BajaService bajaService;
     private final ChequeraSerieService chequeraSerieService;
     private final ChequeraCuotaService chequeraCuotaService;
@@ -54,7 +54,7 @@ public class CompletarChequerasIncompletasService {
     private final BorradorEmisionService borradorEmisionService;
     private final BorradorChequeraRepository borradorRepository;
     private final EmisionChequeraService emisionChequeraService;
-    private final ChequeraService chequeraService;
+    private final ChequeraFacadeUseCase chequeraService;
 
     /**
      * Padrón del job: las series de la vista, menos las dadas de baja (la vista ya las excluye,
@@ -63,7 +63,7 @@ public class CompletarChequerasIncompletasService {
     @Transactional(readOnly = true)
     public List<IncompletasJobTarea> seleccionar(FiltroIncompletas filtro) {
         List<ChequeraIncompleta> incompletas = chequeraIncompletaService
-                .findAllByLectivoIdAndFacultadIdAndGeograficaIdAndClaseChequeraId(filtro.getLectivoId(),
+                .getAllIncompletas(filtro.getLectivoId(),
                         filtro.getFacultadId(), filtro.getGeograficaId(), filtro.getClaseChequeraId());
 
         Set<Long> pedidas = filtro.getChequeraIds() == null || filtro.getChequeraIds().isEmpty() ? null

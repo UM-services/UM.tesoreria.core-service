@@ -6,14 +6,14 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.eliminacion.application.exception.ChequeraConPagosException;
 import um.tesoreria.core.hexagonal.chequera.eliminacion.domain.ports.in.EliminarChequeraUseCase;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 @Component
 @RequiredArgsConstructor
 public class EliminarChequeraUseCaseImpl implements EliminarChequeraUseCase {
 
     private final ChequeraPagoService chequeraPagoService;
-    private final ChequeraService chequeraService;
+    private final ChequeraFacadeUseCase chequeraService;
 
     @Override
     @Transactional

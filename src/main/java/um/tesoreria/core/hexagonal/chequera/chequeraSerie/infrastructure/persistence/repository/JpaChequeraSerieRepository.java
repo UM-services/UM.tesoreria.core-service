@@ -12,16 +12,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
 
 /**
  * @author daniel
  *
  */
-public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieEntity, Long> {
+public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieEntity, Long>, JpaChequeraSerieRepositoryCustom {
 
 	List<ChequeraSerieEntity> findAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort);
 
@@ -115,12 +112,5 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
 
 	void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
 			Long chequeraSerieId);
-
-    @Query("SELECT new um.tesoreria.core.model.internal.FacultadSedeChequeraDto(cs.facultadId, cs.facultad.nombre, cs.geograficaId, cs.geografica.nombre, COUNT(*)) " +
-            "FROM ChequeraSerieEntity cs " +
-            "WHERE cs.lectivoId = :lectivoId " +
-            "GROUP BY cs.facultadId, cs.geograficaId " +
-            "ORDER BY cs.facultadId, cs.geograficaId")
-    List<FacultadSedeChequeraDto> findAllFacultadSedeByLectivo(@Param("lectivoId") Integer lectivoId);
 
 }

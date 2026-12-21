@@ -773,6 +773,18 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: guarani.morosidad.consultar
+    modulo: guarani
+    descripcion: "Consultar la morosidad registrada en Guaraní (int_sq_morosos e int_sq_morosos_ext)"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: guarani.morosidad.administrar
+    modulo: guarani
+    descripcion: "Registrar, actualizar y eliminar la morosidad de Guaraní alimentada por tesorería"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: guarani.alcance.global
     modulo: guarani
     descripcion: "Consultar todas las facultades y sedes; sin esta clave el alcance se limita a la sede/facultad del usuario"

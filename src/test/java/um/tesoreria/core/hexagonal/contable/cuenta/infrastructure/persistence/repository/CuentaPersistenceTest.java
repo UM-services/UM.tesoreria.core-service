@@ -23,7 +23,7 @@ import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.servic
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization.JacksonEscrituraValorSerializer;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -51,7 +51,7 @@ public class CuentaPersistenceTest {
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired javax.sql.DataSource dataSource;
-    @MockitoBean CuentaSearchService search;
+    @MockitoBean CuentaSearchRepository search;
     @MockitoSpyBean CuentaHistorialAdapter historial;
     @MockitoSpyBean JpaCuentaRepository jpaRepository;
 
@@ -232,22 +232,24 @@ public class CuentaPersistenceTest {
         var cuentas = new um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService(
                 crear, editar, borrar, null, null, null, null, recalcular, null,
                 new GetCuentasImputablesUseCaseImpl(repository), null, repository);
-        var contabilidad = spy(new um.tesoreria.core.service.facade.ContabilidadService(
-                null, null, null, null, null, null, null, null));
         var desde = java.time.OffsetDateTime.parse("2026-01-01T00:00:00Z");
         var hasta = java.time.OffsetDateTime.parse("2026-01-31T00:00:00Z");
-        var ejercicio = mock(um.tesoreria.core.kotlin.model.Ejercicio.class);
-        doReturn(ejercicio).when(contabilidad).verifyEjercicio(desde, hasta);
+        var gateway = mock(um.tesoreria.core.hexagonal.contable.balance.domain.ports.out.ContabilidadReportesGateway.class);
+        var ejercicio = um.tesoreria.core.hexagonal.contable.balance.domain.model.EjercicioReporte.builder().build();
+        when(gateway.verifyEjercicio(desde, hasta)).thenReturn(ejercicio);
+        var imputables = cuentas.findAllImputables().stream()
+                .map(c -> new um.tesoreria.core.hexagonal.contable.balance.domain.model.CuentaReporte(
+                        c.getNumeroCuenta(), c.getNombre(), c.getIntegradora()))
+                .toList();
+        when(gateway.findCuentasImputables()).thenReturn(imputables);
         // Una sola consulta agrupada entrega los saldos de todas las cuentas; la cuenta ...003 no tiene movimientos.
-        doReturn(java.util.Map.of(
-                new BigDecimal("11010100001"), new um.tesoreria.core.service.facade.SaldosCuenta(
+        when(gateway.saldosPorCuenta(ejercicio, desde, hasta)).thenReturn(java.util.Map.of(
+                new BigDecimal("11010100001"), new um.tesoreria.core.hexagonal.contable.balance.domain.model.SaldosCuenta(
                         new BigDecimal("100.50"), new BigDecimal("20.25"), new BigDecimal("30.25"), new BigDecimal("10")),
-                new BigDecimal("11010100002"), new um.tesoreria.core.service.facade.SaldosCuenta(
-                        BigDecimal.ZERO, new BigDecimal("80"), new BigDecimal("10"), new BigDecimal("40"))))
-                .when(contabilidad).saldosPorCuenta(ejercicio, desde, hasta);
-        var balance = new um.tesoreria.core.service.facade.BalanceService(
-                cuentas, contabilidad, null, null, null, null, null, null, null,
-                new um.tesoreria.core.service.facade.sumasysaldos.SumasSaldosService(contabilidad, cuentas));
+                new BigDecimal("11010100002"), new um.tesoreria.core.hexagonal.contable.balance.domain.model.SaldosCuenta(
+                        BigDecimal.ZERO, new BigDecimal("80"), new BigDecimal("10"), new BigDecimal("40"))));
+        var sumasSaldos = new um.tesoreria.core.hexagonal.contable.balance.application.service.SumasSaldosService(gateway);
+        var balance = new um.tesoreria.core.hexagonal.contable.balance.application.service.BalanceService(gateway, sumasSaldos);
         int eventos = jdbc.queryForObject("SELECT COUNT(*) FROM gestion_escritura_historial", Integer.class);
         var esperado = java.util.List.of(
                 java.util.List.of("Desde 01-01-2026"), java.util.List.of("Hasta 31-01-2026"),

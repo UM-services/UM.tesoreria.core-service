@@ -1,32 +1,16 @@
 package um.tesoreria.core.hexagonal.usuarios.rolPermiso.infrastructure.persistence.mapper;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.model.Permiso;
-import um.tesoreria.core.hexagonal.usuarios.permiso.infrastructure.persistence.entity.PermisoEntity;
-import um.tesoreria.core.hexagonal.usuarios.permiso.infrastructure.persistence.mapper.PermisoMapper;
-import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.Rol;
-import um.tesoreria.core.hexagonal.usuarios.rol.infrastructure.persistence.entity.RolEntity;
-import um.tesoreria.core.hexagonal.usuarios.rol.infrastructure.persistence.mapper.RolMapper;
 import um.tesoreria.core.hexagonal.usuarios.rolPermiso.domain.model.RolPermiso;
 import um.tesoreria.core.hexagonal.usuarios.rolPermiso.infrastructure.persistence.entity.RolPermisoEntity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
+import java.time.LocalDateTime;
 
-@ExtendWith(MockitoExtension.class)
+import static org.assertj.core.api.Assertions.assertThat;
+
 class RolPermisoMapperTest {
 
-    @Mock
-    private RolMapper rolMapper;
-    @Mock
-    private PermisoMapper permisoMapper;
-
-    @InjectMocks
-    private RolPermisoMapper mapper;
+    private final RolPermisoMapper mapper = new RolPermisoMapper();
 
     @Test
     void toDomain_whenNull_returnsNull() {
@@ -34,33 +18,30 @@ class RolPermisoMapperTest {
     }
 
     @Test
-    void toDomain_mapsScalarsAndNested() {
-        var rolEntity = new RolEntity();
-        var permisoEntity = new PermisoEntity();
+    void toDomain_mapsScalarsOnly() {
         var entity = RolPermisoEntity.builder()
-                .rolPermisoId(1L).rolId(5L).permisoId(10L)
-                .rol(rolEntity).permiso(permisoEntity).build();
-        when(rolMapper.toDomain(rolEntity)).thenReturn(Rol.builder().rolId(5L).build());
-        when(permisoMapper.toDomain(permisoEntity)).thenReturn(Permiso.builder().permisoId(10L).build());
+                .rolPermisoId(1L).rolId(5L).permisoId(10L).build();
+        entity.setCreated(LocalDateTime.of(2026, 1, 1, 10, 0));
+        entity.setUpdated(LocalDateTime.of(2026, 1, 2, 10, 0));
 
         var domain = mapper.toDomain(entity);
 
         assertThat(domain.getRolPermisoId()).isEqualTo(1L);
-        assertThat(domain.getRol().getRolId()).isEqualTo(5L);
-        assertThat(domain.getPermiso().getPermisoId()).isEqualTo(10L);
+        assertThat(domain.getRolId()).isEqualTo(5L);
+        assertThat(domain.getPermisoId()).isEqualTo(10L);
+        assertThat(domain.getCreated()).isEqualTo(LocalDateTime.of(2026, 1, 1, 10, 0));
+        assertThat(domain.getRol()).isNull();
+        assertThat(domain.getPermiso()).isNull();
     }
 
     @Test
-    void toEntity_mapsScalarsAndIgnoresRelations() {
-        var domain = RolPermiso.builder()
-                .rolPermisoId(1L).rolId(5L).permisoId(10L)
-                .rol(Rol.builder().build()).permiso(Permiso.builder().build()).build();
+    void toEntity_mapsScalars() {
+        var domain = RolPermiso.builder().rolPermisoId(1L).rolId(5L).permisoId(10L).build();
 
         var entity = mapper.toEntity(domain);
 
+        assertThat(entity.getRolPermisoId()).isEqualTo(1L);
         assertThat(entity.getRolId()).isEqualTo(5L);
         assertThat(entity.getPermisoId()).isEqualTo(10L);
-        assertThat(entity.getRol()).isNull();
-        assertThat(entity.getPermiso()).isNull();
     }
 }

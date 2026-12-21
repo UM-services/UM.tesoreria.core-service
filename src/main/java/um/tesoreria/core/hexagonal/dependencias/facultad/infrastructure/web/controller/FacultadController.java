@@ -13,12 +13,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import um.tesoreria.core.exception.FacultadException;
+import um.tesoreria.core.hexagonal.dependencias.facultad.application.exception.FacultadException;
 import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.web.dto.FacultadResponse;
 import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.tesoreria.core.model.view.FacultadLectivo;
-import um.tesoreria.core.model.view.FacultadLectivoSede;
-import um.tesoreria.core.model.view.FacultadPersona;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.FacultadLectivo;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.FacultadLectivoSede;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.FacultadPersona;
 import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
 
 @RestController

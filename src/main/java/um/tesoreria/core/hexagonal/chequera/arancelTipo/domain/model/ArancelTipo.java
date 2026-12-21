@@ -1,7 +1,8 @@
 package um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.util.Jsonifier;
+
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
@@ -15,9 +16,7 @@ public class ArancelTipo {
     private Byte medioArancel;
     private Integer arancelTipoIdCompleto;
     private Byte habilitado;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
+    private LocalDateTime created;
+    private LocalDateTime updated;
 
 }

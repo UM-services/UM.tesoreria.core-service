@@ -18,6 +18,8 @@ public class ValorMapper {
                 entity.getRetardo(),
                 entity.getVencimiento(),
                 entity.getProveedorId(),
-                entity.getNumeroCuenta());
+                entity.getNumeroCuenta(),
+                entity.getCreated(),
+                entity.getUpdated());
     }
 }

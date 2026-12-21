@@ -12,7 +12,7 @@ import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.Cheq
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ReemplazoInvalidoException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.service.ChequeraReemplazoService;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
 
 import java.math.BigDecimal;
 import java.util.List;

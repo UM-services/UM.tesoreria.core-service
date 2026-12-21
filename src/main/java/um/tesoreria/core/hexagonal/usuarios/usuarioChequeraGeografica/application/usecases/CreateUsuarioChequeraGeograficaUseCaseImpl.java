@@ -2,11 +2,10 @@ package um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.applicati
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.ports.in.GetUsuarioByIdUseCase;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.application.exception.UsuarioChequeraGeograficaException;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.model.UsuarioChequeraGeografica;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.ports.in.CreateUsuarioChequeraGeograficaUseCase;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.ports.out.UsuarioChequeraGeograficaCatalogoGateway;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.ports.out.UsuarioChequeraGeograficaRepository;
 
 @Component
@@ -14,11 +13,7 @@ import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.por
 public class CreateUsuarioChequeraGeograficaUseCaseImpl implements CreateUsuarioChequeraGeograficaUseCase {
 
     private final UsuarioChequeraGeograficaRepository repository;
-    // Excepción cross-slice autorizada: valida las referencias consumiendo los puertos
-    // públicos de los slices usuarios.usuario y dependencias.geografica
-    // (patrón de la Geografica ya anclada en el dominio de este slice).
-    private final GetUsuarioByIdUseCase getUsuarioByIdUseCase;
-    private final GetGeograficaByIdUseCase getGeograficaByIdUseCase;
+    private final UsuarioChequeraGeograficaCatalogoGateway catalogoGateway;
 
     @Override
     public UsuarioChequeraGeografica createUsuarioChequeraGeografica(UsuarioChequeraGeografica usuarioChequeraGeografica) {
@@ -33,15 +28,18 @@ public class CreateUsuarioChequeraGeograficaUseCaseImpl implements CreateUsuario
         if (geograficaId == null) {
             throw new UsuarioChequeraGeograficaException("geograficaId es requerido");
         }
-        getUsuarioByIdUseCase.getUsuarioById(userId)
-                .orElseThrow(() -> new UsuarioChequeraGeograficaException("Cannot find Usuario with id: " + userId));
-        getGeograficaByIdUseCase.getGeograficaById(geograficaId)
+        if (!catalogoGateway.existsUsuario(userId)) {
+            throw new UsuarioChequeraGeograficaException("Cannot find Usuario with id: " + userId);
+        }
+        var geografica = catalogoGateway.findGeografica(geograficaId)
                 .orElseThrow(() -> new UsuarioChequeraGeograficaException("Cannot find Geografica with id: " + geograficaId));
         // Idempotente: si la sede ya está asignada al usuario, se devuelve la asignación existente.
-        return repository.findByUserIdAndGeograficaId(userId, geograficaId)
+        UsuarioChequeraGeografica result = repository.findByUserIdAndGeograficaId(userId, geograficaId)
                 .orElseGet(() -> repository.save(UsuarioChequeraGeografica.builder()
                         .userId(userId)
                         .geograficaId(geograficaId)
                         .build()));
+        result.setGeografica(geografica);
+        return result;
     }
 }

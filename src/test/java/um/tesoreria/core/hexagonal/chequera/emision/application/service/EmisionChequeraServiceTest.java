@@ -32,13 +32,13 @@ import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.Inscr
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionFullDto;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.kotlin.model.LectivoAlternativa;
-import um.tesoreria.core.model.LectivoTotal;
-import um.tesoreria.core.service.ChequeraAlternativaService;
-import um.tesoreria.core.service.DebitoService;
-import um.tesoreria.core.service.LectivoAlternativaService;
-import um.tesoreria.core.service.LectivoTotalService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.domain.model.LectivoAlternativa;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.domain.model.LectivoTotal;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.application.service.ChequeraAlternativaService;
+import um.tesoreria.core.hexagonal.cobranza.debito.application.service.DebitoService;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.application.service.LectivoTotalService;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -98,7 +98,7 @@ class EmisionChequeraServiceTest {
     @Mock
     private DebitoService debitoService;
     @Mock
-    private ChequeraService chequeraService;
+    private ChequeraFacadeUseCase chequeraService;
     @Mock
     private UsuarioService usuarioService;
     @Mock

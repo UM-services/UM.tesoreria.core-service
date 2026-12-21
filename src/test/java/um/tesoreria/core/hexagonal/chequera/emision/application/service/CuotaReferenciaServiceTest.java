@@ -13,8 +13,8 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionRefere
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.model.view.TipoChequeraLectivoSede;
-import um.tesoreria.core.service.view.TipoChequeraLectivoSedeService;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraLectivoSede;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.TipoChequeraLectivoSedeUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,8 +38,8 @@ class CuotaReferenciaServiceTest {
     private final LectivoService lectivoService = mock(LectivoService.class);
     private final ArancelPorcentajeService arancelPorcentajeService =
             mock(ArancelPorcentajeService.class);
-    private final TipoChequeraLectivoSedeService tipoChequeraLectivoSedeService =
-            mock(TipoChequeraLectivoSedeService.class);
+    private final TipoChequeraLectivoSedeUseCase tipoChequeraLectivoSedeService =
+            mock(TipoChequeraLectivoSedeUseCase.class);
 
     private final CuotaReferenciaService service = new CuotaReferenciaService(
             chequeraCuotaService, chequeraSerieService, lectivoCuotaService, lectivoService,

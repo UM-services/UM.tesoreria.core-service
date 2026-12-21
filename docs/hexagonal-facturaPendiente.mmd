@@ -1,10 +1,9 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturaPendiente (v3.36.0)
+title: Arquitectura Hexagonal - Módulo FacturaPendiente (v3.36.0 + punto 2, 2026-12-21)
 ---
 
 classDiagram
     direction TB
-
     namespace domain {
         class FacturaPendiente {
             +Long proveedorMovimientoId
@@ -21,64 +20,39 @@ classDiagram
             +BigDecimal importeFactura
             +BigDecimal importePagado
         }
-
         class FacturaPendienteRepository {
             << interface >>
             +findFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
         }
     }
-
     namespace application {
-        class FacturaPendienteService {
-            -GetFacturasPendientesUseCase getFacturasPendientesUseCase
-            +findAllFacturasPendientesBetweenDates(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
-        }
-
+        class FacturaPendienteService
+        class GetFacturasPendientesUseCase
         class GetFacturasPendientesUseCaseImpl {
             -FacturaPendienteRepository repository
-            +getFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
-        }
-
-        class GetFacturasPendientesUseCase {
-            << interface >>
-            +getFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
         }
     }
-
-    namespace infrastructure_persistence {
-            class FacturaPendienteEntity {
-                << Immutable >>
-                +Long proveedorMovimientoId
-                +String razonSocial
-                +String cuit
-                +String cbu
-                +OffsetDateTime fechaComprobante
-                +OffsetDateTime fechaVencimiento
-                +String observaciones
-                +String comprobante
-                +Byte debita
-                +Integer prefijo
-                +Long numeroComprobante
-                +BigDecimal importeFactura
-                +BigDecimal importePagado
-            }
-
-            class JpaFacturaPendienteRepository {
-                << JpaRepository >>
-                +findFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendienteEntity~
-            }
-
-            class JpaFacturaPendienteRepositoryAdapter {
-                -JpaFacturaPendienteRepository repository
-                +findFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
-            }
+    namespace infrastructure {
+        class JpaFacturaPendienteRepositoryAdapter {
+            -GetFacturaPendienteMovimientosUseCase movimientos
+            -GetProveedoresDatosFacturaPendienteUseCase proveedores
+            -GetAllComprobantesUseCase comprobantes
+            -GetProveedorPagosByFacturasUseCase pagos
+            +findFacturasPendientes(OffsetDateTime, OffsetDateTime) List~FacturaPendiente~
+        }
     }
-
+    namespace externalPorts {
+        class GetFacturaPendienteMovimientosUseCase
+        class GetProveedoresDatosFacturaPendienteUseCase
+        class GetAllComprobantesUseCase
+        class GetProveedorPagosByFacturasUseCase
+    }
     FacturaPendienteService --> GetFacturasPendientesUseCase : uses
     GetFacturasPendientesUseCaseImpl ..|> GetFacturasPendientesUseCase : implements
     GetFacturasPendientesUseCaseImpl --> FacturaPendienteRepository : uses
     JpaFacturaPendienteRepositoryAdapter ..|> FacturaPendienteRepository : implements
-    JpaFacturaPendienteRepositoryAdapter --> JpaFacturaPendienteRepository : uses
-    JpaFacturaPendienteRepository --> FacturaPendienteEntity : persists
-
-    note for JpaFacturaPendienteRepositoryAdapter "fecha_pago ya no se normaliza con un UPDATE nativo:<br/>ProveedorPagoSincronizacionService (JPA + Criteria) lo hace antes de leer y emite CHANGE"
+    JpaFacturaPendienteRepositoryAdapter --> GetFacturaPendienteMovimientosUseCase : movimientos del rango
+    JpaFacturaPendienteRepositoryAdapter --> GetProveedoresDatosFacturaPendienteUseCase : razon social, CUIT y CBU en lote
+    JpaFacturaPendienteRepositoryAdapter --> GetAllComprobantesUseCase : descripcion y debita
+    JpaFacturaPendienteRepositoryAdapter --> GetProveedorPagosByFacturasUseCase : pagos <= fechaHasta por factura
+    note for JpaFacturaPendienteRepositoryAdapter "Punto 2: sin SQL nativo ni @Query; compone puertos publicos y suma OpC_Importe por factura preservando filtros, group by y orden por proveedor/fecha."

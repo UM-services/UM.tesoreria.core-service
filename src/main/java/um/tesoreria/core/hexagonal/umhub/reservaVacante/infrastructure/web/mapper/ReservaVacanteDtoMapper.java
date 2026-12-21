@@ -1,31 +1,35 @@
 package um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.mapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoContextService;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.SolicitudReservaVacante;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacanteGateway;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto.ReservaVacanteRequest;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto.ReservaVacanteResponse;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class ReservaVacanteDtoMapper {
 
-    private final MercadoPagoContextService mercadoPagoContextService;
+    private final ReservaVacanteGateway gateway;
 
-    public ReservaVacanteDtoMapper(MercadoPagoContextService mercadoPagoContextService) {
-        this.mercadoPagoContextService = mercadoPagoContextService;
-    }
-
-    public ReservaVacante toDomain(ReservaVacanteRequest request) {
+    public SolicitudReservaVacante toSolicitud(ReservaVacanteRequest request) {
         if (request == null) return null;
-        return ReservaVacante.builder()
-                .campanhaId(request.getCampanhaId())
-                .build();
+        return new SolicitudReservaVacante(
+                request.getTipoDocumento(),
+                request.getNumeroDocumento(),
+                request.getNombre(),
+                request.getApellido(),
+                request.getEmail(),
+                request.getCampanhaId(),
+                request.getImporte());
     }
 
     public ReservaVacanteResponse toResponse(ReservaVacante domain) {
-        log.debug("\n\nProcessing ReservaVacanteDtoMapper\n\n");
+        log.debug("Processing ReservaVacanteDtoMapper");
         if (domain == null) return null;
         var response = ReservaVacanteResponse.builder()
                 .reservaVacanteId(domain.getReservaVacanteId())
@@ -38,7 +42,7 @@ public class ReservaVacanteDtoMapper {
                 .estado(domain.getEstado())
                 .importe(domain.getImporte())
                 .vencimiento(domain.getVencimiento())
-                .initPoint(mercadoPagoContextService.findActiveByReservaVacanteId(domain.getReservaVacanteId()).getInitPoint())
+                .initPoint(gateway.findInitPoint(domain.getReservaVacanteId()))
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
                 .build();

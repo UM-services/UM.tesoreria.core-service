@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo UsuarioChequeraClaseChequera (v4.7.0)
+title: Arquitectura Hexagonal - Módulo UsuarioChequeraClaseChequera (v4.7.0 + punto 3, 2026-12-21)
 ---
 
 classDiagram
@@ -12,20 +12,20 @@ classDiagram
             +Integer claseChequeraId
             +LocalDateTime created
             +LocalDateTime updated
-            +ClaseChequera claseChequera
+            +ClaseChequeraResumen claseChequera
         }
 
-        class Usuario {
-            << domain >>
-            +Long userId
-            +String login
-            +String nombre
-        }
-
-        class ClaseChequera {
+        class ClaseChequeraResumen {
             << domain >>
             +Integer claseChequeraId
             +String nombre
+            +Byte preuniversitario
+            +Byte grado
+            +Byte posgrado
+            +Byte curso
+            +Byte secundario
+            +Byte titulo
+            +Byte tramite
         }
 
         class UsuarioChequeraClaseChequeraRepository {
@@ -34,6 +34,13 @@ classDiagram
             +findByUserIdAndClaseChequeraId(Long, Integer) Optional~UsuarioChequeraClaseChequera~
             +save(UsuarioChequeraClaseChequera) UsuarioChequeraClaseChequera
             +deleteByUserIdAndClaseChequeraId(Long, Integer) void
+        }
+
+        class UsuarioChequeraClaseChequeraCatalogoGateway {
+            << interface >>
+            +existsUsuario(Long) boolean
+            +findClaseChequera(Integer) Optional~ClaseChequeraResumen~
+            +findAllClasesChequera() List~ClaseChequeraResumen~
         }
     }
 
@@ -81,6 +88,22 @@ classDiagram
             << external >>
             +getClaseChequeraById(Integer) Optional~ClaseChequera~
         }
+
+        class GetAllClaseChequeraUseCase {
+            << external >>
+            +getAllClaseChequera() List~ClaseChequera~
+        }
+    }
+
+    namespace infrastructure_adapter {
+        class UsuarioChequeraClaseChequeraCatalogoGatewayAdapter {
+            -GetUsuarioByIdUseCase getUsuarioByIdUseCase
+            -GetClaseChequeraByIdUseCase getClaseChequeraByIdUseCase
+            -GetAllClaseChequeraUseCase getAllClaseChequeraUseCase
+            +existsUsuario(Long) boolean
+            +findClaseChequera(Integer) Optional~ClaseChequeraResumen~
+            +findAllClasesChequera() List~ClaseChequeraResumen~
+        }
     }
 
     namespace infrastructure_persistence {
@@ -88,7 +111,6 @@ classDiagram
             +Long usuarioChequeraClaseChequeraId
             +Long userId
             +Integer claseChequeraId
-            +ClaseChequeraEntity claseChequera
         }
 
         class JpaUsuarioChequeraClaseChequeraRepository {
@@ -108,7 +130,6 @@ classDiagram
         }
 
         class UsuarioChequeraClaseChequeraMapper {
-            -ClaseChequeraMapper claseChequeraMapper
             +toDomain(UsuarioChequeraClaseChequeraEntity) UsuarioChequeraClaseChequera
             +toEntity(UsuarioChequeraClaseChequera) UsuarioChequeraClaseChequeraEntity
         }
@@ -134,18 +155,18 @@ classDiagram
             +Integer claseChequeraId
             +LocalDateTime created
             +LocalDateTime updated
-            +ClaseChequeraResponse claseChequera
+            +ClaseChequeraResumenResponse claseChequera
         }
 
+        class ClaseChequeraResumenResponse
+
         class UsuarioChequeraClaseChequeraDtoMapper {
-            -ClaseChequeraDtoMapper claseChequeraDtoMapper
             +toDomain(UsuarioChequeraClaseChequeraRequest) UsuarioChequeraClaseChequera
             +toResponse(UsuarioChequeraClaseChequera) UsuarioChequeraClaseChequeraResponse
         }
     }
 
-    UsuarioChequeraClaseChequera --> Usuario : referencia
-    UsuarioChequeraClaseChequera --> ClaseChequera : referencia
+    UsuarioChequeraClaseChequera --> ClaseChequeraResumen : read model local
 
     UsuarioChequeraClaseChequeraService --> GetUsuarioChequeraClaseChequerasByUserIdUseCase : uses
     UsuarioChequeraClaseChequeraService --> CreateUsuarioChequeraClaseChequeraUseCase : uses
@@ -154,15 +175,19 @@ classDiagram
     CreateUsuarioChequeraClaseChequeraUseCaseImpl ..|> CreateUsuarioChequeraClaseChequeraUseCase : implements
     DeleteUsuarioChequeraClaseChequeraUseCaseImpl ..|> DeleteUsuarioChequeraClaseChequeraUseCase : implements
     GetUsuarioChequeraClaseChequerasByUserIdUseCaseImpl --> UsuarioChequeraClaseChequeraRepository : uses
+    GetUsuarioChequeraClaseChequerasByUserIdUseCaseImpl --> UsuarioChequeraClaseChequeraCatalogoGateway : enriquece en bloque
     CreateUsuarioChequeraClaseChequeraUseCaseImpl --> UsuarioChequeraClaseChequeraRepository : uses
+    CreateUsuarioChequeraClaseChequeraUseCaseImpl --> UsuarioChequeraClaseChequeraCatalogoGateway : valida y enriquece
     DeleteUsuarioChequeraClaseChequeraUseCaseImpl --> UsuarioChequeraClaseChequeraRepository : uses
-    CreateUsuarioChequeraClaseChequeraUseCaseImpl --> GetUsuarioByIdUseCase : valida userId
-    CreateUsuarioChequeraClaseChequeraUseCaseImpl --> GetClaseChequeraByIdUseCase : valida claseChequeraId
+
+    UsuarioChequeraClaseChequeraCatalogoGatewayAdapter ..|> UsuarioChequeraClaseChequeraCatalogoGateway : implements
+    UsuarioChequeraClaseChequeraCatalogoGatewayAdapter --> GetUsuarioByIdUseCase : usuario
+    UsuarioChequeraClaseChequeraCatalogoGatewayAdapter --> GetClaseChequeraByIdUseCase : claseChequera
+    UsuarioChequeraClaseChequeraCatalogoGatewayAdapter --> GetAllClaseChequeraUseCase : clases en bloque
 
     JpaUsuarioChequeraClaseChequeraRepositoryAdapter ..|> UsuarioChequeraClaseChequeraRepository : implements
     JpaUsuarioChequeraClaseChequeraRepositoryAdapter --> JpaUsuarioChequeraClaseChequeraRepository : uses
     JpaUsuarioChequeraClaseChequeraRepositoryAdapter --> UsuarioChequeraClaseChequeraMapper : uses
-
     UsuarioChequeraClaseChequeraMapper --> UsuarioChequeraClaseChequera : maps
     UsuarioChequeraClaseChequeraMapper --> UsuarioChequeraClaseChequeraEntity : maps
     JpaUsuarioChequeraClaseChequeraRepository --> UsuarioChequeraClaseChequeraEntity : persists
@@ -172,3 +197,4 @@ classDiagram
     UsuarioChequeraClaseChequeraDtoMapper --> UsuarioChequeraClaseChequera : maps
     UsuarioChequeraClaseChequeraDtoMapper --> UsuarioChequeraClaseChequeraRequest : maps
     UsuarioChequeraClaseChequeraDtoMapper --> UsuarioChequeraClaseChequeraResponse : maps
+    UsuarioChequeraClaseChequeraDtoMapper --> ClaseChequeraResumenResponse : maps

@@ -148,6 +148,7 @@ classDiagram
             class FindPagosByArchivoUseCaseImpl
             class DeletePagosByArchivoUseCaseImpl
             class ExistsPagosByChequeraUseCaseImpl
+            class CreateChequeraPagoManualUseCaseImpl
     }
     namespace application {
 
@@ -171,6 +172,10 @@ classDiagram
         class FindPagosByArchivoUseCase { << interface >> }
         class DeletePagosByArchivoUseCase { << interface >> }
         class ExistsPagosByChequeraUseCase { << interface >> }
+        class CreateChequeraPagoManualUseCase {
+            << interface >>
+            +createChequeraPago(Request) Long
+        }
     }
 
     namespace infrastructure_persistence {
@@ -364,6 +369,8 @@ classDiagram
     DeleteChequeraPagoUseCaseImpl ..|> DeleteChequeraPagoUseCase : implements
     FindPagosByArchivoUseCaseImpl ..|> FindPagosByArchivoUseCase : implements
     DeletePagosByArchivoUseCaseImpl ..|> DeletePagosByArchivoUseCase : implements
+    CreateChequeraPagoManualUseCaseImpl ..|> CreateChequeraPagoManualUseCase : implements
+    CreateChequeraPagoManualUseCaseImpl --> CreateChequeraPagoUseCase : conserva observaciones y alta
 
     CreateChequeraPagoUseCaseImpl --> ChequeraPagoRepository : uses
     DeletePagosByChequeraUseCaseImpl --> ChequeraPagoRepository : uses

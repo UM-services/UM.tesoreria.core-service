@@ -28,8 +28,8 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChe
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAlta;
-import um.tesoreria.core.service.view.ChequeraSerieAltaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAlta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieAltaService;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -320,11 +320,8 @@ public class GeneracionBorradoresService {
     }
 
     private static String nombreDe(ChequeraSerieAlta alta) {
-        if (alta.getPersona() == null) {
-            return null;
-        }
-        String apellido = alta.getPersona().getApellido() == null ? "" : alta.getPersona().getApellido();
-        String nombre = alta.getPersona().getNombre() == null ? "" : alta.getPersona().getNombre();
+        String apellido = alta.getPersonaApellido() == null ? "" : alta.getPersonaApellido();
+        String nombre = alta.getPersonaNombre() == null ? "" : alta.getPersonaNombre();
         String completo = (apellido + ", " + nombre).replaceAll("^,\\s*", "").trim();
         return completo.isEmpty() ? null : completo;
     }

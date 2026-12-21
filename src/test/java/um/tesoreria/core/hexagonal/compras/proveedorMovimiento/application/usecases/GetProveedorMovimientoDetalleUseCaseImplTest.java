@@ -9,14 +9,16 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.excep
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoDetalle;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.EntregaDetalle;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
-import um.tesoreria.core.kotlin.model.ProveedorValor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
-import um.tesoreria.core.service.EntregaDetalleService;
-import um.tesoreria.core.service.ProveedorPagoService;
-import um.tesoreria.core.service.ProveedorValorService;
+import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPago;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -33,15 +35,22 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Mock
     private ProveedorMovimientoRepository repository;
     @Mock
-    private ProveedorPagoService proveedorPagoService;
+    private GetProveedorPagosByProveedorMovimientoIdFacturaUseCase getProveedorPagosByFactura;
     @Mock
-    private ProveedorValorService proveedorValorService;
+    private GetProveedorValoresByProveedorMovimientoIdUseCase getProveedorValores;
     @Mock
-    private EntregaDetalleService entregaDetalleService;
+    private GetValorMovimientosByIdInUseCase getValorMovimientosByIdIn;
+    @Mock
+    private GetValorByIdUseCase getValorById;
+    @Mock
+    private GetBancariaByIdUseCase getBancariaById;
+    @Mock
+    private CostosAsignadosRepository costosAsignadosRepository;
 
     private GetProveedorMovimientoDetalleUseCaseImpl useCase() {
-        return new GetProveedorMovimientoDetalleUseCaseImpl(repository, proveedorPagoService,
-                proveedorValorService, entregaDetalleService);
+        return new GetProveedorMovimientoDetalleUseCaseImpl(repository, getProveedorPagosByFactura,
+                getProveedorValores, getValorMovimientosByIdIn, getValorById, getBancariaById,
+                costosAsignadosRepository);
     }
 
     private static ProveedorMovimiento movimiento(Byte ordenPago, OffsetDateTime fechaAnulacion) {
@@ -66,8 +75,9 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Test
     void unaFacturaDevuelveLosPagosAplicados() {
         when(repository.findById(1L)).thenReturn(Optional.of(movimiento((byte) 0, null)));
-        when(proveedorPagoService.findAllByFactura(1L)).thenReturn(List.of(new ProveedorPago()));
-        when(entregaDetalleService.findAllByProveedorMovimientoId(1L)).thenReturn(List.of());
+        when(getProveedorPagosByFactura.getProveedorPagosByFactura(1L))
+                .thenReturn(List.of(new ProveedorPago(5L, 10L, 1L, new BigDecimal("40"), null, (byte) 0)));
+        when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(false);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
 
@@ -83,14 +93,13 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
 
     @Test
     void unaOrdenDePagoDevuelveSusValores() {
-        ValorMovimiento valorMovimiento = new ValorMovimiento();
-        valorMovimiento.setValorMovimientoId(9L);
-        ProveedorValor proveedorValor = new ProveedorValor();
-        proveedorValor.setValorMovimiento(valorMovimiento);
-
         when(repository.findById(1L)).thenReturn(Optional.of(movimiento((byte) 1, null)));
-        when(proveedorValorService.findAllByProveedorMovimientoId(1L)).thenReturn(List.of(proveedorValor));
-        when(entregaDetalleService.findAllByProveedorMovimientoId(1L)).thenReturn(List.of());
+        when(getProveedorValores.getProveedorValores(1L))
+                .thenReturn(List.of(new ProveedorValor(1L, 1L, 1, 9L)));
+        when(getValorMovimientosByIdIn.getValorMovimientos(List.of(9L)))
+                .thenReturn(List.of(new ValorMovimiento(9L, 1, null, 1L, null, null,
+                        new BigDecimal("100"), "Emitido", "", "", 0L, null, null, "")));
+        when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(false);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
 
@@ -103,10 +112,7 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Test
     void conCostosAsignadosNoSePuedeAnular() {
         when(repository.findById(1L)).thenReturn(Optional.of(movimiento((byte) 0, null)));
-        when(proveedorPagoService.findAllByFactura(1L)).thenReturn(List.of());
-        EntregaDetalle entregaDetalle = new EntregaDetalle();
-        entregaDetalle.setProveedorMovimientoId(1L);
-        when(entregaDetalleService.findAllByProveedorMovimientoId(1L)).thenReturn(List.of(entregaDetalle));
+        when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(true);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
 
@@ -119,8 +125,7 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     void unComprobanteAnuladoNoSePuedeVolverAAnular() {
         when(repository.findById(1L))
                 .thenReturn(Optional.of(movimiento((byte) 0, OffsetDateTime.parse("2026-10-05T00:00:00-03:00"))));
-        when(proveedorPagoService.findAllByFactura(1L)).thenReturn(List.of());
-        when(entregaDetalleService.findAllByProveedorMovimientoId(1L)).thenReturn(List.of());
+        when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(false);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
 

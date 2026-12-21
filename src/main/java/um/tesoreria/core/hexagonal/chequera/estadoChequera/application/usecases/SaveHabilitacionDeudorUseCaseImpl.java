@@ -2,15 +2,15 @@ package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.ChequeraSerieEstadoException;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.HabilitacionDeudorException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ChequeraSerieEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionDeudor;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionDeudorSolicitud;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionTesoreriaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.HabilitacionTesoreriaSolicitud;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.in.SaveHabilitacionDeudorUseCase;
-import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.service.TesoreriaEstadoFacultadService;
-import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.model.TesoreriaEstadoFacultad;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.EstadoChequeraGateway;
 
 import java.math.BigDecimal;
 import java.time.ZoneOffset;
@@ -19,18 +19,18 @@ import java.time.ZoneOffset;
 @RequiredArgsConstructor
 public class SaveHabilitacionDeudorUseCaseImpl implements SaveHabilitacionDeudorUseCase {
 
-    private final ChequeraSerieService chequeraSerieService;
-    private final CalculateDeudaUseCase calculateDeudaUseCase;
-    private final TesoreriaEstadoFacultadService tesoreriaEstadoFacultadService;
+    private final EstadoChequeraGateway gateway;
 
     @Override
     public HabilitacionDeudor save(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                     HabilitacionDeudorSolicitud solicitud) {
-        ChequeraSerie serie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        ChequeraSerieEstado serie = gateway.findSerie(facultadId, tipoChequeraId, chequeraSerieId)
+                .orElseThrow(() -> new ChequeraSerieEstadoException(facultadId, tipoChequeraId, chequeraSerieId));
         validar(solicitud);
-        BigDecimal deudaActual = deuda(serie);
+        BigDecimal deudaActual = gateway.calcularDeuda(serie.getFacultadId(), serie.getTipoChequeraId(),
+                serie.getChequeraSerieId());
 
-        TesoreriaEstadoFacultad estado = TesoreriaEstadoFacultad.builder()
+        HabilitacionTesoreriaSolicitud request = HabilitacionTesoreriaSolicitud.builder()
                 .facultadId(serie.getFacultadId())
                 .personaId(serie.getPersonaId())
                 .documentoId(serie.getDocumentoId())
@@ -40,7 +40,7 @@ public class SaveHabilitacionDeudorUseCaseImpl implements SaveHabilitacionDeudor
                 .fechaTope(solicitud.fechaTope().atStartOfDay().atOffset(ZoneOffset.UTC))
                 .build();
 
-        TesoreriaEstadoFacultad guardado = tesoreriaEstadoFacultadService.save(estado);
+        HabilitacionTesoreriaEstado guardado = gateway.saveHabilitacion(request);
         return new HabilitacionDeudor(
                 true,
                 guardado.getTesoreriaEstadoId(),
@@ -60,10 +60,5 @@ public class SaveHabilitacionDeudorUseCaseImpl implements SaveHabilitacionDeudor
         if (solicitud.fechaTope() == null) {
             throw new HabilitacionDeudorException("Fecha NO Válida");
         }
-    }
-
-    private BigDecimal deuda(ChequeraSerie serie) {
-        var deuda = calculateDeudaUseCase.calculateDeudaExtended(serie);
-        return deuda == null || deuda.getDeuda() == null ? BigDecimal.ZERO : deuda.getDeuda();
     }
 }

@@ -1,8 +1,9 @@
 package um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.in.RegistrarEscrituraHistorialUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloEstado;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.RegistroHistorialUbicacionArticuloPort;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.UbicacionArticuloRepository;
 
 import java.math.BigDecimal;
@@ -17,7 +18,7 @@ import static org.mockito.Mockito.when;
 class DeleteUbicacionArticulosByArticuloUseCaseImplTest {
 
     private final UbicacionArticuloRepository repository = mock(UbicacionArticuloRepository.class);
-    private final RegistrarEscrituraHistorialUseCase historial = mock(RegistrarEscrituraHistorialUseCase.class);
+    private final RegistroHistorialUbicacionArticuloPort historial = mock(RegistroHistorialUbicacionArticuloPort.class);
     private final DeleteUbicacionArticulosByArticuloUseCaseImpl useCase = new DeleteUbicacionArticulosByArticuloUseCaseImpl(repository, historial);
 
     @Test

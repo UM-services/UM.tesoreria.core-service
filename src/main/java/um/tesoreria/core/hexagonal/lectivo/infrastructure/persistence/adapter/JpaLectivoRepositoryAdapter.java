@@ -3,13 +3,12 @@ package um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.adapter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.lectivo.domain.ports.out.LectivoRepository;
 import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
 import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.mapper.LectivoMapper;
 import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.repository.JpaLectivoRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.repository.JpaChequeraSerieRepository;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieLectivoIdsByPersonaUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -22,7 +21,7 @@ import java.util.stream.Collectors;
 public class JpaLectivoRepositoryAdapter implements LectivoRepository {
 
     private final JpaLectivoRepository jpaLectivoRepository;
-    private final JpaChequeraSerieRepository chequeraSerieRepository;
+    private final GetChequeraSerieLectivoIdsByPersonaUseCase getChequeraSerieLectivoIdsByPersonaUseCase;
     private final LectivoMapper lectivoMapper;
 
     @Override
@@ -42,9 +41,7 @@ public class JpaLectivoRepositoryAdapter implements LectivoRepository {
     @Override
     public List<Lectivo> findAllByPersona(BigDecimal personaId, Integer documentoId) {
         return jpaLectivoRepository.findAllByLectivoIdIn(
-                chequeraSerieRepository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, null).stream()
-                        .map(ChequeraSerieEntity::getLectivoId)
-                        .collect(Collectors.toList()),
+                getChequeraSerieLectivoIdsByPersonaUseCase.findAllLectivoIdsByPersona(personaId, documentoId),
                 Sort.by("lectivoId").descending()).stream()
                 .map(lectivoMapper::toDomainModel)
                 .collect(Collectors.toList());

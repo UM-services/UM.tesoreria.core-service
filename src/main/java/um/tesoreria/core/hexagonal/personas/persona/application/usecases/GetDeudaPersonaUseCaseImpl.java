@@ -15,7 +15,7 @@ import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.Deuda
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.VencimientoDto;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoProperties;
-import um.tesoreria.core.service.facade.MercadoPagoCoreService;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoCoreService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

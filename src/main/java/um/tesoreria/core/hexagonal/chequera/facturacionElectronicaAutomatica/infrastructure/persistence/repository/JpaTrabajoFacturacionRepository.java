@@ -20,6 +20,8 @@ public interface JpaTrabajoFacturacionRepository extends JpaRepository<TrabajoFa
 
     boolean existsByChequeraPagoId(Long chequeraPagoId);
 
+    List<TrabajoFacturacionEntity> findAllByChequeraPagoIdIn(List<Long> chequeraPagoIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TrabajoFacturacionEntity> findFirstByEstadoInAndProximoIntentoLessThanEqualOrderByTrabajoIdAsc(
             List<EstadoTrabajoFacturacion> estados, OffsetDateTime ahora);

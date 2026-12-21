@@ -11,7 +11,7 @@ import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.UpdateMerc
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.FindReservaVacanteUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.UpdateReservaVacanteUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
-import um.tesoreria.core.service.facade.PagoService;
+import um.tesoreria.core.hexagonal.pagos.pago.domain.ports.in.PagoConsultaUseCase;
 
 import java.util.Objects;
 
@@ -21,19 +21,19 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
 
     private final FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase;
     private final UpdateMercadoPagoContextUseCase updateMercadoPagoContextUseCase;
-    private final PagoService pagoService;
+    private final PagoConsultaUseCase pagoConsultaUseCase;
     private final FindReservaVacanteUseCase findReservaVacanteUseCase;
     private final UpdateReservaVacanteUseCase updateReservaVacanteUseCase;
 
     public ProcessPaymentEventUseCaseImpl(
             FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase,
             UpdateMercadoPagoContextUseCase updateMercadoPagoContextUseCase,
-            @Lazy PagoService pagoService,
+            @Lazy PagoConsultaUseCase pagoConsultaUseCase,
             FindReservaVacanteUseCase findReservaVacanteUseCase,
             UpdateReservaVacanteUseCase updateReservaVacanteUseCase) {
         this.findByMercadoPagoContextIdUseCase = findByMercadoPagoContextIdUseCase;
         this.updateMercadoPagoContextUseCase = updateMercadoPagoContextUseCase;
-        this.pagoService = pagoService;
+        this.pagoConsultaUseCase = pagoConsultaUseCase;
         this.findReservaVacanteUseCase = findReservaVacanteUseCase;
         this.updateReservaVacanteUseCase = updateReservaVacanteUseCase;
     }
@@ -92,7 +92,7 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
             context = aplicarDatosDelPago(context, event);
 
             if ("approved".equals(context.getStatus())) {
-                pagoService.registraPagoMP(context.getMercadoPagoContextId());
+                pagoConsultaUseCase.registraPagoMP(context.getMercadoPagoContextId());
             }
         }
     }

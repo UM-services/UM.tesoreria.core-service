@@ -2,65 +2,54 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructu
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.ChequeraFacturacionElectronicaException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DelegacionFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.DelegacionFacturacionElectronicaRepository;
-import um.tesoreria.core.kotlin.model.ChequeraFacturacionElectronica;
-import um.tesoreria.core.service.ChequeraFacturacionElectronicaService;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.persistence.entity.ChequeraFacturacionElectronicaEntity;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.persistence.mapper.ChequeraFacturacionElectronicaMapper;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.persistence.repository.JpaChequeraFacturacionElectronicaRepository;
 
 import java.util.Optional;
 
-/**
- * Adaptador de delegación fiscal sobre el servicio legacy de chequeraFacturacionElectronica.
- * Acoplamiento controlado con la capa de servicio existente (decisión D2 del plan).
- */
 @Component
 @RequiredArgsConstructor
 public class DelegacionFacturacionElectronicaAdapter implements DelegacionFacturacionElectronicaRepository {
 
-    private final ChequeraFacturacionElectronicaService legacyService;
+    private final JpaChequeraFacturacionElectronicaRepository repository;
+    private final ChequeraFacturacionElectronicaMapper mapper;
 
     @Override
     public Optional<DelegacionFacturacionElectronica> findByChequeraId(Long chequeraId) {
-        return legacyService.findOptionalByChequeraId(chequeraId).map(this::toDomain);
+        return repository.findByChequeraId(chequeraId).map(mapper::toDomain);
     }
 
     @Override
     public DelegacionFacturacionElectronica save(DelegacionFacturacionElectronica delegacion) {
-        ChequeraFacturacionElectronica entity = new ChequeraFacturacionElectronica(
-                delegacion.getChequeraFacturacionElectronicaId(),
-                delegacion.getChequeraId(),
-                valor(delegacion.getCuit()),
-                valor(delegacion.getRazonSocial()),
-                valor(delegacion.getDomicilio()),
-                valor(delegacion.getEmail()),
-                valor(delegacion.getCondicionIva()));
-        ChequeraFacturacionElectronica guardada = delegacion.getChequeraFacturacionElectronicaId() == null
-                ? legacyService.add(entity)
-                : legacyService.update(entity, delegacion.getChequeraFacturacionElectronicaId());
-        return toDomain(guardada);
+        ChequeraFacturacionElectronicaEntity entity;
+        if (delegacion.getChequeraFacturacionElectronicaId() == null) {
+            entity = new ChequeraFacturacionElectronicaEntity();
+        } else {
+            entity = repository.findByChequeraFacturacionElectronicaId(delegacion.getChequeraFacturacionElectronicaId())
+                    .orElseThrow(() -> new ChequeraFacturacionElectronicaException(
+                            delegacion.getChequeraFacturacionElectronicaId()));
+        }
+        entity.setChequeraFacturacionElectronicaId(delegacion.getChequeraFacturacionElectronicaId());
+        entity.setChequeraId(delegacion.getChequeraId());
+        entity.setCuit(valor(delegacion.getCuit()));
+        entity.setRazonSocial(valor(delegacion.getRazonSocial()));
+        entity.setDomicilio(valor(delegacion.getDomicilio()));
+        entity.setEmail(valor(delegacion.getEmail()));
+        entity.setCondicionIva(valor(delegacion.getCondicionIva()));
+        return mapper.toDomain(repository.save(entity));
     }
 
     @Override
     public void deleteById(Long chequeraFacturacionElectronicaId) {
-        legacyService.deleteByChequeraFacturacionElectronicaId(chequeraFacturacionElectronicaId);
-    }
-
-    private DelegacionFacturacionElectronica toDomain(ChequeraFacturacionElectronica entity) {
-        if (entity == null) {
-            return null;
-        }
-        return DelegacionFacturacionElectronica.builder()
-                .chequeraFacturacionElectronicaId(entity.getChequeraFacturacionElectronicaId())
-                .chequeraId(entity.getChequeraId())
-                .cuit(valor(entity.getCuit()))
-                .razonSocial(valor(entity.getRazonSocial()))
-                .domicilio(valor(entity.getDomicilio()))
-                .email(valor(entity.getEmail()))
-                .condicionIva(valor(entity.getCondicionIva()))
-                .build();
+        repository.deleteByChequeraFacturacionElectronicaId(chequeraFacturacionElectronicaId);
     }
 
     private String valor(String value) {
         return value == null ? "" : value;
     }
+
 }
