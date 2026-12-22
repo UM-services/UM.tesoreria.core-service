@@ -155,6 +155,9 @@ const diagrams = [
   { id: 'hexagonal-chequeraPago', file: 'hexagonal-chequeraPago.mmd', title: 'Arquitectura Hexagonal - ChequeraPago' },
   { id: 'hexagonal-chequeraReemplazo', file: 'hexagonal-chequeraReemplazo.mmd', title: 'Arquitectura Hexagonal - ChequeraReemplazo' },
   { id: 'hexagonal-chequeraEliminacion', file: 'hexagonal-chequeraEliminacion.mmd', title: 'Arquitectura Hexagonal - ChequeraEliminacion' },
+  { id: 'hexagonal-eliminacion', file: 'hexagonal-eliminacion.mmd', title: 'Arquitectura Hexagonal - Eliminación de Chequera' },
+  { id: 'hexagonal-reemplazo', file: 'hexagonal-reemplazo.mmd', title: 'Arquitectura Hexagonal - Reemplazo de Chequera' },
+  { id: 'hexagonal-proceso', file: 'hexagonal-proceso.mmd', title: 'Arquitectura Hexagonal - Proceso de Chequera' },
   { id: 'hexagonal-cobranzaImportacion', file: 'hexagonal-cobranzaImportacion.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Importación de rendiciones' },
   { id: 'hexagonal-cobranzaGeneracion', file: 'hexagonal-cobranzaGeneracion.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Generación de archivos' },
   { id: 'hexagonal-cobranzaOperativas', file: 'hexagonal-cobranzaOperativas.mmd', title: 'Arquitectura Hexagonal - Cobranzas / Operativas' },
@@ -191,6 +194,17 @@ const diagrams = [
 const sequenceDiagramsContainer = document.getElementById('sequence-diagrams');
 sequenceDiagramsContainer.innerHTML = '<h2>Diagramas de Secuencia</h2>';
 
+const getOrCreateContainer = (id) => {
+  let container = document.getElementById(id);
+  if (!container) {
+    container = document.createElement('div');
+    container.id = id;
+    container.className = 'section';
+    document.body.appendChild(container);
+  }
+  return container;
+};
+
 const diagramPromises = diagrams.map(diag => {
   return fetch(diag.file)
     .then(response => {
@@ -200,10 +214,11 @@ const diagramPromises = diagrams.map(diag => {
     .then(data => {
       let content = data.startsWith('---') ? data.substring(data.indexOf('---', 3) + 3).trim() : data;
       content = content.replace(/[ \t]*namespace\s+[\w_-]+\s*\{\s*\}[ \t]*\r?\n?/g, '');
-      const valid = /^(flowchart|sequenceDiagram|erDiagram|classDiagram|stateDiagram|gantt|pie|journey|requirementDiagram|gitGraph|mindmap|timeline|quadrantChart)/.test(content);
+      const withoutLeadingComments = content.replace(/^(?:\s*%%[^\n]*(?:\n|$))*/, '').trimStart();
+      const valid = /^(flowchart|sequenceDiagram|erDiagram|classDiagram|stateDiagram|gantt|pie|journey|requirementDiagram|gitGraph|mindmap|timeline|quadrantChart)/.test(withoutLeadingComments);
       const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-      const container = document.getElementById(diag.id);
+      const container = getOrCreateContainer(diag.id);
       const diagramElement = document.createElement('div');
       diagramElement.className = 'section';
 
@@ -220,11 +235,12 @@ const diagramPromises = diagrams.map(diag => {
         container.appendChild(diagramElement);
       }
     })
-    .catch(() => {
-      const container = document.getElementById(diag.id);
+    .catch(error => {
+      console.error(`Error al cargar el diagrama ${diag.file}:`, error);
+      const container = getOrCreateContainer(diag.id);
       const errorElement = document.createElement('div');
       errorElement.className = 'warn';
-      errorElement.innerHTML = `El archivo <b>${diag.file}</b> no se encuentra o no pudo cargarse.`;
+      errorElement.textContent = `El archivo ${diag.file} no se encuentra o no pudo cargarse.`;
 
       if (diag.id === 'sequence-diagrams') {
         const diagramElement = document.createElement('div');
@@ -238,12 +254,25 @@ const diagramPromises = diagrams.map(diag => {
     });
 });
 
-Promise.all(diagramPromises).then(() => {
+Promise.allSettled(diagramPromises).then(async () => {
   const targets = document.querySelectorAll('.mermaid');
-  if (targets.length > 0 && typeof mermaid !== 'undefined') {
-    mermaid.initialize({ startOnLoad: false, theme: 'default' });
-    mermaid.run({ nodes: targets }).catch(err => {
-      console.error('Mermaid rendering error:', err);
-    });
+  if (targets.length === 0) return;
+
+  if (typeof mermaid === 'undefined') {
+    const warning = document.createElement('div');
+    warning.className = 'warn';
+    warning.textContent = 'No se pudo cargar Mermaid desde el CDN; los diagramas no pueden renderizarse.';
+    document.getElementById('architecture').prepend(warning);
+    return;
   }
+
+  mermaid.initialize({ startOnLoad: false, theme: 'default' });
+  const results = await Promise.allSettled(Array.from(targets).map(target =>
+    mermaid.run({ nodes: [target] })
+  ));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      console.error('Mermaid rendering error:', result.reason, targets[index]);
+    }
+  });
 });

@@ -5,14 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
-import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.GeneracionBorradoresUseCase;
-import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
-import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioMasivoUseCase;
 import um.tesoreria.core.hexagonal.chequera.proceso.application.exception.ProcesoException;
+import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.BloqueoProceso;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.FiltroProceso;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ParAlcance;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoChequera;
@@ -20,9 +14,8 @@ import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoChequera
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoEstado;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoOrigen;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.ports.in.ProcesoChequeraUseCase;
+import um.tesoreria.core.hexagonal.chequera.proceso.domain.ports.out.ProcesoChequeraGateway;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.ports.out.ProcesoChequeraRepository;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -42,14 +35,12 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
     public static final String PROCESO_NO_CANCELABLE = "PROCESO_NO_CANCELABLE";
     public static final String PROCESO_NO_REANUDABLE = "PROCESO_NO_REANUDABLE";
     public static final String PROCESO_CLASE_NO_ENVIABLE = "PROCESO_CLASE_NO_ENVIABLE";
+    public static final String TIPO_PROCESO = "PROCESO";
 
     private static final Set<Integer> CLASES_ENVIABLES = Set.of(2, 5);
 
     private final ProcesoChequeraRepository repository;
-    private final AlcanceLockService lockService;
-    private final GeneracionBorradoresUseCase generacion;
-    private final EnvioMasivoUseCase envio;
-    private final UsuarioService usuarioService;
+    private final ProcesoChequeraGateway gateway;
     private final TransactionOperations transaction;
 
     @Override
@@ -59,7 +50,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
 
         // Pre-chequeo legible; la garantía real es la unicidad de chequera_alcance_lock.
         for (ParAlcance par : pares) {
-            lockService.ocupado(alcance(filtro, par)).ifPresent(lock -> {
+            gateway.ocupado(filtro.getLectivoId(), par.facultadId(), par.geograficaId()).ifPresent(lock -> {
                 throw new ProcesoException(PROCESO_ALCANCE_EN_CURSO,
                         "La unidad académica " + par.facultadId() + " y la sede " + par.geograficaId()
                                 + " ya tienen un trabajo en curso (" + lock.getTipo() + ")");
@@ -104,7 +95,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
         proceso.setHeartbeat(ahora());
         proceso.setMensaje("Cancelado por el usuario");
         ProcesoChequera actualizado = repository.update(proceso);
-        lockService.liberar(alcance(proceso));
+        gateway.liberar(proceso.getLectivoId(), proceso.getFacultadId(), proceso.getGeograficaId());
         return actualizado;
     }
 
@@ -115,16 +106,17 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
             throw new ProcesoException(PROCESO_NO_REANUDABLE,
                     "El proceso " + procesoId + " todavía está en curso (" + proceso.getEstado() + ")");
         }
-        AlcanceChequera alcance = alcance(proceso);
-        lockService.ocupado(alcance).ifPresent(lock -> {
-            if (!AlcanceLock.TIPO_PROCESO.equals(lock.getTipo())) {
-                throw new ProcesoException(PROCESO_ALCANCE_EN_CURSO,
-                        "El alcance lo está usando otro trabajo (" + lock.getTipo() + ")");
-            }
-        });
-        if (lockService.ocupado(alcance).isEmpty()) {
+        gateway.ocupado(proceso.getLectivoId(), proceso.getFacultadId(), proceso.getGeograficaId())
+                .ifPresent(lock -> {
+                    if (!TIPO_PROCESO.equals(lock.getTipo())) {
+                        throw new ProcesoException(PROCESO_ALCANCE_EN_CURSO,
+                                "El alcance lo está usando otro trabajo (" + lock.getTipo() + ")");
+                    }
+                });
+        if (gateway.ocupado(proceso.getLectivoId(), proceso.getFacultadId(), proceso.getGeograficaId()).isEmpty()) {
             try {
-                lockService.tomar(alcance, AlcanceLock.TIPO_PROCESO, procesoId, login(usuarioId));
+                gateway.tomar(proceso.getLectivoId(), proceso.getFacultadId(), proceso.getGeograficaId(),
+                        TIPO_PROCESO, procesoId, login(usuarioId));
             } catch (DataIntegrityViolationException e) {
                 throw new ProcesoException(PROCESO_ALCANCE_EN_CURSO,
                         "Otro operador tomó el alcance; refresque y vuelva a intentar");
@@ -160,8 +152,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
     }
 
     private ProcesoChequera crear(FiltroProceso filtro, ParAlcance par, Long usuarioId, String login) {
-        AlcanceChequera alcance = alcance(filtro, par);
-        lockService.tomar(alcance, AlcanceLock.TIPO_PROCESO, null, login);
+        gateway.tomar(filtro.getLectivoId(), par.facultadId(), par.geograficaId(), TIPO_PROCESO, null, login);
         ProcesoChequera proceso = ProcesoChequera.builder()
                 .lectivoId(filtro.getLectivoId())
                 .facultadId(par.facultadId())
@@ -215,7 +206,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
             return null;
         }
         try {
-            return generacion.resumen(proceso.getJobEmisionId()).getEstado().name();
+            return gateway.resumenEmision(proceso.getJobEmisionId()).estado();
         } catch (RuntimeException e) {
             return "DESCONOCIDO";
         }
@@ -226,7 +217,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
             return null;
         }
         try {
-            return envio.resumen(jobId).getEstado().name();
+            return gateway.resumenEnvio(jobId).estado();
         } catch (RuntimeException e) {
             return "DESCONOCIDO";
         }
@@ -236,9 +227,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
         if (proceso.getJobEmisionId() == null) {
             return;
         }
-        try {
-            generacion.cancelar(proceso.getJobEmisionId());
-        } catch (EmisionException e) {
+        if (!gateway.cancelarEmision(proceso.getJobEmisionId())) {
             log.debug("Chequeras: el job de emisión {} ya estaba cerrado", proceso.getJobEmisionId());
         }
     }
@@ -247,19 +236,9 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
         if (jobId == null) {
             return;
         }
-        try {
-            envio.cancelar(jobId);
-        } catch (EnvioException e) {
+        if (!gateway.cancelarEnvio(jobId)) {
             log.debug("Chequeras: el job de envío {} ya estaba cerrado", jobId);
         }
-    }
-
-    private static AlcanceChequera alcance(FiltroProceso filtro, ParAlcance par) {
-        return new AlcanceChequera(filtro.getLectivoId(), par.facultadId(), par.geograficaId());
-    }
-
-    private static AlcanceChequera alcance(ProcesoChequera proceso) {
-        return new AlcanceChequera(proceso.getLectivoId(), proceso.getFacultadId(), proceso.getGeograficaId());
     }
 
     private String login(Long usuarioId) {
@@ -267,7 +246,7 @@ public class ProcesoChequeraService implements ProcesoChequeraUseCase {
             return null;
         }
         try {
-            return usuarioService.findByUserId(usuarioId).map(Usuario::getLogin).orElse(null);
+            return gateway.findUsuarioLogin(usuarioId).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }

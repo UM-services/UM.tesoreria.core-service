@@ -16,6 +16,11 @@ public interface ChequeraSerieControlUseCase {
 
     ChequeraSerieControl add(ChequeraSerieControl chequeraSerieControl);
 
+    ChequeraSerieControl addControl(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    ChequeraSerieControl updateControl(Long chequeraSerieControlId, Byte reemplazada, Integer facultadIdNueva,
+                                       Integer tipoChequeraIdNueva, Long chequeraSerieIdNueva, Byte eliminada);
+
     Optional<Long> findLastChequeraSerieIdForUpdate(Integer facultadId, Integer tipoChequeraId);
 
     boolean existsByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);

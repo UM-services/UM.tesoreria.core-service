@@ -25,7 +25,7 @@ Distributed context — who it talks to:
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
 - Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5)
-- Artifact version = service version: **16.0.3** (SemVer; bumped on release, §7)
+- Artifact version = service version: **16.0.4** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
 - Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
 - Docs/exports: Apache POI + `openpdf` (reports), `modelmapper` (legacy only), Guava, Caffeine (`starter-cache`)
@@ -80,7 +80,7 @@ Real state to keep in mind:
 
 - **Strict slices (role models):** `chequera/estadoChequera`, `usuarios/usuario`, `auth` — `domain/` with no import outside `java.*`/Lombok (or `java.*` in record models).
 - **Tolerated deviations (do not copy without reason):** `personas/persona` — `domain/model/Persona` implements the legacy `core.util.Jsonifyable` and its `in` ports return types from `infrastructure.web.dto` (`DeudaPersonaDto`, `InscripcionFullDto`). If you touch that slice, reduce that dependency instead of increasing it.
-- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 272 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
+- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 264 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
 - **Existing composition ("application service composition" pattern):** `estadoChequera` composes its own use cases with `EstadoChequeraGateway`/`RecalcularPagadoGateway` over public ports; `personas/persona` exposes `GET /persona/deudaExamen/...` using `TesoreriaEstadoFacultadService`. If you need something analogous and new, ask first.
 - **Spec tests in old packages:** `src/test/.../hexagonal/persona/` vs `personas/persona`, `hexagonal/lectivoTotalImputacion` vs `contable/...` — leftovers from package renames; the test's real `package` imports what it tests. Do not assume the test directory reflects the main package.
 

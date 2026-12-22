@@ -1,0 +1,92 @@
+---
+title: Arquitectura Hexagonal - Módulo Proceso de Chequera (v16.0.4)
+---
+
+classDiagram
+    direction TB
+
+    %% Proceso encadenado EMISIÓN -> EXTENDER_DÉBITOS -> MAILING con bloqueo por alcance.
+    %% Punto 6 (2026-12-21): service/worker usan ProcesoChequeraGateway sobre puertos públicos
+    %% de alcance, emisión, envío y usuario; conserva estados, worker, cancelación y reanudación.
+
+    namespace domain {
+        class ProcesoChequera
+        class FiltroProceso
+        class ParAlcance
+        class ProcesoChequeraDetalle
+        class ProcesoEstado { << enumeration >> PENDIENTE EMITIENDO EXTENDIENDO ENVIANDO COMPLETADO CANCELADO ERROR }
+        class BloqueoProceso
+        class EstadoJobProceso
+        class InicioJobProceso
+        class ProcesoChequeraRepository { << interface >> }
+        class ProcesoChequeraGateway {
+            << interface >>
+            +ocupado(Integer, Integer, Integer) Optional~BloqueoProceso~
+            +tomar(Integer, Integer, Integer, String, Long, String) void
+            +liberar(Integer, Integer, Integer) void
+            +iniciarEmision(Integer, Integer, Integer, Integer, boolean, boolean, boolean) InicioJobProceso
+            +resumenEmision(Long) EstadoJobProceso
+            +iniciarEnvio(String, Integer, Integer, Integer, boolean, boolean) InicioJobProceso
+            +resumenEnvio(Long) EstadoJobProceso
+            +findUsuarioLogin(Long) Optional~String~
+        }
+    }
+
+    namespace application {
+        class ProcesoChequeraService {
+            -ProcesoChequeraRepository repository
+            -ProcesoChequeraGateway gateway
+            -TransactionOperations transaction
+            +iniciar(FiltroProceso, Long) List~ProcesoChequera~
+            +consultar(Long) ProcesoChequeraDetalle
+            +cancelar(Long) ProcesoChequera
+            +reanudar(Long, Long) ProcesoChequera
+        }
+        class ProcesoChequeraWorker {
+            -ProcesoChequeraRepository repository
+            -ProcesoChequeraGateway gateway
+            +despachar() void
+            +limpiarBloqueosHuerfanos() void
+            +purgarFinalizados() void
+        }
+        class ProcesoException
+    }
+
+    namespace infrastructure {
+        class ProcesoChequeraGatewayAdapter {
+            -AlcanceLockUseCase alcanceLockUseCase
+            -GeneracionProcesoUseCase generacionProcesoUseCase
+            -EnvioProcesoUseCase envioProcesoUseCase
+            -GetUsuarioByIdUseCase getUsuarioByIdUseCase
+        }
+        class JpaProcesoChequeraRepositoryAdapter
+        class ProcesoChequeraController
+        class ProcesoExceptionHandler
+    }
+
+    namespace external {
+        class AlcanceLockUseCase { << interface >> }
+        class GeneracionProcesoUseCase { << interface >> }
+        class EnvioProcesoUseCase { << interface >> }
+        class GetUsuarioByIdUseCase { << interface >> }
+    }
+
+    ProcesoChequeraService --> ProcesoChequeraRepository
+    ProcesoChequeraService --> ProcesoChequeraGateway
+    ProcesoChequeraWorker --> ProcesoChequeraRepository
+    ProcesoChequeraWorker --> ProcesoChequeraGateway
+    ProcesoChequeraService ..> ProcesoException : lanza
+    ProcesoChequeraGatewayAdapter ..|> ProcesoChequeraGateway : implements
+    ProcesoChequeraGatewayAdapter --> AlcanceLockUseCase
+    ProcesoChequeraGatewayAdapter --> GeneracionProcesoUseCase
+    ProcesoChequeraGatewayAdapter --> EnvioProcesoUseCase
+    ProcesoChequeraGatewayAdapter --> GetUsuarioByIdUseCase
+    JpaProcesoChequeraRepositoryAdapter ..|> ProcesoChequeraRepository
+    ProcesoChequeraController --> ProcesoChequeraService
+    ProcesoExceptionHandler --> ProcesoException
+
+    style ProcesoChequeraGateway fill:#f3e5f5
+    style ProcesoChequeraService fill:#fff3e0
+    style ProcesoChequeraWorker fill:#fff3e0
+    style ProcesoChequeraGatewayAdapter fill:#e8f5e8
+    style ProcesoChequeraController fill:#e8f5e8
