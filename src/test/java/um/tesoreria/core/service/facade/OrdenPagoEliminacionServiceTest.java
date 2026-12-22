@@ -409,6 +409,19 @@ class OrdenPagoEliminacionServiceTest {
     }
 
     @Test
+    void unaAplicacionHaciaUnaFacturaInexistenteSeRechazaComoFacturaIncoherente() {
+        anuladaSinNada(44L);
+        when(proveedorPagoService.findAllByPago(44L)).thenReturn(List.of(aplicacion(44L, 71L, "60")));
+        when(proveedorMovimientoService.findByProveedorMovimientoId(71L))
+                .thenThrow(new um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException(71L));
+
+        assertThatThrownBy(() -> service.eliminar(44L, 5L))
+                .isInstanceOfSatisfying(OrdenPagoNoEliminableException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("FACTURA_INCONSISTENTE"));
+        sinEfectos();
+    }
+
+    @Test
     void rechazaUnaOrdenDeOtroEjercicioEnElBorradoMasivo() {
         anuladaSinNada(27L);
 

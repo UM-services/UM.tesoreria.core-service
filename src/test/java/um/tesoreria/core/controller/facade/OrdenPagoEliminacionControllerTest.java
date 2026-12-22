@@ -116,6 +116,22 @@ class OrdenPagoEliminacionControllerTest {
     }
 
     @Test
+    void unaOrdenYaEliminadaSeInformaEnEspanolSinDatosInternosEnIndividualYMasivo() {
+        doThrow(new ProveedorMovimientoException(7L)).when(service).eliminar(7L, 5L);
+        doThrow(new ProveedorMovimientoException(7L)).when(service).eliminar(7L, 5L, 2019);
+
+        var masivo = mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
+                .contentType("application/json").content("{\"proveedorMovimientoIds\":[7]}")
+                .assertThat().hasStatusOk();
+        masivo.bodyJson().extractingPath("$.rechazadas[0].codigo").isEqualTo("NO_ENCONTRADA");
+        masivo.bodyJson().extractingPath("$.rechazadas[0].mensaje")
+                .isEqualTo("La orden de pago no existe o ya fue eliminada");
+        mockMvc.delete().uri(BASE + "/7").header("X-User-Id", "5")
+                .assertThat().hasStatus(404)
+                .bodyText().doesNotContain("Cannot find");
+    }
+
+    @Test
     void elBorradoMasivoRechazaIdsNulosYLotesDemasiadoGrandes() {
         mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
                 .contentType("application/json").content("{\"proveedorMovimientoIds\":[7,null]}")

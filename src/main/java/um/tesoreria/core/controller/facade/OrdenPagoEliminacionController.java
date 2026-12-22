@@ -44,6 +44,7 @@ public class OrdenPagoEliminacionController {
     private static final String CONCURRENCIA = "CONFLICTO_CONCURRENCIA";
     private static final String MENSAJE_CONCURRENCIA =
             "La orden o una de sus facturas está siendo modificada por otra operación; reintentá en unos instantes";
+    private static final String MENSAJE_NO_ENCONTRADA = "La orden de pago no existe o ya fue eliminada";
     private static final String INTEGRIDAD = "CONFLICTO_INTEGRIDAD";
     private static final String MENSAJE_INTEGRIDAD =
             "La base rechazó el borrado por una referencia existente; no se hizo ningún cambio";
@@ -71,7 +72,7 @@ public class OrdenPagoEliminacionController {
         try {
             return ResponseEntity.ok(service.eliminar(proveedorMovimientoId, resolveUserId(request)));
         } catch (ProveedorMovimientoException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA);
         } catch (OrdenPagoNoEliminableException e) {
             return conflicto(e.getCodigo(), e.getMessage());
         } catch (AsientoConflictoException e) {
@@ -123,7 +124,7 @@ public class OrdenPagoEliminacionController {
                 log.warn("Orden de pago {}: conflicto de concurrencia: {}", id, e.getMessage());
                 rechazadas.add(new Rechazada(id, CONCURRENCIA, MENSAJE_CONCURRENCIA));
             } catch (ProveedorMovimientoException e) {
-                rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", e.getMessage()));
+                rechazadas.add(new Rechazada(id, "NO_ENCONTRADA", MENSAJE_NO_ENCONTRADA));
             } catch (ResponseStatusException e) {
                 rechazadas.add(new Rechazada(id, "SIN_ALCANCE", e.getReason()));
             } catch (Exception e) {

@@ -8,6 +8,7 @@ import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.exception.BancoMovimientoException;
 import um.tesoreria.core.exception.EjercicioException;
 import um.tesoreria.core.exception.OrdenPagoNoEliminableException;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.kotlin.model.BancoMovimiento;
@@ -236,8 +237,17 @@ public class OrdenPagoEliminacionService {
                 .map(ProveedorPago::getProveedorMovimientoIdFactura)
                 .distinct()
                 .sorted()
-                .map(proveedorMovimientoService::findByProveedorMovimientoId)
+                .map(this::factura)
                 .toList();
+    }
+
+    private ProveedorMovimiento factura(Long facturaId) {
+        try {
+            return proveedorMovimientoService.findByProveedorMovimientoId(facturaId);
+        } catch (ProveedorMovimientoException e) {
+            throw rechazo(OrdenPagoNoEliminableException.FACTURA_INCONSISTENTE,
+                    "Una aplicación de la orden apunta a una factura que no existe (" + facturaId + ")");
+        }
     }
 
     /**
