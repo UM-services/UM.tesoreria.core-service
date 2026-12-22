@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v13.10.0)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v16.0.4)
 ---
 
 classDiagram
@@ -37,6 +37,24 @@ classDiagram
             +jsonify() String
         }
 
+        class ChequeraCuotaDeudaPersona {
+            +Long chequeraCuotaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+            +Byte pagado
+            +Byte baja
+            +Byte compensada
+            +String productoNombre
+        }
+
         class Producto
         class ChequeraSerie
         class Facultad
@@ -45,7 +63,6 @@ classDiagram
         class ChequeraCuotaRepository {
             << interface >>
             +findAllByChequera(Integer, Integer, Long) List~ChequeraCuota~
-            +findAllByChequeraIds(Integer, Integer, Long, Integer, Integer) List~ChequeraCuota~
             +findAllByAlternativa(Integer, Integer, Long, Integer, Integer) List~ChequeraCuota~
             +findAllByAlternativaConImporte(Integer, Integer, Long, Integer, Integer) List~ChequeraCuota~
             +findAllDebidas(Integer, Integer, Long) List~ChequeraCuota~
@@ -55,7 +72,7 @@ classDiagram
             +findAllPendientes(Integer, Integer, Long) List~ChequeraCuota~
             +findAllPendientesBaja(Integer) List~ChequeraCuota~
             +findAllPeriodosLectivo(Integer, Integer, Long) List~Integer~
-            +findAllByFacultadTipoChequeraSerieIds(List~Integer~, Integer, Long) List~ChequeraCuota~
+            +findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(Integer, Integer, List~Long~) List~ChequeraCuotaDeudaPersona~
             +findById(Long) Optional~ChequeraCuota~
             +findByChequeraCuotaId(Long) Optional~ChequeraCuota~
             +findByChequeraCuotaIdForUpdate(Long) Optional~ChequeraCuota~
@@ -76,9 +93,9 @@ classDiagram
         class DeleteAllByChequeraUseCase { << interface >> }
         class FindAllByChequeraAlternativaConImporteUseCase { << interface >> }
         class FindAllByChequeraAlternativaUseCase { << interface >> }
-        class FindAllByChequeraIdsUseCase { << interface >> }
+        class FindCuotasDeudaPersonaUseCase { << interface >> }
         class FindAllByChequeraUseCase { << interface >> }
-        class FindAllByFacultadTipoChequeraSerieIdsUseCase { << interface >> }
+        class RestaurarChequeraCuotasReemplazoUseCase { << interface >> }
         class FindAllDebidasUseCase { << interface >> }
         class FindDebidasByFacultadAndLectivoAndGeograficaUseCase { << interface >> }
         class FindAllInconsistenciasUseCase { << interface >> }
@@ -100,7 +117,6 @@ classDiagram
         class ChequeraCuotaService {
             -20+ use cases inyectados
             +findAllByChequera() List~ChequeraCuota~
-            +findAllByChequeraIds() List~ChequeraCuota~
             +findAllByAlternativa() List~ChequeraCuota~
             +findAllByAlternativaConImporte() List~ChequeraCuota~
             +findAllDebidas() List~ChequeraCuota~
@@ -142,9 +158,9 @@ classDiagram
             class DeleteAllByChequeraUseCaseImpl
             class FindAllByChequeraAlternativaConImporteUseCaseImpl
             class FindAllByChequeraAlternativaUseCaseImpl
-            class FindAllByChequeraIdsUseCaseImpl
+            class FindCuotasDeudaPersonaUseCaseImpl
             class FindAllByChequeraUseCaseImpl
-            class FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl
+            class RestaurarChequeraCuotasReemplazoUseCaseImpl
             class FindAllDebidasUseCaseImpl
             class FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl
             class FindAllInconsistenciasUseCaseImpl
@@ -269,9 +285,7 @@ classDiagram
     ChequeraCuotaService --> DeleteAllByChequeraUseCase : uses
     ChequeraCuotaService --> FindAllByChequeraAlternativaConImporteUseCase : uses
     ChequeraCuotaService --> FindAllByChequeraAlternativaUseCase : uses
-    ChequeraCuotaService --> FindAllByChequeraIdsUseCase : uses
     ChequeraCuotaService --> FindAllByChequeraUseCase : uses
-    ChequeraCuotaService --> FindAllByFacultadTipoChequeraSerieIdsUseCase : uses
     ChequeraCuotaService --> FindAllDebidasUseCase : uses
     ChequeraCuotaService --> FindDebidasByFacultadAndLectivoAndGeograficaUseCase : uses
     ChequeraCuotaService --> FindAllInconsistenciasUseCase : uses
@@ -292,9 +306,9 @@ classDiagram
     DeleteAllByChequeraUseCaseImpl ..|> DeleteAllByChequeraUseCase : implements
     FindAllByChequeraAlternativaConImporteUseCaseImpl ..|> FindAllByChequeraAlternativaConImporteUseCase : implements
     FindAllByChequeraAlternativaUseCaseImpl ..|> FindAllByChequeraAlternativaUseCase : implements
-    FindAllByChequeraIdsUseCaseImpl ..|> FindAllByChequeraIdsUseCase : implements
+    FindCuotasDeudaPersonaUseCaseImpl ..|> FindCuotasDeudaPersonaUseCase : implements
     FindAllByChequeraUseCaseImpl ..|> FindAllByChequeraUseCase : implements
-    FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl ..|> FindAllByFacultadTipoChequeraSerieIdsUseCase : implements
+    RestaurarChequeraCuotasReemplazoUseCaseImpl ..|> RestaurarChequeraCuotasReemplazoUseCase : implements
     FindAllDebidasUseCaseImpl ..|> FindAllDebidasUseCase : implements
     FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl ..|> FindDebidasByFacultadAndLectivoAndGeograficaUseCase : implements
     FindAllInconsistenciasUseCaseImpl ..|> FindAllInconsistenciasUseCase : implements
@@ -316,9 +330,10 @@ classDiagram
     DeleteAllByChequeraUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllByChequeraAlternativaConImporteUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllByChequeraAlternativaUseCaseImpl --> ChequeraCuotaRepository : uses
-    FindAllByChequeraIdsUseCaseImpl --> ChequeraCuotaRepository : uses
+    FindCuotasDeudaPersonaUseCaseImpl --> ChequeraCuotaRepository : uses
+    FindCuotasDeudaPersonaUseCaseImpl ..> ChequeraCuotaDeudaPersona : returns
+    RestaurarChequeraCuotasReemplazoUseCaseImpl --> SaveAllChequeraCuotasUseCase : uses
     FindAllByChequeraUseCaseImpl --> ChequeraCuotaRepository : uses
-    FindAllByFacultadTipoChequeraSerieIdsUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllDebidasUseCaseImpl --> ChequeraCuotaRepository : uses
     FindDebidasByFacultadAndLectivoAndGeograficaUseCaseImpl --> ChequeraCuotaRepository : uses
     FindAllInconsistenciasUseCaseImpl --> ChequeraCuotaRepository : uses
@@ -352,3 +367,4 @@ classDiagram
     ChequeraCuotaDtoMapper --> ChequeraCuotaRequest : maps
     ChequeraCuotaDtoMapper --> ChequeraCuotaResponse : maps
     note for JpaChequeraCuotaRepository "Punto 2: findCuotaPeriodosByLectivoId con Criteria en JpaChequeraCuotaRepositoryCustomImpl; fetch de producto con @EntityGraph en queries derivadas."
+    note for ChequeraCuotaRepository "v16.0.4: findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds se resuelve en JpaChequeraCuotaRepositoryCustomImpl con Criteria y proyección de tupla a ChequeraCuotaDeudaPersona."
