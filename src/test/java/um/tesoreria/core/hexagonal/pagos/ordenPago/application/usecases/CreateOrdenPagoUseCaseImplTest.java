@@ -57,6 +57,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -260,6 +261,25 @@ class CreateOrdenPagoUseCaseImplTest {
                 .hasMessageContaining("ERROR: Asiento NO CUADRA");
 
         verify(proveedorMovimientoService, never()).createProveedorMovimiento(any());
+        verify(reservarOrdenContable, never()).reservar(any());
+    }
+
+    @Test
+    void rechazaAntesDeEscribirSiLaFacturaYaContabilizadaNoCuadra() {
+        OrdenPagoSolicitud solicitud = solicitud();
+        ContextoFactura sinArticulos = new ContextoFactura(FACTURA_ID, 4, (byte) 0, 4484, TOTAL, CUENTA_PROVEEDOR,
+                FECHA_FACTURA, 20, List.of());
+        preparar(solicitud, sinArticulos);
+
+        assertThatThrownBy(() -> useCase.create(solicitud))
+                .isInstanceOf(OrdenPagoValidacionException.class)
+                .hasMessageContaining("Asiento NO CUADRA")
+                .hasMessageContaining("factura");
+
+        verify(proveedorMovimientoService, never()).createProveedorMovimiento(any());
+        verify(proveedorMovimientoService, never()).updateProveedorMovimiento(any(), anyLong());
+        verify(proveedorPagoService, never()).create(any());
+        verifyNoInteractions(asientoService);
         verify(reservarOrdenContable, never()).reservar(any());
     }
 

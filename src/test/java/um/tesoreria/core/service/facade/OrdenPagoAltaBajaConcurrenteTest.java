@@ -27,6 +27,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 
 /**
  * Alta y baja reales de órdenes de pago, en transacciones independientes, sobre una factura compartida.
@@ -144,6 +146,55 @@ class OrdenPagoAltaBajaConcurrenteTest {
 
     private List<java.util.Map<String, Object>> aplicaciones() {
         return jdbc.queryForList("select OpC_OrP_ID, OpC_Importe from movprov_detallecomprobantes where OpC_MvP_ID = ? order by OpC_OrP_ID", FACTURA);
+    }
+
+    private java.util.Map<String, Long> conteos() {
+        java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
+        for (String t : List.of("movprov", "movprov_detallecomprobantes", "movprov_detallevalores", "valores", "libro_banco", "movcon", "asiento")) {
+            m.put(t, jdbc.queryForObject("select count(*) from " + t, Long.class));
+        }
+        return m;
+    }
+
+    private void rechazaSinEfectos(String pago, String detalle) {
+        java.util.Map<String, Long> antes = conteos();
+        assertThatThrownBy(() -> alta.create(solicitud(pago)))
+                .isInstanceOf(OrdenPagoValidacionException.class)
+                .satisfies(e -> {
+                    System.out.println("EVID rechazo " + detalle + ": " + ((OrdenPagoValidacionException) e).getErrores());
+                    assertThat(((OrdenPagoValidacionException) e).getErrores())
+                            .anyMatch(m -> m.contains("Asiento NO CUADRA") && m.contains("debe") && m.contains("haber"));
+                });
+        assertThat(conteos()).isEqualTo(antes);
+        assertThat(cancelado()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void facturaSinArticulosSeRechazaAntesDeEscribirYSinEfectos() {
+        sembrar();
+        jdbc.update("delete from movprov_detallefactura");
+        rechazaSinEfectos("40", "factura sin artículos");
+    }
+
+    @Test
+    void facturaConArticulosQueNoSumanElTotalSeRechazaSinEfectos() {
+        sembrar();
+        jdbc.update("update movprov_detallefactura set fad_preciounitario = 90, fad_preciofinal = 90");
+        rechazaSinEfectos("40", "artículos por 90 sobre factura de 100");
+    }
+
+    @Test
+    void facturaCompletaPagoParcialDe40GrabaAsientosCuadrados() {
+        sembrar();
+        OrdenPagoResultado r = alta.create(solicitud("40"));
+        assertThat(cancelado()).isEqualByComparingTo("40");
+        imprimirAsientos("factura completa, pago 40");
+        List<Asiento> asientos = asientos();
+        assertThat(asientos).hasSize(2).allSatisfy(a -> assertThat(a.debe()).isEqualByComparingTo(a.haber()));
+        assertThat(asientos.stream().filter(a -> Long.valueOf(FACTURA).equals(a.vinculado())).findFirst().orElseThrow().debe())
+                .isEqualByComparingTo("100");
+        assertThat(asientos.stream().filter(a -> r.proveedorMovimientoId().equals(a.vinculado())).findFirst().orElseThrow().debe())
+                .isEqualByComparingTo("40");
     }
 
     @Test

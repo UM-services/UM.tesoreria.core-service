@@ -67,6 +67,8 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
         }
 
         OrdenPagoContexto contexto = preparado.contexto();
+        List<AsientoPropuesto> propuestos = AsientoPropuestoBuilder.buildOrdenPago(contexto, false);
+        validarAsientosCuadran(propuestos);
         OffsetDateTime fecha = normalizar(solicitud.fechaComprobante());
         OffsetDateTime fechaVencimiento = solicitud.fechaVencimiento() == null
                 ? fecha
@@ -97,7 +99,6 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
                 .build());
         Long proveedorMovimientoId = ordenPago.getProveedorMovimientoId();
 
-        List<AsientoPropuesto> propuestos = AsientoPropuestoBuilder.buildOrdenPago(contexto, false);
         List<AsientoPropuesto> asientos = new ArrayList<>();
         List<Long> valorMovimientoIds = registrarValores(propuestos, solicitud, contexto, preparado,
                 proveedorMovimientoId, vinculo, asientos);
@@ -117,6 +118,27 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
                 cancelado,
                 asientos,
                 valorMovimientoIds);
+    }
+
+    private void validarAsientosCuadran(List<AsientoPropuesto> propuestos) {
+        List<String> errores = new ArrayList<>();
+        for (AsientoPropuesto asiento : propuestos) {
+            if (!asiento.cuadra()) {
+                errores.add("ERROR: Asiento NO CUADRA (" + describirOrigen(asiento)
+                        + "): debe " + asiento.totalDebe().toPlainString()
+                        + " / haber " + asiento.totalHaber().toPlainString()
+                        + ". Revisá los artículos de la factura o las cuentas de los valores.");
+            }
+        }
+        if (!errores.isEmpty()) {
+            throw new OrdenPagoValidacionException(errores);
+        }
+    }
+
+    private String describirOrigen(AsientoPropuesto asiento) {
+        return asiento.origenes().stream()
+                .map(origen -> origen.tipo().name().toLowerCase() + " " + origen.referenciaId())
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     /**
