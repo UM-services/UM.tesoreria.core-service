@@ -14,6 +14,7 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 ### Changed
 
 - fix(pagos/ordenPago): el alta de una orden de pago bloquea las facturas que cancela (por id ascendente, antes de leer nada) y relee su saldo vigente en la misma transacción, igual que la baja (`ProveedorMovimientoService.bloquearAllByProveedorMovimientoIdIn`, lectura con `PESSIMISTIC_WRITE`). Antes el alta leía `cancelado` sin bloqueo y grababa un valor absoluto, y una baja concurrente sobre la misma factura podía perderse (factura de 100 con 60 + 40: quedaba en 100). No cambia contratos, rutas, permisos ni el comportamiento sin concurrencia; si el bloqueo vence, `POST /api/tesoreria/core/pagos/ordenPago` responde 409 `CONFLICTO_CONCURRENCIA` (handler local de `OrdenPagoController`; antes la excepción de Spring escapaba como 500) y la transacción no deja rastro.
+- fix(pagos/ordenPago): el alta valida, antes de grabar nada y después de bloquear las facturas, que cada asiento que se va a escribir (los sin orden contable y los de valores) cuadre debe = haber; si no, responde 422 `VALIDACION` con el asiento y los importes («ERROR: Asiento NO CUADRA (factura N): debe X / haber Y») y no deja efectos. Los asientos ya grabados que se omiten no se validan, y `POST .../preview` calcula `cuadra` con el mismo criterio.
 
 ### Tests
 
