@@ -10,6 +10,7 @@ import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.AuditProperties;
 import um.tesoreria.core.audit.BulkContext;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
@@ -278,14 +279,10 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
-    public List<ChequeraCuota> findAllByChequeraIds(List<Long> chequeraIds) {
-        return jpaChequeraCuotaRepository.findAllByChequeraIdIn(chequeraIds).stream().map(mapper::toDomain).toList();
-    }
-
-    @Override
-    public List<ChequeraCuota> findAllByFacultadTipoChequeraSerieIds(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(facultadId, tipoChequeraId, chequeraSerieIds)
-                .stream().map(mapper::toDomain).toList();
+    public List<ChequeraCuotaDeudaPersona> findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+            Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds) {
+        return jpaChequeraCuotaRepository.findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+                facultadId, tipoChequeraId, chequeraSerieIds);
     }
 
     @Override

@@ -56,6 +56,31 @@ public class ChequeraSerieControlService implements ChequeraSerieControlUseCase 
     }
 
     @Override
+    public ChequeraSerieControl addControl(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+        return repository.save(ChequeraSerieControl.builder()
+                .facultadId(facultadId)
+                .tipoChequeraId(tipoChequeraId)
+                .chequeraSerieId(chequeraSerieId)
+                .reemplazada((byte) 0)
+                .eliminada((byte) 0)
+                .build());
+    }
+
+    @Override
+    public ChequeraSerieControl updateControl(Long chequeraSerieControlId, Byte reemplazada,
+                                              Integer facultadIdNueva, Integer tipoChequeraIdNueva,
+                                              Long chequeraSerieIdNueva, Byte eliminada) {
+        return repository.findByChequeraSerieControlId(chequeraSerieControlId).map(control -> {
+            control.setReemplazada(reemplazada);
+            control.setFacultadIdNueva(facultadIdNueva);
+            control.setTipoChequeraIdNueva(tipoChequeraIdNueva);
+            control.setChequeraSerieIdNueva(chequeraSerieIdNueva);
+            control.setEliminada(eliminada);
+            return repository.save(control);
+        }).orElseThrow(() -> new ChequeraSerieControlException(chequeraSerieControlId));
+    }
+
+    @Override
     public Optional<Long> findLastChequeraSerieIdForUpdate(Integer facultadId, Integer tipoChequeraId) {
         return repository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDescForUpdate(facultadId,
                 tipoChequeraId).map(ChequeraSerieControl::getChequeraSerieId);

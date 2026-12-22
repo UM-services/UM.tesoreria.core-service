@@ -101,12 +101,5 @@ public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaE
 	void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
 			Long chequeraSerieId);
 
-	@EntityGraph(attributePaths = {"producto"})
-	List<ChequeraCuotaEntity> findAllByChequeraIdIn(List<Long> chequeraIds);
-
-	@EntityGraph(attributePaths = {"producto"})
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds);
-
-
 	List<ChequeraCuotaEntity> findAllByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta);
 }

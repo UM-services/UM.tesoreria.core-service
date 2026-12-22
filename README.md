@@ -14,13 +14,27 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.3-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.4-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.3**
+**Versión actual (SemVer): 16.0.4**
+
+## Novedades 16.0.4 (verificado en código)
+
+- **refactor(chequera/eliminacion)** (3 entradas retiradas de la allowlist): `DesasignarChequeraUseCaseImpl` y `EliminarChequeraUseCaseImpl` dependen de `ChequeraEliminacionGateway`/`ChequeraEliminacionGatewayAdapter` sobre `GetChequeraSerieByUniqueUseCase`, `UpdateChequeraSerieUseCase`, `ExistsPagosByChequeraUseCase` y `ChequeraFacadeUseCase`; `ChequeraEliminacionController` usa `ChequeraSerieEliminacionException` local (mismos `404`) y evita importar el modelo `Usuario`. Se conservan `409` con pagos, desasignación, permisos y validación de sede.
+- **refactor(chequera/reemplazo)** (3 entradas retiradas): `ChequeraReemplazoService`, `ChequeraReemplazoStore` y `ChequeraReemplazoController` usan `ChequeraReemplazoGateway` con adaptadores sobre puertos públicos (serie, totales, alternativas, cuotas, pagos, control y fachada). Se agregan `ReemplazoChequeraSolicitud`, `ControlReemplazo`, `ChequeraSerieReemplazoNoEncontradaException` y los puertos públicos `CrearChequeraSerieReemplazoUseCase`, `RestaurarChequeraCuotasReemplazoUseCase` y `CrearChequeraPagoReemplazoUseCase`, más `addControl`/`updateControl` en `ChequeraSerieControlUseCase`; se conservan copia/restauración en tablas `*_reemplazo`, control, validaciones, `409/400/404`, permisos y JSON.
+- **refactor(chequera/proceso)** (2 entradas retiradas): `ProcesoChequeraService` y `ProcesoChequeraWorker` usan `ProcesoChequeraGateway`/`ProcesoChequeraGatewayAdapter` sobre los nuevos puertos públicos `AlcanceLockUseCase`, `GeneracionProcesoUseCase` y `EnvioProcesoUseCase`, más `GetUsuarioByIdUseCase`. Se conservan bloqueo por alcance, transición de estados, manejo de `GENERACION_SIN_BORRADORES`/`ENVIO_SIN_TAREAS`, worker, limpieza de bloqueos, purga, cancelación/reanudación, permisos y respuestas.
+- **refactor(chequera/chequeraCuota, personas/persona)**: se agrega la proyección liviana `ChequeraCuotaDeudaPersona` y el puerto público `FindCuotasDeudaPersonaUseCase`/`FindCuotasDeudaPersonaUseCaseImpl`, con consulta Criteria de proyección de tupla en `JpaChequeraCuotaRepositoryCustomImpl` (sin `@Query` ni SQL manual); `GetDeudaPersonaUseCaseImpl` lo consume y `ChequeraCuotaService` deja de exponer `findAllByChequeraIds`/`findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIds`. Se conservan filtros, orden, importe, nombre de producto y JSON de deuda. Se agrega `RestaurarChequeraCuotasReemplazoUseCase` para restaurar cuotas del reemplazo.
+- **allowlists de arquitectura**: `cross-slice-baseline.txt` queda en **264 entradas** (`266` líneas); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` quedan vacías (0 entradas). `CrossSliceArchitectureGuardTest` en verde según el trabajo previo.
+- **Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL**; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+- **Documentación**: `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados; diagramas nuevos `docs/hexagonal-eliminacion.mmd`, `docs/hexagonal-reemplazo.mmd` y `docs/hexagonal-proceso.mmd`; actualizados `docs/hexagonal-chequeraCuota.mmd`, `docs/hexagonal-chequeraEliminacion.mmd`, `docs/hexagonal-chequeraReemplazo.mmd` y `docs/hexagonal-chequeraProceso.mmd`; los nuevos diagramas incorporados a `docs/script.js`/`docs/index.html`.
+- **fix(docs)**: corregido el visor de GitHub Pages: se agregaron los contenedores faltantes (`hexagonal-asientoSueldos`, `hexagonal-compraRecepcion`, `hexagonal-consultas`, `hexagonal-contratados`), `docs/script.js` tolera contenedores faltantes/fallas parciales con `Promise.allSettled` y acepta comentarios `%%` antes de la cabecera Mermaid; verificado localmente con Chrome headless: 111 diagramas renderizados en conjunto como SVG y el restante (`hexagonal-tesoreriaEstado.mmd`) en prueba aislada tras habilitar comentarios `%%` iniciales.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. El trabajo previo reporta `mvn clean test` con **2760 tests** en verde y verificación con contenedor reconstruido (`GET /api/tesoreria/core/chequeraCuotaReemplazo/chequera/1/2/999999/1` → `200 []`; `/api/tesoreria/core/proceso/chequera/procesos/pendientes` y `/lectivo/37` → `200 []`; `/procesos/999999999` → `404 PROCESO_INEXISTENTE`; `/api/tesoreria/core/chequera/estado/4/401/2303/1` sin cambios).
+
+> Basado en `git diff HEAD` (staged, 2026-12-22): refactor interno de los slices `chequera/eliminacion`, `chequera/reemplazo` y `chequera/proceso` (8 entradas retiradas de la allowlist) y de `chequera/chequeraCuota`/`personas/persona`; se reemplazaron imports cross-slice/legacy por gateways outbound, read models/solicitudes locales, puertos públicos y excepciones locales, preservando rutas, permisos, transacciones, validaciones, status y JSON; `pom.xml` fija `16.0.4`; sin cambios de API pública ni capacidad nueva ⇒ **patch** (`16.0.3` → `16.0.4`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.3 (verificado en código)
 
