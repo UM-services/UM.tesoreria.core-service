@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
@@ -59,9 +60,8 @@ public interface ChequeraCuotaRepository {
 
     List<CuotaPeriodo> findCuotaPeriodosByLectivoId(Integer lectivoId);
 
-    List<ChequeraCuota> findAllByChequeraIds(List<Long> chequeraIds);
-
-    List<ChequeraCuota> findAllByFacultadTipoChequeraSerieIds(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds);
+    List<ChequeraCuotaDeudaPersona> findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+            Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds);
 
     List<ChequeraCuota> findAllByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta);
 

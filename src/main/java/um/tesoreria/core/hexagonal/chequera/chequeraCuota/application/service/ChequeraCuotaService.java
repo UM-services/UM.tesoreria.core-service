@@ -36,8 +36,6 @@ public class ChequeraCuotaService {
     private final CalculateTotalCuotasActivasUseCase calculateTotalCuotasActivasUseCase;
     private final CalculateTotalCuotasPagadasUseCase calculateTotalCuotasPagadasUseCase;
     private final FindAllPeriodosLectivoUseCase findAllPeriodosLectivoUseCase;
-    private final FindAllByChequeraIdsUseCase findAllByChequeraIdsUseCase;
-    private final FindAllByFacultadTipoChequeraSerieIdsUseCase findAllByFacultadTipoChequeraSerieIdsUseCase;
     private final GetCuotaActualUseCase getCuotaActualUseCase;
     private final RecalcularBarrasUseCase recalcularBarrasUseCase;
     private final RecalcularBarrasLoteUseCase recalcularBarrasLoteUseCase;
@@ -151,14 +149,6 @@ public class ChequeraCuotaService {
 
     public List<CuotaPeriodo> findAllPeriodosLectivo(Integer lectivoId) {
         return findAllPeriodosLectivoUseCase.findAllPeriodosLectivo(lectivoId);
-    }
-
-    public List<ChequeraCuota> findAllByChequeraIds(List<Long> chequeraIds) {
-        return findAllByChequeraIdsUseCase.findAllByChequeraIds(chequeraIds);
-    }
-
-    public List<ChequeraCuota> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds) {
-        return findAllByFacultadTipoChequeraSerieIdsUseCase.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(facultadId, tipoChequeraId, chequeraSerieIds);
     }
 
     public ChequeraCuota getCuotaActual(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,

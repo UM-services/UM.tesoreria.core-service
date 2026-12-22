@@ -1,0 +1,137 @@
+---
+title: Arquitectura Hexagonal - Módulo Reemplazo de Chequera (v16.0.4)
+---
+
+classDiagram
+    direction TB
+
+    %% Reemplazo reversible de una chequera por otra de la misma persona y lectivo.
+    %% Copia serie/totales/alternativas/cuotas/pagos a las tablas *_reemplazo, marca
+    %% chequera_serie_control y borra las filas reales; deshacer restaura y limpia el reemplazo.
+    %% Punto 6 (2026-12-21): service/store/controller usan Gateway y modelos locales.
+
+    namespace domain {
+        class ChequeraSerieReemplazo
+        class ChequeraTotalReemplazo
+        class ChequeraAlternativaReemplazo
+        class ChequeraCuotaReemplazo
+        class ChequeraPagoReemplazo
+        class ControlReemplazo {
+            +Long chequeraSerieControlId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Byte reemplazada
+            +Integer facultadIdNueva
+            +Integer tipoChequeraIdNueva
+            +Long chequeraSerieIdNueva
+            +Byte eliminada
+        }
+        class ReemplazoChequeraSolicitud {
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer facultadIdNueva
+            +Integer tipoChequeraIdNueva
+            +Long chequeraSerieIdNueva
+        }
+        class ChequeraReemplazoRepository { << interface >> }
+        class ChequeraReemplazoGateway {
+            << interface >>
+            +findSerie(Integer, Integer, Long) Optional~ChequeraSerieReemplazo~
+            +findTotales(Integer, Integer, Long) List~ChequeraTotalReemplazo~
+            +findAlternativas(Integer, Integer, Long) List~ChequeraAlternativaReemplazo~
+            +findCuotas(Integer, Integer, Long) List~ChequeraCuotaReemplazo~
+            +findPagos(Integer, Integer, Long) List~ChequeraPagoReemplazo~
+            +crearSerie(ChequeraSerieReemplazo) Long
+            +findOrCreateControl(Integer, Integer, Long) ControlReemplazo
+            +updateControl(ControlReemplazo) void
+            +deleteRowsByChequera(Integer, Integer, Long) void
+        }
+    }
+
+    namespace application {
+        class ChequeraReemplazoService {
+            -ChequeraReemplazoStore store
+            -ChequeraReemplazoGateway gateway
+            +reemplazar(ReemplazoChequeraSolicitud) void
+            +deshacer(Long) void
+        }
+        class ChequeraReemplazoStore {
+            -ChequeraReemplazoRepository reemplazoRepository
+            -ChequeraReemplazoGateway gateway
+            +copiar(ChequeraSerieReemplazo) void
+            +restaurar(ChequeraSerieReemplazo) void
+        }
+        class ChequeraReemplazoPersistenceService
+        class ChequeraSerieReemplazoService
+        class ChequeraCuotaReemplazoService
+        class ChequeraPagoReemplazoService
+        class ChequeraYaReemplazadaException
+        class ReemplazoInvalidoException
+        class ChequeraReemplazoException
+        class ChequeraSerieReemplazoNoEncontradaException
+    }
+
+    namespace infrastructure {
+        class ChequeraReemplazoGatewayAdapter {
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -FindAllTotalByChequeraUseCase findTotalUseCase
+            -GetChequeraAlternativaByChequeraWithoutAlternativaUseCase findAlternativaUseCase
+            -FindAllCuotasByChequeraUseCase findCuotaUseCase
+            -FindPagosByChequeraUseCase findPagoUseCase
+            -ChequeraSerieControlUseCase controlUseCase
+            -ChequeraFacadeUseCase chequeraFacadeUseCase
+        }
+        class JpaChequeraReemplazoRepositoryAdapter
+        class ChequeraReemplazoController
+        class ChequeraSerieReemplazoController
+        class ChequeraCuotaReemplazoController
+        class ChequeraPagoReemplazoController
+    }
+
+    namespace external {
+        class GetChequeraSerieByUniqueUseCase { << interface >> }
+        class CrearChequeraSerieReemplazoUseCase { << interface >> }
+        class FindAllTotalByChequeraUseCase { << interface >> }
+        class SpoterChequeraTotalUseCase { << interface >> }
+        class GetChequeraAlternativaByChequeraWithoutAlternativaUseCase { << interface >> }
+        class SpoterChequeraAlternativaUseCase { << interface >> }
+        class FindAllCuotasByChequeraUseCase { << interface >> }
+        class RestaurarChequeraCuotasReemplazoUseCase { << interface >> }
+        class FindPagosByChequeraUseCase { << interface >> }
+        class CrearChequeraPagoReemplazoUseCase { << interface >> }
+        class ChequeraSerieControlUseCase { << interface >> }
+        class ChequeraFacadeUseCase { << interface >> }
+    }
+
+    ChequeraReemplazoService --> ChequeraReemplazoStore
+    ChequeraReemplazoService --> ChequeraReemplazoGateway
+    ChequeraReemplazoStore --> ChequeraReemplazoRepository
+    ChequeraReemplazoStore --> ChequeraReemplazoGateway
+    ChequeraReemplazoService ..> ReemplazoChequeraSolicitud : recibe
+    ChequeraReemplazoService ..> ChequeraYaReemplazadaException : lanza 409
+    ChequeraReemplazoService ..> ReemplazoInvalidoException : lanza 400
+    ChequeraReemplazoService ..> ChequeraSerieReemplazoNoEncontradaException : lanza 404
+    ChequeraReemplazoGatewayAdapter ..|> ChequeraReemplazoGateway : implements
+    ChequeraReemplazoGatewayAdapter --> GetChequeraSerieByUniqueUseCase
+    ChequeraReemplazoGatewayAdapter --> CrearChequeraSerieReemplazoUseCase
+    ChequeraReemplazoGatewayAdapter --> FindAllTotalByChequeraUseCase
+    ChequeraReemplazoGatewayAdapter --> SpoterChequeraTotalUseCase
+    ChequeraReemplazoGatewayAdapter --> GetChequeraAlternativaByChequeraWithoutAlternativaUseCase
+    ChequeraReemplazoGatewayAdapter --> SpoterChequeraAlternativaUseCase
+    ChequeraReemplazoGatewayAdapter --> FindAllCuotasByChequeraUseCase
+    ChequeraReemplazoGatewayAdapter --> RestaurarChequeraCuotasReemplazoUseCase
+    ChequeraReemplazoGatewayAdapter --> FindPagosByChequeraUseCase
+    ChequeraReemplazoGatewayAdapter --> CrearChequeraPagoReemplazoUseCase
+    ChequeraReemplazoGatewayAdapter --> ChequeraSerieControlUseCase
+    ChequeraReemplazoGatewayAdapter --> ChequeraFacadeUseCase
+    ChequeraReemplazoController --> ChequeraReemplazoService
+    ChequeraReemplazoController ..> ChequeraSerieReemplazoNoEncontradaException : mapea 404
+    JpaChequeraReemplazoRepositoryAdapter ..|> ChequeraReemplazoRepository
+
+    style ChequeraReemplazoGateway fill:#f3e5f5
+    style ChequeraReemplazoService fill:#fff3e0
+    style ChequeraReemplazoStore fill:#fff3e0
+    style ChequeraReemplazoGatewayAdapter fill:#e8f5e8
+    style ChequeraReemplazoController fill:#e8f5e8

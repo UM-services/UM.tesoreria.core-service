@@ -4,8 +4,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceClient;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.FindCuotasDeudaPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
@@ -13,7 +14,6 @@ import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetDeudaPers
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.VencimientoDto;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoProperties;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoCoreService;
 
@@ -30,7 +30,7 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
 
     private final ChequeraSerieService chequeraSerieService;
     private final CalculateDeudaUseCase calculateDeudaUseCase;
-    private final ChequeraCuotaService chequeraCuotaService;
+    private final FindCuotasDeudaPersonaUseCase findCuotasDeudaPersonaUseCase;
     private final MercadoPagoProperties mercadoPagoProperties;
     private final MercadoPagoCoreService mercadoPagoCoreService;
 
@@ -70,7 +70,7 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
         List<ChequeraSerie> series = chequeraSerieService.findAllByPersonaIdAndDocumentoId(personaId, documentoId, null);
 
         // 2. Fetch all cuotas using business keys (Facultad, Tipo, Serie) to ensure we get them even if chequeraId is null
-        List<ChequeraCuota> allCuotas = new ArrayList<>();
+        List<ChequeraCuotaDeudaPersona> allCuotas = new ArrayList<>();
         Map<String, List<ChequeraSerie>> seriesByGroup = series.stream()
                 .collect(Collectors.groupingBy(s -> s.getFacultadId() + "-" + s.getTipoChequeraId()));
 
@@ -82,13 +82,13 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
             Integer tipoChequeraId = groupSeries.getFirst().getTipoChequeraId();
             List<Long> serieIds = groupSeries.stream().map(ChequeraSerie::getChequeraSerieId).collect(Collectors.toList());
 
-            allCuotas.addAll(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+            allCuotas.addAll(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
                     facultadId, tipoChequeraId, serieIds));
         }
 
         // 3. Agrupar por clave de negocio (facultad-tipo-serie). No se toca chequeraId:
         //    la corrección de nulos vive en el job de backfill, no en este GET.
-        Map<String, List<ChequeraCuota>> cuotasBySerie = allCuotas.stream()
+        Map<String, List<ChequeraCuotaDeudaPersona>> cuotasBySerie = allCuotas.stream()
                 .collect(Collectors.groupingBy(c -> c.getFacultadId() + "-" + c.getTipoChequeraId()
                         + "-" + c.getChequeraSerieId()));
 
@@ -103,16 +103,16 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
 
             String serieKey = chequera.getFacultadId() + "-" + chequera.getTipoChequeraId()
                     + "-" + chequera.getChequeraSerieId();
-            List<ChequeraCuota> currentCuotas = cuotasBySerie.getOrDefault(serieKey, List.of());
+            List<ChequeraCuotaDeudaPersona> currentCuotas = cuotasBySerie.getOrDefault(serieKey, List.of());
 
-            List<ChequeraCuota> filteredCuotas = currentCuotas.stream()
+            List<ChequeraCuotaDeudaPersona> filteredCuotas = currentCuotas.stream()
                     .filter(c -> Objects.equals(c.getAlternativaId(), chequera.getAlternativaId()))
-                    .sorted(Comparator.comparing(ChequeraCuota::getVencimiento1, Comparator.nullsLast(Comparator.naturalOrder()))
-                            .thenComparing(ChequeraCuota::getProductoId, Comparator.nullsLast(Comparator.naturalOrder()))
-                            .thenComparing(ChequeraCuota::getCuotaId, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .sorted(Comparator.comparing(ChequeraCuotaDeudaPersona::getVencimiento1, Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(ChequeraCuotaDeudaPersona::getProductoId, Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(ChequeraCuotaDeudaPersona::getCuotaId, Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
 
-            for (ChequeraCuota chequeraCuota : filteredCuotas) {
+            for (ChequeraCuotaDeudaPersona chequeraCuota : filteredCuotas) {
                 if (chequeraCuota.getPagado() == 0 && chequeraCuota.getBaja() == 0 && chequeraCuota.getCompensada() == 0
                         && chequeraCuota.getImporte1().compareTo(BigDecimal.ZERO) != 0) {
 
@@ -132,7 +132,7 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
                         vencimientoDtos.add(VencimientoDto.builder()
                                 .chequeraCuotaId(chequeraCuota.getChequeraCuotaId())
                                 .mercadoPagoContextId(context.getMercadoPagoContextId())
-                                .producto(Objects.requireNonNull(chequeraCuota.getProducto()).getNombre())
+                                .producto(Objects.requireNonNull(chequeraCuota.getProductoNombre()))
                                 .periodo(chequeraCuota.getMes() + "/" + chequeraCuota.getAnho())
                                 .vencimiento(fechaVencimientoFormatted)
                                 .importe(context.getImporte())

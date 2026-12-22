@@ -15,14 +15,15 @@ import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraReemplazoException;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraSerieReemplazoNoEncontradaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraYaReemplazadaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ReemplazoInvalidoException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.service.ChequeraReemplazoService;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ChequeraReemplazadaResponse;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ReemplazoChequeraRequest;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ReemplazoChequeraSolicitud;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -45,13 +46,13 @@ public class ChequeraReemplazoController {
                     request.getChequeraSerieId());
             sedeAccessValidator.validarChequera(userId, request.getFacultadIdNueva(),
                     request.getTipoChequeraIdNueva(), request.getChequeraSerieIdNueva());
-            service.reemplazar(request);
+            service.reemplazar(toSolicitud(request));
             return ResponseEntity.noContent().build();
         } catch (ChequeraYaReemplazadaException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         } catch (ReemplazoInvalidoException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        } catch (ChequeraSerieException e) {
+        } catch (ChequeraSerieReemplazoNoEncontradaException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
     }
@@ -69,7 +70,7 @@ public class ChequeraReemplazoController {
             return ResponseEntity.noContent().build();
         } catch (ChequeraReemplazoException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (ChequeraSerieException e) {
+        } catch (ChequeraSerieReemplazoNoEncontradaException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
     }
@@ -82,6 +83,12 @@ public class ChequeraReemplazoController {
         return ResponseEntity.ok(service.reemplazadas(personaId, documentoId, lectivoId).stream()
                 .map(this::toResponse)
                 .toList());
+    }
+
+    private ReemplazoChequeraSolicitud toSolicitud(ReemplazoChequeraRequest request) {
+        return new ReemplazoChequeraSolicitud(request.getFacultadId(), request.getTipoChequeraId(),
+                request.getChequeraSerieId(), request.getFacultadIdNueva(), request.getTipoChequeraIdNueva(),
+                request.getChequeraSerieIdNueva());
     }
 
     private ChequeraReemplazadaResponse toResponse(ChequeraSerieReemplazo reemplazo) {

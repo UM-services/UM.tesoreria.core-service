@@ -53,9 +53,6 @@ chequera/chequeraSerie/infrastructure/persistence/mapper/ChequeraSerieMapper.jav
 chequera/chequeraSerie/infrastructure/web/controller/ChequeraSerieController.java
 chequera/chequeraSerie/infrastructure/web/dto/ChequeraSerieDto.java
 chequera/chequeraSerie/infrastructure/web/dto/ChequeraSerieResponse.java
-chequera/eliminacion/application/usecases/DesasignarChequeraUseCaseImpl.java
-chequera/eliminacion/application/usecases/EliminarChequeraUseCaseImpl.java
-chequera/eliminacion/infrastructure/web/controller/ChequeraEliminacionController.java
 chequera/emision/application/service/BorradorConsultaService.java
 chequera/emision/application/service/BorradorEmisionService.java
 chequera/emision/application/service/BorradorFactory.java
@@ -94,11 +91,6 @@ chequera/politicaArancelaria/domain/service/PoliticaArancelariaElegibilidad.java
 chequera/politicaArancelaria/infrastructure/web/dto/PoliticaArancelariaPreferenciaResponse.java
 chequera/politicaArancelaria/infrastructure/web/mapper/PoliticaArancelariaDtoMapper.java
 chequera/politicaArancelaria/infrastructure/web/mapper/PoliticaArancelariaMasivaDtoMapper.java
-chequera/proceso/application/service/ProcesoChequeraService.java
-chequera/proceso/application/service/ProcesoChequeraWorker.java
-chequera/reemplazo/application/service/ChequeraReemplazoService.java
-chequera/reemplazo/application/service/ChequeraReemplazoStore.java
-chequera/reemplazo/infrastructure/web/controller/ChequeraReemplazoController.java
 chequera/tipoChequera/domain/model/TipoChequera.java
 chequera/tipoChequera/infrastructure/persistence/adapter/JpaTipoChequeraRepositoryAdapter.java
 chequera/tipoChequera/infrastructure/persistence/entity/TipoChequeraEntity.java

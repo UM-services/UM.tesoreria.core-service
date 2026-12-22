@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraEliminacion (v13.2.0)
+title: Arquitectura Hexagonal - Módulo ChequeraEliminacion (v16.0.4)
 ---
 
 classDiagram
@@ -15,6 +15,13 @@ classDiagram
             << interface >>
             +desasignar(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) void
         }
+
+        class ChequeraEliminacionGateway {
+            << interface >>
+            +desasignar(Integer, Integer, Long) void
+            +tienePagos(Integer, Integer, Long) boolean
+            +eliminar(Integer, Integer, Long, String) void
+        }
     }
 
     namespace application {
@@ -28,18 +35,33 @@ classDiagram
         class ChequeraConPagosException {
             +ChequeraConPagosException(Integer, Integer, Long)
         }
+
+        class ChequeraSerieEliminacionException {
+            +ChequeraSerieEliminacionException(Integer, Integer, Long)
+        }
     }
 
     namespace application_usecases {
         class EliminarChequeraUseCaseImpl {
-            -ChequeraPagoService chequeraPagoService
-            -ChequeraService chequeraService
+            -ChequeraEliminacionGateway gateway
             +eliminar(Integer, Integer, Long, String) void
         }
 
         class DesasignarChequeraUseCaseImpl {
-            -ChequeraSerieService chequeraSerieService
+            -ChequeraEliminacionGateway gateway
             +desasignar(Integer, Integer, Long) void
+        }
+    }
+
+    namespace infrastructure_adapter {
+        class ChequeraEliminacionGatewayAdapter {
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -UpdateChequeraSerieUseCase updateChequeraSerieUseCase
+            -ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase
+            -ChequeraFacadeUseCase chequeraFacadeUseCase
+            +desasignar(Integer, Integer, Long) void
+            +tienePagos(Integer, Integer, Long) boolean
+            +eliminar(Integer, Integer, Long, String) void
         }
     }
 
@@ -52,10 +74,11 @@ classDiagram
         }
     }
 
-    namespace dependencies {
-        class ChequeraPagoService { << external >> }
-        class ChequeraService { << external >> }
-        class ChequeraSerieService { << external >> }
+    namespace external {
+        class GetChequeraSerieByUniqueUseCase { << interface >> }
+        class UpdateChequeraSerieUseCase { << interface >> }
+        class ExistsPagosByChequeraUseCase { << interface >> }
+        class ChequeraFacadeUseCase { << interface >> }
         class SedeAccessValidator { << external >> }
     }
 
@@ -65,7 +88,14 @@ classDiagram
     ChequeraEliminacionService --> DesasignarChequeraUseCase
     EliminarChequeraUseCaseImpl ..|> EliminarChequeraUseCase
     DesasignarChequeraUseCaseImpl ..|> DesasignarChequeraUseCase
-    EliminarChequeraUseCaseImpl --> ChequeraPagoService : tienePagos
-    EliminarChequeraUseCaseImpl --> ChequeraService : deleteByChequera
-    EliminarChequeraUseCaseImpl --> ChequeraConPagosException : 409
-    DesasignarChequeraUseCaseImpl --> ChequeraSerieService : persona y documento en 0
+    EliminarChequeraUseCaseImpl --> ChequeraEliminacionGateway : tienePagos y eliminar
+    DesasignarChequeraUseCaseImpl --> ChequeraEliminacionGateway : desasignar
+    EliminarChequeraUseCaseImpl --> ChequeraConPagosException : lanza 409
+    DesasignarChequeraUseCaseImpl ..> ChequeraSerieEliminacionException : propaga 404
+    ChequeraEliminacionGatewayAdapter ..|> ChequeraEliminacionGateway : implements
+    ChequeraEliminacionGatewayAdapter --> GetChequeraSerieByUniqueUseCase
+    ChequeraEliminacionGatewayAdapter --> UpdateChequeraSerieUseCase
+    ChequeraEliminacionGatewayAdapter --> ExistsPagosByChequeraUseCase
+    ChequeraEliminacionGatewayAdapter --> ChequeraFacadeUseCase
+    ChequeraEliminacionController ..> ChequeraConPagosException : mapea 409
+    ChequeraEliminacionController ..> ChequeraSerieEliminacionException : mapea 404
