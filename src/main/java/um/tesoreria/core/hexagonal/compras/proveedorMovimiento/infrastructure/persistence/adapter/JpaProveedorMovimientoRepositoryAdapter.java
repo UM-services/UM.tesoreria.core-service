@@ -65,6 +65,15 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     }
 
     @Override
+    public List<ProveedorMovimiento> lockAllByIds(List<Long> proveedorMovimientoIds) {
+        return jpaProveedorMovimientoRepository
+                .lockAllByProveedorMovimientoIdIn(proveedorMovimientoIds)
+                .stream()
+                .map(proveedorMovimientoMapper::toDomainModel)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<ProveedorMovimiento> findAllByIdsSortedByFechaComprobanteDesc(List<Long> proveedorMovimientoIds) {
         return jpaProveedorMovimientoRepository
                 .findAllByProveedorMovimientoIdIn(proveedorMovimientoIds,

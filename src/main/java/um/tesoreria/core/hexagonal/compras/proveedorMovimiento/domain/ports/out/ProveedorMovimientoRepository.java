@@ -23,6 +23,9 @@ public interface ProveedorMovimientoRepository {
 
     List<ProveedorMovimiento> findAllByIds(List<Long> proveedorMovimientoIds);
 
+    /** Lectura con bloqueo de escritura, por id ascendente; debe ser la primera lectura de la transacción. */
+    List<ProveedorMovimiento> lockAllByIds(List<Long> proveedorMovimientoIds);
+
     List<ProveedorMovimiento> findAllByComprobanteIdAndPrefijoAndFechaAnulacionNotNull(Integer comprobanteId,
                                                                                         Integer prefijo);
 

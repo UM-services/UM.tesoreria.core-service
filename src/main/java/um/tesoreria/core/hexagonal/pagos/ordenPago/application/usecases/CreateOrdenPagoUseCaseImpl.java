@@ -60,6 +60,7 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
     @Override
     @Transactional
     public OrdenPagoResultado create(OrdenPagoSolicitud solicitud) {
+        bloquearFacturas(solicitud);
         OrdenPagoPreparado preparado = preparador.preparar(solicitud);
         if (!preparado.errores().isEmpty()) {
             throw new OrdenPagoValidacionException(preparado.errores());
@@ -116,6 +117,23 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
                 cancelado,
                 asientos,
                 valorMovimientoIds);
+    }
+
+    /**
+     * Serializa el acceso a las facturas con otras altas y con la eliminación de órdenes anuladas: se
+     * bloquean por id ascendente, antes de leer nada (con REPEATABLE_READ una lectura común anterior
+     * fijaría una instantánea vieja), para que el saldo `cancelado` que se lee, se suma y se graba sea
+     * el vigente.
+     */
+    private void bloquearFacturas(OrdenPagoSolicitud solicitud) {
+        List<OrdenPagoFactura> facturas = solicitud.facturas() == null ? List.of() : solicitud.facturas();
+        List<Long> ids = facturas.stream()
+                .map(OrdenPagoFactura::proveedorMovimientoId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (!ids.isEmpty()) {
+            proveedorMovimientoService.bloquearAllByProveedorMovimientoIdIn(ids);
+        }
     }
 
     private List<Long> registrarValores(List<AsientoPropuesto> propuestos, OrdenPagoSolicitud solicitud,

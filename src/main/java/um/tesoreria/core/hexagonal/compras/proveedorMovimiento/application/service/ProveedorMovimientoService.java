@@ -27,6 +27,7 @@ public class ProveedorMovimientoService {
     private final GetLastProveedorMovimientoByOrdenPagoUseCase getLastProveedorMovimientoByOrdenPagoUseCase;
     private final GetLastProveedorMovimientoByComprobanteUseCase getLastProveedorMovimientoByComprobanteUseCase;
     private final GetProveedorMovimientosByIdsUseCase getProveedorMovimientosByIdsUseCase;
+    private final LockProveedorMovimientosByIdsUseCase lockProveedorMovimientosByIdsUseCase;
     private final GetProveedorMovimientosByProveedorUseCase getProveedorMovimientosByProveedorUseCase;
     private final GetProveedorMovimientosByComprobanteAndFechaRangeUseCase getProveedorMovimientosByComprobanteAndFechaRangeUseCase;
     private final GetProveedorMovimientosEliminablesUseCase getProveedorMovimientosEliminablesUseCase;
@@ -88,6 +89,10 @@ public class ProveedorMovimientoService {
 
     public List<ProveedorMovimiento> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds) {
         return getProveedorMovimientosByIdsUseCase.getProveedorMovimientosByIds(proveedorMovimientoIds);
+    }
+
+    public List<ProveedorMovimiento> bloquearAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds) {
+        return lockProveedorMovimientosByIdsUseCase.lockProveedorMovimientosByIds(proveedorMovimientoIds);
     }
 
     public List<ProveedorMovimiento> findAllByProveedorId(Integer proveedorId, Integer geograficaId) {

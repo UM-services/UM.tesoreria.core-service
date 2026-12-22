@@ -8,7 +8,10 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -25,6 +28,10 @@ public interface JpaProveedorMovimientoRepository extends JpaRepository<Proveedo
 	                                                                                 OffsetDateTime fechaInicio, OffsetDateTime fechaFinal);
 
 	List<ProveedorMovimientoEntity> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds, Sort sort);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from ProveedorMovimientoEntity m where m.proveedorMovimientoId in :ids order by m.proveedorMovimientoId")
+	List<ProveedorMovimientoEntity> lockAllByProveedorMovimientoIdIn(@Param("ids") List<Long> ids);
 
 	List<ProveedorMovimientoEntity> findAllByComprobanteIdAndPrefijoAndFechaAnulacionNotNull(Integer comprobanteId,
 	                                                                                         Integer prefijo);
