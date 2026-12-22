@@ -2,6 +2,35 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.5] - 2026-12-22
+
+### Added
+
+- **fix(persistencia JPA)**: eliminación total de `@EntityGraph` en `src/main/java` (10 consultas en 4 repositorios) con reemplazo por proyecciones Criteria/read models o fetch explícito con mapeo dentro de transacción (`JpaChequeraCuotaRepositoryCustomImpl`, `JpaChequeraCuotaDeudaRepositoryCustomImpl`, `JpaChequeraPagoRepositoryCustomImpl`, `JpaChequeraSerieRepositoryCustomImpl` y adaptadores asociados). Se agrega la guarda `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph` y las guías `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md`; `AGENTS.md` documenta la regla de JPA con `open-in-view: false`.
+- **feat(compras/correlativo)**: `ReservarCorrelativoAnualUseCase`/`ReservarCorrelativoAnualUseCaseImpl` centraliza la reserva atómica de correlativos anuales que consumen `compraPedidoSecuencia`, `compraCotizacion`, `compraFormalizacion` y `compraRecepcion`.
+- **refactor(hexagonal)**: puertos públicos y gateways outbound nuevos para eliminar deuda cross-slice en `chequera/chequeraCuota`, `chequera/chequeraSerie`, `compras/pedidos` y los slices contables (`asiento`, `cuentaMovimiento`, `asientoIngreso`, `asientoApertura`, `asientoCierre`, `asientoManual`, `movimientoConsulta`, `lectivoTotalImputacion`), con read models/DTOs/mappers locales (`ChequeraCuotaFacultad`, `ChequeraCuotaChequeraSerie`, `DeudaChequeraResponse`, `MovimientoConsultaGateway`, `AsientoAperturaGateway`, `AsientoCierreGateway`, `AsientoManualGateway`, `AsientoIngresoGateway`, `CuentaMovimientoEntregaGateway`, `ChequeraSerieGateway`, `PreuniversitarioChequeraGateway`, `CompraPedidoItemDatos`, etc.).
+
+### Changed
+
+- **refactor(chequera/chequeraCuota)**: 20 entradas retiradas de la allowlist. `ChequeraCuotaEntity` y `ChequeraCuotaMapper` quedan escalares; `ChequeraCuotaSerieEnricher`/`ChequeraCuotaDeudaEnricher` (`ObjectProvider`) enriquecen por puertos públicos; consultas Criteria/derivadas sobre `ChequeraCuotaSerieClave` con `GetChequeraSerieClavesUseCase`; `CalculateDeudaUseCase` usa `SerieDeuda`/`DeudaChequera` locales y `DeudaChequeraResponse` conserva el JSON con alias legacy `tipoChequeraId`/`chequeraSerieId`; se conservan rutas, permisos, transacciones y JSON.
+- **refactor(chequera/chequeraSerie)**: 23 entradas retiradas. `ChequeraSerieEntity` escalar, `ChequeraSerieReferenciasResolver` con `ObjectProvider`, gateways/adaptadores sobre puertos públicos y dominio sin imports de Spring en `ChequeraSerieOrden`/`ChequeraSeriePageRequest`/`ChequeraSeriePage`.
+- **refactor(compras/pedidos)**: 23 entradas retiradas (`compraCotizacion` 6, `compraFormalizacion` 4, `compraPedido` 5, `compraPedidoSecuencia` 3, `compraRecepcion` 5). Gateways outbound con read models locales (`CompraPedidoItemDatos`, `CotizacionProcesoDatos`, `CompraFormalizacionDatos`, etc.) y puertos públicos nuevos (`CompraPedidoTransicionUseCase`, `FindPedidosAutorizadosUseCase`, `SumMontoEstimadoByPedidoIdsUseCase`, `CompraPedidoItemDatosUseCase`, `CompraCotizacionProcesoUseCase`, `CompraFormalizacionProcesoUseCase`, `ResolverMinimoCotizacionesUseCase`); `CompraPedidoController` y DTOs usan ítems locales conservando el JSON.
+- **refactor(contable)**: 35 entradas retiradas (`asiento` 3, `cuentaMovimiento` 5, `asientoIngreso` 6, `asientoApertura` 4, `asientoCierre` 4, `asientoManual` 4, `movimientoConsulta` 3, `lectivoTotalImputacion` 4). Modelos/DTOs/mappers locales, entidades/mappers escalares y gateways outbound sobre puertos públicos; `AsientoManualConflictoException` local conserva `409 CONFLICTO`; `AperturaResponse`, `CierreResponse`, `AsientoManualResponse` y `LectivoTotalImputacionResponse` conservan el JSON.
+- **chore(architecture)**: `cross-slice-baseline.txt` pasa de 264 a **165 entradas** (99 retiradas; 167 líneas); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` quedan vacías. `AGENTS.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados a `16.0.5`.
+- **fix(docs)**: `docs/hexagonal-movimientoConsulta.mmd` actualizado y registrado en `docs/script.js` y `docs/index.html` (contenedor `hexagonal-movimientoConsulta`); títulos de los diagramas modificados actualizados a `v16.0.5` y contenido alineado con los gateways/modelos locales. Resto de diagramas actualizados: `hexagonal-asiento.mmd`, `hexagonal-asientoApertura.mmd`, `hexagonal-asientoCierre.mmd`, `hexagonal-asientoIngreso.mmd`, `hexagonal-asientoManual.mmd`, `hexagonal-chequeraCuota.mmd`, `hexagonal-chequeraPago.mmd`, `hexagonal-chequeraSerie.mmd`, `hexagonal-compraCotizacion.mmd`, `hexagonal-compraCotizacionTramo.mmd`, `hexagonal-compraFormalizacion.mmd`, `hexagonal-compraPedido.mmd`, `hexagonal-compraPedidoItem.mmd`, `hexagonal-compraPedidoSecuencia.mmd`, `hexagonal-compraRecepcion.mmd`, `hexagonal-consultas.mmd`, `hexagonal-cuentaMovimiento.mmd` y `hexagonal-lectivoTotalImputacion.mmd`.
+
+### Tests
+
+- No ejecutado en este flujo: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters.
+- En el `git diff HEAD` staged se agregan/actualizan tests de persistencia y controllers: `JpaChequeraCuotaRepositoryQueryTest`, `JpaChequeraCuotaDeudaRepositoryQueryTest`, `JpaChequeraPagoRepositoryQueryTest`, `AsientoAperturaControllerTest`, `AsientoCierreControllerTest`, `AsientoManualControllerTest`, `ReservarCorrelativoAnualUseCaseImplTest`, `MovimientoConsultaGatewayAdapterTest` y suites de adaptadores/servicios de los slices tocados.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL; sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- Verificación Mermaid local (no ejecuta build ni instala dependencias): servido `docs/` por HTTP local y abierto `docs/index.html` con Chrome headless (`chrome-headless-shell 156.0.8078.4`): **113/113 diagramas** renderizados como SVG visible, 0 SVG de error, 0 texto plano, sin errores de consola ni promesas rechazadas (sólo 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`, archivos de datos generados por CI ajenos a los diagramas). La URL de GitHub Pages está accesible pero corresponde a la publicación previa (sin el nuevo registro local).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-22): 434 archivos, +12569/−3759; `pom.xml` fija `16.0.5`; `@EntityGraph` eliminado de `src/main/java` (10 consultas/4 repositorios) con proyecciones/read models o fetch explícito transaccional; limpieza cross-slice en 11 slices (99 entradas retiradas: 264 → 165) con gateways outbound, DTOs/read models locales y JSON preservado; `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md` nuevos; diagramas actualizados y `hexagonal-movimientoConsulta.mmd` registrado en el visor. Sin cambio de API pública ni capacidad nueva; corrección de persistencia + refactor interno ⇒ **patch** (`16.0.4` → `16.0.5`). No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.0.4] - 2026-12-22
 
 ### Changed

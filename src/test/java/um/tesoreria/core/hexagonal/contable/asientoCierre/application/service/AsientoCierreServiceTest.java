@@ -3,21 +3,15 @@ package um.tesoreria.core.hexagonal.contable.asientoCierre.application.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableLinea;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableResultado;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.AsientoCierreLinea;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.AsientoCierreResultado;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.CuentaCierre;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.EjercicioCierre;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.SaldoCuenta;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.VarianteCierre;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.SumaCuenta;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.out.EjercicioRepository;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.ports.out.AsientoCierreGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,7 +22,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,41 +37,34 @@ class AsientoCierreServiceTest {
     private static final OffsetDateTime FIN =
             OffsetDateTime.of(2027, 2, 28, 0, 0, 0, 0, ZoneOffset.UTC);
 
-    @Mock AsientoService asientoService;
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ReservarOrdenContableUseCase reservarOrdenContable;
-    @Mock EjercicioRepository ejercicioRepository;
+    @Mock AsientoCierreGateway gateway;
 
     AsientoCierreService service;
 
     @BeforeEach
     void preparar() {
-        service = new AsientoCierreService(asientoService, cuentaMovimientoService, cuentaService,
-                reservarOrdenContable, ejercicioRepository);
-        lenient().when(cuentaMovimientoService.createCuentaMovimiento(any()))
-                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        service = new AsientoCierreService(gateway);
     }
 
     private void ejercicio() {
-        when(ejercicioRepository.findByEjercicioId(EJERCICIO)).thenReturn(Optional.of(
-                Ejercicio.builder().ejercicioId(EJERCICIO).nombre("Ejercicio 2026")
+        when(gateway.findEjercicio(EJERCICIO)).thenReturn(Optional.of(
+                EjercicioCierre.builder()
                         .fechaInicio(LocalDate.of(2026, 3, 1))
                         .fechaFinal(LocalDate.of(2027, 2, 28))
                         .bloqueado((byte) 0).build()));
     }
 
     private void cuentasYSaldos() {
-        lenient().when(cuentaService.findAllByCierreResultado()).thenReturn(List.of(
-                Cuenta.builder().numeroCuenta(new BigDecimal("10102040001")).nombre("Banco").build(),
-                Cuenta.builder().numeroCuenta(new BigDecimal("30101020002")).nombre("Ingresos").build(),
-                Cuenta.builder().numeroCuenta(new BigDecimal("10102040002")).nombre("Sin saldo").build()));
-        lenient().when(cuentaService.findAllByCierreActivoPasivo()).thenReturn(List.of(
-                Cuenta.builder().numeroCuenta(new BigDecimal("10102040001")).nombre("Banco").build()));
-        when(cuentaMovimientoService.sumarPorCuenta(INICIO, FIN, (byte) 0)).thenReturn(List.of(
-                new SumaCuenta(new BigDecimal("10102040001"), new BigDecimal("100.00"), BigDecimal.ZERO),
-                new SumaCuenta(new BigDecimal("30101020002"), BigDecimal.ZERO, new BigDecimal("100.00")),
-                new SumaCuenta(new BigDecimal("10102040002"), new BigDecimal("50.00"), new BigDecimal("50.00"))));
+        lenient().when(gateway.findCuentasCierre(VarianteCierre.RESULTADO)).thenReturn(List.of(
+                new CuentaCierre(new BigDecimal("10102040001"), "Banco"),
+                new CuentaCierre(new BigDecimal("30101020002"), "Ingresos"),
+                new CuentaCierre(new BigDecimal("10102040002"), "Sin saldo")));
+        lenient().when(gateway.findCuentasCierre(VarianteCierre.ACTIVO_PASIVO)).thenReturn(List.of(
+                new CuentaCierre(new BigDecimal("10102040001"), "Banco")));
+        when(gateway.sumarPorCuenta(INICIO, FIN, (byte) 0)).thenReturn(List.of(
+                new SaldoCuenta(new BigDecimal("10102040001"), new BigDecimal("100.00"), BigDecimal.ZERO),
+                new SaldoCuenta(new BigDecimal("30101020002"), BigDecimal.ZERO, new BigDecimal("100.00")),
+                new SaldoCuenta(new BigDecimal("10102040002"), new BigDecimal("50.00"), new BigDecimal("50.00"))));
     }
 
     @Test
@@ -83,7 +72,7 @@ class AsientoCierreServiceTest {
         ejercicio();
         cuentasYSaldos();
 
-        AsientoContableResultado resultado = service.preview(EJERCICIO, VarianteCierre.RESULTADO);
+        AsientoCierreResultado resultado = service.preview(EJERCICIO, VarianteCierre.RESULTADO);
 
         assertThat(resultado.fecha()).isEqualTo(FIN);
         assertThat(resultado.vinculo()).isEqualTo("Asiento Cierre Resultado");
@@ -101,18 +90,19 @@ class AsientoCierreServiceTest {
     @Test
     void registrarReservaYGrabaCabeceraDeResultado() {
         ejercicio();
-        when(reservarOrdenContable.reservar(FIN)).thenReturn(7);
-        List<AsientoContableLinea> lineas = List.of(
-                new AsientoContableLinea(new BigDecimal("10102040001"), "Banco", (byte) 0, new BigDecimal("100.00")),
-                new AsientoContableLinea(new BigDecimal("30101020002"), "Ingresos", (byte) 1, new BigDecimal("100.00")));
+        when(gateway.reservarOrden(FIN)).thenReturn(7);
+        List<AsientoCierreLinea> lineas = List.of(
+                new AsientoCierreLinea(new BigDecimal("10102040001"), "Banco", (byte) 0, new BigDecimal("100.00")),
+                new AsientoCierreLinea(new BigDecimal("30101020002"), "Ingresos", (byte) 1, new BigDecimal("100.00")));
 
-        AsientoContableResultado resultado = service.registrar(EJERCICIO, VarianteCierre.RESULTADO, "Cierre", lineas);
+        AsientoCierreResultado resultado = service.registrar(EJERCICIO, VarianteCierre.RESULTADO, "Cierre", lineas);
 
         assertThat(resultado.orden()).isEqualTo(7);
         assertThat(resultado.cuadra()).isTrue();
-        ArgumentCaptor<AsientoEntity> cabecera = ArgumentCaptor.forClass(AsientoEntity.class);
-        verify(asientoService).add(cabecera.capture());
-        assertThat(cabecera.getValue().getVinculo()).isEqualTo("Asiento Cierre Resultado");
+        verify(gateway).crearCabecera(FIN, 7, "Asiento Cierre Resultado");
+        verify(gateway, times(2)).crearLinea(any(), any(), anyInt(), any(), any(), any(), any());
+        verify(gateway).crearLinea(FIN, 7, 1, new BigDecimal("10102040001"), (byte) 0,
+                "Cierre", new BigDecimal("100.00"));
     }
 
     @Test
@@ -120,11 +110,10 @@ class AsientoCierreServiceTest {
         ejercicio();
         cuentasYSaldos();
 
-        AsientoContableResultado resultado = service.preview(EJERCICIO, VarianteCierre.ACTIVO_PASIVO);
+        AsientoCierreResultado resultado = service.preview(EJERCICIO, VarianteCierre.ACTIVO_PASIVO);
 
         assertThat(resultado.vinculo()).isEqualTo("Asiento Cierre Activo-Pasivo");
         assertThat(resultado.lineas()).hasSize(1);
         assertThat(resultado.lineas().get(0).numeroCuenta()).isEqualByComparingTo("10102040001");
     }
-
 }

@@ -60,6 +60,8 @@ public interface JpaProveedorMovimientoRepository extends JpaRepository<Proveedo
 
 	Optional<ProveedorMovimientoEntity> findTopByPrefijoAndComprobanteIdInOrderByNumeroComprobanteDesc(Integer prefijo, List<Integer> comprobanteIds);
 
+	Optional<ProveedorMovimientoEntity> findFirstByFechaContableOrderByOrdenContableDesc(OffsetDateTime fechaContable);
+
     void deleteByProveedorMovimientoId(Long proveedorMovimientoId);
 
 }

@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceClient;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.FindCuotasDeudaPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
@@ -41,9 +42,9 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
         List<DeudaChequeraDto> deudas = new ArrayList<>();
         for (ChequeraSerie chequera : chequeraSerieService.findAllByPersonaIdAndDocumentoId(personaId, documentoId,
                 null)) {
-            DeudaChequeraDto deuda = calculateDeudaUseCase.calculateDeuda(chequera);
+            DeudaChequera deuda = calculateDeudaUseCase.calculateDeuda(serieDeuda(chequera));
             if (deuda.getCuotas() > 0) {
-                deudas.add(deuda);
+                deudas.add(toDeudaChequeraDto(deuda));
                 deudaCuotas += deuda.getCuotas();
                 deudaTotal = deudaTotal.add(deuda.getDeuda()).setScale(2, RoundingMode.HALF_UP);
             }
@@ -94,9 +95,9 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
 
         // 4. Process debts
         for (ChequeraSerie chequera : series) {
-            DeudaChequeraDto deuda = calculateDeudaUseCase.calculateDeudaExtended(chequera);
+            DeudaChequera deuda = calculateDeudaUseCase.calculateDeudaExtended(serieDeuda(chequera));
             if (deuda.getCuotas() > 0) {
-                deudas.add(deuda);
+                deudas.add(toDeudaChequeraDto(deuda));
                 deudaCuotas += deuda.getCuotas();
                 deudaTotal = deudaTotal.add(deuda.getDeuda()).setScale(2, RoundingMode.HALF_UP);
             }
@@ -151,6 +152,33 @@ public class GetDeudaPersonaUseCaseImpl implements GetDeudaPersonaUseCase {
                 .deudas(deudas)
                 .vencimientos(vencimientoDtos)
                 .build();
+    }
+
+    private CalculateDeudaUseCase.SerieDeuda serieDeuda(ChequeraSerie chequera) {
+        return new CalculateDeudaUseCase.SerieDeuda(
+                chequera.getPersonaId(), chequera.getDocumentoId(), chequera.getFacultadId(),
+                chequera.getTipoChequeraId(), chequera.getChequeraSerieId(), chequera.getLectivoId(),
+                chequera.getAlternativaId(), chequera.getChequeraId());
+    }
+
+    private DeudaChequeraDto toDeudaChequeraDto(DeudaChequera deuda) {
+        return new DeudaChequeraDto(
+                deuda.getPersonaId(),
+                deuda.getDocumentoId(),
+                deuda.getFacultadId(),
+                deuda.getFacultad(),
+                deuda.getTipochequeraId(),
+                deuda.getTipochequera(),
+                deuda.getChequeraserieId(),
+                deuda.getLectivoId(),
+                deuda.getLectivo(),
+                deuda.getAlternativaId(),
+                deuda.getTotal(),
+                deuda.getDeuda(),
+                deuda.getCuotas(),
+                deuda.getChequeraId(),
+                deuda.getVencimiento1(),
+                deuda.getImporte1());
     }
 
     private ChequeraSerie toDomain(ChequeraSerieEntity chequera) {

@@ -294,4 +294,11 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     public List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
         return jpaProveedorMovimientoRepository.findForFacturaPendiente(fechaDesde, fechaHasta);
     }
+
+    @Override
+    public Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaProveedorMovimientoRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
+    }
+
 }

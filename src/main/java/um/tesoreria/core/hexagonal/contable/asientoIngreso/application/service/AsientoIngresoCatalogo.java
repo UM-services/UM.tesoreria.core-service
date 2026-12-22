@@ -2,13 +2,8 @@ package um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.producto.application.service.ProductoService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.application.service.TipoPagoService;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.TipoChequeraResumen;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoGateway;
 
 /**
  * Resuelve los nombres que el legacy mostraba en la grilla de faltantes y en el combo de tipos de
@@ -19,52 +14,41 @@ import um.tesoreria.core.hexagonal.pagos.tipoPago.application.service.TipoPagoSe
 @RequiredArgsConstructor
 public class AsientoIngresoCatalogo {
 
-    public record TipoChequeraDatos(String nombre, Integer geograficaId) {
-    }
-
-    private final FacultadService facultadService;
-    private final LectivoService lectivoService;
-    private final TipoChequeraService tipoChequeraService;
-    private final ProductoService productoService;
-    private final GeograficaService geograficaService;
-    private final TipoPagoService tipoPagoService;
+    private final AsientoIngresoGateway gateway;
 
     public String facultadNombre(Integer facultadId) {
-        return facultadId == null ? null : seguro(() -> facultadService.findByFacultadId(facultadId).getNombre());
+        return facultadId == null ? null : seguro(() -> gateway.facultadNombre(facultadId));
     }
 
     public String lectivoNombre(Integer lectivoId) {
-        return lectivoId == null || lectivoId == 0 ? null : seguro(() -> lectivoService.findByLectivoId(lectivoId).getNombre());
+        return lectivoId == null || lectivoId == 0 ? null : seguro(() -> gateway.lectivoNombre(lectivoId));
     }
 
-    public TipoChequeraDatos tipoChequera(Integer tipoChequeraId) {
+    public TipoChequeraResumen tipoChequera(Integer tipoChequeraId) {
         if (tipoChequeraId == null) {
             return null;
         }
-        return seguro(() -> {
-            var tipo = tipoChequeraService.findByTipoChequeraId(tipoChequeraId);
-            return new TipoChequeraDatos(tipo.getNombre(), tipo.getGeograficaId());
-        });
+        return seguro(() -> gateway.tipoChequera(tipoChequeraId));
     }
 
     public String productoNombre(Integer productoId) {
-        return productoId == null ? null : seguro(() -> productoService.findByProductoId(productoId).getNombre());
+        return productoId == null ? null : seguro(() -> gateway.productoNombre(productoId));
     }
 
     public String geograficaNombre(Integer geograficaId) {
         if (geograficaId == null) {
             return null;
         }
-        return geograficaService.findByGeograficaId(geograficaId).map(g -> g.getNombre()).orElse(null);
+        return gateway.geograficaNombre(geograficaId);
     }
 
     public String tipoPagoNombre(Integer tipoPagoId) {
         if (tipoPagoId == null) {
             return null;
         }
-        return tipoPagoService.findAll().stream()
-                .filter(tipo -> tipoPagoId.equals(tipo.getTipoPagoId()))
-                .map(TipoPago::getNombre)
+        return gateway.findTiposPago().stream()
+                .filter(tipo -> tipoPagoId.equals(tipo.tipoPagoId()))
+                .map(tipo -> tipo.nombre())
                 .findFirst()
                 .orElse(null);
     }

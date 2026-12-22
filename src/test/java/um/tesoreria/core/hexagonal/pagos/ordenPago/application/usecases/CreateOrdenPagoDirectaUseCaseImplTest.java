@@ -10,7 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
 import um.tesoreria.core.hexagonal.contable.bancoMovimiento.application.service.BancoMovimientoService;
 import um.tesoreria.core.hexagonal.contable.bancoMovimiento.domain.model.BancoMovimiento;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
@@ -143,10 +143,10 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
         assertThat(ordenPago.getValue().getCancelado()).isEqualByComparingTo(TOTAL);
 
         // Tres asientos: encabezado con "Asiento OP Directa" y uno por valor.
-        ArgumentCaptor<AsientoEntity> asientos = ArgumentCaptor.forClass(AsientoEntity.class);
+        ArgumentCaptor<Asiento> asientos = ArgumentCaptor.forClass(Asiento.class);
         verify(asientoService, org.mockito.Mockito.times(3)).add(asientos.capture());
         assertThat(asientos.getAllValues())
-                .extracting(AsientoEntity::getOrden, AsientoEntity::getVinculo)
+                .extracting(Asiento::getOrden, Asiento::getVinculo)
                 .containsExactly(tuple(3, "Asiento OP Directa"),
                         tuple(4, "Pago 0015-00004170"),
                         tuple(5, "Pago 0015-00004170"));

@@ -25,6 +25,9 @@ public interface JpaValorMovimientoRepository extends JpaRepository<ValorMovimie
     Optional<ValorMovimientoEntity> findFirstByFechaContableAndOrdenContable(
             OffsetDateTime fechaContable, Integer ordenContable);
 
+    Optional<ValorMovimientoEntity> findFirstByFechaContableOrderByOrdenContableDesc(
+            OffsetDateTime fechaContable);
+
     boolean existsByValorIdAndNumeroAndBancariaIdOrigen(Integer valorId, Long numero, Long bancariaIdOrigen);
 
     void deleteByValorMovimientoId(Long valorMovimientoId);

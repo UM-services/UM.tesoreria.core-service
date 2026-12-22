@@ -3,7 +3,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.ma
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDomicilio;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivoDatos;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieResumen;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieDomicilioResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieLectivoResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.ChequeraSerieResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.FacultadSedeChequeraResponse;
@@ -57,9 +61,9 @@ public class ChequeraSerieDtoMapper {
                 .lectivoId(domain.getLectivoId())
                 .arancelTipoId(domain.getArancelTipoId())
                 .arancelTipo(domain.getArancelTipo())
-                .domicilio(domain.getDomicilio())
+                .domicilio(toDomicilioResponse(domain.getDomicilio()))
                 .facultad(domain.getFacultad())
-                .lectivo(domain.getLectivo())
+                .lectivo(toLectivoResponse(domain.getLectivo()))
                 .persona(domain.getPersona())
                 .tipoChequera(domain.getTipoChequera())
                 .geografica(domain.getGeografica())
@@ -117,5 +121,40 @@ public class ChequeraSerieDtoMapper {
         if (domain == null) return null;
         return new FacultadSedeChequeraResponse(domain.getFacultadId(), domain.getFacultad(),
                 domain.getGeograficaId(), domain.getGeografica(), domain.getCantidad());
+    }
+
+    private ChequeraSerieDomicilioResponse toDomicilioResponse(ChequeraSerieDomicilio domain) {
+        if (domain == null) return null;
+        return ChequeraSerieDomicilioResponse.builder()
+                .domicilioId(domain.getDomicilioId())
+                .personaId(domain.getPersonaId())
+                .documentoId(domain.getDocumentoId())
+                .fecha(domain.getFecha())
+                .calle(domain.getCalle())
+                .puerta(domain.getPuerta())
+                .piso(domain.getPiso())
+                .dpto(domain.getDpto())
+                .telefono(domain.getTelefono())
+                .movil(domain.getMovil())
+                .observaciones(domain.getObservaciones())
+                .codigoPostal(domain.getCodigoPostal())
+                .facultadId(domain.getFacultadId())
+                .provinciaId(domain.getProvinciaId())
+                .localidadId(domain.getLocalidadId())
+                .emailPersonal(domain.getEmailPersonal())
+                .emailInstitucional(domain.getEmailInstitucional())
+                .laboral(domain.getLaboral())
+                .emailPagador(domain.getEmailPagador())
+                .build();
+    }
+
+    private ChequeraSerieLectivoResponse toLectivoResponse(ChequeraSerieLectivoDatos domain) {
+        if (domain == null) return null;
+        return ChequeraSerieLectivoResponse.builder()
+                .lectivoId(domain.getLectivoId())
+                .nombre(domain.getNombre())
+                .fechaInicio(domain.getFechaInicio())
+                .fechaFinal(domain.getFechaFinal())
+                .build();
     }
 }

@@ -24,4 +24,8 @@ public interface ChequeraDebitoUseCase {
                      Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime fechaVencimiento,
                      Integer debitoTipoId, String cbu, String numeroTarjeta, String observaciones);
 
+    List<Debito> findAllByCbu(String cbu, Integer debitoTipoId);
+
+    List<Debito> findAllByVisa(String numeroTarjeta, Integer debitoTipoId);
+
 }

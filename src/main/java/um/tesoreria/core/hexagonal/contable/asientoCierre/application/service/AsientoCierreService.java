@@ -4,22 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableLinea;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableResultado;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.application.exception.AsientoCierreException;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.application.exception.AsientoCierreException.Codigo;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.AsientoCierreLinea;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.AsientoCierreResultado;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.CuentaCierre;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.EjercicioCierre;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.SaldoCuenta;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.VarianteCierre;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.ports.in.AsientoCierreUseCase;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.SumaCuenta;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.out.EjercicioRepository;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.ports.out.AsientoCierreGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,36 +34,28 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AsientoCierreService implements AsientoCierreUseCase {
 
-    private static final int COMPROBANTE_ASIENTO = 1;
-
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final CuentaService cuentaService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
-    private final EjercicioRepository ejercicioRepository;
+    private final AsientoCierreGateway gateway;
 
     @Override
-    public AsientoContableResultado preview(Integer ejercicioId, VarianteCierre variante) {
-        Ejercicio ejercicio = ejercicio(ejercicioId);
-        List<Cuenta> cuentas = variante == VarianteCierre.RESULTADO
-                ? cuentaService.findAllByCierreResultado()
-                : cuentaService.findAllByCierreActivoPasivo();
+    public AsientoCierreResultado preview(Integer ejercicioId, VarianteCierre variante) {
+        EjercicioCierre ejercicio = ejercicio(ejercicioId);
+        List<CuentaCierre> cuentas = gateway.findCuentasCierre(variante);
 
         OffsetDateTime desde = fecha(ejercicio.getFechaInicio());
         OffsetDateTime hasta = fecha(ejercicio.getFechaFinal());
-        Map<BigDecimal, SumaCuenta> saldos = cuentaMovimientoService.sumarPorCuenta(desde, hasta, (byte) 0)
+        Map<BigDecimal, SaldoCuenta> saldos = gateway.sumarPorCuenta(desde, hasta, (byte) 0)
                 .stream()
-                .collect(Collectors.toMap(SumaCuenta::numeroCuenta, suma -> suma,
-                        (primera, segunda) -> new SumaCuenta(primera.numeroCuenta(),
+                .collect(Collectors.toMap(SaldoCuenta::numeroCuenta, suma -> suma,
+                        (primera, segunda) -> new SaldoCuenta(primera.numeroCuenta(),
                                 primera.debitos().add(segunda.debitos()),
                                 primera.creditos().add(segunda.creditos()))));
 
-        List<AsientoContableLinea> lineas = new ArrayList<>();
-        for (Cuenta cuenta : cuentas) {
-            if (cuenta.getNumeroCuenta() == null) {
+        List<AsientoCierreLinea> lineas = new ArrayList<>();
+        for (CuentaCierre cuenta : cuentas) {
+            if (cuenta.numeroCuenta() == null) {
                 continue;
             }
-            SumaCuenta suma = saldos.get(cuenta.getNumeroCuenta());
+            SaldoCuenta suma = saldos.get(cuenta.numeroCuenta());
             if (suma == null) {
                 continue;
             }
@@ -77,7 +63,7 @@ public class AsientoCierreService implements AsientoCierreUseCase {
             if (saldo.signum() == 0) {
                 continue;
             }
-            lineas.add(new AsientoContableLinea(cuenta.getNumeroCuenta(), cuenta.getNombre(),
+            lineas.add(new AsientoCierreLinea(cuenta.numeroCuenta(), cuenta.nombre(),
                     (byte) (saldo.signum() > 0 ? 0 : 1), saldo.abs()));
         }
 
@@ -86,53 +72,42 @@ public class AsientoCierreService implements AsientoCierreUseCase {
 
     @Override
     @Transactional
-    public AsientoContableResultado registrar(Integer ejercicioId, VarianteCierre variante, String concepto,
-                                              List<AsientoContableLinea> lineas) {
-        Ejercicio ejercicio = ejercicio(ejercicioId);
+    public AsientoCierreResultado registrar(Integer ejercicioId, VarianteCierre variante, String concepto,
+                                            List<AsientoCierreLinea> lineas) {
+        EjercicioCierre ejercicio = ejercicio(ejercicioId);
         if (Byte.valueOf((byte) 1).equals(ejercicio.getBloqueado())) {
             throw new AsientoCierreException(Codigo.EJERCICIO_BLOQUEADO,
                     "El ejercicio " + ejercicioId + " está bloqueado");
         }
-        List<AsientoContableLinea> validas = validarLineas(lineas);
+        List<AsientoCierreLinea> validas = validarLineas(lineas);
         OffsetDateTime fecha = fecha(ejercicio.getFechaFinal());
-        Integer orden = reservarOrdenContable.reservar(fecha);
+        Integer orden = gateway.reservarOrden(fecha);
 
-        asientoService.add(new AsientoEntity(null, fecha, orden, variante.vinculo(), null, null, null, null));
+        gateway.crearCabecera(fecha, orden, variante.vinculo());
         crearLineas(fecha, orden, concepto, validas);
         return resultado(fecha, orden, variante, validas);
     }
 
-    private List<CuentaMovimiento> crearLineas(OffsetDateTime fecha, Integer orden, String concepto,
-                                               List<AsientoContableLinea> lineas) {
-        List<CuentaMovimiento> movimientos = new ArrayList<>();
+    private void crearLineas(OffsetDateTime fecha, Integer orden, String concepto,
+                             List<AsientoCierreLinea> lineas) {
         int item = 0;
-        for (AsientoContableLinea linea : lineas) {
-            CuentaMovimiento movimiento = CuentaMovimiento.builder()
-                    .fechaContable(fecha)
-                    .ordenContable(orden)
-                    .item(++item)
-                    .numeroCuenta(linea.numeroCuenta())
-                    .debita(linea.debita())
-                    .comprobanteId(COMPROBANTE_ASIENTO)
-                    .concepto(concepto == null ? "" : concepto)
-                    .importe(linea.importe())
-                    .build();
-            movimientos.add(cuentaMovimientoService.createCuentaMovimiento(movimiento));
+        for (AsientoCierreLinea linea : lineas) {
+            gateway.crearLinea(fecha, orden, ++item, linea.numeroCuenta(), linea.debita(),
+                    concepto == null ? "" : concepto, linea.importe());
         }
-        return movimientos;
     }
 
-    private Ejercicio ejercicio(Integer ejercicioId) {
-        return ejercicioRepository.findByEjercicioId(ejercicioId)
+    private EjercicioCierre ejercicio(Integer ejercicioId) {
+        return gateway.findEjercicio(ejercicioId)
                 .orElseThrow(() -> new AsientoCierreException(Codigo.EJERCICIO_INEXISTENTE,
                         "No existe el ejercicio " + ejercicioId));
     }
 
-    private List<AsientoContableLinea> validarLineas(List<AsientoContableLinea> lineas) {
+    private List<AsientoCierreLinea> validarLineas(List<AsientoCierreLinea> lineas) {
         if (lineas == null || lineas.isEmpty()) {
             throw new AsientoCierreException(Codigo.SIN_LINEAS, "El asiento de cierre no tiene líneas");
         }
-        for (AsientoContableLinea linea : lineas) {
+        for (AsientoCierreLinea linea : lineas) {
             if (linea.numeroCuenta() == null || linea.debita() == null
                     || (linea.debita() != 0 && linea.debita() != 1)
                     || linea.importe() == null || linea.importe().signum() == 0) {
@@ -142,23 +117,22 @@ public class AsientoCierreService implements AsientoCierreUseCase {
         return lineas;
     }
 
-    private AsientoContableResultado resultado(OffsetDateTime fecha, Integer orden, VarianteCierre variante,
-                                                List<AsientoContableLinea> lineas) {
+    private AsientoCierreResultado resultado(OffsetDateTime fecha, Integer orden, VarianteCierre variante,
+                                             List<AsientoCierreLinea> lineas) {
         BigDecimal debe = total(lineas, (byte) 1);
         BigDecimal haber = total(lineas, (byte) 0);
-        return new AsientoContableResultado(fecha, orden, variante.vinculo(), debe, haber,
+        return new AsientoCierreResultado(fecha, orden, variante.vinculo(), debe, haber,
                 debe.compareTo(haber) == 0, lineas);
     }
 
-    private static BigDecimal total(List<AsientoContableLinea> lineas, byte debita) {
+    private static BigDecimal total(List<AsientoCierreLinea> lineas, byte debita) {
         return lineas.stream()
                 .filter(linea -> linea.debita() != null && linea.debita() == debita)
-                .map(AsientoContableLinea::importe)
+                .map(AsientoCierreLinea::importe)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static OffsetDateTime fecha(LocalDate fecha) {
         return fecha.atStartOfDay().atOffset(ZoneOffset.UTC);
     }
-
 }

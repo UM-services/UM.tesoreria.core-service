@@ -107,10 +107,12 @@ public class DebitoService implements ChequeraDebitoUseCase {
                 null, (byte) 0, "", null, null, null));
     }
 
+    @Override
     public List<Debito> findAllByCbu(String cbu, Integer debitoTipoId) {
         return repository.findAllByCbuAndDebitoTipoId(cbu, debitoTipoId);
     }
 
+    @Override
     public List<Debito> findAllByVisa(String numeroTarjeta, Integer debitoTipoId) {
         return repository.findAllByNumeroTarjetaAndDebitoTipoId(numeroTarjeta, debitoTipoId);
     }

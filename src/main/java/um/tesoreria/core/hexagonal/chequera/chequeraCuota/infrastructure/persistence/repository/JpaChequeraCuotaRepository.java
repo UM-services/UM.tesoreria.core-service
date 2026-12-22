@@ -12,10 +12,8 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.EntityGraph;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
@@ -33,40 +31,13 @@ public interface JpaChequeraCuotaRepository extends JpaRepository<ChequeraCuotaE
 	 */
 	List<ChequeraCuotaInconsistenciaProjection> findResumenByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta);
 
-	@EntityGraph(attributePaths = {
-		"producto", "facultad",
-		"tipoChequera", "tipoChequera.geografica", "tipoChequera.claseChequera",
-		"chequeraSerie", "chequeraSerie.facultad", "chequeraSerie.tipoChequera",
-		"chequeraSerie.tipoChequera.geografica", "chequeraSerie.tipoChequera.claseChequera",
-		"chequeraSerie.persona", "chequeraSerie.domicilio",
-		"chequeraSerie.lectivo", "chequeraSerie.arancelTipo", "chequeraSerie.geografica"
-	})
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Sort sort);
-
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Byte baja,
-			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
-
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
-			Integer facultadId, Integer lectivoId, Integer geograficaId, Byte baja, Byte pagado,
-			OffsetDateTime referencia, BigDecimal importe);
-
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
-			Integer facultadId, Integer tipoChequeraId, Integer lectivoId, Integer geograficaId, Byte baja,
 			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
 
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndProductoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
 			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Integer productoId, Byte baja,
 			Byte pagado, OffsetDateTime referencia, BigDecimal importe);
-
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndImporte1GreaterThan(
-			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, BigDecimal importe1,
-			Sort sort);
-
-	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndImporte1GreaterThan(
-			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Byte baja, BigDecimal importe1,
-			Sort sort);
 
 	List<ChequeraCuotaEntity> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndBaja(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Byte baja);
 

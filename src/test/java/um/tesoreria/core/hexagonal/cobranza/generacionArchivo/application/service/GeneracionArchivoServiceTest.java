@@ -14,6 +14,8 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraC
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.exception.CodigosBarrasInconsistentesException;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
@@ -83,7 +85,7 @@ class GeneracionArchivoServiceTest {
         when(chequeraSerieService.findByUnique(any(), any(), any())).thenReturn(ChequeraSerie.builder()
                 .documentoId(12345678)
                 .personaId(new BigDecimal("45719365"))
-                .tipoChequera(TipoChequera.builder().claseChequeraId(1).build())
+                .tipoChequera(ChequeraSerieTipoChequera.builder().claseChequeraId(1).build())
                 .build());
         when(chequeraCuotaService.findByUnique(any(), any(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> ChequeraCuota.builder()
@@ -406,10 +408,11 @@ class GeneracionArchivoServiceTest {
                 .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
                 .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
                 .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
-                .chequeraSerie(ChequeraSerie.builder()
+                .chequeraSerie(um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaChequeraSerie.builder()
                         .personaId(new BigDecimal("45719365"))
                         .documentoId(1)
-                        .persona(Persona.builder().apellido("Pérez").nombre("Juan").build())
+                        .persona(um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaSeriePersona.builder()
+                                .apellido("Pérez").nombre("Juan").build())
                         .build())
                 .build();
         when(chequeraCuotaService.findAllInconsistenciasResumen(any(), any()))

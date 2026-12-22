@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraCuota (v16.0.4)
+title: Arquitectura Hexagonal - Módulo ChequeraCuota (v16.0.5)
 ---
 
 classDiagram
@@ -55,10 +55,18 @@ classDiagram
             +String productoNombre
         }
 
-        class Producto
-        class ChequeraSerie
-        class Facultad
-        class TipoChequera
+        class ChequeraCuotaFacultad
+        class ChequeraCuotaTipoChequera
+        class ChequeraCuotaProducto
+        class ChequeraCuotaChequeraSerie
+        class ChequeraCuotaArancelTipo
+        class ChequeraCuotaDomicilio
+        class ChequeraCuotaGeografica
+        class ChequeraCuotaLectivo
+        class ChequeraCuotaSeriePersona
+        class DeudaChequera
+        class DeudaData
+        class ChequeraCuotaSerieClave
 
         class ChequeraCuotaRepository {
             << interface >>
@@ -138,16 +146,16 @@ classDiagram
             +deleteAllByChequera(...) void
             +calculateTotalCuotasActivas(...) BigDecimal
             +calculateTotalCuotasPagadas(...) BigDecimal
-            +calculateDeuda(ChequeraSerie) DeudaChequeraDto
+            +calculateDeuda(CalculateDeudaUseCase.SerieDeuda) DeudaChequera
         }
 
         class ChequeraCuotaCalculoDeudaService {
-            +calculateTotalCuotasActivas() BigDecimal
-            +calculateTotalCuotasPagadas() BigDecimal
+            +calculateDeuda(CalculateDeudaUseCase.SerieDeuda) DeudaChequera
+            +calculateDeudaExtended(CalculateDeudaUseCase.SerieDeuda) DeudaChequera
         }
 
         class ChequeraCuotaDeudaService {
-            +calculateDeuda(ChequeraSerie) DeudaChequeraDto
+            +findAllByRango(...) List~ChequeraCuotaDeuda~
         }
 
     }
@@ -205,12 +213,40 @@ classDiagram
                 +run() void
             }
             class ChequeraCuotaMapper {
-                -FacultadMapper facultadMapper
-                -TipoChequeraMapper tipoChequeraMapper
-                -ProductoMapper productoMapper
-                -ChequeraSerieMapper chequeraSerieMapper
                 +toDomain(ChequeraCuotaEntity) ChequeraCuota
                 +toEntity(ChequeraCuota) ChequeraCuotaEntity
+            }
+
+            class ChequeraCuotaSerieEnricher {
+                -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCaseProvider
+                -GetFacultadByIdUseCase getFacultadByIdUseCaseProvider
+                -GetTipoChequeraByIdUseCase getTipoChequeraByIdUseCaseProvider
+                -GetProductoByIdUseCase getProductoByIdUseCaseProvider
+                +enrich(List~ChequeraCuota~) List~ChequeraCuota~
+            }
+
+            class ChequeraCuotaDeudaEnricher {
+                -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCaseProvider
+                -GetProductoByIdUseCase getProductoByIdUseCaseProvider
+                +enrich(List~ChequeraCuotaDeuda~) List~ChequeraCuotaDeuda~
+            }
+
+            class ChequeraCuotaReferenciaGateway {
+                << interface >>
+                +findChequeraIdByUnique(Integer, Integer, Long) Optional~Long~
+                +findClavesByLectivo(Integer) List~ChequeraCuotaSerieClave~
+                +findClavesByFacultadLectivo(Integer, Integer) List~ChequeraCuotaSerieClave~
+                +findClavesByGeografica(Integer) List~ChequeraCuotaSerieClave~
+            }
+
+            class ChequeraCuotaReferenciaGatewayAdapter {
+                -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+                -GetChequeraSerieClavesUseCase getChequeraSerieClavesUseCase
+            }
+
+            class JpaChequeraCuotaDeudaRepositoryAdapter {
+                -ChequeraCuotaReferenciaGateway referenciaGateway
+                -ChequeraCuotaDeudaEnricher enricher
             }
     }
     namespace infrastructure_web {
@@ -256,28 +292,89 @@ classDiagram
                 +BigDecimal importe1
                 +OffsetDateTime vencimiento1
                 +String codigoBarras
-                +Facultad facultad
-                +TipoChequera tipoChequera
-                +Producto producto
-                +ChequeraSerie chequeraSerie
+                +ChequeraCuotaFacultad facultad
+                +ChequeraCuotaTipoChequera tipoChequera
+                +ChequeraCuotaProducto producto
+                +ChequeraCuotaChequeraSerie chequeraSerie
+            }
+
+            class DeudaChequeraResponse {
+                +BigDecimal personaId
+                +Integer documentoId
+                +Integer facultadId
+                +String facultad
+                +Integer tipochequeraId
+                +String tipochequera
+                +Long chequeraserieId
+                +Integer lectivoId
+                +String lectivo
+                +BigDecimal total
+                +BigDecimal deuda
+                +Integer cuotas
+                +Long chequeraId
             }
 
             class ChequeraCuotaDtoMapper {
                 +toDomain(ChequeraCuotaRequest) ChequeraCuota
                 +toResponse(ChequeraCuota) ChequeraCuotaResponse
+                +toResponse(DeudaChequera) DeudaChequeraResponse
             }
     }
 
     namespace external {
-        class FacultadService
-        class TipoChequeraService
-        class LectivoService
+        class GetChequeraSerieByUniqueUseCase { << interface >> }
+        class GetChequeraSerieClavesUseCase { << interface >> }
+        class GetChequeraSerieByPersonaUseCase { << interface >> }
+        class GetProductoByIdUseCase { << interface >> }
+        class GetTipoChequeraByIdUseCase { << interface >> }
+        class GetFacultadByIdUseCase { << interface >> }
+        class GetLectivoByIdUseCase { << interface >> }
+        class GetFacultadGrupoByGrupoUseCase { << interface >> }
+        class GetAllClaseChequeraByPosgradoUseCase { << interface >> }
+        class GetAllClaseChequeraByCursoUseCase { << interface >> }
+        class GetAllClaseChequeraByTituloUseCase { << interface >> }
+        class GetAllTipoChequeraByClaseChequeraUseCase { << interface >> }
+        class FindPagosByChequeraUseCase { << interface >> }
+        class FindAllTotalByChequeraUseCase { << interface >> }
     }
 
-    ChequeraCuota --> Facultad : references
-    ChequeraCuota --> TipoChequera : references
-    ChequeraCuota --> Producto : references
-    ChequeraCuota --> ChequeraSerie : references
+    ChequeraCuota --> ChequeraCuotaFacultad : references
+    ChequeraCuota --> ChequeraCuotaTipoChequera : references
+    ChequeraCuota --> ChequeraCuotaProducto : references
+    ChequeraCuota --> ChequeraCuotaChequeraSerie : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaFacultad : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaTipoChequera : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaArancelTipo : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaDomicilio : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaGeografica : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaLectivo : references
+    ChequeraCuotaChequeraSerie --> ChequeraCuotaSeriePersona : references
+    ChequeraCuotaTipoChequera --> ChequeraCuotaGeografica : references
+    ChequeraCuotaReferenciaGatewayAdapter ..|> ChequeraCuotaReferenciaGateway : implements
+    ChequeraCuotaReferenciaGatewayAdapter --> GetChequeraSerieByUniqueUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetChequeraSerieClavesUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetChequeraSerieByPersonaUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetFacultadByIdUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetTipoChequeraByIdUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetLectivoByIdUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetFacultadGrupoByGrupoUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetAllClaseChequeraByPosgradoUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetAllClaseChequeraByCursoUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetAllClaseChequeraByTituloUseCase : uses
+    ChequeraCuotaReferenciaGatewayAdapter --> GetAllTipoChequeraByClaseChequeraUseCase : uses
+    ChequeraCuotaSerieEnricher --> GetChequeraSerieByUniqueUseCase : uses
+    ChequeraCuotaSerieEnricher --> GetFacultadByIdUseCase : uses
+    ChequeraCuotaSerieEnricher --> GetTipoChequeraByIdUseCase : uses
+    ChequeraCuotaSerieEnricher --> GetProductoByIdUseCase : uses
+    ChequeraCuotaDeudaEnricher --> GetChequeraSerieByUniqueUseCase : uses
+    ChequeraCuotaDeudaEnricher --> GetProductoByIdUseCase : uses
+    JpaChequeraCuotaRepositoryAdapter --> ChequeraCuotaSerieEnricher : enriches
+    JpaChequeraCuotaRepositoryAdapter --> ChequeraCuotaReferenciaGateway : resolves keys
+    JpaChequeraCuotaRepositoryAdapter --> FindPagosByChequeraUseCase : uses
+    JpaChequeraCuotaRepositoryAdapter --> FindAllTotalByChequeraUseCase : uses
+    JpaChequeraCuotaRepositoryAdapter --> GetProductoByIdUseCase : resolves product names
+    JpaChequeraCuotaDeudaRepositoryAdapter --> ChequeraCuotaDeudaEnricher : enriches
+    JpaChequeraCuotaDeudaRepositoryAdapter --> ChequeraCuotaReferenciaGateway : resolves keys
 
     ChequeraCuotaService --> CalculateDeudaUseCase : uses
     ChequeraCuotaService --> CalculateTotalCuotasActivasUseCase : uses
@@ -355,8 +452,6 @@ classDiagram
 
     ChequeraCuotaMapper --> ChequeraCuota : maps
     ChequeraCuotaMapper --> ChequeraCuotaEntity : maps
-    ChequeraCuotaMapper --> FacultadMapper : uses
-    ChequeraCuotaMapper --> TipoChequeraMapper : uses
     JpaChequeraCuotaRepository --> ChequeraCuotaEntity : persists
 
     ChequeraCuotaController --> ChequeraCuotaService : calls
@@ -366,5 +461,8 @@ classDiagram
     ChequeraCuotaDtoMapper --> ChequeraCuota : maps
     ChequeraCuotaDtoMapper --> ChequeraCuotaRequest : maps
     ChequeraCuotaDtoMapper --> ChequeraCuotaResponse : maps
-    note for JpaChequeraCuotaRepository "Punto 2: findCuotaPeriodosByLectivoId con Criteria en JpaChequeraCuotaRepositoryCustomImpl; fetch de producto con @EntityGraph en queries derivadas."
-    note for ChequeraCuotaRepository "v16.0.4: findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds se resuelve en JpaChequeraCuotaRepositoryCustomImpl con Criteria y proyección de tupla a ChequeraCuotaDeudaPersona."
+    ChequeraCuotaDtoMapper --> DeudaChequeraResponse : maps
+    ChequeraCuotaController --> GetChequeraSerieByUniqueUseCase : uses
+    note for JpaChequeraCuotaRepository "Limpieza 2026-12-22: sin asociaciones de otros slices ni @EntityGraph; Criteria y queries derivadas con claves de serie; el adaptador enriquece el JSON anidado por puertos públicos."
+    note for ChequeraCuotaRepository "v16.0.4: findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds se resuelve en JpaChequeraCuotaRepositoryCustomImpl con Criteria y proyección de tupla a ChequeraCuotaDeudaPersona; el nombre de producto se completa en el adaptador por GetProductoByIdUseCase."
+    note for CalculateDeudaUseCase "Limpieza 2026-12-22: SerieDeuda y DeudaChequera locales; los nombres extendidos se resuelven por ChequeraCuotaReferenciaGateway."

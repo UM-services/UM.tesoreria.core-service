@@ -30,4 +30,7 @@ public interface ValorMovimientoRepository {
     void deleteByValorMovimientoId(Long valorMovimientoId);
 
     void deleteAllByValorMovimientoIdIn(List<Long> valorMovimientoIds);
+
+    Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable);
+
 }

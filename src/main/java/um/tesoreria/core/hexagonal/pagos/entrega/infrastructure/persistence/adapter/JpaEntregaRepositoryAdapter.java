@@ -7,6 +7,7 @@ import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.out.EntregaReposit
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.mapper.EntregaMapper;
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.repository.JpaEntregaRepository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,12 @@ public class JpaEntregaRepositoryAdapter implements EntregaRepository {
         return jpaRepository
                 .findAllByEntregaIdInAndAnuladaOrderByFechaContableAscOrdenContableAsc(entregaIds, anulada).stream()
                 .map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public java.util.Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
     }
 
     @Override
