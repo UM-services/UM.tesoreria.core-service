@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.pagos.ordenPago.infrastructure.web.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,6 +53,14 @@ public class OrdenPagoController {
                 "status", 404,
                 "error", "NO_ENCONTRADO",
                 "message", String.valueOf(ex.getMessage())));
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<Map<String, Object>> concurrencia(ConcurrencyFailureException ex) {
+        return ResponseEntity.status(409).body(Map.of(
+                "status", 409,
+                "error", "CONFLICTO_CONCURRENCIA",
+                "message", "Una factura de la orden está siendo modificada por otra operación; reintentá en unos instantes"));
     }
 
     @PostMapping("/preview")

@@ -176,6 +176,42 @@ class OrdenPagoAltaBajaConcurrenteTest {
                 .isEqualByComparingTo(cancelado());
     }
 
+    /**
+     * El alta espera la factura tomada por otra transacción más que el tiempo de espera de la base (2 s en H2):
+     * tiene que fallar con una excepción de concurrencia de Spring (que el controller informa como 409) y
+     * no dejar rastro: ni orden nueva ni cambios en la factura.
+     */
+    @Test
+    void unAltaCuyoBloqueoVenceFallaConConflictoDeConcurrenciaYNoDejaRastro() throws Exception {
+        sembrar();
+        int ordenesAntes = jdbc.queryForObject("select count(*) from movprov", Integer.class);
+        CountDownLatch tomada = new CountDownLatch(1);
+        CountDownLatch soltar = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> ajena = pool.submit(() -> new TransactionTemplate(transactionManager).execute(estado -> {
+                jdbc.queryForList("select MvP_ID from movprov where MvP_ID = ? for update", FACTURA);
+                tomada.countDown();
+                esperar(soltar);
+                return null;
+            }));
+            tomada.await();
+            Future<Object> espera = pool.submit(() -> alta.create(solicitud("40")));
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> espera.get(20, TimeUnit.SECONDS))
+                    .cause()
+                    .isInstanceOf(org.springframework.dao.ConcurrencyFailureException.class);
+            soltar.countDown();
+            ajena.get(10, TimeUnit.SECONDS);
+        } finally {
+            soltar.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from movprov", Integer.class)).isEqualTo(ordenesAntes);
+        assertThat(cancelado()).isEqualByComparingTo("0");
+        assertThat(aplicaciones()).isEmpty();
+    }
+
     private static void esperar(CountDownLatch latch) {
         try {
             latch.await(15, TimeUnit.SECONDS);
