@@ -1,21 +1,18 @@
 ---
-title: Arquitectura Hexagonal - CuentaMovimiento (v16.0.2)
+title: Arquitectura Hexagonal - CuentaMovimiento (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        CM[CuentaMovimiento<br/>Modelo de Dominio<br/>implements Jsonifyable]
+        CM["CuentaMovimiento<br/>modelo propio con referencias locales<br/>(CuentaVinculada, ProveedorVinculado,<br/>ComprobanteVinculado, ProveedorMovimientoVinculado,<br/>TrackVinculado)"]
+        CMV["Referencias locales<br/>CuentaVinculada / ProveedorVinculado /<br/>ComprobanteVinculado / ProveedorMovimientoVinculado /<br/>TrackVinculado / EntregaAsiento"]
         CR[CuentaMovimientoRepository<br/>Puerto de Salida]
-        CU[Cuenta<br/>Modelo de Dominio]
-        P[Proveedor<br/>Modelo de Dominio]
-        CO[Comprobante<br/>Modelo de Dominio]
-        PM[ProveedorMovimiento<br/>Modelo de Dominio]
-        T[Track<br/>Modelo de Dominio]
+        G["CuentaMovimientoEntregaGateway<br/>(Puerto de Salida)"]
         SC[SumaCuenta<br/>Débitos y créditos por cuenta]
         LM[LineaMovimiento<br/>Línea de movcon sin relaciones]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        Svc[CuentaMovimientoService<br/>Servicio de Aplicación]
+        Svc["CuentaMovimientoService<br/>Servicio de Aplicación<br/>compone casos de uso y gateway de entregas"]
         UC1[CreateCuentaMovimientoUseCase]
         UC2[UpdateCuentaMovimientoUseCase]
         UC3[FindByCuentaMovimientoIdUseCase]
@@ -25,7 +22,7 @@ flowchart TD
         UC7[FindLastByFechaUseCase]
         UC8[DeleteByCuentaMovimientoIdUseCase]
         UC9[DeleteAllByCuentaMovimientoIdInUseCase]
-        UC10[DeleteAsientoUseCase<br/>rechaza mezcla de comprobantes/documentos]
+        UC10["DeleteAsientoUseCase<br/>rechaza mezcla de comprobantes/documentos"]
         UC11[SumarPorCuentaUseCase]
         UC12[FindLineasByFechaContableUseCase]
         UC13[CountByFechaContableUseCase]
@@ -34,23 +31,30 @@ flowchart TD
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         CC[CuentaMovimientoController<br/>Adaptador Web]
-        JPA[JpaCuentaMovimientoRepositoryAdapter<br/>Adaptador JPA]
-        CMM[CuentaMovimientoMapper<br/>Mapeador Dominio]
+        JPA["JpaCuentaMovimientoRepositoryAdapter<br/>mapea escalares y enriquece por puertos públicos"]
+        CMM[CuentaMovimientoMapper<br/>mapeador escalar]
         DM[CuentaMovimientoDtoMapper<br/>Mapeador DTO]
         Req[CuentaMovimientoRequest<br/>DTO Entrada]
-        Resp[CuentaMovimientoResponse<br/>DTO Salida]
-        ENT[CuentaMovimientoEntity<br/>Entidad JPA]
+        Resp[CuentaMovimientoResponse<br/>DTO Salida con modelos locales]
+        ENT["CuentaMovimientoEntity<br/>escalar (sin asociaciones JPA ni Jsonifyable)"]
         PR[MovimientoImporteProjection<br/>cuenta, sentido e importe]
         PL[LineaMovimientoProjection<br/>columnas de movcon, rango semiabierto o asiento]
-        CMA[CuentaMovimientoAsientoRepository / Adapter<br/>vw_cuenta_movimiento_asiento]
+        CMA["CuentaMovimientoAsientoRepository / Adapter<br/>vw_cuenta_movimiento_asiento"]
         CMAD[CuentaMovimientoAsientoDtoMapper]
+        GAD["CuentaMovimientoEntregaGatewayAdapter<br/>resuelve entregas por puertos públicos"]
+    end
+
+    subgraph "Puertos públicos de apoyo"
+        P1["GetCuentaByNumeroCuentaUseCase<br/>GetProveedorByIdUseCase<br/>GetComprobanteByIdUseCase"]
+        P2["GetProveedorMovimientoByIdUseCase<br/>(vía ObjectProvider)"]
+        P3["GetTrackByIdUseCase"]
+        P4["GetEntregaDetallesByProveedorMovimientoIdUseCase<br/>GetEntregaByIdUseCase"]
     end
 
     subgraph Externo ["Externo (External)"]
         JPAR[JpaRepository<br/>Spring Data]
     end
 
-    %% Flujo de Dependencias
     CC -->|usa| Svc
     CC -->|recibe| Req
     CC -->|envía| Resp
@@ -59,7 +63,6 @@ flowchart TD
     CMA -->|enriquece por puertos públicos| Svc
     CMAD -->|convierte| CMA
 
-    Svc -->|depende| CR
     Svc -->|ejecuta| UC1
     Svc -->|ejecuta| UC2
     Svc -->|ejecuta| UC3
@@ -74,6 +77,10 @@ flowchart TD
     Svc -->|ejecuta| UC12
     Svc -->|ejecuta| UC13
     Svc -->|ejecuta| UC14
+    Svc -->|gateway de entregas| G
+    G -->|devuelve| CMV
+    GAD -->|implementa| G
+    GAD --> P4
     UC11 -->|produce| SC
     UC12 -->|produce| LM
 
@@ -83,23 +90,24 @@ flowchart TD
     JPA -->|usa| CMM
     JPA -->|suma con| PR
     JPA -->|lee con| PL
+    JPA --> P1
+    JPA --> P2
+    JPA --> P3
 
-    CMM -->|convierte| CM
-    CMM -->|convierte| ENT
+    CMM -->|convierte escalares| CM
+    CMM -->|convierte escalares| ENT
+    CM -->|contiene| CMV
 
     DM -->|convierte| Req
     DM -->|convierte| Resp
     DM -->|convierte| CM
 
     style CM fill:#e1f5fe
-    style CU fill:#e1f5fe
-    style P fill:#e1f5fe
-    style CO fill:#e1f5fe
-    style PM fill:#e1f5fe
-    style T fill:#e1f5fe
+    style CMV fill:#e1f5fe
     style SC fill:#e1f5fe
     style LM fill:#e1f5fe
     style CR fill:#f3e5f5
+    style G fill:#f3e5f5
     style Svc fill:#fff3e0
     style CC fill:#e8f5e8
     style JPA fill:#e8f5e8
@@ -108,3 +116,4 @@ flowchart TD
     style ENT fill:#e8f5e8
     style PR fill:#fff3e0
     style PL fill:#fff3e0
+    style GAD fill:#e8f5e8

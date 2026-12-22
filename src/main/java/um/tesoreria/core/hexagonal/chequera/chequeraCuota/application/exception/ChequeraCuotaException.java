@@ -15,6 +15,10 @@ public class ChequeraCuotaException extends RuntimeException {
 		super(MessageFormat.format("Cannot find ChequeraCuota {0}", chequeraCuotaId));
 	}
 
+	public ChequeraCuotaException(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+		super("Cannot find ChequeraSerie " + facultadId + "/" + tipoChequeraId + "/" + chequeraSerieId);
+	}
+
 	public ChequeraCuotaException(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
 			Integer productoId, Integer alternativaId, Integer cuotaId) {
 		super(MessageFormat.format("Cannot find ChequeraCuota {0}/{1}/{2}/{3}/{4}/{5}", facultadId, tipoChequeraId,

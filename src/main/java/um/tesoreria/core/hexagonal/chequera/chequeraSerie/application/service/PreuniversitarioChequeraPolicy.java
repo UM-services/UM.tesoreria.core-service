@@ -44,7 +44,7 @@ final class PreuniversitarioChequeraPolicy {
                 .usuarioId(USUARIO)
                 .enviado((byte) 0)
                 .retenida((byte) 0)
-                .version(context.build().getBuild())
+                .version(context.build())
                 .hpum((byte) 0)
                 .becaPorcentaje(becaPorcentaje)
                 .build();

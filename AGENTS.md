@@ -25,7 +25,7 @@ Distributed context — who it talks to:
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
 - Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5)
-- Artifact version = service version: **16.0.4** (SemVer; bumped on release, §7)
+- Artifact version = service version: **16.0.5** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
 - Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
 - Docs/exports: Apache POI + `openpdf` (reports), `modelmapper` (legacy only), Guava, Caffeine (`starter-cache`)
@@ -76,11 +76,13 @@ resources/        bootstrap.yml (main config), config/tesoreria.properties (path
 
 **Formal guide: global `hexagonal-arch` skill** (`/home/daniel/.agents/skills/hexagonal-arch`). Per-slice structure: `domain/{model,ports/in,ports/out}` → `application/{service,usecases,exception}` → `infrastructure/{persistence/{entity,mapper,repository,adapter},web/{controller,dto,mapper}}`. Names: `Find{X}ByIdUseCase`, `Jpa{X}RepositoryAdapter`, `{X}Request/Response`, `{X}DtoMapper`. Hard rules: `domain/` 100% pure (only `java.*`+Lombok); `application/` imports only `domain/`; controllers speak DTOs, never `{X}Entity`; `@Builder.Default` → omit from the builder when the source is null in the mappers; cross-slice need → **stop and ask the user** (do not improvise).
 
+**Hard rule — JPA with closed session (`open-in-view: false`):** repository methods must not return JPA entities to be mapped after the repository transaction closes when the mapper reads associations. New queries must return scalar projections/read models (`CriteriaBuilder` + `multiselect(Tuple)` or interface projection) or map inside `@Transactional(readOnly = true)`. Do **not** use `@EntityGraph` to compensate for a mapper: it is a fetch graph, so associations not listed in `attributePaths` become `LAZY` even when the entity declares `@OneToOne` (EAGER by default). `@EntityGraph` is prohibited in new code and guarded by `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph`. See `docs/persistencia-jpa-sin-sesion.md` and `docs/plan-eliminar-entitygraph.md`.
+
 Real state to keep in mind:
 
 - **Strict slices (role models):** `chequera/estadoChequera`, `usuarios/usuario`, `auth` — `domain/` with no import outside `java.*`/Lombok (or `java.*` in record models).
 - **Tolerated deviations (do not copy without reason):** `personas/persona` — `domain/model/Persona` implements the legacy `core.util.Jsonifyable` and its `in` ports return types from `infrastructure.web.dto` (`DeudaPersonaDto`, `InscripcionFullDto`). If you touch that slice, reduce that dependency instead of increasing it.
-- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 264 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
+- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 165 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/emision`, `personas/persona`, `pagos/ordenPago`. They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
 - **Existing composition ("application service composition" pattern):** `estadoChequera` composes its own use cases with `EstadoChequeraGateway`/`RecalcularPagadoGateway` over public ports; `personas/persona` exposes `GET /persona/deudaExamen/...` using `TesoreriaEstadoFacultadService`. If you need something analogous and new, ask first.
 - **Spec tests in old packages:** `src/test/.../hexagonal/persona/` vs `personas/persona`, `hexagonal/lectivoTotalImputacion` vs `contable/...` — leftovers from package renames; the test's real `package` imports what it tests. Do not assume the test directory reflects the main package.
 
@@ -188,7 +190,7 @@ The ~67 legacy controllers still serve areas without an equivalent slice: `chequ
 - Port `${APP_PORT:8092}`; app `tesoreria-core-service` registered in Consul `consul-service:8500` (tags `tesoreria,core`) con `spring.cloud.consul.discovery.query-passing: true` (Feign/LoadBalancer sólo ven instancias con los checks en `passing`; 11.2.1).
 - Datasource: `jdbc:mysql://${app.server}/${app.database}` — hardcoded development defaults (`192.168.201.132:3306`, `tesium`, `root/root`): override with `APP_SERVER`, `APP_DATABASE`, `APP_USER`, `APP_PASSWORD`. Hikari: pool 100, leak-detection 60s.
 - JPA: `ddl-auto: none`, `open-in-view: false`, MySQLDialect. Kafka: `${SPRING_KAFKA_BOOTSTRAP_SERVERS:kafka:9092}`; `KafkaTopicsConfiguration` declara `send-chequera`/`send-cuota`/`send-correo` y los dos DLT (`payment-processed.DLT`, `notificacion-resultado.DLT`, retención 14 días) y los crea el `KafkaAdmin` auto-configurado de `spring-boot-starter-kafka`, con `spring.kafka.admin.fail-fast: true` y `modify-topic-configs: true` (sin broker o sin permisos de topics el servicio no arranca; 11.6.1). Both consumers (`payment-processed` and `notificacion-resultado`) build their own `ConsumerFactory` in `KafkaConsumerConfig` — that factory also carries `auto.offset.reset` from `spring.kafka.consumer.auto-offset-reset`, because the yml value does not reach a hand-built factory by itself — and deserialize to the target type with `useHeadersIfPresent = false` (they ignore `__TypeId__`, so the producer's Java class name is irrelevant); the generic `spring.kafka.consumer.value-deserializer`/`spring.json.*` keys no longer exist in `bootstrap.yml` (11.0.0) and `key-deserializer` was removed in 11.6.1 (the factories pass the `StringDeserializer` instance). Mail: the core does **not** open SMTP any more (11.0.0): it publishes `send-correo`/`send-chequera`/`send-cuota` through `CorreoEventPublisher`, `spring.mail`/`app.mail` were removed and `jakarta.mail-api` is only there for `ToolService.mailValidate`; the old `app.testing` redirect has no readers. Logging: level `${app.logging}` (debug by default → in prod it is set via env).
-- Unit tests (`src/test/resources/application.yml`): in-memory H2 `tesium_test` + `ddl-auto: create-drop` + `allow-circular-references: true` (there are legacy cycles: **do not** add more), Kafka listener `auto-startup: false` and `KafkaAutoConfiguration` excluded (no broker → no topic creation nor admin timeout). `it` profile: `application-it.yml` with `IT_DB_*` and the same exclusion.
+- Unit tests (`src/test/resources/application.yml`): in-memory H2 `tesium_test` + `ddl-auto: create-drop` + `allow-circular-references: true` (there are legacy cycles: **do not** add more), Kafka listener `auto-startup: false` and `KafkaAutoConfiguration` excluded (no broker → no topic creation nor admin timeout). `it` profile: `application-it.yml` with `IT_DB_*` and the same exclusion. **Note:** the default test profile currently has `spring.jpa.open-in-view: true`, unlike production (`false`), so it can hide `LazyInitializationException` from entity mapping outside a transaction. Run persistence-related suites with `-Dspring.jpa.open-in-view=false` and follow `docs/persistencia-jpa-sin-sesion.md`.
 - **`MERCADO_PAGO_ACCESS_TOKEN` (mentioned by the README §Variables de Entorno) is not read in this code.** The Mercado Pago token lives in `tesoreria-mercadopago-service`; core integrates with it only via Feign (create preferences) + Kafka events. In legacy, Mercado Pago is `tipoPagoId = 18` (`TIPO_PAGO_MERCADO_PAGO` in `PagoService`/`TipoPagoFechaService`).
 
 ## 9. Sources of truth (order)
@@ -196,9 +198,10 @@ The ~67 legacy controllers still serve areas without an equivalent slice: `chequ
 1. **The code** (`src/main/java`) and `pom.xml` — always when in conflict with docs.
 2. Global **`hexagonal-arch`** skill — slice rules (structure, naming, purity, cross-slice "ask").
 3. `docs/hexagonal-<slice>.mmd` + index `docs/README.md` — structure and endpoints per module (kept release by release; if a slice changes and its diagram does not, fixing it is part of the change).
-4. `CHANGELOG.md` — what changed and **why** (each release cites the diff and the SemVer criterion).
-5. `README.md` — human onboarding; recent "Novedades" on top; beware of old sections (§7).
-6. Skills: `java-expert`, `spring-boot-expert`, `github-actions(-expert)`, `mermaid-diagrams`, `report` (opencode issues). There is no agent configuration in the repo (no `opencode.json` and no `.claude/commands`); `.claude/settings.local.json` only has local Bash/Read permissions.
+4. `docs/persistencia-jpa-sin-sesion.md` + `docs/plan-eliminar-entitygraph.md` — mandatory JPA/session rules, projections vs entity mapping and the `@EntityGraph` removal plan/history.
+5. `CHANGELOG.md` — what changed and **why** (each release cites the diff and the SemVer criterion).
+6. `README.md` — human onboarding; recent "Novedades" on top; beware of old sections (§7).
+7. Skills: `java-expert`, `spring-boot-expert`, `github-actions(-expert)`, `mermaid-diagrams`, `report` (opencode issues). There is no agent configuration in the repo (no `opencode.json` and no `.claude/commands`); `.claude/settings.local.json` only has local Bash/Read permissions.
 
 ## 10. Checklist when touching code (real anti-patterns of this repo)
 
@@ -208,6 +211,8 @@ The ~67 legacy controllers still serve areas without an equivalent slice: `chequ
 - [ ] Adding a feature that requires a permission? Key `modulo.accion` in the catalog + wiring in the **new** code; **never** security on existing/legacy endpoints (§11).
 - [ ] Touching legacy and a new feature is needed? Evaluate a slice; do not inflate legacy.
 - [ ] Pre-existing violation inside the slice you touch? Clean it in the same change (skill rule).
+- [ ] Persistence: repository returns a projection/read model (no entity mapped outside transaction)? No `@EntityGraph` added? Associations are not read from an entity after the repository returns? See `docs/persistencia-jpa-sin-sesion.md`.
+- [ ] Persistence tests: run the affected suites with `-Dspring.jpa.open-in-view=false` and validate nulos, orden, filtros y contrato JSON.
 - [ ] Test: unit test mirroring the slice structure; `@WebMvcTest` + `@Import(XDtoMapper.class)` + `@MockitoBean` + `MockMvcTester` for controllers; manual Mockito for use cases (see `GetEstadoChequeraUseCaseImplTest`). Sonar measures coverage via JaCoCo.
 - [ ] Docs: `mvn -q -DskipTests compile` + `mvn -Dtest=... test` before considering it done; diagrams validated by CI in the PR.
 - [ ] Release: full §7 checklist (pom + CHANGELOG + README + docs/README + .mmd) with `> Based on git diff …` blocks.

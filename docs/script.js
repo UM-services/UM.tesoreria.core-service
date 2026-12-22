@@ -110,6 +110,7 @@ const diagrams = [
   { id: 'hexagonal-persona', file: 'hexagonal-persona.mmd', title: 'Arquitectura Hexagonal - Persona' },
   { id: 'hexagonal-mercadoPagoContext', file: 'hexagonal-mercadoPagoContext.mmd', title: 'Arquitectura Hexagonal - MercadoPagoContext' },
   { id: 'hexagonal-lectivoTotalImputacion', file: 'hexagonal-lectivoTotalImputacion.mmd', title: 'Arquitectura Hexagonal - LectivoTotalImputacion' },
+  { id: 'hexagonal-movimientoConsulta', file: 'hexagonal-movimientoConsulta.mmd', title: 'Arquitectura Hexagonal - MovimientoConsulta' },
   { id: 'hexagonal-arancelTipo', file: 'hexagonal-arancelTipo.mmd', title: 'Arquitectura Hexagonal - ArancelTipo' },
   { id: 'hexagonal-arancelCalculo', file: 'hexagonal-arancelCalculo.mmd', title: 'Arquitectura Hexagonal - ArancelCalculo (arancel de grado por semestre)' },
   { id: 'hexagonal-facturacionElectronica', file: 'hexagonal-facturacionElectronica.mmd', title: 'Arquitectura Hexagonal - FacturacionElectronica (gestión de chequeras)' },

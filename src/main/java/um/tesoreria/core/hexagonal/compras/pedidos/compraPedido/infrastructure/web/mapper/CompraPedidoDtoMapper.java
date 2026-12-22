@@ -2,8 +2,13 @@ package um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedido;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoItemDatos;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.CompraPedidoItemRequest;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.CompraPedidoItemResponse;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.CompraPedidoRequest;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.CompraPedidoResponse;
+
+import java.util.List;
 
 @Component
 public class CompraPedidoDtoMapper {
@@ -23,6 +28,37 @@ public class CompraPedidoDtoMapper {
                 .montoConocido(request.getMontoConocido())
                 .montoEstimado(request.getMontoEstimado())
                 .fuenteEstimacion(request.getFuenteEstimacion())
+                .build();
+    }
+
+    public CompraPedidoItemDatos toItemDomain(CompraPedidoItemRequest request) {
+        if (request == null) return null;
+        return CompraPedidoItemDatos.builder()
+                .orden(request.getOrden())
+                .cantidad(request.getCantidad())
+                .unidad(request.getUnidad())
+                .descripcion(request.getDescripcion())
+                .especificaciones(request.getEspecificaciones())
+                .referenciaWeb(request.getReferenciaWeb())
+                .build();
+    }
+
+    public List<CompraPedidoItemDatos> toItemDomain(List<CompraPedidoItemRequest> requests) {
+        if (requests == null) return List.of();
+        return requests.stream().map(this::toItemDomain).toList();
+    }
+
+    public CompraPedidoItemResponse toItemResponse(CompraPedidoItemDatos domain) {
+        if (domain == null) return null;
+        return CompraPedidoItemResponse.builder()
+                .compraPedidoItemId(domain.getCompraPedidoItemId())
+                .compraPedidoId(domain.getCompraPedidoId())
+                .orden(domain.getOrden())
+                .cantidad(domain.getCantidad())
+                .unidad(domain.getUnidad())
+                .descripcion(domain.getDescripcion())
+                .especificaciones(domain.getEspecificaciones())
+                .referenciaWeb(domain.getReferenciaWeb())
                 .build();
     }
 

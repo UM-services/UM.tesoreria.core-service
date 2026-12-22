@@ -2,20 +2,15 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePage;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePageRequest;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.application.service.UsuarioChequeraClaseChequeraService;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.model.UsuarioChequeraClaseChequera;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.application.service.UsuarioChequeraFacultadService;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.domain.model.UsuarioChequeraFacultad;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.application.service.UsuarioChequeraGeograficaService;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraGeografica.domain.model.UsuarioChequeraGeografica;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -42,12 +37,8 @@ public class ChequerasPorUsuarioAsignadasService {
         }
     }
 
-    private final UsuarioChequeraFacultadService facultadService;
-    private final UsuarioChequeraGeograficaService geograficaService;
-    private final UsuarioChequeraClaseChequeraService claseChequeraService;
-    private final TipoChequeraService tipoChequeraService;
+    private final ChequeraSerieGateway gateway;
     private final ChequeraSerieRepository chequeraRepository;
-    private final CalculateDeudaUseCase calculateDeudaUseCase;
 
     public Page<ChequeraSerie> findAll(Long userId, Integer lectivoId, BigDecimal personaId,
                                        Integer documentoId, int page, int size) {
@@ -60,9 +51,9 @@ public class ChequerasPorUsuarioAsignadasService {
         }
 
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "chequeraId"));
+        var request = new ChequeraSeriePageRequest(page, size, null);
 
-        List<Integer> facultadIds = facultadService.findAllByUserId(userId).stream()
-                .map(UsuarioChequeraFacultad::getFacultadId)
+        List<Integer> facultadIds = gateway.findFacultadIdsByUserId(userId).stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -70,8 +61,7 @@ public class ChequerasPorUsuarioAsignadasService {
             return Page.empty(pageable);
         }
 
-        List<Integer> geograficaIds = geograficaService.findAllByUserId(userId).stream()
-                .map(UsuarioChequeraGeografica::getGeograficaId)
+        List<Integer> geograficaIds = gateway.findGeograficaIdsByUserId(userId).stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -79,8 +69,7 @@ public class ChequerasPorUsuarioAsignadasService {
             return Page.empty(pageable);
         }
 
-        List<Integer> claseChequeraIds = claseChequeraService.findAllByUserId(userId).stream()
-                .map(UsuarioChequeraClaseChequera::getClaseChequeraId)
+        List<Integer> claseChequeraIds = gateway.findClaseChequeraIdsByUserId(userId).stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -88,8 +77,7 @@ public class ChequerasPorUsuarioAsignadasService {
             return Page.empty(pageable);
         }
 
-        List<Integer> tipoChequeraIds = tipoChequeraService.findAllByClaseChequeraIds(claseChequeraIds).stream()
-                .map(TipoChequera::getTipoChequeraId)
+        List<Integer> tipoChequeraIds = gateway.findTipoChequeraIdsByClaseChequeraIds(claseChequeraIds).stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -97,17 +85,20 @@ public class ChequerasPorUsuarioAsignadasService {
             return Page.empty(pageable);
         }
 
-        Page<ChequeraSerie> chequeras = personaId == null
+        ChequeraSeriePage chequeras = personaId == null
                 ? chequeraRepository.findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
-                        lectivoId, facultadIds, geograficaIds, tipoChequeraIds, pageable)
-                : chequeraRepository.findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
-                        lectivoId, facultadIds, geograficaIds, tipoChequeraIds, personaId, documentoId, pageable);
+                        lectivoId, facultadIds, geograficaIds, tipoChequeraIds, request)
+                : chequeraRepository
+                        .findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
+                                lectivoId, facultadIds, geograficaIds, tipoChequeraIds, personaId, documentoId,
+                                request);
 
-        return chequeras.map(chequera -> {
-            var deuda = calculateDeudaUseCase.calculateDeuda(chequera);
-            chequera.setImporteDeuda(deuda.getDeuda());
-            chequera.setCuotasDeuda(deuda.getCuotas());
+        List<ChequeraSerie> content = chequeras.content().stream().map(chequera -> {
+            var deuda = gateway.calcularDeuda(chequera);
+            chequera.setImporteDeuda(deuda.deuda());
+            chequera.setCuotasDeuda(deuda.cuotas());
             return chequera;
-        });
+        }).toList();
+        return new PageImpl<>(content, pageable, chequeras.totalElements());
     }
 }

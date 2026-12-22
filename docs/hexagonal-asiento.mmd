@@ -1,27 +1,39 @@
 ---
-title: Arquitectura Hexagonal - Asiento (secuencia de orden contable) (v16.0.2)
+title: Arquitectura Hexagonal - Asiento (secuencia de orden contable) (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
+        AS[Asiento<br/>cabecera contable escalar]
         M["AsientoSecuencia<br/>(último orden por fecha)"]
-        IN["ExistsAsientoByFechaBetweenUseCase<br/>ReservarOrdenContableUseCase<br/>(Puertos de Entrada)"]
+        IN["AsientoHeaderUseCase / ExistsAsientoByFechaBetweenUseCase<br/>ReservarOrdenContableUseCase<br/>(Puertos de Entrada)"]
         OUT["AsientoRepository<br/>AsientoSecuenciaRepository<br/>AsientoOrdenMaximoRepository<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        S["AsientoService"]
+        S["AsientoService<br/>usa AsientoRepository y modelo Asiento"]
         R["ReservarOrdenContableUseCaseImpl<br/>REQUIRES_NEW + reintento<br/>max(secuencia, máximo real) + 1"]
         E["AsientoException<br/>AsientoSecuenciaException"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         Repo["JpaAsientoRepository"]
-        Ent["AsientoEntity"]
+        Ent["AsientoEntity<br/>escalar (sin TrackEntity ni Jsonifyable)"]
+        Adp["JpaAsientoRepositoryAdapter<br/>implementa AsientoRepository<br/>mapea AsientoEntity <-> Asiento"]
         AdpSec["JpaAsientoSecuenciaRepositoryAdapter"]
         RepoSec["JpaAsientoSecuenciaRepository<br/>@Lock PESSIMISTIC_WRITE"]
         EntSec["AsientoSecuenciaEntity"]
-        Max["JpaAsientoOrdenMaximoRepositoryAdapter<br/>Criteria: asiento + movcon + ingreso_asiento + valores<br/>+ punteros movprov y entrega + ejercicios<br/>re-siembra en cada reserva"]
+        Header["AsientoHeaderAdapter<br/>implementa AsientoHeaderUseCase"]
+        Max["JpaAsientoOrdenMaximoRepositoryAdapter<br/>Criteria propia sobre asiento<br/>+ puertos públicos de movcon, ingreso_asiento,<br/>valores, movprov, entrega y ejercicios"]
         Tabla["contable_asiento_secuencia<br/>docs/sql/V431"]
+    end
+
+    subgraph "Puertos públicos de apoyo"
+        P1["FindLastByFechaUseCase<br/>(contable/cuentaMovimiento)"]
+        P2["GetMaxOrdenContableAsientoIngresoUseCase<br/>(contable/asientoIngreso)"]
+        P3["GetMaxOrdenContableValorMovimientoUseCase<br/>(pagos/valorMovimiento)"]
+        P4["GetMaxOrdenContableProveedorMovimientoUseCase<br/>(compras/proveedorMovimiento)"]
+        P5["GetMaxOrdenContableEntregaUseCase<br/>(pagos/entrega)"]
+        P6["FindAllEjercicioUseCase<br/>(contable/ejercicio)"]
     end
 
     subgraph Externa ["Módulos Externos"]
@@ -34,16 +46,28 @@ flowchart TD
     CS --> S
     CO --> S
     R --> OUT
-    S --> Repo
+    S --> OUT
+    S --> AS
+    S -.->|"lanza"| E
+    R -.->|"lanza"| E
+    Adp --> OUT
+    Adp --> Repo
     Repo --> Ent
+    Header --> Repo
+    Header --> Ent
     AdpSec --> OUT
     AdpSec --> RepoSec
     RepoSec --> EntSec
     EntSec --> Tabla
     Max --> OUT
-    S -.->|"lanza"| E
-    R -.->|"lanza"| E
+    Max --> P1
+    Max --> P2
+    Max --> P3
+    Max --> P4
+    Max --> P5
+    Max --> P6
 
+    style AS fill:#e1f5fe
     style S fill:#f3e5f5
     style R fill:#f3e5f5
     style E fill:#fce4ec
@@ -51,7 +75,9 @@ flowchart TD
     style CO fill:#ffe0b2
     style Repo fill:#e8f5e8
     style Ent fill:#e8f5e8
+    style Adp fill:#e8f5e8
     style AdpSec fill:#e8f5e8
     style RepoSec fill:#e8f5e8
     style EntSec fill:#e8f5e8
+    style Header fill:#e8f5e8
     style Max fill:#e8f5e8

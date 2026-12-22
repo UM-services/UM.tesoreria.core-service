@@ -7,7 +7,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.servi
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
 import um.tesoreria.core.hexagonal.contable.bancoMovimiento.application.service.BancoMovimientoService;
@@ -170,7 +170,7 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
     private AsientoPropuesto registrarAsiento(OffsetDateTime fecha, Integer orden, String vinculo,
                                               List<LineaPropuesta> lineas, List<OrigenAsiento> origenes,
                                               Long proveedorMovimientoId) {
-        asientoService.add(new AsientoEntity(null, fecha, orden, vinculo, null, null, null, null));
+        asientoService.add(Asiento.builder().fecha(fecha).orden(orden).vinculo(vinculo).build());
         int item = 0;
         for (LineaPropuesta linea : lineas) {
             item++;

@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import um.tesoreria.core.configuration.security.RequierePermiso;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.dto.AsientoContableResponse;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.mapper.AsientoContableDtoMapper;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.application.exception.AsientoCierreException;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.model.VarianteCierre;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.domain.ports.in.AsientoCierreUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoCierre.infrastructure.web.dto.CierreRequest;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.infrastructure.web.dto.CierreResponse;
+import um.tesoreria.core.hexagonal.contable.asientoCierre.infrastructure.web.mapper.AsientoCierreDtoMapper;
 
 import java.util.Map;
 
@@ -25,7 +25,7 @@ import java.util.Map;
 public class AsientoCierreController {
 
     private final AsientoCierreUseCase service;
-    private final AsientoContableDtoMapper mapper;
+    private final AsientoCierreDtoMapper mapper;
 
     @ExceptionHandler(AsientoCierreException.class)
     public ResponseEntity<Map<String, Object>> error(AsientoCierreException ex) {
@@ -37,30 +37,29 @@ public class AsientoCierreController {
 
     @GetMapping("/{ejercicioId}/resultado/preview")
     @RequierePermiso("contable.asiento_cierre.calcular")
-    public ResponseEntity<AsientoContableResponse> previewResultado(@PathVariable Integer ejercicioId) {
+    public ResponseEntity<CierreResponse> previewResultado(@PathVariable Integer ejercicioId) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, VarianteCierre.RESULTADO)));
     }
 
     @PostMapping("/{ejercicioId}/resultado")
     @RequierePermiso("contable.asiento_cierre.generar")
-    public ResponseEntity<AsientoContableResponse> registrarResultado(@PathVariable Integer ejercicioId,
-                                                                      @RequestBody CierreRequest request) {
+    public ResponseEntity<CierreResponse> registrarResultado(@PathVariable Integer ejercicioId,
+                                                             @RequestBody CierreRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(ejercicioId, VarianteCierre.RESULTADO,
                 request.concepto(), mapper.toLineas(request.lineas()))));
     }
 
     @GetMapping("/{ejercicioId}/activo-pasivo/preview")
     @RequierePermiso("contable.asiento_cierre.calcular")
-    public ResponseEntity<AsientoContableResponse> previewActivoPasivo(@PathVariable Integer ejercicioId) {
+    public ResponseEntity<CierreResponse> previewActivoPasivo(@PathVariable Integer ejercicioId) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, VarianteCierre.ACTIVO_PASIVO)));
     }
 
     @PostMapping("/{ejercicioId}/activo-pasivo")
     @RequierePermiso("contable.asiento_cierre.generar")
-    public ResponseEntity<AsientoContableResponse> registrarActivoPasivo(@PathVariable Integer ejercicioId,
-                                                                         @RequestBody CierreRequest request) {
+    public ResponseEntity<CierreResponse> registrarActivoPasivo(@PathVariable Integer ejercicioId,
+                                                                @RequestBody CierreRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(ejercicioId, VarianteCierre.ACTIVO_PASIVO,
                 request.concepto(), mapper.toLineas(request.lineas()))));
     }
-
 }

@@ -2,13 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DatosBaja;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieResumen;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.CuotaPendiente;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByNumberUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -23,8 +21,7 @@ import java.util.Objects;
 public class ChequeraSerieResumenService {
 
     private final GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase;
-    private final BajaService bajaService;
-    private final ChequeraCuotaService chequeraCuotaService;
+    private final ChequeraSerieGateway gateway;
 
     public List<ChequeraSerieResumen> resumen(Integer facultadId, Long chequeraSerieId) {
         return getChequeraSerieByNumberUseCase.getAllByNumber(facultadId, chequeraSerieId).stream()
@@ -34,15 +31,15 @@ public class ChequeraSerieResumenService {
     private ChequeraSerieResumen toResumen(ChequeraSerie serie) {
         boolean baja = false;
         OffsetDateTime bajaFecha = null;
-        var bajaDatos = bajaService.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
+        var bajaFechaOptional = gateway.findBajaFecha(serie.getFacultadId(), serie.getTipoChequeraId(),
                 serie.getChequeraSerieId());
-        if (bajaDatos.isPresent()) {
+        if (bajaFechaOptional.isPresent()) {
             baja = true;
-            bajaFecha = bajaDatos.get().fecha();
+            bajaFecha = bajaFechaOptional.get();
         }
-        List<ChequeraCuota> pendientes = chequeraCuotaService.findAllPendientes(serie.getFacultadId(),
+        List<CuotaPendiente> pendientes = gateway.findCuotasPendientes(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
-        BigDecimal importeDeuda = pendientes.stream().map(ChequeraCuota::getImporte1)
+        BigDecimal importeDeuda = pendientes.stream().map(CuotaPendiente::importe1)
                 .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new ChequeraSerieResumen(
                 serie.getChequeraId(),

@@ -9,4 +9,7 @@ public interface IngresoAsientoRepository {
 
     Optional<IngresoAsiento> findByFechaContableAndTipoPagoId(OffsetDateTime fechaContable, Integer tipoPagoId);
 
+
+    Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable);
+
 }

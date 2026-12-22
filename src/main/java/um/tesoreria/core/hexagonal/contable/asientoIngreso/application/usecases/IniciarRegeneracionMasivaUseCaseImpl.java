@@ -12,8 +12,8 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoI
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTareaEstado;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.in.IniciarRegeneracionMasivaUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoJobRepository;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.application.service.TipoPagoService;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.TipoPagoResumen;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoGateway;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -26,16 +26,16 @@ import java.util.Objects;
 public class IniciarRegeneracionMasivaUseCaseImpl implements IniciarRegeneracionMasivaUseCase {
 
     private final AsientoIngresoJobRepository repository;
-    private final TipoPagoService tipoPagoService;
+    private final AsientoIngresoGateway gateway;
     private final TransactionOperations transaction;
     private final int maxDias;
 
     public IniciarRegeneracionMasivaUseCaseImpl(AsientoIngresoJobRepository repository,
-                                                TipoPagoService tipoPagoService,
+                                                AsientoIngresoGateway gateway,
                                                 TransactionOperations transaction,
                                                 @Value("${tesoreria.asiento-ingreso.masivo.max-dias:366}") int maxDias) {
         this.repository = repository;
-        this.tipoPagoService = tipoPagoService;
+        this.gateway = gateway;
         this.transaction = transaction;
         this.maxDias = maxDias;
     }
@@ -55,17 +55,17 @@ public class IniciarRegeneracionMasivaUseCaseImpl implements IniciarRegeneracion
                     "El rango supera el máximo permitido de " + maxDias + " días");
         }
 
-        List<TipoPago> tipos = tipoPagoService.findAll().stream()
-                .filter(tipo -> tipo.getTipoPagoId() != null)
-                .sorted(Comparator.comparing(TipoPago::getTipoPagoId, Comparator.nullsLast(Integer::compareTo)))
+        List<TipoPagoResumen> tipos = gateway.findTiposPago().stream()
+                .filter(tipo -> tipo.tipoPagoId() != null)
+                .sorted(Comparator.comparing(TipoPagoResumen::tipoPagoId, Comparator.nullsLast(Integer::compareTo)))
                 .toList();
 
         List<AsientoIngresoJobTarea> tareas = new ArrayList<>();
         for (OffsetDateTime fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
-            for (TipoPago tipo : tipos) {
+            for (TipoPagoResumen tipo : tipos) {
                 tareas.add(AsientoIngresoJobTarea.builder()
                         .fechaContable(fecha)
-                        .tipoPagoId(tipo.getTipoPagoId())
+                        .tipoPagoId(tipo.tipoPagoId())
                         .estado(AsientoIngresoJobTareaEstado.PENDIENTE)
                         .build());
             }

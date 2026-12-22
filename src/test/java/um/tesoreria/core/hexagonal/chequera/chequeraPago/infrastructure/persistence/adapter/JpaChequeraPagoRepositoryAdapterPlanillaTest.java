@@ -2,18 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persist
 
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.mapper.ChequeraPagoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.repository.JpaChequeraPagoRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
-import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.persistence.entity.TipoPagoEntity;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByFacultadUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -29,17 +22,19 @@ class JpaChequeraPagoRepositoryAdapterPlanillaTest {
     private final JpaChequeraPagoRepository repository = mock(JpaChequeraPagoRepository.class);
     private final ChequeraPagoMapper mapper = mock(ChequeraPagoMapper.class);
     private final ChequeraCuotaService chequeraCuotaService = mock(ChequeraCuotaService.class);
+    private final GetChequeraSerieByFacultadUseCase getChequeraSerieByFacultadUseCase =
+            mock(GetChequeraSerieByFacultadUseCase.class);
     private final JpaChequeraPagoRepositoryAdapter adapter =
-            new JpaChequeraPagoRepositoryAdapter(repository, mapper, chequeraCuotaService);
+            new JpaChequeraPagoRepositoryAdapter(repository, mapper, chequeraCuotaService,
+                    getChequeraSerieByFacultadUseCase);
 
-    // protects=la planilla aplana el grafo y filtra por sede con un solo método; fails_when=devuelve entidades
-    // anidadas, pierde nombres/e-mails o ignora la sede.
+    // protects=la planilla se delega a la consulta de proyección con la sede; fails_when=arma entidades
+    // anidadas o ignora la sede.
     @Test
-    void aplanaElPagoConLosDatosDeLaSede() {
-        when(repository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(
-                        14, 38, 1, 1))
-                .thenReturn(List.of(pago()));
+    void delegaLaPlanillaAProyeccionConSede() {
+        when(getChequeraSerieByFacultadUseCase.getAllByFacultadAndLectivoAndTipo(14, 1, 38))
+                .thenReturn(List.of(serie(5L, 1)));
+        when(repository.findPlanilla(14, 38, List.of(5L))).thenReturn(List.of(planilla()));
 
         var planilla = adapter.findPlanilla(14, 38, 1, 1);
 
@@ -63,61 +58,49 @@ class JpaChequeraPagoRepositoryAdapterPlanillaTest {
     }
 
     @Test
-    void sinSedeUsaLaConsultaSinFiltro() {
-        when(repository.findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(14, 38, 1))
-                .thenReturn(List.of());
+    void sinSedeUsaIgualLaResolucionDeSeries() {
+        when(getChequeraSerieByFacultadUseCase.getAllByFacultadAndLectivoAndTipo(14, 1, 38))
+                .thenReturn(List.of(serie(5L, 1)));
+        when(repository.findPlanilla(14, 38, List.of(5L))).thenReturn(List.of());
 
         adapter.findPlanilla(14, 38, 1, 0);
 
-        verify(repository).findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(14, 38, 1);
+        verify(repository).findPlanilla(14, 38, List.of(5L));
     }
 
-    private ChequeraPagoEntity pago() {
-        var persona = PersonaEntity.builder()
+    private ChequeraSerie serie(Long chequeraSerieId, Integer geograficaId) {
+        return ChequeraSerie.builder()
+                .facultadId(14)
+                .tipoChequeraId(38)
+                .chequeraSerieId(chequeraSerieId)
+                .lectivoId(1)
+                .geograficaId(geograficaId)
+                .build();
+    }
+
+    private ChequeraPagoPlanilla planilla() {
+        return ChequeraPagoPlanilla.builder()
+                .chequeraPagoId(1L)
+                .facultadId(14)
+                .facultadNombre("Facultad")
+                .tipoChequeraId(38)
+                .tipoChequeraNombre("Tipo")
+                .chequeraSerieId(1L)
+                .lectivoId(1)
+                .lectivoNombre("Lectivo")
+                .geograficaId(1)
+                .geograficaNombre("Sede 1")
                 .personaId(BigDecimal.valueOf(111))
                 .documentoId(111)
                 .apellido("Pérez")
                 .nombre("Ana")
-                .build();
-        var domicilio = DomicilioEntity.builder()
-                .emailInstitucional("institucional@um.edu.ar")
-                .emailPersonal("personal@um.edu.ar")
-                .build();
-        var geografica = new GeograficaEntity();
-        geografica.setGeograficaId(1);
-        geografica.setNombre("Sede 1");
-        var serie = ChequeraSerieEntity.builder()
-                .facultadId(14)
-                .tipoChequeraId(38)
-                .chequeraSerieId(1L)
-                .personaId(BigDecimal.valueOf(111))
-                .documentoId(111)
-                .lectivoId(1)
-                .geograficaId(1)
-                .persona(persona)
-                .domicilio(domicilio)
-                .lectivo(LectivoEntity.builder().lectivoId(1).nombre("Lectivo").build())
-                .geografica(geografica)
-                .build();
-        var cuota = ChequeraCuotaEntity.builder()
-                .facultadId(14)
-                .tipoChequeraId(38)
-                .chequeraSerieId(1L)
-                .facultad(FacultadEntity.builder().facultadId(14).nombre("Facultad").build())
-                .tipoChequera(TipoChequeraEntity.builder().tipoChequeraId(38).nombre("Tipo").build())
-                .chequeraSerie(serie)
-                .build();
-        return ChequeraPagoEntity.builder()
-                .chequeraPagoId(1L)
-                .facultadId(14)
-                .tipoChequeraId(38)
-                .chequeraSerieId(1L)
                 .mes(1)
                 .anho(2026)
                 .fecha(OffsetDateTime.parse("2026-03-01T10:00:00-03:00"))
                 .importe(BigDecimal.valueOf(1000))
-                .tipoPago(new TipoPagoEntity(1, "Efectivo"))
-                .chequeraCuota(cuota)
+                .tipoPagoNombre("Efectivo")
+                .emailInstitucional("institucional@um.edu.ar")
+                .emailPersonal("personal@um.edu.ar")
                 .build();
     }
 }

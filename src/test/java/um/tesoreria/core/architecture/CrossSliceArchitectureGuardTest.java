@@ -63,6 +63,23 @@ class CrossSliceArchitectureGuardTest {
                 "Archivos con @Query. Usá consultas derivadas o Criteria API en un *RepositoryCustomImpl.");
     }
 
+    @Test
+    void noSeUsanAnotacionesEntityGraph() throws IOException {
+        Set<String> withEntityGraph = new LinkedHashSet<>();
+        for (Path file : javaFiles(MAIN_JAVA_ROOT)) {
+            try (var lines = Files.lines(file)) {
+                boolean hasEntityGraph = lines.anyMatch(line -> line.trim().matches("^@(?:[\\w]+\\.)*EntityGraph\\b.*"));
+                if (hasEntityGraph) {
+                    withEntityGraph.add(MAIN_JAVA_ROOT.relativize(file).toString().replace('\\', '/'));
+                }
+            }
+        }
+        assertThat(withEntityGraph)
+                .withFailMessage("No se permiten @EntityGraph: usá proyecciones o Criteria explícito en *CustomImpl. Archivos: %s",
+                        withEntityGraph)
+                .isEmpty();
+    }
+
     private void assertBaseline(String baselineFile, Set<String> current, String message) throws IOException {
         Set<String> baseline = readBaseline(baselineFile);
 

@@ -1,12 +1,17 @@
 package um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.persistence.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
-import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.persistence.entity.ProductoEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -30,27 +35,6 @@ public class LectivoTotalImputacionEntity extends Auditable {
     private Integer tipoChequeraId;
     private Integer productoId;
 
-	@Column(name = "cuenta")
+    @Column(name = "cuenta")
     private BigDecimal numeroCuenta;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "facultadId", insertable = false, updatable = false)
-	private FacultadEntity facultad;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "lectivoId", insertable = false, updatable = false)
-	private LectivoEntity lectivo;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "tipoChequeraId", insertable = false, updatable = false)
-	private TipoChequeraEntity tipoChequera;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "productoId", insertable = false, updatable = false)
-	private ProductoEntity producto;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "cuenta", insertable = false, updatable = false)
-	private CuentaEntity cuenta;
-
 }

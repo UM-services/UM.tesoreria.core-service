@@ -536,9 +536,9 @@ public class ImportacionPagoService {
         if (linea.getAlternativaId() == null || linea.getAlternativaId() == 0) {
             linea.setAlternativaId(serie.getAlternativaId());
         }
-        linea.setFacultadNombre(nombre(serie.getFacultad()));
-        linea.setTipoChequeraNombre(nombre(serie.getTipoChequera()));
-        linea.setGeograficaNombre(nombre(serie.getGeografica()));
+        linea.setFacultadNombre(serie.getFacultad() == null ? null : serie.getFacultad().getNombre());
+        linea.setTipoChequeraNombre(serie.getTipoChequera() == null ? null : serie.getTipoChequera().getNombre());
+        linea.setGeograficaNombre(serie.getGeografica() == null ? null : serie.getGeografica().getNombre());
         linea.setPersonaNombre(nombrePersona(serie));
     }
 
@@ -554,7 +554,7 @@ public class ImportacionPagoService {
                     linea.getTipoChequeraId(), linea.getChequeraSerieId(), linea.getProductoId(),
                     linea.getAlternativaId(), linea.getCuotaId());
             return new DatosCuota(cuota.getMes(), cuota.getAnho(), cuota.getVencimiento1(),
-                    cuota.getImporte1(), nombre(cuota.getProducto()));
+                    cuota.getImporte1(), cuota.getProducto() == null ? null : cuota.getProducto().getNombre());
         } catch (ChequeraCuotaException e) {
             return reemplazoRepository.findCuotaByUnique(linea.getFacultadId(), linea.getTipoChequeraId(),
                             linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(),

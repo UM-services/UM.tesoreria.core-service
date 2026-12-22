@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo LectivoTotalImputacion
+title: Arquitectura Hexagonal - Módulo LectivoTotalImputacion (v16.0.5)
 ---
 
 classDiagram
@@ -13,41 +13,70 @@ classDiagram
             +Integer tipoChequeraId
             +Integer productoId
             +BigDecimal numeroCuenta
-            +Facultad facultad
-            +Lectivo lectivo
-            +TipoChequera tipoChequera
-            +Producto producto
-            +Cuenta cuenta
+            +FacultadImputacion facultad
+            +LectivoImputacion lectivo
+            +TipoChequeraImputacion tipoChequera
+            +ProductoImputacion producto
+            +CuentaImputacion cuenta
         }
 
-        class Facultad {
+        class FacultadImputacion {
             << domain >>
             +Integer facultadId
             +String nombre
+            +String codigoempresa
+            +String server
+            +String dbadm
+            +String dsn
+            +BigDecimal cuentacontable
+            +String apiserver
+            +Long apiport
+            +Integer guaraniResponsableAcademica
         }
 
-        class Lectivo {
+        class LectivoImputacion {
             << domain >>
             +Integer lectivoId
             +String nombre
         }
 
-        class TipoChequera {
+        class TipoChequeraImputacion {
             << domain >>
             +Integer tipoChequeraId
             +String nombre
+            +String prefijo
+            +Integer geograficaId
+            +Integer claseChequeraId
+            +Byte imprimir
+            +Byte contado
+            +Byte multiple
+            +String emailCopia
         }
 
-        class Producto {
+        class GeograficaImputacion {
+            << domain >>
+            +Integer geograficaId
+            +String nombre
+            +Byte sinChequera
+        }
+
+        class ClaseChequeraImputacion {
+            << domain >>
+            +Integer claseChequeraId
+            +String nombre
+        }
+
+        class ProductoImputacion {
             << domain >>
             +Integer productoId
             +String nombre
         }
 
-        class Cuenta {
+        class CuentaImputacion {
             << domain >>
-            +String numeroCuenta
+            +BigDecimal numeroCuenta
             +String nombre
+            +String grado
         }
 
         class LectivoTotalImputacionRepository {
@@ -74,36 +103,36 @@ classDiagram
             +add(LectivoTotalImputacion) LectivoTotalImputacion
             +update(Long, LectivoTotalImputacion) Optional~LectivoTotalImputacion~
         }
-
     }
+
     namespace application_usecases {
-            class FindAllByTipoUseCaseImpl {
-                -LectivoTotalImputacionRepository repository
-                +findAllByTipo(Integer, Integer, Integer) List~LectivoTotalImputacion~
-            }
+        class FindAllByTipoUseCaseImpl {
+            -LectivoTotalImputacionRepository repository
+            +findAllByTipo(Integer, Integer, Integer) List~LectivoTotalImputacion~
+        }
 
-            class FindAllByLectivoUseCaseImpl {
-                -LectivoTotalImputacionRepository repository
-                +findAllByLectivo(Integer) List~LectivoTotalImputacion~
-            }
+        class FindAllByLectivoUseCaseImpl {
+            -LectivoTotalImputacionRepository repository
+            +findAllByLectivo(Integer) List~LectivoTotalImputacion~
+        }
 
-            class FindByProductoUseCaseImpl {
-                -LectivoTotalImputacionRepository repository
-                +findByProducto(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacion~
-            }
+        class FindByProductoUseCaseImpl {
+            -LectivoTotalImputacionRepository repository
+            +findByProducto(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacion~
+        }
 
-            class AddLectivoTotalImputacionUseCaseImpl {
-                -LectivoTotalImputacionRepository repository
-                +add(LectivoTotalImputacion) LectivoTotalImputacion
-            }
+        class AddLectivoTotalImputacionUseCaseImpl {
+            -LectivoTotalImputacionRepository repository
+            +add(LectivoTotalImputacion) LectivoTotalImputacion
+        }
 
-            class UpdateLectivoTotalImputacionUseCaseImpl {
-                -LectivoTotalImputacionRepository repository
-                +update(Long, LectivoTotalImputacion) Optional~LectivoTotalImputacion~
-            }
+        class UpdateLectivoTotalImputacionUseCaseImpl {
+            -LectivoTotalImputacionRepository repository
+            +update(Long, LectivoTotalImputacion) Optional~LectivoTotalImputacion~
+        }
     }
-    namespace application {
 
+    namespace application_ports {
         class FindAllByTipoUseCase {
             << interface >>
             +findAllByTipo(Integer, Integer, Integer) List~LectivoTotalImputacion~
@@ -131,94 +160,110 @@ classDiagram
     }
 
     namespace infrastructure_persistence {
-            class LectivoTotalImputacionEntity {
-                +Long lectivoTotalImputacionId
-                +Integer facultadId
-                +Integer lectivoId
-                +Integer tipoChequeraId
-                +Integer productoId
-                +BigDecimal numeroCuenta
-                +FacultadEntity facultad
-                +LectivoEntity lectivo
-                +TipoChequeraEntity tipoChequera
-                +ProductoEntity producto
-                +CuentaEntity cuenta
-            }
+        class LectivoTotalImputacionEntity {
+            +Long lectivoTotalImputacionId
+            +Integer facultadId
+            +Integer lectivoId
+            +Integer tipoChequeraId
+            +Integer productoId
+            +BigDecimal numeroCuenta
+        }
 
-            class JpaLectivoTotalImputacionRepository {
-                << JpaRepository >>
-                +findAllByFacultadIdAndLectivoIdAndTipoChequeraId(Integer, Integer, Integer) List~LectivoTotalImputacionEntity~
-                +findAllByLectivoId(Integer) List~LectivoTotalImputacionEntity~
-                +findByFacultadIdAndLectivoIdAndTipoChequeraIdAndProductoId(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacionEntity~
-                +findByLectivoTotalImputacionId(Long) Optional~LectivoTotalImputacionEntity~
-            }
+        class JpaLectivoTotalImputacionRepository {
+            << JpaRepository >>
+            +findAllByFacultadIdAndLectivoIdAndTipoChequeraId(Integer, Integer, Integer) List~LectivoTotalImputacionEntity~
+            +findAllByLectivoId(Integer) List~LectivoTotalImputacionEntity~
+            +findByFacultadIdAndLectivoIdAndTipoChequeraIdAndProductoId(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacionEntity~
+            +findByLectivoTotalImputacionId(Long) Optional~LectivoTotalImputacionEntity~
+        }
 
-            class JpaLectivoTotalImputacionRepositoryAdapter {
-                -JpaLectivoTotalImputacionRepository jpaLectivoTotalImputacionRepository
-                -LectivoTotalImputacionMapper mapper
-                +findAllByTipo(Integer, Integer, Integer) List~LectivoTotalImputacion~
-                +findAllByLectivo(Integer) List~LectivoTotalImputacion~
-                +findByProducto(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacion~
-                +add(LectivoTotalImputacion) LectivoTotalImputacion
-                +update(Long, LectivoTotalImputacion) Optional~LectivoTotalImputacion~
-                +findById(Long) Optional~LectivoTotalImputacion~
-            }
+        class JpaLectivoTotalImputacionRepositoryAdapter {
+            -JpaLectivoTotalImputacionRepository jpaLectivoTotalImputacionRepository
+            -LectivoTotalImputacionMapper mapper
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+            -GetLectivoByIdUseCase getLectivoByIdUseCase
+            -GetTipoChequeraByIdUseCase getTipoChequeraByIdUseCase
+            -GetProductoByIdUseCase getProductoByIdUseCase
+            -GetCuentaByNumeroCuentaUseCase getCuentaByNumeroCuentaUseCase
+            +findAllByTipo(Integer, Integer, Integer) List~LectivoTotalImputacion~
+            +findAllByLectivo(Integer) List~LectivoTotalImputacion~
+            +findByProducto(Integer, Integer, Integer, Integer) Optional~LectivoTotalImputacion~
+            +add(LectivoTotalImputacion) LectivoTotalImputacion
+            +update(Long, LectivoTotalImputacion) Optional~LectivoTotalImputacion~
+            +findById(Long) Optional~LectivoTotalImputacion~
+        }
 
-            class LectivoTotalImputacionMapper {
-                -FacultadMapper facultadMapper
-                -LectivoMapper lectivoMapper
-                -TipoChequeraMapper tipoChequeraMapper
-                -ProductoMapper productoMapper
-                -CuentaMapper cuentaMapper
-                +toDomain(LectivoTotalImputacionEntity) LectivoTotalImputacion
-                +toEntity(LectivoTotalImputacion) LectivoTotalImputacionEntity
-            }
+        class LectivoTotalImputacionMapper {
+            +toDomain(LectivoTotalImputacionEntity) LectivoTotalImputacion
+            +toEntity(LectivoTotalImputacion) LectivoTotalImputacionEntity
+        }
     }
+
     namespace infrastructure_web {
-            class LectivoTotalImputacionController {
-                -LectivoTotalImputacionService service
-                -LectivoTotalImputacionDtoMapper mapper
-                +findAllByLectivo(Integer) ResponseEntity~List~LectivoTotalImputacionResponse~~
-                +findAllByTipo(Integer, Integer, Integer) ResponseEntity~List~LectivoTotalImputacionResponse~~
-                +findByProducto(Integer, Integer, Integer, Integer) ResponseEntity~LectivoTotalImputacionResponse~
-                +add(LectivoTotalImputacionRequest) ResponseEntity~LectivoTotalImputacionResponse~
-                +update(LectivoTotalImputacionRequest, Long) ResponseEntity~LectivoTotalImputacionResponse~
-            }
+        class LectivoTotalImputacionController {
+            -LectivoTotalImputacionService service
+            -LectivoTotalImputacionDtoMapper mapper
+            +findAllByLectivo(Integer) ResponseEntity~List~LectivoTotalImputacionResponse~~
+            +findAllByTipo(Integer, Integer, Integer) ResponseEntity~List~LectivoTotalImputacionResponse~~
+            +findByProducto(Integer, Integer, Integer, Integer) ResponseEntity~LectivoTotalImputacionResponse~
+            +add(LectivoTotalImputacionRequest) ResponseEntity~LectivoTotalImputacionResponse~
+            +update(LectivoTotalImputacionRequest, Long) ResponseEntity~LectivoTotalImputacionResponse~
+        }
 
-            class LectivoTotalImputacionRequest {
-                +Long lectivoTotalImputacionId
-                +Integer facultadId
-                +Integer lectivoId
-                +Integer tipoChequeraId
-                +Integer productoId
-                +BigDecimal numeroCuenta
-            }
+        class LectivoTotalImputacionRequest {
+            +Long lectivoTotalImputacionId
+            +Integer facultadId
+            +Integer lectivoId
+            +Integer tipoChequeraId
+            +Integer productoId
+            +BigDecimal numeroCuenta
+        }
 
-            class LectivoTotalImputacionResponse {
-                +Long lectivoTotalImputacionId
-                +Integer facultadId
-                +Integer lectivoId
-                +Integer tipoChequeraId
-                +Integer productoId
-                +BigDecimal numeroCuenta
-                +Facultad facultad
-                +Lectivo lectivo
-                +TipoChequera tipoChequera
-                +Producto producto
-                +Cuenta cuenta
-            }
+        class LectivoTotalImputacionResponse {
+            +Long lectivoTotalImputacionId
+            +Integer facultadId
+            +Integer lectivoId
+            +Integer tipoChequeraId
+            +Integer productoId
+            +BigDecimal numeroCuenta
+            +FacultadImputacion facultad
+            +LectivoImputacion lectivo
+            +TipoChequeraImputacion tipoChequera
+            +ProductoImputacion producto
+            +CuentaImputacion cuenta
+        }
 
-            class LectivoTotalImputacionDtoMapper {
-                +toDomain(LectivoTotalImputacionRequest) LectivoTotalImputacion
-                +toResponse(LectivoTotalImputacion) LectivoTotalImputacionResponse
-            }
+        class LectivoTotalImputacionDtoMapper {
+            +toDomain(LectivoTotalImputacionRequest) LectivoTotalImputacion
+            +toResponse(LectivoTotalImputacion) LectivoTotalImputacionResponse
+        }
     }
 
-    LectivoTotalImputacion --> Facultad : has
-    LectivoTotalImputacion --> Lectivo : has
-    LectivoTotalImputacion --> TipoChequera : has
-    LectivoTotalImputacion --> Producto : has
-    LectivoTotalImputacion --> Cuenta : has
+    namespace puertos_publicos {
+        class GetFacultadByIdUseCase {
+            << interface >>
+        }
+        class GetLectivoByIdUseCase {
+            << interface >>
+        }
+        class GetTipoChequeraByIdUseCase {
+            << interface >>
+        }
+        class GetProductoByIdUseCase {
+            << interface >>
+        }
+        class GetCuentaByNumeroCuentaUseCase {
+            << interface >>
+        }
+    }
+
+    LectivoTotalImputacion --> FacultadImputacion : has
+    LectivoTotalImputacion --> LectivoImputacion : has
+    LectivoTotalImputacion --> TipoChequeraImputacion : has
+    LectivoTotalImputacion --> ProductoImputacion : has
+    LectivoTotalImputacion --> CuentaImputacion : has
+    TipoChequeraImputacion --> GeograficaImputacion : has
+    TipoChequeraImputacion --> ClaseChequeraImputacion : has
 
     LectivoTotalImputacionService --> FindAllByTipoUseCase : uses
     LectivoTotalImputacionService --> FindAllByLectivoUseCase : uses
@@ -240,17 +285,16 @@ classDiagram
 
     JpaLectivoTotalImputacionRepositoryAdapter ..|> LectivoTotalImputacionRepository : implements
     JpaLectivoTotalImputacionRepositoryAdapter --> JpaLectivoTotalImputacionRepository : uses
-    JpaLectivoTotalImputacionRepositoryAdapter --> LectivoTotalImputacionMapper : uses
+    JpaLectivoTotalImputacionRepositoryAdapter --> LectivoTotalImputacionMapper : maps
+    JpaLectivoTotalImputacionRepositoryAdapter --> GetFacultadByIdUseCase : enrich
+    JpaLectivoTotalImputacionRepositoryAdapter --> GetLectivoByIdUseCase : enrich
+    JpaLectivoTotalImputacionRepositoryAdapter --> GetTipoChequeraByIdUseCase : enrich
+    JpaLectivoTotalImputacionRepositoryAdapter --> GetProductoByIdUseCase : enrich
+    JpaLectivoTotalImputacionRepositoryAdapter --> GetCuentaByNumeroCuentaUseCase : enrich
 
     LectivoTotalImputacionMapper --> LectivoTotalImputacion : maps
     LectivoTotalImputacionMapper --> LectivoTotalImputacionEntity : maps
     JpaLectivoTotalImputacionRepository --> LectivoTotalImputacionEntity : persists
-
-    LectivoTotalImputacionEntity --> FacultadEntity : "references (via FacultadMapper)"
-    LectivoTotalImputacionEntity --> LectivoEntity : "references (via LectivoMapper)"
-    LectivoTotalImputacionEntity --> TipoChequeraEntity : "references (via TipoChequeraMapper)"
-    LectivoTotalImputacionEntity --> ProductoEntity : "references (via ProductoMapper)"
-    LectivoTotalImputacionEntity --> CuentaEntity : "references (via CuentaMapper)"
 
     LectivoTotalImputacionController --> LectivoTotalImputacionService : calls
     LectivoTotalImputacionController --> LectivoTotalImputacionDtoMapper : uses

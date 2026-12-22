@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.usecases;
 
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaVinculada;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -83,7 +84,7 @@ class GetCompraImpresionUseCaseImplTest {
                 .numeroCuenta(new BigDecimal(cuenta))
                 .debita((byte) debita)
                 .importe(new BigDecimal(importe))
-                .cuenta(Cuenta.builder().numeroCuenta(new BigDecimal(cuenta)).nombre(nombre).build())
+                .cuenta(CuentaVinculada.builder().numeroCuenta(new BigDecimal(cuenta)).nombre(nombre).build())
                 .build();
     }
 

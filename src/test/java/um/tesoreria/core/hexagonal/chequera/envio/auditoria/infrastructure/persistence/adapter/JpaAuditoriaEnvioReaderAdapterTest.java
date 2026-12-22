@@ -8,6 +8,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivoDatos;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
@@ -222,12 +225,12 @@ class JpaAuditoriaEnvioReaderAdapterTest {
         return ChequeraSerie.builder()
                 .chequeraId(CHEQUERA_ID)
                 .facultadId(15)
-                .facultad(Facultad.builder().facultadId(15).nombre("Facultad de Ingeniería").build())
+                .facultad(ChequeraSerieFacultad.builder().facultadId(15).nombre("Facultad de Ingeniería").build())
                 .tipoChequeraId(400)
-                .tipoChequera(TipoChequera.builder().tipoChequeraId(400).nombre("Matrícula").build())
+                .tipoChequera(ChequeraSerieTipoChequera.builder().tipoChequeraId(400).nombre("Matrícula").build())
                 .chequeraSerieId(SERIE_ID)
                 .lectivoId(37)
-                .lectivo(Lectivo.builder().lectivoId(37).nombre("2026").build())
+                .lectivo(ChequeraSerieLectivoDatos.builder().lectivoId(37).nombre("2026").build())
                 .geograficaId(1)
                 .enviado((byte) 1)
                 .build();

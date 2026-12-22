@@ -89,4 +89,11 @@ public class JpaValorMovimientoRepositoryAdapter implements ValorMovimientoRepos
             jpaRepository.deleteAllByValorMovimientoIdIn(valorMovimientoIds);
         }
     }
+
+    @Override
+    public Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
+    }
+
 }

@@ -1,33 +1,36 @@
 ---
-title: Asiento Manual — slice hexagonal contable/asientoManual (v12.10.0)
+title: Asiento Manual — slice hexagonal contable/asientoManual (v16.0.5)
 ---
 
 flowchart TD
     subgraph Dominio
         PI["AsientoManualUseCase<br/>registrar / consultar / eliminar / importar"]
-        L["AsientoContableLinea<br/>AsientoContableResultado<br/>(contable/asiento)"]
+        L["AsientoManualLinea<br/>AsientoManualResultado<br/>EjercicioManual<br/>CabeceraManual<br/>MovimientoManual<br/>CuentaManual"]
+        GO["AsientoManualGateway<br/>(puerto de salida)"]
     end
 
     subgraph Aplicacion
         S["AsientoManualService<br/>vínculo 'Registro de Asiento', comprobanteId = 1,<br/>número manual opcional y alta desde planilla XLS"]
         E["AsientoManualException<br/>ORDEN_OCUPADO, ASIENTO_INEXISTENTE, EJERCICIO_INEXISTENTE,<br/>EJERCICIO_BLOQUEADO, SIN_LINEAS, LINEA_INVALIDA,<br/>IMPORTACION_INVALIDA"]
+        EC["AsientoManualConflictoException<br/>409 CONFLICTO"]
         X["Apache POI<br/>WorkbookFactory / Sheet / Cell<br/>columnas 'cuenta', 'debe', 'haber'"]
     end
 
     subgraph Infraestructura
         C["AsientoManualController<br/>POST /api/tesoreria/core/asientoManual<br/>GET|DELETE /api/tesoreria/core/asientoManual/{fecha}/{orden}<br/>POST /api/tesoreria/core/asientoManual/importar (multipart 'archivo')"]
-        M["AsientoContableDtoMapper"]
-        D1["AsientoManualRequest<br/>fecha, numero, concepto, lineas"]
-        H["@ExceptionHandler<br/>409 conflicto de asiento"]
+        M["AsientoManualDtoMapper"]
+        D1["AsientoManualRequest<br/>fecha, numero, concepto, lineas (AsientoManualLineaRequest)"]
+        D2["AsientoManualResponse<br/>fecha, orden, vinculo, totalDebe,<br/>totalHaber, cuadra, lineas"]
+        H["@ExceptionHandler<br/>400 / 404 / 409 conflicto"]
+        GA["AsientoManualGatewayAdapter<br/>compone puertos públicos"]
     end
 
-    subgraph "Slices de apoyo"
-        AS["AsientoService<br/>add / findByAsiento / deleteByAsientoId"]
-        CM["CuentaMovimientoService<br/>findAllByAsiento / createCuentaMovimiento<br/>deleteAsiento(fecha, orden, comprobanteId)"]
-        CU["CuentaService<br/>findAllByNumeroCuentaIn"]
+    subgraph "Puertos públicos de apoyo"
+        AS["AsientoHeaderUseCase<br/>create / find / deleteById"]
+        CM["FindAllByAsientoUseCase<br/>CreateCuentaMovimientoUseCase<br/>DeleteAsientoUseCase.deleteAsientoComprobante"]
+        CU["GetCuentasByNumeroCuentaInUseCase"]
         RK["ReservarOrdenContableUseCase<br/>reservar / registrarUso"]
-        EJ["EjercicioRepository<br/>findByFecha"]
-        AC["AsientoConflictoException<br/>(contable/cuentaMovimiento)"]
+        EJ["GetEjercicioByFechaUseCase"]
     end
 
     C --> M
@@ -35,13 +38,18 @@ flowchart TD
     D1 --> S
     S --> PI
     PI --> L
+    S --> GO
+    GO --> L
+    S --> D2
     S --> X
-    S --> EJ
-    S --> CU
-    S --> CM
-    S --> RK
-    S --> AS
     S --> E
+    S --> EC
     C --> H
-    H --> AC
-    CM --> AC
+    H --> E
+    H --> EC
+    GA --> GO
+    GA --> AS
+    GA --> CM
+    GA --> CU
+    GA --> RK
+    GA --> EJ

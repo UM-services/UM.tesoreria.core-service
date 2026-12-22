@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.personas.persona.application.usecases;
 
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.FindCuotasDeudaPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
@@ -56,11 +57,11 @@ class GetDeudaPersonaUseCaseImplTest {
                 .build();
     }
 
-    private DeudaChequeraDto deuda() {
-        DeudaChequeraDto deuda = new DeudaChequeraDto();
-        deuda.setCuotas(1);
-        deuda.setDeuda(new BigDecimal("100.00"));
-        return deuda;
+    private DeudaChequera deuda() {
+        return DeudaChequera.builder()
+                .cuotas(1)
+                .deuda(new BigDecimal("100.00"))
+                .build();
     }
 
     private ChequeraCuotaDeudaPersona cuota(Long chequeraCuotaId, Integer alternativaId,
@@ -92,7 +93,8 @@ class GetDeudaPersonaUseCaseImplTest {
         ChequeraSerie serie = serie();
         when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID, null))
                 .thenReturn(List.of(serie));
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie)).thenReturn(deuda());
+        when(calculateDeudaUseCase.calculateDeudaExtended(
+                org.mockito.ArgumentMatchers.any(CalculateDeudaUseCase.SerieDeuda.class))).thenReturn(deuda());
 
         OffsetDateTime vencimiento = OffsetDateTime.parse("2026-03-15T03:00:00Z");
         when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
@@ -150,13 +152,14 @@ class GetDeudaPersonaUseCaseImplTest {
                 .lectivoId(37)
                 .alternativaId(1)
                 .build();
-        DeudaChequeraDto sinDeuda = new DeudaChequeraDto();
-        sinDeuda.setCuotas(0);
-        sinDeuda.setDeuda(BigDecimal.ZERO);
+        DeudaChequera sinDeuda = DeudaChequera.builder()
+                .cuotas(0)
+                .deuda(BigDecimal.ZERO)
+                .build();
         when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID, null))
                 .thenReturn(List.of(serie1, serie2));
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie1)).thenReturn(sinDeuda);
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie2)).thenReturn(sinDeuda);
+        when(calculateDeudaUseCase.calculateDeudaExtended(
+                org.mockito.ArgumentMatchers.any(CalculateDeudaUseCase.SerieDeuda.class))).thenReturn(sinDeuda);
         when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
                 2, 2, List.of(500L))).thenReturn(List.of());
         when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(

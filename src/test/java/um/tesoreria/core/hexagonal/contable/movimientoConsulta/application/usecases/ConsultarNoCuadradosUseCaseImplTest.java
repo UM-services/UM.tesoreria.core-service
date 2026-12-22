@@ -5,12 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException.Codigo;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.ArmadoAsientos;
@@ -18,6 +12,9 @@ import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.servi
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.TopeMovimientos;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.AsientoNoCuadrado;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.AsientosNoCuadrados;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.CuentaResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,20 +39,19 @@ class ConsultarNoCuadradosUseCaseImplTest {
     static final OffsetDateTime DIA_2 = OffsetDateTime.parse("2025-03-02T00:00:00Z");
     static final OffsetDateTime DIA_3 = OffsetDateTime.parse("2025-03-03T00:00:00Z");
 
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ComprobanteService comprobanteService;
-    @Mock ProveedorService proveedorService;
+    @Mock MovimientoConsultaGateway gateway;
 
     ConsultarNoCuadradosUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new ConsultarNoCuadradosUseCaseImpl(
-                new LecturaRango(cuentaMovimientoService, new TopeMovimientos(10, 400)),
-                new ArmadoAsientos(cuentaService, comprobanteService, proveedorService));
-        lenient().when(cuentaService.findAllByNumeroCuentaIn(anyList())).thenReturn(List.of(
-                Cuenta.builder().numeroCuenta(new BigDecimal("11101010001")).nombre("Caja").build()));
+                new LecturaRango(gateway, new TopeMovimientos(10, 400)),
+                new ArmadoAsientos(gateway));
+        lenient().when(gateway.findCuentas(anyList())).thenReturn(List.of(
+                new CuentaResumen(new BigDecimal("11101010001"), "Caja")));
+        lenient().when(gateway.findComprobantes()).thenReturn(List.of());
+        lenient().when(gateway.findProveedores(any())).thenReturn(List.of());
     }
 
     static LineaMovimiento linea(long id, OffsetDateTime fecha, int orden, int item, int debita, String importe) {
@@ -65,8 +61,8 @@ class ConsultarNoCuadradosUseCaseImplTest {
 
     @Test
     void listaSoloLosNoCuadradosConLaDiferenciaExacta() {
-        when(cuentaMovimientoService.countByFechaContable(DIA_1, DIA_3)).thenReturn(7L);
-        when(cuentaMovimientoService.findLineasByFechaContable(DIA_1, DIA_3, 11)).thenReturn(List.of(
+        when(gateway.countByFechaContable(DIA_1, DIA_3)).thenReturn(7L);
+        when(gateway.findLineasByFechaContable(DIA_1, DIA_3, 11)).thenReturn(List.of(
                 // Cuadrado, con escalas distintas: no se lista.
                 linea(1, DIA_1, 1, 1, 1, "100.00"),
                 linea(2, DIA_1, 1, 2, 0, "100"),
@@ -98,8 +94,8 @@ class ConsultarNoCuadradosUseCaseImplTest {
 
     @Test
     void rangoSinDiferenciasDevuelveListaVacia() {
-        when(cuentaMovimientoService.countByFechaContable(any(), any())).thenReturn(2L);
-        when(cuentaMovimientoService.findLineasByFechaContable(any(), any(), anyInt())).thenReturn(List.of(
+        when(gateway.countByFechaContable(any(), any())).thenReturn(2L);
+        when(gateway.findLineasByFechaContable(any(), any(), anyInt())).thenReturn(List.of(
                 linea(1, DIA_1, 1, 1, 1, "10.00"),
                 linea(2, DIA_1, 1, 2, 0, "10.00")));
 
@@ -113,11 +109,11 @@ class ConsultarNoCuadradosUseCaseImplTest {
                 .extracting("codigo").isEqualTo(Codigo.FECHAS_REQUERIDAS);
         assertThatThrownBy(() -> useCase.consultarNoCuadrados(DIA_2, DIA_1))
                 .extracting("codigo").isEqualTo(Codigo.DESDE_POSTERIOR);
-        verifyNoInteractions(cuentaMovimientoService);
+        verifyNoInteractions(gateway);
 
-        when(cuentaMovimientoService.countByFechaContable(any(), any())).thenReturn(11L);
+        when(gateway.countByFechaContable(any(), any())).thenReturn(11L);
         assertThatThrownBy(() -> useCase.consultarNoCuadrados(DIA_1, DIA_2))
                 .extracting("codigo").isEqualTo(Codigo.DEMASIADOS_MOVIMIENTOS);
-        verify(cuentaMovimientoService, never()).findLineasByFechaContable(any(), any(), anyInt());
+        verify(gateway, never()).findLineasByFechaContable(any(), any(), anyInt());
     }
 }

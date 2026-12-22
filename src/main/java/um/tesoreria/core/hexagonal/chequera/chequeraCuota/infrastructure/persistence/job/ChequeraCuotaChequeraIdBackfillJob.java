@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persis
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -10,7 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.repository.JpaChequeraCuotaRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,7 +37,7 @@ import java.util.Optional;
 public class ChequeraCuotaChequeraIdBackfillJob {
 
     private final JpaChequeraCuotaRepository repository;
-    private final ChequeraSerieService chequeraSerieService;
+    private final ObjectProvider<GetChequeraSerieByUniqueUseCase> getChequeraSerieByUniqueUseCaseProvider;
 
     @Value("${tesoreria.chequera-cuota.backfill.enabled:true}")
     private boolean enabled;
@@ -98,9 +99,9 @@ public class ChequeraCuotaChequeraIdBackfillJob {
         String key = entity.getFacultadId() + "-" + entity.getTipoChequeraId() + "-" + entity.getChequeraSerieId();
         return cache.computeIfAbsent(key, ignored -> {
             try {
-                return Optional.ofNullable(chequeraSerieService
-                        .findByUnique(entity.getFacultadId(), entity.getTipoChequeraId(), entity.getChequeraSerieId())
-                        .getChequeraId());
+                return getChequeraSerieByUniqueUseCaseProvider.getObject()
+                        .getByUnique(entity.getFacultadId(), entity.getTipoChequeraId(), entity.getChequeraSerieId())
+                        .map(serie -> serie.getChequeraId());
             } catch (RuntimeException e) {
                 return Optional.empty();
             }

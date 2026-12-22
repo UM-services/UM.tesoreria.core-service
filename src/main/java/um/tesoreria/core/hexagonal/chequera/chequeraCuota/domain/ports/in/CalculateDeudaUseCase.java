@@ -1,11 +1,16 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in;
 
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera;
+
+import java.math.BigDecimal;
 
 public interface CalculateDeudaUseCase {
 
-    DeudaChequeraDto calculateDeuda(ChequeraSerie chequeraSerie);
-    DeudaChequeraDto calculateDeudaExtended(ChequeraSerie chequeraSerie);
+    DeudaChequera calculateDeuda(SerieDeuda chequeraSerie);
 
+    DeudaChequera calculateDeudaExtended(SerieDeuda chequeraSerie);
+
+    record SerieDeuda(BigDecimal personaId, Integer documentoId, Integer facultadId, Integer tipoChequeraId,
+                      Long chequeraSerieId, Integer lectivoId, Integer alternativaId, Long chequeraId) {
+    }
 }

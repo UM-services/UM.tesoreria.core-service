@@ -2,14 +2,11 @@ package um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoLinea;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoResumen;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.CuentaIngreso;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,9 +21,7 @@ public class AsientoIngresoResumenBuilder {
 
     private static final int COMPROBANTE_INGRESO = 3;
 
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final AsientoService asientoService;
-    private final CuentaService cuentaService;
+    private final AsientoIngresoGateway gateway;
     private final AsientoIngresoCatalogo catalogo;
 
     public AsientoIngresoResumen build(OffsetDateTime fecha, Integer tipoPagoId, AsientoIngresoRegistro registro) {
@@ -45,12 +40,12 @@ public class AsientoIngresoResumenBuilder {
         }
 
         Integer orden = registro.getOrdenContable();
-        List<AsientoIngresoLinea> lineas = cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2).stream()
+        List<AsientoIngresoLinea> lineas = gateway.findMovimientos(fecha, orden, 0, 2).stream()
                 .filter(movimiento -> movimiento.getComprobanteId() != null
                         && movimiento.getComprobanteId() == COMPROBANTE_INGRESO)
                 .map(movimiento -> AsientoIngresoLinea.builder()
                         .numeroCuenta(movimiento.getNumeroCuenta())
-                        .nombreCuenta(movimiento.getCuenta() == null ? null : movimiento.getCuenta().getNombre())
+                        .nombreCuenta(movimiento.getCuentaNombre())
                         .debita(movimiento.getDebita())
                         .importe(movimiento.getImporte() == null ? BigDecimal.ZERO : movimiento.getImporte())
                         .build())
@@ -61,12 +56,7 @@ public class AsientoIngresoResumenBuilder {
         BigDecimal totalDebe = total(lineas, (byte) 1);
         BigDecimal totalHaber = total(lineas, (byte) 0);
 
-        String vinculo = null;
-        try {
-            vinculo = asientoService.findByAsiento(fecha, orden).getVinculo();
-        } catch (AsientoException e) {
-            // El mapa puede existir sin cabecera (asiento sin movimientos): el legacy muestra totales en cero.
-        }
+        String vinculo = gateway.findAsiento(fecha, orden).map(asiento -> asiento.vinculo()).orElse(null);
 
         return AsientoIngresoResumen.builder()
                 .fecha(fecha)
@@ -95,10 +85,10 @@ public class AsientoIngresoResumenBuilder {
         if (sinNombre.isEmpty()) {
             return;
         }
-        Map<BigDecimal, String> nombres = cuentaService.findAllByNumeroCuentaIn(sinNombre).stream()
-                .filter(cuenta -> cuenta.getNumeroCuenta() != null)
-                .collect(Collectors.toMap(Cuenta::getNumeroCuenta,
-                        cuenta -> cuenta.getNombre() == null ? "" : cuenta.getNombre(),
+        Map<BigDecimal, String> nombres = gateway.findCuentas(sinNombre).stream()
+                .filter(cuenta -> cuenta.numeroCuenta() != null)
+                .collect(Collectors.toMap(CuentaIngreso::numeroCuenta,
+                        cuenta -> cuenta.nombre() == null ? "" : cuenta.nombre(),
                         (primero, segundo) -> primero));
         lineas.stream()
                 .filter(linea -> linea.getNombreCuenta() == null && linea.getNumeroCuenta() != null)

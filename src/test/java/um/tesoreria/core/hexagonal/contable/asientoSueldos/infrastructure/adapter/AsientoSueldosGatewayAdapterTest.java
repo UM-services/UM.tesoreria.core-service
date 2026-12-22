@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.asientoSueldos.infrastructure.adapter;
 
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaVinculada;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -50,7 +51,7 @@ class AsientoSueldosGatewayAdapterTest {
                 CuentaMovimiento.builder().cuentaMovimientoId(1L).fechaContable(FECHA).ordenContable(7)
                         .item(1).numeroCuenta(new BigDecimal("20101010002")).debita((byte) 1)
                         .comprobanteId(1).concepto("Sueldos").importe(new BigDecimal("100"))
-                        .cuenta(Cuenta.builder().numeroCuenta(new BigDecimal("20101010002"))
+                        .cuenta(CuentaVinculada.builder().numeroCuenta(new BigDecimal("20101010002"))
                                 .nombre("Sueldos a pagar").build()).build()));
         when(getCuentasByNumeroCuentaInUseCase.findAllByNumeroCuentaIn(List.of(new BigDecimal("20101010002"))))
                 .thenReturn(List.of(Cuenta.builder().numeroCuenta(new BigDecimal("20101010002")).build()));

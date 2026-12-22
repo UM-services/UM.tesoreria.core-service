@@ -14,13 +14,27 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.4-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.5-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.4**
+**Versión actual (SemVer): 16.0.5**
+
+## Novedades 16.0.5 (verificado en código)
+
+- **fix(persistencia JPA)**: se eliminaron las **10 consultas con `@EntityGraph`** de `src/main/java` (4 repositorios) y se reemplazaron por proyecciones Criteria/read models o fetch explícito con mapeo dentro de transacción (`JpaChequeraCuotaRepositoryCustomImpl`, `JpaChequeraCuotaDeudaRepositoryCustomImpl`, `JpaChequeraPagoRepositoryCustomImpl`, `JpaChequeraSerieRepositoryCustomImpl`, `JpaChequeraCuotaRepositoryAdapter`, `JpaChequeraCuotaDeudaRepositoryAdapter`, `JpaChequeraPagoRepositoryAdapter`). Evita `LazyInitializationException` con `spring.jpa.open-in-view: false`; `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph` impide reintroducir la anotación. Nuevas guías `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md`; `AGENTS.md` actualizado.
+- **refactor(chequera/chequeraCuota)** (20 entradas retiradas de la allowlist): dominio puro con read models locales (`ChequeraCuotaFacultad`, `ChequeraCuotaTipoChequera`, `ChequeraCuotaProducto`, `ChequeraCuotaChequeraSerie` y anidados, `DeudaChequera`, `DeudaData`, `ChequeraCuotaSerieClave`); `ChequeraCuotaEntity`/`ChequeraCuotaMapper` escalares; `ChequeraCuotaReferenciaGateway`/`Adapter` y enrichers `ChequeraCuotaSerieEnricher`/`ChequeraCuotaDeudaEnricher` (`ObjectProvider`); consultas Criteria/derivadas sobre claves de serie con el nuevo `GetChequeraSerieClavesUseCase`; `DeudaChequeraResponse` conserva el JSON y los alias legacy (`tipoChequeraId`, `chequeraSerieId`).
+- **refactor(chequera/chequeraSerie)** (23 entradas retiradas): `ChequeraSerieEntity` escalar y enriquecimiento por puertos públicos con `ChequeraSerieReferenciasResolver`; gateways `ChequeraSerieGateway`/`PreuniversitarioChequeraGateway` con adaptadores sobre puertos públicos; dominio sin imports de Spring en `ChequeraSerieOrden`/`ChequeraSeriePageRequest`/`ChequeraSeriePage`.
+- **refactor(compras/pedidos)** (23 entradas: `compraCotizacion` 6, `compraFormalizacion` 4, `compraPedido` 5, `compraPedidoSecuencia` 3, `compraRecepcion` 5): gateways outbound con read models locales (`CompraPedidoItemDatos`, `CotizacionProcesoDatos`, `CompraFormalizacionDatos`, etc.) y puertos públicos nuevos (`CompraPedidoTransicionUseCase`, `FindPedidosAutorizadosUseCase`, `SumMontoEstimadoByPedidoIdsUseCase`, `CompraPedidoItemDatosUseCase`, `CompraCotizacionProcesoUseCase`, `CompraFormalizacionProcesoUseCase`, `ResolverMinimoCotizacionesUseCase`, `ReservarCorrelativoAnualUseCase` en `compras/correlativo`); correlativos anuales con reserva atómica compartida; `CompraPedidoController` y DTOs con ítems locales conservando el JSON.
+- **refactor(contable)** (35 entradas retiradas): `asiento` (3), `cuentaMovimiento` (5), `asientoIngreso` (6), `asientoApertura` (4), `asientoCierre` (4), `asientoManual` (4), `movimientoConsulta` (3) y `lectivoTotalImputacion` (4) sin deuda cross-slice; modelos/DTOs/mappers locales, entidades/mappers escalares y gateways outbound (`AsientoAperturaGateway`, `AsientoCierreGateway`, `AsientoManualGateway`, `AsientoIngresoGateway`, `CuentaMovimientoEntregaGateway`, `MovimientoConsultaGateway`) sobre puertos públicos; `AsientoManualConflictoException` local conserva el `409 CONFLICTO`; `AperturaResponse`/`CierreResponse`/`AsientoManualResponse` y `LectivoTotalImputacionResponse` conservan el JSON.
+- **allowlists de arquitectura**: `cross-slice-baseline.txt` queda en **165 entradas** (`167` líneas; 99 retiradas respecto de `16.0.4`); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías (0 entradas). `AGENTS.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados.
+- **fix(docs)**: `docs/hexagonal-movimientoConsulta.mmd` actualizado y registrado en `docs/script.js`/`docs/index.html` (contenedor `hexagonal-movimientoConsulta`); diagramas actualizados: `hexagonal-asiento.mmd`, `hexagonal-asientoApertura.mmd`, `hexagonal-asientoCierre.mmd`, `hexagonal-asientoIngreso.mmd`, `hexagonal-asientoManual.mmd`, `hexagonal-chequeraCuota.mmd`, `hexagonal-chequeraPago.mmd`, `hexagonal-chequeraSerie.mmd`, `hexagonal-compraCotizacion.mmd`, `hexagonal-compraCotizacionTramo.mmd`, `hexagonal-compraFormalizacion.mmd`, `hexagonal-compraPedido.mmd`, `hexagonal-compraPedidoItem.mmd`, `hexagonal-compraPedidoSecuencia.mmd`, `hexagonal-compraRecepcion.mmd`, `hexagonal-consultas.mmd`, `hexagonal-cuentaMovimiento.mmd` y `hexagonal-lectivoTotalImputacion.mmd`.
+- **Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL**; sin `@Query`, SQL escrito a mano, `@EntityGraph` ni `@RequestParam` nuevos.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-22): 434 archivos (+12569/−3759); eliminación de `@EntityGraph` en `src/main/java` y limpieza de deuda cross-slice en 11 slices (99 entradas retiradas de `cross-slice-baseline.txt`: 264 → 165), con proyecciones/read models, gateways outbound y DTOs locales que preservan rutas, permisos y JSON; `pom.xml` fija `16.0.5`; sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.4` → `16.0.5`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.4 (verificado en código)
 

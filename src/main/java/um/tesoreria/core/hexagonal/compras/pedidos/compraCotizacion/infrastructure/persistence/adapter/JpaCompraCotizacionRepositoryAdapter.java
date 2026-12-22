@@ -26,14 +26,14 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.infrastructu
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.infrastructure.persistence.repository.JpaCompraCotizacionProveedorItemRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.infrastructure.persistence.repository.JpaCompraCotizacionProveedorRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.infrastructure.persistence.repository.JpaCompraCotizacionRepository;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.persistence.entity.CompraPedidoItemEntity;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.persistence.repository.JpaCompraPedidoItemRepository;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.persistence.entity.CompraPedidoEntity;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.in.SumMontoEstimadoByPedidoIdsUseCase;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.domain.ports.in.CompraPedidoItemDatosUseCase;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,7 +49,8 @@ public class JpaCompraCotizacionRepositoryAdapter implements CompraCotizacionRep
     private final JpaCompraCotizacionProveedorRepository proveedorRepository;
     private final JpaCompraCotizacionProveedorItemRepository proveedorItemRepository;
     private final CompraCotizacionMapper mapper;
-    private final JpaCompraPedidoItemRepository pedidoItemRepository;
+    private final CompraPedidoItemDatosUseCase pedidoItemDatosUseCase;
+    private final SumMontoEstimadoByPedidoIdsUseCase sumMontoEstimadoByPedidoIdsUseCase;
     private final EntityManager entityManager;
 
     @Override
@@ -173,29 +174,33 @@ public class JpaCompraCotizacionRepositoryAdapter implements CompraCotizacionRep
                 itemIds.add(item.getCompraPedidoItemId());
             }
         }
-        Set<Integer> pedidoIds = new LinkedHashSet<>();
-        for (CompraPedidoItemEntity pedidoItem : pedidoItemRepository.findAllById(itemIds)) {
-            if (pedidoItem.getCompraPedidoId() != null) {
-                pedidoIds.add(pedidoItem.getCompraPedidoId());
-            }
+        if (itemIds.isEmpty()) {
+            return List.of();
         }
+        Set<Integer> pedidoIds = new LinkedHashSet<>();
+        pedidoItemDatosUseCase.findByIds(itemIds).stream()
+                .map(item -> item.compraPedidoId())
+                .filter(Objects::nonNull)
+                .forEach(pedidoIds::add);
         return List.copyOf(pedidoIds);
     }
 
     @Override
     public boolean todosLosItemsEnProcesosEnviados(Integer compraPedidoId) {
-        long total = pedidoItemRepository.countByCompraPedidoId(compraPedidoId);
+        long total = pedidoItemDatosUseCase.countByPedido(compraPedidoId);
         if (total == 0) {
+            return false;
+        }
+        List<Integer> itemIds = pedidoItemDatosUseCase.findByPedido(compraPedidoId).stream()
+                .map(item -> item.compraPedidoItemId())
+                .filter(Objects::nonNull)
+                .toList();
+        if (itemIds.isEmpty()) {
             return false;
         }
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
         CriteriaQuery<Long> query = builder.createQuery(Long.class);
         Root<CompraCotizacionItemEntity> item = query.from(CompraCotizacionItemEntity.class);
-
-        Subquery<Integer> itemsDelPedido = query.subquery(Integer.class);
-        Root<CompraPedidoItemEntity> pedidoItem = itemsDelPedido.from(CompraPedidoItemEntity.class);
-        itemsDelPedido.select(pedidoItem.get("compraPedidoItemId"))
-                .where(builder.equal(pedidoItem.get("compraPedidoId"), compraPedidoId));
 
         Subquery<Long> procesosEnviados = query.subquery(Long.class);
         Root<CompraCotizacionEntity> proceso = procesosEnviados.from(CompraCotizacionEntity.class);
@@ -203,7 +208,7 @@ public class JpaCompraCotizacionRepositoryAdapter implements CompraCotizacionRep
                 .where(proceso.get("estado").in(ESTADOS_ENVIADOS));
 
         query.select(builder.countDistinct(item.get("compraPedidoItemId")))
-                .where(item.get("compraPedidoItemId").in(itemsDelPedido),
+                .where(item.get("compraPedidoItemId").in(itemIds),
                         item.get("compraCotizacionId").in(procesosEnviados));
         long cubiertos = entityManager.createQuery(query).getSingleResult();
         return total == cubiertos;
@@ -214,19 +219,12 @@ public class JpaCompraCotizacionRepositoryAdapter implements CompraCotizacionRep
         if (compraPedidoItemIds == null || compraPedidoItemIds.isEmpty()) {
             return BigDecimal.ZERO;
         }
-        CriteriaBuilder builder = entityManager.getCriteriaBuilder();
-        CriteriaQuery<BigDecimal> query = builder.createQuery(BigDecimal.class);
-        Root<CompraPedidoEntity> pedido = query.from(CompraPedidoEntity.class);
-
-        Subquery<Integer> pedidosDeLosItems = query.subquery(Integer.class);
-        Root<CompraPedidoItemEntity> pedidoItem = pedidosDeLosItems.from(CompraPedidoItemEntity.class);
-        pedidosDeLosItems.select(pedidoItem.get("compraPedidoId"))
-                .where(pedidoItem.get("compraPedidoItemId").in(compraPedidoItemIds))
-                .distinct(true);
-
-        query.select(builder.sum(pedido.get("montoEstimado")))
-                .where(pedido.get("compraPedidoId").in(pedidosDeLosItems));
-        BigDecimal suma = entityManager.createQuery(query).getSingleResult();
+        Set<Integer> pedidoIds = new LinkedHashSet<>();
+        pedidoItemDatosUseCase.findByIds(compraPedidoItemIds).stream()
+                .map(item -> item.compraPedidoId())
+                .filter(Objects::nonNull)
+                .forEach(pedidoIds::add);
+        BigDecimal suma = sumMontoEstimadoByPedidoIdsUseCase.sumMontoEstimado(pedidoIds);
         return suma == null ? BigDecimal.ZERO : suma;
     }
 

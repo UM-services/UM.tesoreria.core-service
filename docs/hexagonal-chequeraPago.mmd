@@ -402,6 +402,7 @@ classDiagram
     ChequeraPagoMapper --> ProductoMapper : uses
     ChequeraPagoMapper --> ChequeraCuotaMapper : uses
     JpaChequeraPagoRepository --> ChequeraPagoEntity : persists
+    note for JpaChequeraPagoRepository "Planilla y pagos por facultad/tipo/lectivo con Criteria en JpaChequeraPagoRepositoryCustomImpl (proyección plana y fetch explícito), sin @EntityGraph."
 
     ChequeraPagoController --> ChequeraPagoService : calls
     ChequeraPagoController --> ChequeraPagoDtoMapper : uses

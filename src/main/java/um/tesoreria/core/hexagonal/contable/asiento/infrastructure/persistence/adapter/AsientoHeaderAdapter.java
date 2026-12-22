@@ -65,8 +65,9 @@ public class AsientoHeaderAdapter implements AsientoHeaderUseCase {
             asiento.setFechaContra(fechaContra);
             asiento.setOrdenContra(ordenContra);
             repository.save(asiento);
-        }, () -> repository.save(new AsientoEntity(null, fecha, orden, "contraasiento", fechaContra,
-                ordenContra, null, null)));
+        }, () -> repository.save(AsientoEntity.builder()
+                .fecha(fecha).orden(orden).vinculo("contraasiento")
+                .fechaContra(fechaContra).ordenContra(ordenContra).build()));
     }
 
     @Override
