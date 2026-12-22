@@ -265,10 +265,10 @@ class CreateOrdenPagoUseCaseImplTest {
     }
 
     @Test
-    void rechazaAntesDeEscribirSiLaFacturaYaContabilizadaNoCuadra() {
+    void rechazaAntesDeEscribirSiLaFacturaPendienteDeAsientoNoCuadra() {
         OrdenPagoSolicitud solicitud = solicitud();
         ContextoFactura sinArticulos = new ContextoFactura(FACTURA_ID, 4, (byte) 0, 4484, TOTAL, CUENTA_PROVEEDOR,
-                FECHA_FACTURA, 20, List.of());
+                null, 0, List.of());
         preparar(solicitud, sinArticulos);
 
         assertThatThrownBy(() -> useCase.create(solicitud))

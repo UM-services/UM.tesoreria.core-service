@@ -46,6 +46,8 @@ class OrdenPagoAltaBajaConcurrenteTest {
     @Autowired
     private CreateOrdenPagoUseCase alta;
     @Autowired
+    private um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.PreviewOrdenPagoUseCase preview;
+    @Autowired
     private OrdenPagoEliminacionService baja;
     @Autowired
     private CompraService compraService;
@@ -173,6 +175,7 @@ class OrdenPagoAltaBajaConcurrenteTest {
     void facturaSinArticulosSeRechazaAntesDeEscribirYSinEfectos() {
         sembrar();
         jdbc.update("delete from movprov_detallefactura");
+        assertThat(preview.preview(solicitud("40")).cuadra()).isFalse();
         rechazaSinEfectos("40", "factura sin artículos");
     }
 
@@ -195,6 +198,29 @@ class OrdenPagoAltaBajaConcurrenteTest {
                 .isEqualByComparingTo("100");
         assertThat(asientos.stream().filter(a -> r.proveedorMovimientoId().equals(a.vinculado())).findFirst().orElseThrow().debe())
                 .isEqualByComparingTo("40");
+    }
+
+    @Test
+    void facturaYaContabilizadaSinArticulosNoBloqueaElAltaPorUnAsientoQueSeOmite() {
+        sembrar();
+        alta.create(solicitud("60"));
+        jdbc.update("delete from movprov_detallefactura");
+        var vista = preview.preview(solicitud("40"));
+        System.out.println("EVID preview factura contabilizada sin artículos: cuadra=" + vista.cuadra() + " errores=" + vista.errores());
+        assertThat(vista.cuadra()).isTrue();
+        assertThat(vista.errores()).isEmpty();
+        java.util.Map<String, Long> antes = conteos();
+
+        OrdenPagoResultado r = alta.create(solicitud("40"));
+
+        assertThat(cancelado()).isEqualByComparingTo("100");
+        List<Asiento> asientos = asientos();
+        imprimirAsientos("factura contabilizada sin artículos, pago 40 tras pago 60");
+        assertThat(asientos).hasSize(3).allSatisfy(a -> assertThat(a.debe()).isEqualByComparingTo(a.haber()));
+        assertThat(asientos.stream().filter(a -> Long.valueOf(FACTURA).equals(a.vinculado()))).hasSize(1);
+        assertThat(asientos.stream().filter(a -> r.proveedorMovimientoId().equals(a.vinculado())).findFirst().orElseThrow().debe())
+                .isEqualByComparingTo("40");
+        assertThat(conteos().get("movprov")).isEqualTo(antes.get("movprov") + 1);
     }
 
     @Test

@@ -32,8 +32,8 @@ public class PreviewOrdenPagoUseCaseImpl implements PreviewOrdenPagoUseCase {
         BigDecimal totalHaber = asientos.stream()
                 .map(AsientoPropuesto::totalHaber)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean cuadra = totalDebe.compareTo(totalHaber) == 0
-                && asientos.stream().allMatch(AsientoPropuesto::cuadra);
+        boolean cuadra = AsientoPropuestoBuilder.buildOrdenPago(preparado.contexto(), true).stream()
+                .allMatch(AsientoPropuesto::cuadra);
         if (!cuadra && errores.stream().noneMatch("ERROR: Asiento NO CUADRA"::equals)) {
             errores.add("ERROR: Asiento NO CUADRA");
         }

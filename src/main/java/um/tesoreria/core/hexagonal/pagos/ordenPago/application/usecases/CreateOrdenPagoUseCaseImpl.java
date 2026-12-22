@@ -68,7 +68,7 @@ public class CreateOrdenPagoUseCaseImpl implements CreateOrdenPagoUseCase {
 
         OrdenPagoContexto contexto = preparado.contexto();
         List<AsientoPropuesto> propuestos = AsientoPropuestoBuilder.buildOrdenPago(contexto, false);
-        validarAsientosCuadran(propuestos);
+        validarAsientosCuadran(AsientoPropuestoBuilder.buildOrdenPago(contexto, true));
         OffsetDateTime fecha = normalizar(solicitud.fechaComprobante());
         OffsetDateTime fechaVencimiento = solicitud.fechaVencimiento() == null
                 ? fecha
