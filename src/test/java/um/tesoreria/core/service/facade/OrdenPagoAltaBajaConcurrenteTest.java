@@ -62,14 +62,15 @@ class OrdenPagoAltaBajaConcurrenteTest {
 
     @AfterEach
     void limpiar() {
-        for (String t : List.of("movprov_detallecomprobantes", "movprov_detallevalores", "libro_banco", "movcon", "asiento", "valores", "movprov",
-                "valor", "proveedores", "tiposcomprob", "plancta", "ejercicios")) {
+        for (String t : List.of("movprov_detallecomprobantes", "movprov_detallevalores", "libro_banco", "movcon", "asiento", "valores",
+                "movprov_detallefactura", "movprov", "articulos", "valor", "proveedores", "tiposcomprob", "plancta", "ejercicios")) {
             jdbc.update("delete from " + t);
         }
     }
 
     private static final BigDecimal CUENTA_PROVEEDOR = new BigDecimal("20101090099");
     private static final BigDecimal CUENTA_VALOR = new BigDecimal("10102040001");
+    private static final BigDecimal CUENTA_ARTICULO = new BigDecimal("40102980004");
     private static final long FACTURA = 1_000_000L;
 
     private void sembrar() {
@@ -80,6 +81,7 @@ class OrdenPagoAltaBajaConcurrenteTest {
         }
         jdbc.update("insert into plancta (pla_cuenta, pla_nombre, created) values (?, 'Proveedores', now())", CUENTA_PROVEEDOR);
         jdbc.update("insert into plancta (pla_cuenta, pla_nombre, created) values (?, 'Caja', now())", CUENTA_VALOR);
+        jdbc.update("insert into plancta (pla_cuenta, pla_nombre, created) values (?, 'Gasto', now())", CUENTA_ARTICULO);
         jdbc.update("insert into tiposcomprob (tco_id, tco_descripcion, tco_opago, tco_aplicapend, tco_ctacte, tco_debita, tco_diasvigencia, facturacion_electronica, created) values (1, 'Factura', 0, 0, 1, 0, 0, 0, now())");
         jdbc.update("insert into tiposcomprob (tco_id, tco_descripcion, tco_opago, tco_aplicapend, tco_ctacte, tco_debita, tco_diasvigencia, facturacion_electronica, created) values (6, 'Orden de pago', 1, 0, 0, 1, 0, 0, now())");
         jdbc.update("insert into proveedores (prv_id, prv_razon, prv_cuit, prv_cuenta, prv_habilitado, created) values (1, 'Proveedor', '30-1', ?, 1, now())", CUENTA_PROVEEDOR);
@@ -87,6 +89,9 @@ class OrdenPagoAltaBajaConcurrenteTest {
         jdbc.update("insert into movprov (MvP_ID, MvP_Prv_ID, MvP_NombreBeneficiario, MvP_TCo_ID, MvP_FechaComprob, MvP_Prefijo, MvP_NroComprob,"
                 + " MvP_NetoSinDescuento, MvP_Descuento, MvP_Neto, MvP_Importe, MvP_Cancelado, MvP_Concepto, MvP_ConCargo, MvP_SolicFactura, created, updated)"
                 + " values (?, 1, 'Proveedor', 1, ?, ?, 1, 100, 0, 100, 100, 0, 'Factura', 0, 0, now(), now())", FACTURA, HOY, HOY.getYear());
+        jdbc.update("insert into articulos (art_id, art_nombre, art_cuenta, created) values (1, 'Servicio', ?, now())", CUENTA_ARTICULO);
+        jdbc.update("insert into movprov_detallefactura (fad_id, fad_mvp_id, fad_orden, fad_art_id, fad_cantidad, fad_concepto, fad_preciounitario, fad_preciofinal, created)"
+                + " values (1, ?, 1, 1, 1, 'Servicio', 100, 100, now())", FACTURA);
     }
 
     private OrdenPagoSolicitud solicitud(String pago) {
@@ -100,6 +105,43 @@ class OrdenPagoAltaBajaConcurrenteTest {
         return jdbc.queryForObject("select MvP_Cancelado from movprov where MvP_ID = ?", BigDecimal.class, FACTURA);
     }
 
+    private record Asiento(String fecha, int numero, BigDecimal debe, BigDecimal haber, long lineas, Long vinculado, Long orden) {
+    }
+
+    private List<Asiento> asientos() {
+        return jdbc.query("select MCo_Fecha, MCo_NroComp,"
+                        + " sum(case when MCo_Debita = 1 then MCo_Importe else 0 end) debe,"
+                        + " sum(case when MCo_Debita = 0 then MCo_Importe else 0 end) haber,"
+                        + " count(*) lineas, max(proveedormovimiento_id) vinculado, max(proveedormovimiento_id_orden_pago) orden"
+                        + " from movcon group by MCo_Fecha, MCo_NroComp order by MCo_NroComp",
+                (rs, n) -> new Asiento(rs.getString(1), rs.getInt(2), rs.getBigDecimal(3), rs.getBigDecimal(4), rs.getLong(5),
+                        (Long) rs.getObject(6), (Long) rs.getObject(7)));
+    }
+
+    private void imprimirAsientos(String momento) {
+        System.out.println("EVID asientos " + momento + ": " + asientos());
+    }
+
+    /**
+     * Debe y haber por asiento, no sólo saldo: el de la factura (100/100 con su artículo, uno solo) y el del
+     * valor de B (40/40), todos cuadrados; el de la OP A, anulada y eliminada, ya no existe. El asiento de un valor se vincula por el id de su orden y el de la factura por el id de la factura.
+     */
+    private void verificarAsientos(Long ordenB) {
+        imprimirAsientos("final");
+        List<Asiento> asientos = asientos();
+        assertThat(asientos).allSatisfy(a -> assertThat(a.debe()).isEqualByComparingTo(a.haber()));
+        assertThat(asientos).hasSize(2);
+        Asiento factura = asientos.stream().filter(a -> Long.valueOf(FACTURA).equals(a.vinculado())).findFirst().orElseThrow();
+        assertThat(factura.vinculado()).isEqualTo(FACTURA);
+        assertThat(factura.debe()).isEqualByComparingTo("100");
+        assertThat(factura.haber()).isEqualByComparingTo("100");
+        assertThat(factura.lineas()).isEqualTo(2);
+        Asiento valor = asientos.stream().filter(a -> ordenB.equals(a.vinculado())).findFirst().orElseThrow();
+        assertThat(valor.debe()).isEqualByComparingTo("40");
+        assertThat(valor.haber()).isEqualByComparingTo("40");
+        assertThat(valor.lineas()).isEqualTo(2);
+    }
+
     private List<java.util.Map<String, Object>> aplicaciones() {
         return jdbc.queryForList("select OpC_OrP_ID, OpC_Importe from movprov_detallecomprobantes where OpC_MvP_ID = ? order by OpC_OrP_ID", FACTURA);
     }
@@ -109,7 +151,10 @@ class OrdenPagoAltaBajaConcurrenteTest {
         sembrar();
         OrdenPagoResultado a = alta.create(solicitud("60"));
         assertThat(cancelado()).isEqualByComparingTo("60");
+        imprimirAsientos("tras el alta de A (60)");
+        assertThat(asientos()).hasSize(2).allSatisfy(x -> assertThat(x.debe()).isEqualByComparingTo(x.haber()));
         compraService.anulateOPago(a.proveedorMovimientoId());
+        imprimirAsientos("tras anular A");
 
         baja.eliminar(a.proveedorMovimientoId(), 1L);
         OrdenPagoResultado b = alta.create(solicitud("40"));
@@ -117,6 +162,7 @@ class OrdenPagoAltaBajaConcurrenteTest {
         assertThat(cancelado()).isEqualByComparingTo("40");
         assertThat(aplicaciones()).hasSize(1);
         assertThat(aplicaciones().get(0).get("OPC_ORP_ID")).isEqualTo(b.proveedorMovimientoId());
+        verificarAsientos(b.proveedorMovimientoId());
     }
 
     @Test
@@ -138,6 +184,7 @@ class OrdenPagoAltaBajaConcurrenteTest {
         OrdenPagoResultado a = alta.create(solicitud("60"));
         compraService.anulateOPago(a.proveedorMovimientoId());
         assertThat(cancelado()).isEqualByComparingTo("60");
+        imprimirAsientos((bajaPrimero ? "baja primero" : "alta primero") + ", antes de la concurrencia");
 
         CountDownLatch tomada = new CountDownLatch(1);
         CountDownLatch soltar = new CountDownLatch(1);
@@ -174,6 +221,7 @@ class OrdenPagoAltaBajaConcurrenteTest {
         assertThat((BigDecimal) aplicaciones.get(0).get("OPC_IMPORTE")).isEqualByComparingTo("40");
         assertThat(jdbc.queryForObject("select sum(OpC_Importe) from movprov_detallecomprobantes where OpC_MvP_ID = ?", BigDecimal.class, FACTURA))
                 .isEqualByComparingTo(cancelado());
+        verificarAsientos(((Number) aplicaciones.get(0).get("OPC_ORP_ID")).longValue());
     }
 
     /**
