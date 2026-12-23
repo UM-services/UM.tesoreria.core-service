@@ -23,6 +23,8 @@ import um.tesoreria.core.hexagonal.compras.articulo.application.exception.Articu
 import um.tesoreria.core.hexagonal.compras.articulo.application.service.ArticuloService;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloPaginatedResponse;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloPageRequest;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloRequest;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloSearchResponse;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloResponse;
@@ -32,8 +34,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import um.tesoreria.core.model.PageRequest;
-import um.tesoreria.core.model.PaginatedResponse;
 
 
 @RestController
@@ -105,13 +105,13 @@ public class ArticuloController {
     }
 
     @PostMapping("/tipo/{tipo}/page")
-    public ResponseEntity<PaginatedResponse<ArticuloResponse>> getPaginatedByTipo(
+    public ResponseEntity<ArticuloPaginatedResponse<ArticuloResponse>> getPaginatedByTipo(
             @PathVariable String tipo,
-            @RequestBody(required = false) PageRequest pageRequest) {
+            @RequestBody(required = false) ArticuloPageRequest pageRequest) {
         int page = pageRequest == null || pageRequest.page() == null ? 0 : pageRequest.page();
         int size = pageRequest == null || pageRequest.size() == null ? 20 : pageRequest.size();
             
-        PaginatedResponse<Articulo> domainPage = articuloService.getPaginatedArticulosByTipo(tipo, page, size);
+        var domainPage = articuloService.getPaginatedArticulosByTipo(tipo, page, size);
         
         List<ArticuloResponse> responseList = domainPage.getData().stream()
                 .map(domain -> {
@@ -124,7 +124,7 @@ public class ArticuloController {
                 })
                 .collect(Collectors.toList());
                 
-        PaginatedResponse<ArticuloResponse> paginatedResponse = new PaginatedResponse<>(
+        ArticuloPaginatedResponse<ArticuloResponse> paginatedResponse = new ArticuloPaginatedResponse<>(
                 responseList,
                 domainPage.getTotalElements(),
                 domainPage.getTotalPages(),

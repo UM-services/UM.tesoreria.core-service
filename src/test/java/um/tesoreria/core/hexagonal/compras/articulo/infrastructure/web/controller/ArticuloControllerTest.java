@@ -16,6 +16,7 @@ import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ReferenciaArticulo;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.mapper.ArticuloDtoMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
+import um.tesoreria.core.model.PaginatedResponse;
 
 import java.util.List;
 import java.util.Optional;
@@ -230,6 +231,21 @@ class ArticuloControllerTest {
         assertThat(respuesta).hasStatus(503);
         assertThat(respuesta).bodyJson().extractingPath("$.codigo").isEqualTo("ERROR_INTERNO");
         assertThat(respuesta).bodyText().doesNotContain("select").doesNotContain("pool");
+    }
+
+    @Test
+    void listadoPaginadoUsaElRequestYElResponseDelSlice() {
+        when(service.getPaginatedArticulosByTipo("gasto", 1, 10)).thenReturn(new PaginatedResponse<>(
+                List.of(Articulo.builder().articuloId(10L).nombre("Gasto").build()), 1L, 1, 1, 10));
+
+        var response = mockMvc.post().uri("/articulo/tipo/gasto/page")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"page\":1,\"size\":10}").exchange();
+
+        assertThat(response).hasStatusOk();
+        assertThat(response).bodyJson().extractingPath("$.data[0].articuloId").isEqualTo(10);
+        assertThat(response).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(response).bodyJson().extractingPath("$.currentPage").isEqualTo(1);
+        assertThat(response).bodyJson().extractingPath("$.pageSize").isEqualTo(10);
     }
 
     @Test

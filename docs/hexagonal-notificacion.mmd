@@ -1,0 +1,92 @@
+---
+title: Arquitectura Hexagonal - Notificacion (Fase 5 parte 5a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class PersonaSuspendidoNotificacion
+        class CorreoNotificacion
+        class NotificacionExamen
+        class NotificacionUseCase {
+            << interface >>
+        }
+        class NotificacionExamenUseCase {
+            << interface >>
+        }
+        class NotificacionGateway {
+            << interface >>
+        }
+        class NotificacionExamenRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class NotificacionService
+        class NotificacionExamenService
+    }
+
+    namespace infrastructure {
+        class NotificacionController
+        class NotificacionDtoMapper
+        class PersonaSuspendidoNotificacionRequest
+        class NotificacionGatewayAdapter
+        class NotificacionExamenEntity
+        class NotificacionExamenMapper
+        class JpaNotificacionExamenRepository
+        class JpaNotificacionExamenRepositoryAdapter
+    }
+
+    namespace puertos_publicos {
+        class PublicarCorreoUseCase
+        class MailChequeraUseCase
+        class GetDomicilioByUniqueUseCase
+        class GetFacultadByIdUseCase
+        class PersonaSuspendidoUseCase
+        class GetProveedorMovimientoByIdUseCase
+        class GetProveedorByIdUseCase
+        class GetProveedorComprobantesByOrdenPagoUseCase
+        class GetProveedorMovimientosByIdsUseCase
+        class GetAllComprobantesUseCase
+        class GetProveedorValoresByProveedorMovimientoIdUseCase
+        class GetValorMovimientosByIdInUseCase
+        class FindAllValoresUseCase
+    }
+
+    namespace consumidores {
+        class NotificacionOrdenPagoAdapter
+    }
+
+    NotificacionController --> NotificacionUseCase
+    NotificacionController --> MailChequeraUseCase
+    NotificacionController --> NotificacionDtoMapper
+    NotificacionDtoMapper --> PersonaSuspendidoNotificacionRequest
+    NotificacionDtoMapper --> PersonaSuspendidoNotificacion
+    NotificacionService ..|> NotificacionUseCase
+    NotificacionService --> NotificacionGateway
+    NotificacionService --> CorreoNotificacion
+    NotificacionExamenService ..|> NotificacionExamenUseCase
+    NotificacionExamenService --> NotificacionExamenRepository
+    NotificacionExamenRepository --> NotificacionExamen
+    NotificacionGatewayAdapter ..|> NotificacionGateway
+    NotificacionGatewayAdapter --> PublicarCorreoUseCase
+    NotificacionGatewayAdapter --> GetDomicilioByUniqueUseCase
+    NotificacionGatewayAdapter --> GetFacultadByIdUseCase
+    NotificacionGatewayAdapter --> PersonaSuspendidoUseCase
+    NotificacionGatewayAdapter --> GetProveedorMovimientoByIdUseCase
+    NotificacionGatewayAdapter --> GetProveedorByIdUseCase
+    NotificacionGatewayAdapter --> GetProveedorComprobantesByOrdenPagoUseCase
+    NotificacionGatewayAdapter --> GetProveedorMovimientosByIdsUseCase
+    NotificacionGatewayAdapter --> GetAllComprobantesUseCase
+    NotificacionGatewayAdapter --> GetProveedorValoresByProveedorMovimientoIdUseCase
+    NotificacionGatewayAdapter --> GetValorMovimientosByIdInUseCase
+    NotificacionGatewayAdapter --> FindAllValoresUseCase
+    JpaNotificacionExamenRepositoryAdapter ..|> NotificacionExamenRepository
+    JpaNotificacionExamenRepositoryAdapter --> JpaNotificacionExamenRepository
+    JpaNotificacionExamenRepositoryAdapter --> NotificacionExamenMapper
+    JpaNotificacionExamenRepository --> NotificacionExamenEntity
+    NotificacionExamenMapper --> NotificacionExamenEntity
+    NotificacionExamenMapper --> NotificacionExamen
+    NotificacionOrdenPagoAdapter --> NotificacionUseCase

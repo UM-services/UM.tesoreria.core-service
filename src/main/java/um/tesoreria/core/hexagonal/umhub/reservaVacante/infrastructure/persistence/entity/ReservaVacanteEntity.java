@@ -1,14 +1,17 @@
 package um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.persistence.entity;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.hexagonal.umhub.campanha.infrastructure.persistence.entity.CampanhaEntity;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -43,13 +46,4 @@ public class ReservaVacanteEntity extends Auditable {
     @Builder.Default
     @Column(name = "notificacion_pago", nullable = false)
     private Boolean notificacionPago = false;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "personaUniqueId", referencedColumnName = "clave", insertable = false, updatable = false)
-    private PersonaEntity persona;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "campanhaId", insertable = false, updatable = false)
-    private CampanhaEntity campanha;
-
 }

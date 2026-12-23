@@ -35,14 +35,14 @@ import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.Deuda
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionFullDto;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.setup.domain.model.Setup;
-import um.tesoreria.core.kotlin.model.ChequeraAlternativa;
-import um.tesoreria.core.model.Debito;
-import um.tesoreria.core.model.LectivoTotal;
-import um.tesoreria.core.service.ChequeraAlternativaService;
-import um.tesoreria.core.service.DebitoService;
-import um.tesoreria.core.service.LectivoAlternativaService;
-import um.tesoreria.core.service.LectivoTotalService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.domain.model.ChequeraAlternativa;
+import um.tesoreria.core.hexagonal.cobranza.debito.domain.model.Debito;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.domain.model.LectivoTotal;
+import um.tesoreria.core.hexagonal.chequera.chequeraAlternativa.application.service.ChequeraAlternativaService;
+import um.tesoreria.core.hexagonal.cobranza.debito.application.service.DebitoService;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.application.service.LectivoTotalService;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -85,7 +85,7 @@ public class EmisionChequeraService {
     private final PersonaService personaService;
     private final SetupService setupService;
     private final DebitoService debitoService;
-    private final ChequeraService chequeraService;
+    private final ChequeraFacadeUseCase chequeraService;
     private final um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService usuarioService;
     /**
      * Hibernate ejecuta los INSERT antes de los DELETE de un mismo flush: al regenerar totales y

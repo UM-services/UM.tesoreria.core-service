@@ -6,7 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
@@ -39,9 +39,9 @@ import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.model.PermisoEfectivo;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.ports.in.GetPermisosEfectivosUseCase;
-import um.tesoreria.core.service.LectivoAlternativaService;
-import um.tesoreria.core.service.view.PlantillaArancelService;
-import um.tesoreria.core.model.dto.PlantillaArancelDto;
+import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
+import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.ports.in.PlantillaArancelUseCase;
+import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.model.PlantillaArancel;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -95,7 +95,7 @@ class BorradorEmisionServiceTest {
     @Mock
     private ArancelTipoService arancelTipoService;
     @Mock
-    private PlantillaArancelService plantillaArancelService;
+    private PlantillaArancelUseCase plantillaArancelService;
     @Mock
     private GetPermisosEfectivosUseCase getPermisosEfectivosUseCase;
     @Mock
@@ -391,9 +391,9 @@ class BorradorEmisionServiceTest {
 
     @Test
     void arancelTiposSoloOfreceLosHabilitadosEnLosLectivosNuevos() {
-        var habilitado = ArancelTipoEntity.builder()
+        var habilitado = ArancelTipo.builder()
                 .arancelTipoId(9).descripcion("Ciclo Completo 50% HPUM").habilitado((byte) 1).build();
-        var deshabilitado = ArancelTipoEntity.builder()
+        var deshabilitado = ArancelTipo.builder()
                 .arancelTipoId(3).descripcion("Ciclo Completo + 1/4 Beca").habilitado((byte) 0).build();
         when(arancelTipoService.findAllHabilitados()).thenReturn(List.of(habilitado));
         when(arancelTipoService.findAll()).thenReturn(List.of(deshabilitado, habilitado));
@@ -622,7 +622,7 @@ class BorradorEmisionServiceTest {
 
     @Test
     void laCuotaDePlantillaAplicaLaBecaDeLaSerie() {
-        var fila = new PlantillaArancelDto();
+        var fila = new PlantillaArancel();
         fila.setProductoId(3);
         fila.setAlternativaId(1);
         fila.setCuotaId(6);
@@ -645,7 +645,7 @@ class BorradorEmisionServiceTest {
 
     @Test
     void laCuotaDePlantillaNoAplicaBecaAMatricula() {
-        var fila = new PlantillaArancelDto();
+        var fila = new PlantillaArancel();
         fila.setProductoId(2);
         fila.setAlternativaId(1);
         fila.setCuotaId(1);

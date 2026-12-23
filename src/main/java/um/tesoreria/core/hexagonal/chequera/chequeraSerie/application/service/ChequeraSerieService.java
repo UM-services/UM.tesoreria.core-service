@@ -10,17 +10,17 @@ import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieOrden;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.*;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAlta;
-import um.tesoreria.core.kotlin.model.view.ChequeraSerieAltaFull;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
-import um.tesoreria.core.model.view.ChequeraIncompleta;
-import um.tesoreria.core.model.view.ChequeraKey;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAlta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAltaFull;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraKey;
 
 @Service
 @Slf4j
@@ -115,7 +115,16 @@ public class ChequeraSerieService {
     }
 
     public List<ChequeraSerie> findAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort) {
-        return getChequeraSerieByPersonaUseCase.getAllByPersonaIdAndDocumentoId(personaId, documentoId, sort);
+        return getChequeraSerieByPersonaUseCase.getAllByPersonaIdAndDocumentoId(personaId, documentoId, orden(sort));
+    }
+
+    private static ChequeraSerieOrden orden(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return null;
+        }
+        return sort.stream().anyMatch(order -> "chequeraSerieId".equals(order.getProperty()))
+                ? ChequeraSerieOrden.LECTIVO_Y_CHEQUERA_SERIE_DESC
+                : ChequeraSerieOrden.LECTIVO_DESC;
     }
 
     public List<ChequeraSerie> findAllByFacultad(BigDecimal personaId, Integer documentoId, Integer facultadId) {
@@ -143,8 +152,8 @@ public class ChequeraSerieService {
         return getChequeraSerieAltasUseCase.getAllAltas(lectivoId, facultadId, geograficaId);
     }
 
-    public List<ChequeraSerieAltaFull> findAllAltasFull(Integer lectivoId, Integer facultadId, Integer geograficaId, Integer tipoChequeraId, OffsetDateTime fechaDesdePrimerVencimiento, ChequeraCuotaService chequeraCuotaService) {
-        return getChequeraSerieAltasUseCase.getAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento, chequeraCuotaService);
+    public List<ChequeraSerieAltaFull> findAllAltasFull(Integer lectivoId, Integer facultadId, Integer geograficaId, Integer tipoChequeraId, OffsetDateTime fechaDesdePrimerVencimiento) {
+        return getChequeraSerieAltasUseCase.getAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento);
     }
 
     public List<ChequeraKey> findAllByCbu(String cbu, Integer debitoTipoId) {
@@ -252,7 +261,7 @@ public class ChequeraSerieService {
                 chequeraSerieId);
     }
 
-    public List<FacultadSedeChequeraDto> resumenLectivo(Integer lectivoId) {
+    public List<FacultadSedeChequera> resumenLectivo(Integer lectivoId) {
         return getResumenLectivoUseCase.resumenLectivo(lectivoId);
     }
 

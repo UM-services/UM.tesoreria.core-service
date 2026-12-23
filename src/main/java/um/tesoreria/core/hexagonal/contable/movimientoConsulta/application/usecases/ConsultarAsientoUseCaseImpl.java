@@ -3,14 +3,14 @@ package um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.usec
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException.Codigo;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.ArmadoAsientos;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.AsientoDiario;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.RangoContable;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.in.ConsultarAsientoUseCase;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -27,7 +27,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ConsultarAsientoUseCaseImpl implements ConsultarAsientoUseCase {
 
-    private final CuentaMovimientoService cuentaMovimientoService;
+    private final MovimientoConsultaGateway gateway;
     private final ArmadoAsientos armadoAsientos;
 
     @Override
@@ -44,7 +44,7 @@ public class ConsultarAsientoUseCaseImpl implements ConsultarAsientoUseCase {
             throw new MovimientoConsultaException(Codigo.FECHA_FUERA_DE_RANGO,
                     "La fecha debe estar entre " + RangoContable.MINIMO + " y " + RangoContable.MAXIMO);
         }
-        List<LineaMovimiento> lineas = cuentaMovimientoService.findLineasByAsiento(dia.inicio(), dia.fin(), orden);
+        List<LineaMovimiento> lineas = gateway.findLineasByAsiento(dia.inicio(), dia.fin(), orden);
         if (lineas.isEmpty()) {
             throw new MovimientoConsultaException(Codigo.ASIENTO_INEXISTENTE,
                     "No hay líneas para el asiento " + dia.desde() + " / " + orden);

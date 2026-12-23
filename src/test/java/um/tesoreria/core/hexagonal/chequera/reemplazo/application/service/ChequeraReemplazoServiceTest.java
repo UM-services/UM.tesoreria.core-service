@@ -5,15 +5,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraSerieReemplazoNoEncontradaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ChequeraYaReemplazadaException;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.application.exception.ReemplazoInvalidoException;
-import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.web.dto.ReemplazoChequeraRequest;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.service.ChequeraSerieControlService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ChequeraSerieReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ControlReemplazo;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.ReemplazoChequeraSolicitud;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.ports.out.ChequeraReemplazoGateway;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -31,25 +29,21 @@ class ChequeraReemplazoServiceTest {
     @Mock
     private ChequeraReemplazoStore store;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
-    @Mock
-    private ChequeraSerieControlService chequeraSerieControlService;
-    @Mock
-    private ChequeraService chequeraService;
+    private ChequeraReemplazoGateway gateway;
     @InjectMocks
     private ChequeraReemplazoService service;
 
     @Test
     void reemplazaCopiaActualizaControlYBorraLasFilasReales() {
-        ChequeraSerie origen = serie(1, 2, 3L);
-        ChequeraSerie destino = serie(1, 5, 9L);
-        ReemplazoChequeraRequest request = request(origen, destino);
-        ChequeraSerieControl control = control();
+        ChequeraSerieReemplazo origen = serie(1, 2, 3L);
+        ChequeraSerieReemplazo destino = serie(1, 5, 9L);
+        ReemplazoChequeraSolicitud request = request(origen, destino);
+        ControlReemplazo control = control();
 
-        when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
-        when(chequeraSerieService.findByUnique(1, 5, 9L)).thenReturn(destino);
+        when(gateway.findSerie(1, 2, 3L)).thenReturn(Optional.of(origen));
+        when(gateway.findSerie(1, 5, 9L)).thenReturn(Optional.of(destino));
         when(store.findSerieReemplazo(1, 2, 3L)).thenReturn(Optional.empty());
-        when(chequeraSerieControlService.findByUnique(1, 2, 3L)).thenReturn(control);
+        when(gateway.findOrCreateControl(1, 2, 3L)).thenReturn(control);
 
         service.reemplazar(request);
 
@@ -58,32 +52,31 @@ class ChequeraReemplazoServiceTest {
         assertThat(control.getFacultadIdNueva()).isEqualTo(1);
         assertThat(control.getTipoChequeraIdNueva()).isEqualTo(5);
         assertThat(control.getChequeraSerieIdNueva()).isEqualTo(9L);
-        verify(chequeraSerieControlService).update(control, control.getChequeraSerieControlId());
-        verify(chequeraService).deleteRowsByChequera(1, 2, 3L);
+        verify(gateway).updateControl(control);
+        verify(gateway).deleteRowsByChequera(1, 2, 3L);
     }
 
     @Test
     void noPermiteReemplazarLaMismaChequera() {
-        ChequeraSerie origen = serie(1, 2, 3L);
+        ChequeraSerieReemplazo origen = serie(1, 2, 3L);
 
-        when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
-        when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
+        when(gateway.findSerie(1, 2, 3L)).thenReturn(Optional.of(origen));
 
         assertThatThrownBy(() -> service.reemplazar(request(origen, origen)))
                 .isInstanceOf(ReemplazoInvalidoException.class);
 
         verify(store, never()).copiar(any());
-        verify(chequeraService, never()).deleteRowsByChequera(any(), any(), any());
+        verify(gateway, never()).deleteRowsByChequera(any(), any(), any());
     }
 
     @Test
     void noPermiteReemplazarEntrePersonasDistintas() {
-        ChequeraSerie origen = serie(1, 2, 3L);
-        ChequeraSerie destino = serie(1, 5, 9L);
+        ChequeraSerieReemplazo origen = serie(1, 2, 3L);
+        ChequeraSerieReemplazo destino = serie(1, 5, 9L);
         destino.setPersonaId(new BigDecimal("999"));
 
-        when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
-        when(chequeraSerieService.findByUnique(1, 5, 9L)).thenReturn(destino);
+        when(gateway.findSerie(1, 2, 3L)).thenReturn(Optional.of(origen));
+        when(gateway.findSerie(1, 5, 9L)).thenReturn(Optional.of(destino));
 
         assertThatThrownBy(() -> service.reemplazar(request(origen, destino)))
                 .isInstanceOf(ReemplazoInvalidoException.class);
@@ -93,11 +86,11 @@ class ChequeraReemplazoServiceTest {
 
     @Test
     void noPermiteReemplazarDosVecesLaMismaChequera() {
-        ChequeraSerie origen = serie(1, 2, 3L);
-        ChequeraSerie destino = serie(1, 5, 9L);
+        ChequeraSerieReemplazo origen = serie(1, 2, 3L);
+        ChequeraSerieReemplazo destino = serie(1, 5, 9L);
 
-        when(chequeraSerieService.findByUnique(1, 2, 3L)).thenReturn(origen);
-        when(chequeraSerieService.findByUnique(1, 5, 9L)).thenReturn(destino);
+        when(gateway.findSerie(1, 2, 3L)).thenReturn(Optional.of(origen));
+        when(gateway.findSerie(1, 5, 9L)).thenReturn(Optional.of(destino));
         when(store.findSerieReemplazo(1, 2, 3L)).thenReturn(Optional.of(new ChequeraSerieReemplazo()));
 
         assertThatThrownBy(() -> service.reemplazar(request(origen, destino)))
@@ -107,19 +100,28 @@ class ChequeraReemplazoServiceTest {
     }
 
     @Test
+    void fallaCuandoLaChequeraOrigenNoExiste() {
+        when(gateway.findSerie(1, 2, 3L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.reemplazar(new ReemplazoChequeraSolicitud(1, 2, 3L, 1, 5, 9L)))
+                .isInstanceOf(ChequeraSerieReemplazoNoEncontradaException.class)
+                .hasMessage("Cannot find ChequeraSerie 1/2/3");
+    }
+
+    @Test
     void deshacerRestauraYReseteaElControl() {
         ChequeraSerieReemplazo reemplazo = new ChequeraSerieReemplazo();
         reemplazo.setFacultadId(1);
         reemplazo.setTipoChequeraId(2);
         reemplazo.setChequeraSerieId(3L);
-        ChequeraSerieControl control = control();
+        ControlReemplazo control = control();
         control.setReemplazada((byte) 1);
         control.setFacultadIdNueva(1);
         control.setTipoChequeraIdNueva(5);
         control.setChequeraSerieIdNueva(9L);
 
         when(store.findSerieReemplazoById(10L)).thenReturn(reemplazo);
-        when(chequeraSerieControlService.findByUnique(1, 2, 3L)).thenReturn(control);
+        when(gateway.findOrCreateControl(1, 2, 3L)).thenReturn(control);
 
         service.deshacer(10L);
 
@@ -128,11 +130,11 @@ class ChequeraReemplazoServiceTest {
         assertThat(control.getFacultadIdNueva()).isNull();
         assertThat(control.getTipoChequeraIdNueva()).isNull();
         assertThat(control.getChequeraSerieIdNueva()).isNull();
-        verify(chequeraSerieControlService).update(control, control.getChequeraSerieControlId());
+        verify(gateway).updateControl(control);
     }
 
-    private ChequeraSerie serie(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        return ChequeraSerie.builder()
+    private ChequeraSerieReemplazo serie(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
+        return ChequeraSerieReemplazo.builder()
                 .facultadId(facultadId)
                 .tipoChequeraId(tipoChequeraId)
                 .chequeraSerieId(chequeraSerieId)
@@ -142,24 +144,18 @@ class ChequeraReemplazoServiceTest {
                 .build();
     }
 
-    private ReemplazoChequeraRequest request(ChequeraSerie origen, ChequeraSerie destino) {
-        return ReemplazoChequeraRequest.builder()
-                .facultadId(origen.getFacultadId())
-                .tipoChequeraId(origen.getTipoChequeraId())
-                .chequeraSerieId(origen.getChequeraSerieId())
-                .facultadIdNueva(destino.getFacultadId())
-                .tipoChequeraIdNueva(destino.getTipoChequeraId())
-                .chequeraSerieIdNueva(destino.getChequeraSerieId())
+    private ReemplazoChequeraSolicitud request(ChequeraSerieReemplazo origen, ChequeraSerieReemplazo destino) {
+        return new ReemplazoChequeraSolicitud(origen.getFacultadId(), origen.getTipoChequeraId(),
+                origen.getChequeraSerieId(), destino.getFacultadId(), destino.getTipoChequeraId(),
+                destino.getChequeraSerieId());
+    }
+
+    private ControlReemplazo control() {
+        return ControlReemplazo.builder()
+                .chequeraSerieControlId(99L)
+                .facultadId(1)
+                .tipoChequeraId(2)
+                .chequeraSerieId(3L)
                 .build();
     }
-
-    private ChequeraSerieControl control() {
-        ChequeraSerieControl control = new ChequeraSerieControl();
-        control.setChequeraSerieControlId(99L);
-        control.setFacultadId(1);
-        control.setTipoChequeraId(2);
-        control.setChequeraSerieId(3L);
-        return control;
-    }
-
 }

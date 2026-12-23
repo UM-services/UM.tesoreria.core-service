@@ -15,7 +15,7 @@ import um.tesoreria.core.hexagonal.personas.legajo.domain.ports.in.FindLegajoByU
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.DeudaExamen;
 import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
 import um.tesoreria.core.hexagonal.setup.domain.model.Setup;
-import um.tesoreria.core.kotlin.model.Carrera;
+import um.tesoreria.core.hexagonal.academico.carrera.domain.model.Carrera;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;

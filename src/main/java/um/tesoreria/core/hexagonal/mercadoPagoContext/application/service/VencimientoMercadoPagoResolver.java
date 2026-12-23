@@ -27,4 +27,15 @@ public class VencimientoMercadoPagoResolver {
         return new VencimientoMercadoPago(cuota.getVencimiento3(), cuota.getImporte3());
     }
 
+    public VencimientoMercadoPago seleccionar(um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model
+                                                      .ChequeraCuotaCore cuota, OffsetDateTime hoy) {
+        if (hoy.isEqual(Objects.requireNonNull(cuota.vencimiento1())) || hoy.isBefore(cuota.vencimiento1())) {
+            return new VencimientoMercadoPago(cuota.vencimiento1(), cuota.importe1());
+        }
+        if (hoy.isEqual(Objects.requireNonNull(cuota.vencimiento2())) || hoy.isBefore(cuota.vencimiento2())) {
+            return new VencimientoMercadoPago(cuota.vencimiento2(), cuota.importe2());
+        }
+        return new VencimientoMercadoPago(cuota.vencimiento3(), cuota.importe3());
+    }
+
 }

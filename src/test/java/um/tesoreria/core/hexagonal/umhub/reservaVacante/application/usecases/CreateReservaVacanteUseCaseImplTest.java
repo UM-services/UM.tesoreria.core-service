@@ -8,28 +8,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceVacanteClient;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetPersonaByUniqueUseCase;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.SavePersonaUseCase;
-import um.tesoreria.core.hexagonal.umhub.campanha.application.service.CampanhaService;
-import um.tesoreria.core.hexagonal.umhub.campanha.domain.model.Campanha;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.service.ReservaVacanteRegistrada;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.service.ReservaVacanteRegistroService;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacanteRepository;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto.ReservaVacanteRequest;
-import um.tesoreria.core.model.dto.UMPreferenceMPDto;
-import um.tesoreria.core.service.facade.MercadoPagoCoreService;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.SolicitudReservaVacante;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacantePreferenceGateway;
 
 import java.math.BigDecimal;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -39,122 +30,115 @@ class CreateReservaVacanteUseCaseImplTest {
 
     private static final UUID CAMPANHA_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
     private static final UUID RESERVA_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440001");
+    private static final Long CONTEXTO_ID = 77L;
 
     @Mock
-    private ReservaVacanteRepository repository;
+    private ReservaVacanteRegistroService registroService;
     @Mock
-    private GetPersonaByUniqueUseCase getPersonaByUniqueUseCase;
-    @Mock
-    private SavePersonaUseCase savePersonaUseCase;
-    @Mock
-    private DomicilioService domicilioService;
-    @Mock
-    private CampanhaService campanhaService;
-    @Mock
-    private MercadoPagoCoreService mercadoPagoCoreService;
-    @Mock
-    private PreferenceVacanteClient preferenceVacanteClient;
+    private ReservaVacantePreferenceGateway preferenceGateway;
 
     @InjectMocks
     private CreateReservaVacanteUseCaseImpl useCase;
 
     @Test
     void documentoNullDevuelveBadRequestYNoPersisteNada() {
-        var request = request(null);
+        var solicitud = solicitud(null);
 
-        assertBadRequest(() -> useCase.createReservaVacante(request));
-        verifyNoInteractions(getPersonaByUniqueUseCase, savePersonaUseCase, domicilioService, campanhaService,
-                repository, mercadoPagoCoreService, preferenceVacanteClient);
+        assertBadRequest(() -> useCase.createReservaVacante(solicitud));
+        verifyNoInteractions(registroService, preferenceGateway);
     }
 
     @Test
     void documentoVacioDevuelveBadRequest() {
-        assertBadRequest(() -> useCase.createReservaVacante(request("   ")));
+        assertBadRequest(() -> useCase.createReservaVacante(solicitud("   ")));
     }
 
     @Test
     void documentoSinDigitosDevuelveBadRequest() {
-        var request = request("abc-xyz");
+        var solicitud = solicitud("abc-xyz");
 
-        assertBadRequest(() -> useCase.createReservaVacante(request));
-        verifyNoInteractions(getPersonaByUniqueUseCase, savePersonaUseCase, domicilioService, campanhaService,
-                repository, mercadoPagoCoreService, preferenceVacanteClient);
+        assertBadRequest(() -> useCase.createReservaVacante(solicitud));
+        verifyNoInteractions(registroService, preferenceGateway);
     }
 
     @Test
     void faltaTipoDocumentoDevuelveBadRequest() {
-        var request = request("30123456");
-        request.setTipoDocumento(null);
+        var solicitud = new SolicitudReservaVacante(null, "30123456", "Ana", "Pérez", "ana@example.com", CAMPANHA_ID,
+                null);
 
-        assertBadRequest(() -> useCase.createReservaVacante(request));
+        assertBadRequest(() -> useCase.createReservaVacante(solicitud));
     }
 
     @Test
     void faltaCampanhaDevuelveBadRequest() {
-        var request = request("30123456");
-        request.setCampanhaId(null);
+        var solicitud = new SolicitudReservaVacante(1, "30123456", "Ana", "Pérez", "ana@example.com", null, null);
 
-        assertBadRequest(() -> useCase.createReservaVacante(request));
+        assertBadRequest(() -> useCase.createReservaVacante(solicitud));
     }
 
     @Test
-    void normalizaElDocumentoYCreaLaReserva() {
-        var request = request("30.712.345");
-        var persona = Persona.builder()
-                .uniqueId(10L)
-                .personaId(new BigDecimal("30712345"))
-                .documentoId(1)
-                .nombre("Ana")
-                .apellido("Pérez")
-                .build();
-        var domicilio = Domicilio.builder()
-                .personaId(new BigDecimal("30712345"))
-                .documentoId(1)
-                .emailPersonal("ana@example.com")
-                .build();
-        var campanha = Campanha.builder()
-                .campanhaId(CAMPANHA_ID)
-                .valorReserva(new BigDecimal("10000"))
-                .build();
-        when(getPersonaByUniqueUseCase.findByUnique(new BigDecimal("30712345"), 1)).thenReturn(persona);
-        when(domicilioService.findByUnique(new BigDecimal("30712345"), 1)).thenReturn(domicilio);
-        when(campanhaService.getCampanhaById(CAMPANHA_ID)).thenReturn(Optional.of(campanha));
-        when(repository.create(any())).thenAnswer(invocation -> {
-            ReservaVacante reserva = invocation.getArgument(0);
-            reserva.setReservaVacanteId(RESERVA_ID);
-            return reserva;
-        });
-        when(mercadoPagoCoreService.createContextVacante(any())).thenReturn(UMPreferenceMPDto.builder().build());
+    void normalizaElDocumentoRegistraYPideLaPreferenciaDespuesDelRegistro() {
+        var solicitud = solicitud("30.712.345");
+        var reserva = reservaPendiente();
+        when(registroService.registrar(solicitud, new BigDecimal("30712345")))
+                .thenReturn(new ReservaVacanteRegistrada(reserva, CONTEXTO_ID));
 
-        var result = useCase.createReservaVacante(request);
+        var result = useCase.createReservaVacante(solicitud);
 
-        assertThat(result.getReservaVacanteId()).isEqualTo(RESERVA_ID);
-        assertThat(result.getEstado()).isEqualTo("pendiente");
-        assertThat(result.getImporte()).isEqualByComparingTo("10000");
-        assertThat(result.getPersona()).isSameAs(persona);
-        assertThat(result.getDomicilio()).isSameAs(domicilio);
-        assertThat(result.getCampanha()).isSameAs(campanha);
-        verify(mercadoPagoCoreService).createContextVacante(result);
-        verify(preferenceVacanteClient).createPreference(any());
+        assertThat(result).isSameAs(reserva);
+        verify(registroService).registrar(solicitud, new BigDecimal("30712345"));
+        verify(preferenceGateway).createPreference(CONTEXTO_ID, reserva);
     }
 
     @Test
-    void laCreacionEsTransaccional() throws NoSuchMethodException {
+    void siFallaLaPreferenciaMarcaLaReservaComoFallidaYPropagaElError() {
+        var solicitud = solicitud("30.712.345");
+        var reserva = reservaPendiente();
+        var error = new RuntimeException("mercadopago caido");
+        when(registroService.registrar(solicitud, new BigDecimal("30712345")))
+                .thenReturn(new ReservaVacanteRegistrada(reserva, CONTEXTO_ID));
+        doThrow(error).when(preferenceGateway).createPreference(CONTEXTO_ID, reserva);
+
+        assertThatThrownBy(() -> useCase.createReservaVacante(solicitud)).isSameAs(error);
+
+        verify(registroService).marcarPreferenciaFallida(RESERVA_ID);
+    }
+
+    @Test
+    void siFallaLaCompensacionNoTapaElErrorOriginal() {
+        var solicitud = solicitud("30.712.345");
+        var reserva = reservaPendiente();
+        var error = new RuntimeException("mercadopago caido");
+        when(registroService.registrar(solicitud, new BigDecimal("30712345")))
+                .thenReturn(new ReservaVacanteRegistrada(reserva, CONTEXTO_ID));
+        doThrow(error).when(preferenceGateway).createPreference(CONTEXTO_ID, reserva);
+        doThrow(new IllegalStateException("fallo la compensacion"))
+                .when(registroService).marcarPreferenciaFallida(RESERVA_ID);
+
+        assertThatThrownBy(() -> useCase.createReservaVacante(solicitud)).isSameAs(error);
+
+        verify(registroService).marcarPreferenciaFallida(RESERVA_ID);
+    }
+
+    @Test
+    void elCasoDeUsoNoAbreTransaccionPorqueLaPreferenciaVaDespuesDelCommit() throws NoSuchMethodException {
         var method = CreateReservaVacanteUseCaseImpl.class
-                .getMethod("createReservaVacante", ReservaVacanteRequest.class);
+                .getMethod("createReservaVacante", SolicitudReservaVacante.class);
 
-        assertThat(method.getAnnotation(Transactional.class)).isNotNull();
+        assertThat(method.getAnnotation(Transactional.class)).isNull();
     }
 
-    private ReservaVacanteRequest request(String numeroDocumento) {
-        var request = new ReservaVacanteRequest();
-        request.setTipoDocumento(1);
-        request.setNumeroDocumento(numeroDocumento);
-        request.setNombre("Ana");
-        request.setApellido("Pérez");
-        request.setEmail("ana@example.com");
-        request.setCampanhaId(CAMPANHA_ID);
-        return request;
+    private ReservaVacante reservaPendiente() {
+        return ReservaVacante.builder()
+                .reservaVacanteId(RESERVA_ID)
+                .campanhaId(CAMPANHA_ID)
+                .estado(ReservaVacante.ESTADO_PENDIENTE)
+                .importe(new BigDecimal("10000"))
+                .build();
+    }
+
+    private SolicitudReservaVacante solicitud(String numeroDocumento) {
+        return new SolicitudReservaVacante(1, numeroDocumento, "Ana", "Pérez", "ana@example.com", CAMPANHA_ID, null);
     }
 
     private void assertBadRequest(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {

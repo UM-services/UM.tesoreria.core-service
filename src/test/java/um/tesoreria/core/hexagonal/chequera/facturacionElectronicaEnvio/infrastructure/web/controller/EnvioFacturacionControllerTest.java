@@ -8,9 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.configuration.security.RequierePermiso;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionConflictException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionNotFoundException;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.service.EnvioFacturacionService;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
@@ -144,7 +144,7 @@ class EnvioFacturacionControllerTest {
         response.bodyJson().extractingPath("$.envio.prioridad").isEqualTo(1);
 
         when(service.reenviar(5L, 99L))
-                .thenThrow(new FacturacionElectronicaChequeraNotFoundException("No existe"));
+                .thenThrow(new EnvioFacturacionNotFoundException("No existe"));
         mockMvc.post().uri(BASE + "/99/reenviar").header("X-User-Id", "5")
                 .assertThat().hasStatus(404);
 

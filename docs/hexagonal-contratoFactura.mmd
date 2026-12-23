@@ -1,0 +1,233 @@
+---
+title: Arquitectura Hexagonal - Contratos (facturas, períodos, exclusión y acreditación) - Fase 5 parte 5b-5 (2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class ContratoFactura {
+            +Long contratofacturaId
+            +Long contratoId
+            +Integer comprobanteId
+            +Integer prefijo
+            +Long numerocomprobante
+            +OffsetDateTime fecha
+            +BigDecimal importe
+            +Byte pendiente
+            +Byte excluido
+            +OffsetDateTime acreditacion
+            +Integer envio
+            +String cbu
+        }
+        class ContratoPeriodo {
+            +Long contratoPeriodoId
+            +Long contratoId
+            +Integer anho
+            +Integer mes
+            +Long contratoFacturaId
+            +Long contratoChequeId
+            +BigDecimal importe
+            +Byte marcaTemporal
+            +periodoKey() String
+        }
+        class ContratoExcluido {
+            +String personakey
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellidonombre
+            +BigDecimal total
+        }
+        class ContratoEnvioResumen {
+            +OffsetDateTime acreditacion
+            +Integer envio
+            +Long cantidad
+            +BigDecimal total
+        }
+        class ContratoAcreditacion {
+            +OffsetDateTime referencia
+            +Integer envio
+            +Integer anho
+            +Integer mes
+            +List~Aceptado~ aceptados
+            +List~Rechazo~ rechazos
+            +BigDecimal total
+            +int cantidad
+            +byte[] contenido
+        }
+        class ContratoFacturaUseCase {
+            << interface >>
+            +findAllPendienteByFacultad(Integer, Integer) List~ContratoFactura~
+            +findAllPendienteByPersona(BigDecimal, Integer) List~ContratoFactura~
+            +findAllExcluidoByPersona(BigDecimal, Integer) List~ContratoFactura~
+            +findAllByContrato(Long) List~ContratoFactura~
+            +findAllEnvios(OffsetDateTime, OffsetDateTime) List~ContratoEnvioResumen~
+            +findAllByEnvio(OffsetDateTime, Integer) List~ContratoFactura~
+            +addFactura(Long, Integer, Integer, Long, OffsetDateTime, BigDecimal, Byte, Byte, OffsetDateTime, Integer, String) ContratoFactura
+            +anularEnvio(OffsetDateTime, Integer) void
+            +acreditarFacturas(List~Long~, OffsetDateTime, Integer, String) void
+        }
+        class ContratoPeriodoUseCase {
+            << interface >>
+            +findAllByContrato(Long) List~ContratoPeriodo~
+            +findAllPendienteByContrato(Long) List~ContratoPeriodo~
+            +findAllMarcadoByContrato(Long) List~ContratoPeriodo~
+            +saveAll(List~ContratoPeriodo~) List~ContratoPeriodo~
+        }
+        class ContratoExcluidoUseCase {
+            << interface >>
+            +findAll() List~ContratoExcluido~
+        }
+        class ContratoFacturaRepository {
+            << interface >>
+        }
+        class ContratoPeriodoRepository {
+            << interface >>
+        }
+        class ContratoExcluidoRepository {
+            << interface >>
+        }
+        class ContratoEnvioRepository {
+            << interface >>
+        }
+        class ContratoExternoGateway {
+            << interface >>
+            +findAllPersonasSantander() List~ContratoPersonaData~
+            +findPersona(BigDecimal, Integer) ContratoPersonaData
+            +findBeneficiario(Long) ContratoBeneficiarioData
+            +findDomicilio(BigDecimal, Integer) ContratoDomicilioData
+            +findProvincia(Integer, Integer) ContratoProvinciaData
+            +findDocumento(Integer) ContratoDocumentoData
+            +validarFacultad(Integer) void
+            +findSedeNombre(Integer) String
+            +findCursosByCursoIdAndContratoId(Long, Long) List~ContratoCursoCargoData~
+            +saveCursos(List~ContratoCursoCargoData~) List~ContratoCursoCargoData~
+        }
+    }
+
+    namespace application {
+        class ContratoFacturaService {
+            -ContratoFacturaRepository repository
+            -ContratoEnvioRepository envioRepository
+            -ContratoService contratoService
+        }
+        class ContratoPeriodoService {
+            -ContratoPeriodoRepository repository
+        }
+        class ContratoExcluidoService {
+            -ContratoExcluidoRepository repository
+        }
+        class ContratoToolService {
+            -ContratoFacturaUseCase contratoFacturaService
+            -ContratoPeriodoUseCase contratoPeriodoService
+            -ContratoService contratoService
+            -ContratoExternoGateway externo
+        }
+        class ContratoAcreditacionService {
+            -ContratoService contratoService
+            -ContratoFacturaUseCase contratoFacturaService
+            -ContratoExternoGateway externo
+        }
+        class ContratoRioService {
+            -ContratoService contratoService
+            -ContratoExternoGateway externo
+        }
+    }
+
+    namespace infrastructure {
+        class JpaContratoFacturaRepositoryAdapter
+        class JpaContratoPeriodoRepositoryAdapter
+        class JpaContratoExcluidoRepositoryAdapter
+        class ContratoEnvioRepositoryAdapter
+        class ContratoExternoGatewayAdapter
+        class JpaContratoFacturaRepository
+        class JpaContratoPeriodoRepository
+        class JpaContratoExcluidoRepository
+        class JpaContratoFactura
+        class JpaContratoPeriodo
+        class JpaContratoExcluido
+    }
+
+    class ContratoFacturaController {
+        GET /contratofactura/pendientefacultad
+        GET /contratofactura/envios/desde/hasta
+        GET /contratofactura/envio/fecha/envio
+        POST PUT /contratofactura
+    }
+    class ContratoPeriodoController {
+        GET /contratoperiodo/contrato/contratoId
+        GET /contratoperiodo/periodo/contratoId/anho/mes
+        POST PUT DELETE /contratoperiodo
+    }
+    class ContratoExcluidoController {
+        GET /contratoexcluido/
+    }
+    class ContratoToolController {
+        POST /contratotool/addfactura
+        DELETE /contratotool/deletefactura/id
+        GET /contratotool/rio/referencia
+        GET POST DELETE /contratotool/acreditacion
+        POST /contratotool/ajuste/preview y /ajuste
+    }
+
+    ContratoFacturaController --> ContratoFacturaUseCase
+    ContratoFacturaController --> ContratoFacturaDtoMapper
+    ContratoPeriodoController --> ContratoPeriodoUseCase
+    ContratoPeriodoController --> ContratoPeriodoDtoMapper
+    ContratoExcluidoController --> ContratoExcluidoUseCase
+    ContratoToolController --> ContratoToolService
+    ContratoToolController --> ContratoAcreditacionService
+    ContratoToolController --> ContratoRioService
+    ContratoFacturaService ..|> ContratoFacturaUseCase
+    ContratoFacturaService --> ContratoFacturaRepository
+    ContratoFacturaService --> ContratoEnvioRepository
+    ContratoFacturaService --> ContratoService
+    ContratoPeriodoService ..|> ContratoPeriodoUseCase
+    ContratoPeriodoService --> ContratoPeriodoRepository
+    ContratoExcluidoService ..|> ContratoExcluidoUseCase
+    ContratoExcluidoService --> ContratoExcluidoRepository
+    ContratoToolService --> ContratoFacturaUseCase
+    ContratoToolService --> ContratoPeriodoUseCase
+    ContratoToolService --> ContratoService
+    ContratoToolService --> ContratoExternoGateway
+    ContratoAcreditacionService --> ContratoService
+    ContratoAcreditacionService --> ContratoFacturaUseCase
+    ContratoAcreditacionService --> ContratoExternoGateway
+    ContratoAcreditacionService --> ContratoAcreditacion
+    ContratoRioService --> ContratoService
+    ContratoRioService --> ContratoExternoGateway
+    ContratoFacturaUseCase ..> ContratoFactura
+    ContratoFacturaUseCase ..> ContratoEnvioResumen
+    ContratoPeriodoUseCase ..> ContratoPeriodo
+    ContratoExcluidoUseCase ..> ContratoExcluido
+    ContratoFacturaRepository ..> ContratoFactura
+    ContratoPeriodoRepository ..> ContratoPeriodo
+    ContratoExcluidoRepository ..> ContratoExcluido
+    ContratoEnvioRepository ..> ContratoEnvioResumen
+    ContratoExternoGateway ..> ContratoPersonaData
+    ContratoExternoGateway ..> ContratoBeneficiarioData
+    ContratoExternoGateway ..> ContratoDomicilioData
+    ContratoExternoGateway ..> ContratoProvinciaData
+    ContratoExternoGateway ..> ContratoDocumentoData
+    ContratoExternoGateway ..> ContratoCursoCargoData
+    JpaContratoFacturaRepositoryAdapter ..|> ContratoFacturaRepository
+    JpaContratoPeriodoRepositoryAdapter ..|> ContratoPeriodoRepository
+    JpaContratoExcluidoRepositoryAdapter ..|> ContratoExcluidoRepository
+    ContratoEnvioRepositoryAdapter ..|> ContratoEnvioRepository
+    ContratoEnvioRepositoryAdapter --> ContratoFacturaEntity : Criteria+
+    JpaContratoFacturaRepositoryAdapter --> JpaContratoFacturaRepository
+    JpaContratoPeriodoRepositoryAdapter --> JpaContratoPeriodoRepository
+    JpaContratoExcluidoRepositoryAdapter --> JpaContratoExcluidoRepository
+    JpaContratoFacturaRepository --> ContratoFacturaEntity
+    JpaContratoPeriodoRepository --> ContratoPeriodoEntity
+    JpaContratoExcluidoRepository --> ContratoExcluidoEntity
+    ContratoExternoGatewayAdapter ..|> ContratoExternoGateway
+    ContratoExternoGatewayAdapter --> PersonaBeneficiarioUseCase
+    ContratoExternoGatewayAdapter --> FindAllSantanderUseCase
+    ContratoExternoGatewayAdapter --> GetPersonaByUniqueUseCase
+    ContratoExternoGatewayAdapter --> GetDomicilioByUniqueUseCase
+    ContratoExternoGatewayAdapter --> FindProvinciaByUniqueUseCase
+    ContratoExternoGatewayAdapter --> GetDocumentoByIdUseCase
+    ContratoExternoGatewayAdapter --> GetFacultadByIdUseCase
+    ContratoExternoGatewayAdapter --> GetGeograficaByIdUseCase
+    ContratoExternoGatewayAdapter --> CursoCargoContratadoToolUseCase

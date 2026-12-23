@@ -12,16 +12,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloEntity;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.dependencias.ubicacion.infrastructure.persistence.entity.UbicacionEntity;
 
 /**
  * @author daniel
@@ -48,17 +43,5 @@ public class UbicacionArticuloEntity extends Auditable implements Serializable {
 	
 	@Column(name = "cuenta_contable")
 	private BigDecimal numeroCuenta;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "ubicacionId", insertable = false, updatable = false)
-	private UbicacionEntity ubicacion;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "articuloId", insertable = false, updatable = false)
-	private ArticuloEntity articulo;
-
-	@OneToOne(optional = true)
-	@JoinColumn(name = "cuenta_contable", insertable = false, updatable = false)
-	private CuentaEntity cuenta;
 
 }

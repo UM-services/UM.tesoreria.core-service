@@ -22,7 +22,8 @@ public class UpdateValorMovimientoAsientoUseCaseImpl implements UpdateValorMovim
         ValorMovimiento actualizado = new ValorMovimiento(actual.valorMovimientoId(), actual.valorId(),
                 actual.fechaEmision(), actual.numero(), actual.bancariaIdOrigen(), actual.fechaEfectivizacion(),
                 actual.importe(), actual.estado(), actual.nombreTitular(), actual.cuitTitular(), actual.reemplazo(),
-                fechaContable, ordenContable, actual.letras());
+                fechaContable, ordenContable, actual.letras(), actual.fechaContableAnulacion(),
+                actual.ordenContableAnulacion());
         return valorMovimientoRepository.save(actualizado);
     }
 }

@@ -11,7 +11,8 @@ import um.tesoreria.core.hexagonal.personas.domicilio.application.service.Domici
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.dto.DomicilioRequest;
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.dto.DomicilioResponse;
 import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.mapper.DomicilioDtoMapper;
-import um.tesoreria.core.model.view.DomicilioKey;
+import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.dto.DomicilioKeyResponse;
+import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.mapper.DomicilioKeyDtoMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,6 +25,7 @@ public class DomicilioController {
 
     private final DomicilioService domicilioService;
     private final DomicilioDtoMapper domicilioDtoMapper;
+    private final DomicilioKeyDtoMapper domicilioKeyDtoMapper;
 
     @PostMapping("/")
     public ResponseEntity<DomicilioResponse> create(@RequestBody DomicilioRequest request) {
@@ -59,8 +61,9 @@ public class DomicilioController {
     }
 
     @PostMapping("/unifieds")
-    public ResponseEntity<List<DomicilioKey>> findAllByUnifieds(@RequestBody List<String> unifieds) {
-        return ResponseEntity.ok(domicilioService.findAllByUnifieds(unifieds));
+    public ResponseEntity<List<DomicilioKeyResponse>> findAllByUnifieds(@RequestBody List<String> unifieds) {
+        return ResponseEntity.ok(domicilioService.findAllByUnifieds(unifieds).stream()
+                .map(domicilioKeyDtoMapper::toResponse).toList());
     }
 
     @PutMapping("/{domicilioId}")

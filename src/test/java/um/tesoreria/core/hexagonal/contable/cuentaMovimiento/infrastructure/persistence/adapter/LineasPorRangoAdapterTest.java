@@ -13,6 +13,12 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaM
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.persistence.entity.CuentaMovimientoEntity;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.persistence.mapper.CuentaMovimientoMapper;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.persistence.repository.JpaCuentaMovimientoRepository;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.GetProveedorByIdUseCase;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoByIdUseCase;
+import um.tesoreria.core.hexagonal.track.domain.ports.in.GetTrackByIdUseCase;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -34,6 +40,11 @@ class LineasPorRangoAdapterTest {
     @Autowired JpaCuentaMovimientoRepository movimientos;
     @Autowired JpaCuentaMovimientoRepositoryAdapter adapter;
     @Autowired JdbcTemplate jdbc;
+    @MockitoBean GetCuentaByNumeroCuentaUseCase getCuentaByNumeroCuentaUseCase;
+    @MockitoBean GetProveedorByIdUseCase getProveedorByIdUseCase;
+    @MockitoBean GetComprobanteByIdUseCase getComprobanteByIdUseCase;
+    @MockitoBean GetProveedorMovimientoByIdUseCase getProveedorMovimientoByIdUseCase;
+    @MockitoBean GetTrackByIdUseCase getTrackByIdUseCase;
 
     @BeforeEach
     void cargar() {

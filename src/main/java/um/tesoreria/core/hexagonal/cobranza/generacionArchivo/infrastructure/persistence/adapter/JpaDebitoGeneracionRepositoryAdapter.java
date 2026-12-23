@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.DebitoGeneracionRepository;
-import um.tesoreria.core.model.Debito;
-import um.tesoreria.core.service.DebitoService;
+import um.tesoreria.core.hexagonal.cobranza.debito.domain.model.Debito;
+import um.tesoreria.core.hexagonal.cobranza.debito.application.service.DebitoService;
 
 import java.time.OffsetDateTime;
 import java.util.List;

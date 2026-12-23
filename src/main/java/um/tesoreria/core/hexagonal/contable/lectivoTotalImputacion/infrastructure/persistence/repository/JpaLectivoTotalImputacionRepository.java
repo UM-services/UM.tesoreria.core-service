@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.persistence.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,4 +29,5 @@ public interface JpaLectivoTotalImputacionRepository extends JpaRepository<Lecti
 
 	Optional<LectivoTotalImputacionEntity> findByLectivoTotalImputacionId(Long lectivoTotalImputacionId);
 
+	List<LectivoTotalImputacionEntity> findAllByFacultadIdIn(Collection<Integer> facultadIds);
 }

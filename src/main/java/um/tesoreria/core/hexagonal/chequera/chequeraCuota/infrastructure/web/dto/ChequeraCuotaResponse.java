@@ -5,10 +5,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaProducto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaTipoChequera;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -48,9 +48,9 @@ public class ChequeraCuotaResponse {
     private Byte compensada;
     private Integer tramoId;
 
-    private Facultad facultad;
-    private TipoChequera tipoChequera;
-    private Producto producto;
-    private ChequeraSerie chequeraSerie;
+    private ChequeraCuotaFacultad facultad;
+    private ChequeraCuotaTipoChequera tipoChequera;
+    private ChequeraCuotaProducto producto;
+    private ChequeraCuotaChequeraSerie chequeraSerie;
 
 }

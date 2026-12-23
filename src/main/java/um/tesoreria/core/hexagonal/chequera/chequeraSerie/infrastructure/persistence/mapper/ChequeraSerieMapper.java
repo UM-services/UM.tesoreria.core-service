@@ -1,36 +1,21 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import java.math.BigDecimal;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.mapper.ArancelTipoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieEstadoUsuario;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.mapper.TipoChequeraMapper;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.mapper.DomicilioMapper;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.mapper.FacultadMapper;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.mapper.LectivoMapper;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.mapper.PersonaMapper;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
+
+import java.math.BigDecimal;
 
 @Component
-@RequiredArgsConstructor
 public class ChequeraSerieMapper {
-
-    private final ArancelTipoMapper arancelTipoMapper;
-    private final DomicilioMapper domicilioMapper;
-    private final FacultadMapper facultadMapper;
-    private final GeograficaMapper geograficaMapper;
-    private final LectivoMapper lectivoMapper;
-    private final PersonaMapper personaMapper;
-    private final TipoChequeraMapper tipoChequeraMapper;
 
     public ChequeraSerie toDomainModel(ChequeraSerieEntity entity) {
         if (entity == null) return null;
-        return ChequeraSerie.builder()
+        ChequeraSerie domain = ChequeraSerie.builder()
                 .chequeraId(entity.getChequeraId())
                 .facultadId(entity.getFacultadId())
                 .tipoChequeraId(entity.getTipoChequeraId())
@@ -39,13 +24,6 @@ public class ChequeraSerieMapper {
                 .documentoId(entity.getDocumentoId())
                 .lectivoId(entity.getLectivoId())
                 .arancelTipoId(entity.getArancelTipoId())
-                .arancelTipo(arancelTipoMapper.toDomainModel(entity.getArancelTipo()))
-                .domicilio(domicilioMapper.toDomainModel(entity.getDomicilio()))
-                .facultad(facultadMapper.toDomain(entity.getFacultad()))
-                .lectivo(lectivoMapper.toDomainModel(entity.getLectivo()))
-                .persona(personaMapper.toDomainModel(entity.getPersona()))
-                .tipoChequera(tipoChequeraMapper.toDomainModel(entity.getTipoChequera()))
-                .geografica(geograficaMapper.toDomainModel(entity.getGeografica()))
                 .cursoId(entity.getCursoId())
                 .asentado(entity.getAsentado())
                 .geograficaId(entity.getGeograficaId())
@@ -69,6 +47,36 @@ public class ChequeraSerieMapper {
                 .importeDeuda(entity.getImporteDeuda() != null ? entity.getImporteDeuda() : BigDecimal.ZERO)
                 .ultimoEnvio(entity.getUltimoEnvio())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
+    }
+
+    public ChequeraSerie toDomainFromEstadoUsuario(ChequeraSerieEstadoUsuario row) {
+        if (row == null) return null;
+        return ChequeraSerie.builder()
+                .chequeraId(row.getChequeraId())
+                .facultadId(row.getFacultadId())
+                .tipoChequeraId(row.getTipoChequeraId())
+                .chequeraSerieId(row.getChequeraSerieId())
+                .personaId(row.getPersonaId())
+                .documentoId(row.getDocumentoId())
+                .lectivoId(row.getLectivoId())
+                .geograficaId(row.getGeograficaId())
+                .alternativaId(row.getAlternativaId())
+                .becaPorcentaje(row.getBecaPorcentaje() != null ? row.getBecaPorcentaje() : BigDecimal.ZERO)
+                .hpum(row.getHpum() != null ? row.getHpum() : (byte) 0)
+                .asentado(row.getAsentado())
+                .enviado(row.getEnviado())
+                .retenida(row.getRetenida())
+                .facultad(row.getFacultadNombre() == null ? null : ChequeraSerieFacultad.builder()
+                        .nombre(row.getFacultadNombre()).build())
+                .tipoChequera(row.getTipoChequeraNombre() == null ? null : ChequeraSerieTipoChequera.builder()
+                        .nombre(row.getTipoChequeraNombre()).build())
+                .persona(row.getPersonaApellido() == null && row.getPersonaNombre() == null ? null
+                        : ChequeraSeriePersona.builder()
+                        .apellido(row.getPersonaApellido())
+                        .nombre(row.getPersonaNombre()).build())
+                .build();
     }
 
     public ChequeraSerie toEstadoUsuarioDomain(ChequeraSerieEntity entity) {
@@ -88,13 +96,6 @@ public class ChequeraSerieMapper {
                 .asentado(entity.getAsentado())
                 .enviado(entity.getEnviado())
                 .retenida(entity.getRetenida())
-                .facultad(entity.getFacultad() == null ? null : Facultad.builder()
-                        .nombre(entity.getFacultad().getNombre()).build())
-                .tipoChequera(entity.getTipoChequera() == null ? null : TipoChequera.builder()
-                        .nombre(entity.getTipoChequera().getNombre()).build())
-                .persona(entity.getPersona() == null ? null : Persona.builder()
-                        .apellido(entity.getPersona().getApellido())
-                        .nombre(entity.getPersona().getNombre()).build())
                 .build();
     }
 

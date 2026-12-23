@@ -9,18 +9,15 @@ import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.ArancelI
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.CalcularArancelCommand;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.PeriodoArancel;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.TipoArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.application.exception.ArancelCalculoException;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.ChequeraSerieArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.FacultadArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.GuaraniUbicacionArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.LectivoArancel;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.TipoChequeraArancel;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.ports.in.CalcularArancelUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.ports.out.ArancelCalculoGateway;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.ports.out.GuaraniArancelPort;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.application.service.GuaraniUbicacionService;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.domain.model.GuaraniUbicacion;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,37 +38,36 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CalcularArancelUseCaseImpl implements CalcularArancelUseCase {
 
-    private final ChequeraSerieService chequeraSerieService;
-    private final TipoChequeraService tipoChequeraService;
-    private final FacultadService facultadService;
-    private final LectivoService lectivoService;
-    private final GuaraniUbicacionService guaraniUbicacionService;
+    private final ArancelCalculoGateway gateway;
     private final GuaraniArancelPort guaraniArancelPort;
 
     @Override
     public ArancelCalculo calcular(CalcularArancelCommand command) {
-        ChequeraSerie serie = chequeraSerieService.findByUnique(
-                command.facultadId(), command.tipoChequeraId(), command.chequeraSerieId());
-        TipoChequera tipoChequera = tipoChequeraService.findByTipoChequeraId(serie.getTipoChequeraId());
-        if (tipoChequera.getClaseChequera() == null
-                || tipoChequera.getClaseChequera().getGrado() == null
-                || tipoChequera.getClaseChequera().getGrado() != 1) {
+        ChequeraSerieArancel serie = gateway.findSerieByUnique(
+                        command.facultadId(), command.tipoChequeraId(), command.chequeraSerieId())
+                .orElseThrow(() -> new ArancelCalculoException("Cannot find ChequeraSerie "
+                        + command.facultadId() + "/" + command.tipoChequeraId() + "/" + command.chequeraSerieId()));
+        TipoChequeraArancel tipoChequera = gateway.findTipoChequera(serie.tipoChequeraId())
+                .orElseThrow(() -> new IllegalStateException("No existe el tipo de chequera " + serie.tipoChequeraId()));
+        if (tipoChequera.grado() == null || tipoChequera.grado() != 1) {
             throw new IllegalArgumentException("El cálculo de arancel sólo aplica a chequeras de grado");
         }
 
-        Facultad facultad = facultadService.findByFacultadId(serie.getFacultadId());
-        Lectivo lectivo = lectivoService.findByLectivoId(serie.getLectivoId());
-        if (lectivo.getFechaInicio() == null) {
+        FacultadArancel facultad = gateway.findFacultad(serie.facultadId())
+                .orElseThrow(() -> new IllegalStateException("No existe la facultad " + serie.facultadId()));
+        LectivoArancel lectivo = gateway.findLectivo(serie.lectivoId())
+                .orElseThrow(() -> new IllegalStateException("No existe el lectivo " + serie.lectivoId()));
+        if (lectivo.fechaInicio() == null) {
             throw new IllegalArgumentException("El lectivo no tiene fecha de inicio");
         }
-        if (serie.getPersonaId() == null) {
+        if (serie.personaId() == null) {
             throw new IllegalArgumentException("La serie no tiene persona");
         }
 
         List<String> advertencias = new ArrayList<>();
-        Integer ubicacionId = resolverUbicacion(serie.getGeograficaId(), advertencias);
-        return calcular(serie.getPersonaId().toPlainString(), lectivo.getFechaInicio().getYear(),
-                facultad.getGuaraniResponsableAcademica(), ubicacionId, null, advertencias);
+        Integer ubicacionId = resolverUbicacion(serie.geograficaId(), advertencias);
+        return calcular(serie.personaId().toPlainString(), lectivo.fechaInicio().getYear(),
+                facultad.guaraniResponsableAcademica(), ubicacionId, null, advertencias);
     }
 
     @Override
@@ -110,9 +106,9 @@ public class CalcularArancelUseCaseImpl implements CalcularArancelUseCase {
         if (geograficaId == null) {
             return null;
         }
-        List<Integer> ubicaciones = guaraniUbicacionService.findAll().stream()
-                .filter(ubicacion -> Objects.equals(ubicacion.getGeograficaId(), geograficaId))
-                .map(GuaraniUbicacion::getUbicacion)
+        List<Integer> ubicaciones = gateway.findAllGuaraniUbicaciones().stream()
+                .filter(ubicacion -> Objects.equals(ubicacion.geograficaId(), geograficaId))
+                .map(GuaraniUbicacionArancel::ubicacion)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();

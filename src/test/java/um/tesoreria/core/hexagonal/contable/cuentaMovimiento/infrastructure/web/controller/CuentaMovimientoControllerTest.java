@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.mapper.CuentaMovimientoAsientoDtoMapper;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.mapper.CuentaMovimientoDtoMapper;
 
 import java.math.BigDecimal;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(CuentaMovimientoController.class)
-@Import(CuentaMovimientoDtoMapper.class)
+@Import({CuentaMovimientoDtoMapper.class, CuentaMovimientoAsientoDtoMapper.class})
 class CuentaMovimientoControllerTest {
 
     @Autowired

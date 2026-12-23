@@ -1,0 +1,36 @@
+---
+title: Arquitectura Hexagonal - Módulo Debito (Fase 5 parte 3a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Debito
+        class DebitoRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class DebitoService
+        class DebitoException
+    }
+
+    namespace infrastructure {
+        class DebitoController
+        class DebitoEntity
+        class DebitoMapper
+        class JpaDebitoRepository
+        class DebitoRepositoryAdapter
+    }
+
+    DebitoController --> DebitoService
+    DebitoService --> DebitoRepository
+    DebitoService --> DebitoException
+    DebitoRepositoryAdapter ..|> DebitoRepository
+    DebitoRepositoryAdapter --> JpaDebitoRepository
+    DebitoRepositoryAdapter --> DebitoMapper
+    JpaDebitoRepository --> DebitoEntity
+    DebitoMapper --> Debito
+    DebitoMapper --> DebitoEntity

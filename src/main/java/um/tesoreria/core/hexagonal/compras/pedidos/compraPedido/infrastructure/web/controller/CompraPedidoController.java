@@ -20,10 +20,8 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.w
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.EstimarCompraPedidoRequest;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.RechazarCompraPedidoRequest;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto.RechazarPresupuestoCompraPedidoRequest;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoItemDatos;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.mapper.CompraPedidoDtoMapper;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.application.service.CompraPedidoItemService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.domain.model.CompraPedidoItem;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.web.mapper.CompraPedidoItemDtoMapper;
 
 import java.util.List;
 
@@ -40,8 +38,6 @@ public class CompraPedidoController {
 
     private final CompraPedidoService compraPedidoService;
     private final CompraPedidoDtoMapper compraPedidoDtoMapper;
-    private final CompraPedidoItemService compraPedidoItemService;
-    private final CompraPedidoItemDtoMapper compraPedidoItemDtoMapper;
 
     @GetMapping
     public ResponseEntity<List<CompraPedidoResponse>> findAll() {
@@ -83,7 +79,7 @@ public class CompraPedidoController {
     public ResponseEntity<CompraPedidoResponse> create(@RequestBody CompraPedidoRequest request) {
         try {
             CompraPedido pedido = compraPedidoDtoMapper.toDomain(request);
-            List<CompraPedidoItem> items = compraPedidoItemDtoMapper.toDomain(request.getItems());
+            List<CompraPedidoItemDatos> items = compraPedidoDtoMapper.toItemDomain(request.getItems());
             return ResponseEntity.ok(toResponse(compraPedidoService.crear(pedido, items)));
         } catch (CompraPedidoException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
@@ -95,7 +91,7 @@ public class CompraPedidoController {
                                                        @RequestBody CompraPedidoRequest request) {
         try {
             CompraPedido datos = compraPedidoDtoMapper.toDomain(request);
-            List<CompraPedidoItem> items = compraPedidoItemDtoMapper.toDomain(request.getItems());
+            List<CompraPedidoItemDatos> items = compraPedidoDtoMapper.toItemDomain(request.getItems());
             return ResponseEntity.ok(toResponse(compraPedidoService.actualizar(compraPedidoId, datos, items)));
         } catch (CompraPedidoException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
@@ -209,8 +205,8 @@ public class CompraPedidoController {
 
     private CompraPedidoResponse toResponse(CompraPedido pedido) {
         CompraPedidoResponse response = compraPedidoDtoMapper.toResponse(pedido);
-        response.setItems(compraPedidoItemService.getByPedido(pedido.getCompraPedidoId()).stream()
-                .map(compraPedidoItemDtoMapper::toResponse)
+        response.setItems(compraPedidoService.getItems(pedido.getCompraPedidoId()).stream()
+                .map(compraPedidoDtoMapper::toItemResponse)
                 .toList());
         return response;
     }

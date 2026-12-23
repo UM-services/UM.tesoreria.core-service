@@ -4,26 +4,20 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableLinea;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableResultado;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asientoManual.application.exception.AsientoManualConflictoException;
 import um.tesoreria.core.hexagonal.contable.asientoManual.application.exception.AsientoManualException;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.out.EjercicioRepository;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.model.AsientoManualLinea;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.model.AsientoManualResultado;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.model.CabeceraManual;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.model.EjercicioManual;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.model.MovimientoManual;
+import um.tesoreria.core.hexagonal.contable.asientoManual.domain.ports.out.AsientoManualGateway;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -44,91 +38,86 @@ class AsientoManualServiceTest {
     private static final OffsetDateTime FECHA =
             OffsetDateTime.of(2026, 11, 17, 0, 0, 0, 0, ZoneOffset.UTC);
 
-    @Mock AsientoService asientoService;
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ReservarOrdenContableUseCase reservarOrdenContable;
-    @Mock EjercicioRepository ejercicioRepository;
+    @Mock AsientoManualGateway gateway;
 
     AsientoManualService service;
 
     @BeforeEach
     void preparar() {
-        service = new AsientoManualService(asientoService, cuentaMovimientoService, cuentaService,
-                reservarOrdenContable, ejercicioRepository);
-        lenient().when(cuentaService.findAllByNumeroCuentaIn(any())).thenReturn(List.of());
-        lenient().when(cuentaMovimientoService.createCuentaMovimiento(any()))
-                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        service = new AsientoManualService(gateway);
+        lenient().when(gateway.findCuentas(any())).thenReturn(List.of());
+        lenient().when(gateway.crearLinea(any(), any(), any(), any(), any(), any(), any()))
+                .thenAnswer(invocacion -> MovimientoManual.builder()
+                        .numeroCuenta(invocacion.getArgument(3))
+                        .debita(invocacion.getArgument(4))
+                        .importe(invocacion.getArgument(6))
+                        .comprobanteId(1)
+                        .build());
     }
 
     private void ejercicioHabilitado() {
-        when(ejercicioRepository.findByFecha(FECHA.toLocalDate())).thenReturn(Optional.of(
-                Ejercicio.builder().ejercicioId(15).nombre("Ejercicio 2026")
-                        .fechaInicio(LocalDate.of(2026, 3, 1)).fechaFinal(LocalDate.of(2027, 2, 28))
-                        .bloqueado((byte) 0).build()));
+        when(gateway.findEjercicioByFecha(FECHA.toLocalDate()))
+                .thenReturn(Optional.of(new EjercicioManual((byte) 0)));
     }
 
-    private List<AsientoContableLinea> lineas() {
+    private List<AsientoManualLinea> lineas() {
         return List.of(
-                new AsientoContableLinea(new BigDecimal("10102040001"), null, (byte) 1, new BigDecimal("100.00")),
-                new AsientoContableLinea(new BigDecimal("30101020002"), null, (byte) 0, new BigDecimal("100.00")));
+                new AsientoManualLinea(new BigDecimal("10102040001"), null, (byte) 1, new BigDecimal("100.00")),
+                new AsientoManualLinea(new BigDecimal("30101020002"), null, (byte) 0, new BigDecimal("100.00")));
     }
 
     @Test
     void registraConOrdenReservadoYCabeceraPropia() {
         ejercicioHabilitado();
-        when(reservarOrdenContable.reservar(FECHA)).thenReturn(7);
+        when(gateway.reservarOrden(FECHA)).thenReturn(7);
 
-        AsientoContableResultado resultado = service.registrar(FECHA, null, "Ajuste", lineas());
+        AsientoManualResultado resultado = service.registrar(FECHA, null, "Ajuste", lineas());
 
         assertThat(resultado.orden()).isEqualTo(7);
         assertThat(resultado.totalDebe()).isEqualByComparingTo("100.00");
         assertThat(resultado.totalHaber()).isEqualByComparingTo("100.00");
         assertThat(resultado.cuadra()).isTrue();
-        ArgumentCaptor<AsientoEntity> cabecera = ArgumentCaptor.forClass(AsientoEntity.class);
-        verify(asientoService).add(cabecera.capture());
-        assertThat(cabecera.getValue().getVinculo()).isEqualTo("Registro de Asiento");
-        verify(cuentaMovimientoService, org.mockito.Mockito.times(2)).createCuentaMovimiento(any());
+        verify(gateway).crearCabecera(FECHA, 7, "Registro de Asiento");
+        verify(gateway, org.mockito.Mockito.times(2)).crearLinea(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void conNumeroManualLibreNoReservaYRegistraUso() {
         ejercicioHabilitado();
-        when(asientoService.findByAsiento(FECHA, 9)).thenThrow(new AsientoException(FECHA, 9));
-        when(cuentaMovimientoService.findAllByAsiento(FECHA, 9, 0, 2)).thenReturn(List.of());
+        when(gateway.findCabecera(FECHA, 9)).thenReturn(Optional.empty());
+        when(gateway.findMovimientos(FECHA, 9, 0, 2)).thenReturn(List.of());
 
-        AsientoContableResultado resultado = service.registrar(FECHA, 9, "Ajuste", lineas());
+        AsientoManualResultado resultado = service.registrar(FECHA, 9, "Ajuste", lineas());
 
         assertThat(resultado.orden()).isEqualTo(9);
-        verify(reservarOrdenContable, never()).reservar(any());
-        verify(reservarOrdenContable).registrarUso(FECHA, 9);
+        verify(gateway, never()).reservarOrden(any());
+        verify(gateway).registrarUso(FECHA, 9);
     }
 
     @Test
     void conNumeroManualOcupadoRechaza() {
         ejercicioHabilitado();
-        when(asientoService.findByAsiento(FECHA, 9)).thenReturn(AsientoEntity.builder()
-                .asientoId(1L).fecha(FECHA).orden(9).vinculo("Registro de Asiento").build());
+        when(gateway.findCabecera(FECHA, 9)).thenReturn(Optional.of(
+                new CabeceraManual(1L, "Registro de Asiento")));
 
         assertThatThrownBy(() -> service.registrar(FECHA, 9, "Ajuste", lineas()))
                 .isInstanceOf(AsientoManualException.class)
                 .hasMessageContaining("ya existe");
 
-        verify(reservarOrdenContable, never()).reservar(any());
-        verify(asientoService, never()).add(any());
+        verify(gateway, never()).reservarOrden(any());
+        verify(gateway, never()).crearCabecera(any(), any(), any());
     }
 
     @Test
     void ejercicioBloqueadoRechaza() {
-        when(ejercicioRepository.findByFecha(FECHA.toLocalDate())).thenReturn(Optional.of(
-                Ejercicio.builder().ejercicioId(15).fechaInicio(LocalDate.of(2026, 3, 1))
-                        .fechaFinal(LocalDate.of(2027, 2, 28)).bloqueado((byte) 1).build()));
+        when(gateway.findEjercicioByFecha(FECHA.toLocalDate()))
+                .thenReturn(Optional.of(new EjercicioManual((byte) 1)));
 
         assertThatThrownBy(() -> service.registrar(FECHA, null, "Ajuste", lineas()))
                 .isInstanceOf(AsientoManualException.class)
                 .hasMessageContaining("bloqueado");
 
-        verify(reservarOrdenContable, never()).reservar(any());
+        verify(gateway, never()).reservarOrden(any());
     }
 
     @Test
@@ -150,7 +139,7 @@ class AsientoManualServiceTest {
             archivo = salida.toByteArray();
         }
 
-        List<AsientoContableLinea> lineas = service.importar(new ByteArrayInputStream(archivo));
+        List<AsientoManualLinea> lineas = service.importar(new ByteArrayInputStream(archivo));
 
         assertThat(lineas).hasSize(2);
         assertThat(lineas.get(0).numeroCuenta()).isEqualByComparingTo("10102040001");
@@ -161,8 +150,8 @@ class AsientoManualServiceTest {
 
     @Test
     void consultaInexistenteDevuelveError() {
-        when(asientoService.findByAsiento(FECHA, 7)).thenThrow(new AsientoException(FECHA, 7));
-        when(cuentaMovimientoService.findAllByAsiento(FECHA, 7, 0, 2)).thenReturn(List.of());
+        when(gateway.findCabecera(FECHA, 7)).thenReturn(Optional.empty());
+        when(gateway.findMovimientos(FECHA, 7, 0, 2)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.consultar(FECHA, 7))
                 .isInstanceOf(AsientoManualException.class)
@@ -172,12 +161,27 @@ class AsientoManualServiceTest {
     @Test
     void eliminaSoloElAsientoManual() {
         ejercicioHabilitado();
-        when(asientoService.findByAsiento(FECHA, 7)).thenReturn(AsientoEntity.builder()
-                .asientoId(3L).fecha(FECHA).orden(7).vinculo("Registro de Asiento").build());
+        when(gateway.findCabecera(FECHA, 7)).thenReturn(Optional.of(
+                new CabeceraManual(3L, "Registro de Asiento")));
+        when(gateway.eliminarLineas(FECHA, 7, 1)).thenReturn(Optional.empty());
+
         service.eliminar(FECHA, 7);
 
-        verify(cuentaMovimientoService).deleteAsiento(FECHA, 7, 1);
-        verify(asientoService).deleteByAsientoId(3L);
+        verify(gateway).eliminarLineas(FECHA, 7, 1);
+        verify(gateway).eliminarCabecera(3L);
     }
 
+    @Test
+    void eliminarConLineasAjenasTraduceConflicto() {
+        ejercicioHabilitado();
+        when(gateway.findCabecera(FECHA, 7)).thenReturn(Optional.of(
+                new CabeceraManual(3L, "Registro de Asiento")));
+        when(gateway.eliminarLineas(FECHA, 7, 1)).thenReturn(Optional.of("El asiento tiene líneas de otro comprobante"));
+
+        assertThatThrownBy(() -> service.eliminar(FECHA, 7))
+                .isInstanceOf(AsientoManualConflictoException.class)
+                .hasMessageContaining("otro comprobante");
+
+        verify(gateway, never()).eliminarCabecera(any());
+    }
 }

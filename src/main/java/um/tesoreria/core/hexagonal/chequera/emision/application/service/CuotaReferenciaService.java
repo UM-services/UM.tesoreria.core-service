@@ -17,8 +17,8 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReferenciaCuo
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
 import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.model.view.TipoChequeraLectivoSede;
-import um.tesoreria.core.service.view.TipoChequeraLectivoSedeService;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraLectivoSede;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.TipoChequeraLectivoSedeUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -51,7 +51,7 @@ public class CuotaReferenciaService {
     private final LectivoService lectivoService;
     private final ArancelPorcentajeService arancelPorcentajeService;
     // Vista legacy de tipos con diseño por facultad/lectivo/sede (sólo lectura).
-    private final TipoChequeraLectivoSedeService tipoChequeraLectivoSedeService;
+    private final TipoChequeraLectivoSedeUseCase tipoChequeraLectivoSedeService;
 
     private final Map<String, Candidatos> candidatosCache = new ConcurrentHashMap<>();
     private final Map<String, BigDecimal> porcentajesCache = new ConcurrentHashMap<>();

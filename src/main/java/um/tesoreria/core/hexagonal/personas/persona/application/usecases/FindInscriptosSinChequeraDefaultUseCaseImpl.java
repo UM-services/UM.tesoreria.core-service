@@ -6,13 +6,13 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.extern.consumer.InscripcionFacultadConsumer;
 import um.tesoreria.core.extern.consumer.LegajoFacultadConsumer;
-import um.tesoreria.core.extern.model.kotlin.InscripcionFacultad;
-import um.tesoreria.core.extern.model.kotlin.LegajoFacultad;
+import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.InscripcionFacultad;
+import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.LegajoFacultad;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.FindInscriptosSinChequeraDefaultUseCase;
-import um.tesoreria.core.kotlin.model.CarreraChequera;
+import um.tesoreria.core.hexagonal.chequera.carreraChequera.domain.model.CarreraChequera;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
-import um.tesoreria.core.service.CarreraChequeraService;
+import um.tesoreria.core.hexagonal.chequera.carreraChequera.application.service.CarreraChequeraService;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
 
 import java.util.ArrayList;

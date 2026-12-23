@@ -240,6 +240,7 @@ classDiagram
     JpaArchivoBancoRepositoryAdapter ..|> ArchivoBancoRepository : implements
     JpaDebitoCobranzaRepositoryAdapter ..|> DebitoCobranzaRepository : implements
     JpaPayPerTicRendicionRepositoryAdapter ..|> PayPerTicRendicionRepository : implements
+    JpaPayPerTicRendicionRepositoryAdapter --> PayPerTicUseCase : findPendientesByPeriodo/marcarImportado
     JpaReemplazoRepositoryAdapter ..|> ReemplazoRepository : implements
 
     JpaArchivoImportadoRepositoryAdapter --> ArchivoImportadoEntity : persists
@@ -248,7 +249,17 @@ classDiagram
 
     ImportacionPagoController --> ImportacionPagoService : calls
     ImportacionPagoController --> ImportacionPagoDtoMapper : uses
+    ImportacionPagoController --> PayPerTicFileUseCase : upload
 
+    class PayPerTicUseCase {
+        << external >>
+        +findPendientesByPeriodo(OffsetDateTime, OffsetDateTime) List~PayPerTic~
+        +marcarImportado(String)
+    }
+    class PayPerTicFileUseCase {
+        << external >>
+        +upload(String, String)
+    }
     class ChequeraCuotaService {
         << external >>
         +findByUnique(Integer, Integer, Long, Integer, Integer, Integer) ChequeraCuota

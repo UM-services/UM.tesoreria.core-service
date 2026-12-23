@@ -18,8 +18,8 @@ import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoCo
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PreferenciaPatch;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.VencimientoMercadoPago;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
-import um.tesoreria.core.model.dto.MercadoPagoContextDto;
-import um.tesoreria.core.model.dto.UMPreferenceMPDto;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.MercadoPagoContextDto;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 
 import java.math.BigDecimal;
 import java.time.Clock;

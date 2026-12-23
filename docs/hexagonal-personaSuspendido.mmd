@@ -1,0 +1,56 @@
+---
+title: Arquitectura Hexagonal - PersonaSuspendido (Fase 5 parte 5a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class PersonaSuspendido
+        class PersonaSuspendidoUseCase {
+            << interface >>
+        }
+        class PersonaSuspendidoRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PersonaSuspendidoService
+        class PersonaSuspendidoException
+    }
+
+    namespace infrastructure {
+        class PersonaSuspendidoController
+        class PersonaSuspendidoDtoMapper
+        class PersonaSuspendidoRequest
+        class PersonaSuspendidoResponse
+        class PersonaSuspendidoEntity
+        class PersonaSuspendidoMapper
+        class JpaPersonaSuspendidoRepository
+        class JpaPersonaSuspendidoRepositoryAdapter
+    }
+
+    namespace consumidores {
+        class NotificacionResultadoListener
+        class SheetService
+        class NotificacionGatewayAdapter
+    }
+
+    PersonaSuspendidoController --> PersonaSuspendidoUseCase
+    PersonaSuspendidoController --> PersonaSuspendidoDtoMapper
+    PersonaSuspendidoDtoMapper --> PersonaSuspendidoRequest
+    PersonaSuspendidoDtoMapper --> PersonaSuspendidoResponse
+    PersonaSuspendidoService ..|> PersonaSuspendidoUseCase
+    PersonaSuspendidoService --> PersonaSuspendidoRepository
+    PersonaSuspendidoService --> PersonaSuspendidoException
+    PersonaSuspendidoRepository --> PersonaSuspendido
+    JpaPersonaSuspendidoRepositoryAdapter ..|> PersonaSuspendidoRepository
+    JpaPersonaSuspendidoRepositoryAdapter --> JpaPersonaSuspendidoRepository
+    JpaPersonaSuspendidoRepositoryAdapter --> PersonaSuspendidoMapper
+    JpaPersonaSuspendidoRepository --> PersonaSuspendidoEntity
+    PersonaSuspendidoMapper --> PersonaSuspendidoEntity
+    PersonaSuspendidoMapper --> PersonaSuspendido
+    NotificacionResultadoListener --> PersonaSuspendidoUseCase
+    SheetService --> PersonaSuspendidoUseCase
+    NotificacionGatewayAdapter --> PersonaSuspendidoUseCase

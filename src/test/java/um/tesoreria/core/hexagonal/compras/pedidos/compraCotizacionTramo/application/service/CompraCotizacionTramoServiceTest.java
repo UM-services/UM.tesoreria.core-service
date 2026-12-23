@@ -12,8 +12,8 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.ports.in.GetAllCotizacionTramosUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.ports.in.GetCotizacionTramoByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.ports.in.UpdateCotizacionTramoUseCase;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraReferencia.application.service.CompraReferenciaService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraReferencia.domain.model.CompraReferencia;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.model.ReferenciaCotizacion;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.domain.ports.out.CompraCotizacionTramoGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,7 +34,7 @@ class CompraCotizacionTramoServiceTest {
     @Mock private CreateCotizacionTramoUseCase createCotizacionTramoUseCase;
     @Mock private UpdateCotizacionTramoUseCase updateCotizacionTramoUseCase;
     @Mock private DeleteCotizacionTramoUseCase deleteCotizacionTramoUseCase;
-    @Mock private CompraReferenciaService compraReferenciaService;
+    @Mock private CompraCotizacionTramoGateway gateway;
 
     @InjectMocks
     private CompraCotizacionTramoService service;
@@ -83,8 +83,8 @@ class CompraCotizacionTramoServiceTest {
 
     @Test
     void resolverMinimoUsaLaReferenciaYLosTramos() {
-        when(compraReferenciaService.getByEjercicioId(15))
-                .thenReturn(Optional.of(CompraReferencia.builder().ejercicioId(15).importe(new BigDecimal("100000")).build()));
+        when(gateway.findReferencia(15))
+                .thenReturn(Optional.of(new ReferenciaCotizacion(15, new BigDecimal("100000"))));
         when(getAllCotizacionTramosUseCase.getAll()).thenReturn(List.of(
                 CompraCotizacionTramo.builder().topeMultiplico(2).cantidadMinima(1).activo((byte) 1).build(),
                 CompraCotizacionTramo.builder().topeMultiplico(6).cantidadMinima(2).activo((byte) 1).build(),
@@ -97,7 +97,7 @@ class CompraCotizacionTramoServiceTest {
 
     @Test
     void resolverMinimoSinReferenciaDevuelveVacio() {
-        when(compraReferenciaService.getByEjercicioId(15)).thenReturn(Optional.empty());
+        when(gateway.findReferencia(15)).thenReturn(Optional.empty());
 
         assertThat(service.resolverMinimo(15, new BigDecimal("150000"))).isEmpty();
     }

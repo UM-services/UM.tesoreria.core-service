@@ -1,35 +1,16 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.mapper;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.mapper.ArancelTipoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.mapper.TipoChequeraMapper;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.mapper.FacultadMapper;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.mapper.LectivoMapper;
-import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.mapper.DomicilioMapper;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.mapper.PersonaMapper;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 class ChequeraSerieMapperTest {
 
-    private final ChequeraSerieMapper mapper = new ChequeraSerieMapper(
-            mock(ArancelTipoMapper.class),
-            mock(DomicilioMapper.class),
-            mock(FacultadMapper.class),
-            mock(GeograficaMapper.class),
-            mock(LectivoMapper.class),
-            mock(PersonaMapper.class),
-            mock(TipoChequeraMapper.class));
+    private final ChequeraSerieMapper mapper = new ChequeraSerieMapper();
 
-    /**
-     * Regresión: el endpoint `.../asignaciones` usa `toEstadoUsuarioDomain`, que omitía `hpum` y
-     * dejaba la insignia HPUM de externo-consulta en falso aunque `chequera_serie.hpum` fuera 1.
-     */
     @Test
     void toEstadoUsuarioDomainPropagaHpumMarcado() {
         var entity = entity().hpum((byte) 1).build();
@@ -74,5 +55,4 @@ class ChequeraSerieMapperTest {
                 .geograficaId(1)
                 .alternativaId(1);
     }
-
 }

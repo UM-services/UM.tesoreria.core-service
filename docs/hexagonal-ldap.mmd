@@ -1,0 +1,63 @@
+---
+title: Arquitectura Hexagonal - LDAP (Fase 5 parte 5b, corte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class UsuarioLdap
+        class InfoLdap
+        class UsuarioLdapUseCase {
+            << interface >>
+        }
+        class InfoLdapUseCase {
+            << interface >>
+        }
+        class UsuarioLdapRepository {
+            << interface >>
+        }
+        class InfoLdapRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class UsuarioLdapService
+        class InfoLdapService
+        class UsuarioLdapException
+        class InfoLdapException
+    }
+
+    namespace infrastructure {
+        class UsuarioLdapController
+        class UsuarioLdapDtoMapper
+        class UsuarioLdapEntity
+        class InfoLdapEntity
+        class LdapMapper
+        class JpaUsuarioLdapRepository
+        class JpaInfoLdapRepository
+        class JpaUsuarioLdapRepositoryAdapter
+        class JpaInfoLdapRepositoryAdapter
+    }
+
+    UsuarioLdapController --> UsuarioLdapUseCase
+    UsuarioLdapController --> UsuarioLdapDtoMapper
+    UsuarioLdapService ..|> UsuarioLdapUseCase
+    UsuarioLdapService --> UsuarioLdapRepository
+    UsuarioLdapService --> UsuarioLdapException
+    InfoLdapService ..|> InfoLdapUseCase
+    InfoLdapService --> InfoLdapRepository
+    InfoLdapService --> InfoLdapException
+    UsuarioLdapRepository --> UsuarioLdap
+    InfoLdapRepository --> InfoLdap
+    JpaUsuarioLdapRepositoryAdapter ..|> UsuarioLdapRepository
+    JpaUsuarioLdapRepositoryAdapter --> JpaUsuarioLdapRepository
+    JpaUsuarioLdapRepositoryAdapter --> LdapMapper
+    JpaInfoLdapRepositoryAdapter ..|> InfoLdapRepository
+    JpaInfoLdapRepositoryAdapter --> JpaInfoLdapRepository
+    JpaInfoLdapRepositoryAdapter --> LdapMapper
+    JpaUsuarioLdapRepository --> UsuarioLdapEntity
+    JpaInfoLdapRepository --> InfoLdapEntity
+    LdapMapper --> UsuarioLdapEntity
+    LdapMapper --> InfoLdapEntity

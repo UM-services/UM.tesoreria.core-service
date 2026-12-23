@@ -1,0 +1,477 @@
+package um.tesoreria.core.hexagonal.chequera.chequera.application.service;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+
+import com.google.common.io.Files;
+import org.openpdf.text.Document;
+import org.openpdf.text.Element;
+import org.openpdf.text.Font;
+import org.openpdf.text.Image;
+import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.Phrase;
+import org.openpdf.text.Rectangle;
+import org.openpdf.text.pdf.BarcodeInter25;
+import org.openpdf.text.pdf.PdfPCell;
+import org.openpdf.text.pdf.PdfPTable;
+import org.openpdf.text.pdf.PdfWriter;
+
+import lombok.extern.slf4j.Slf4j;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.CarreraData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.ChequeraCuotaData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.ChequeraSerieData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.FacultadData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.LegajoData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.LectivoData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.PersonaData;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.out.ChequeraGateway;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.out.LegacyChequeraGateway;
+
+@Service
+@Slf4j
+public class FormulariosToPdfService {
+
+    private final Environment environment;
+    private final ChequeraGateway gateway;
+    private final LegacyChequeraGateway legacyGateway;
+    private final WebClient.Builder webClientBuilder;
+
+    public FormulariosToPdfService(Environment environment, ChequeraGateway gateway,
+                                   LegacyChequeraGateway legacyGateway, WebClient.Builder webClientBuilder) {
+        this.environment = environment;
+        this.gateway = gateway;
+        this.legacyGateway = legacyGateway;
+        this.webClientBuilder = webClientBuilder;
+    }
+
+    public String generateChequeraPdf(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                      Integer alternativaId) {
+        ChequeraSerieData serie = gateway.findSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        List<ChequeraCuotaData> cuotas = gateway.findCuotas(serie.getFacultadId(), serie.getTipoChequeraId(),
+                serie.getChequeraSerieId(), serie.getAlternativaId());
+        boolean hayAlgoParaImprimir = false;
+        for (ChequeraCuotaData cuota : cuotas) {
+            if (cuota.getPagado() == 0 && cuota.getBaja() == 0
+                    && cuota.getImporte1().compareTo(BigDecimal.ZERO) != 0) {
+                hayAlgoParaImprimir = true;
+            }
+        }
+        if (!hayAlgoParaImprimir) {
+            return "";
+        }
+
+        FacultadData facultad = gateway.findFacultad(serie.getFacultadId());
+        var tipoChequera = gateway.findTipoChequera(serie.getTipoChequeraId());
+        PersonaData persona = gateway.findPersonaOptional(serie.getPersonaId(), serie.getDocumentoId())
+                .orElseGet(PersonaData::new);
+        LectivoData lectivo = gateway.findLectivoOptional(serie.getLectivoId()).orElseGet(LectivoData::new);
+        try {
+            legacyGateway.sincronizarCarreraAlumno(facultadId, persona.getPersonaId(), persona.getDocumentoId());
+        } catch (Exception e) {
+            log.debug("Sin sincronizar");
+        }
+        log.debug("Antes");
+
+        LegajoData legajo = gateway.findLegajo(serie.getFacultadId(), serie.getPersonaId(), serie.getDocumentoId())
+                .orElse(null);
+        CarreraData carrera;
+        if (legajo == null) {
+            carrera = new CarreraData();
+        } else {
+            carrera = gateway.findCarrera(legajo.getFacultadId(), legajo.getPlanId(), legajo.getCarreraId())
+                    .orElseGet(CarreraData::new);
+        }
+
+        String path = environment.getProperty("path.files");
+        String filename = path + "chequera-" + serie.getPersonaId() + "-" + serie.getFacultadId() + "-"
+                + serie.getTipoChequeraId() + "-" + serie.getChequeraSerieId() + ".pdf";
+
+        try {
+            Document document = new Document(new Rectangle(PageSize.A4));
+            PdfWriter writer = PdfWriter.getInstance(document, new FileOutputStream(filename));
+            document.setMargins(40, 25, 40, 30);
+            document.open();
+
+            float[] columnHeader = {1, 1};
+            PdfPTable table = new PdfPTable(columnHeader);
+            table.setWidthPercentage(100);
+
+            Image image = facultadId == 15 ? Image.getInstance("marca_etec.png")
+                    : Image.getInstance("marca_um.png");
+            image.scalePercent(80);
+            PdfPCell cell = new PdfPCell(image);
+            cell.setBorder(Rectangle.NO_BORDER);
+            table.addCell(cell);
+            Paragraph paragraph = new Paragraph("UNIVERSIDAD DE MENDOZA",
+                    new Font(Font.HELVETICA, 16, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            cell = new PdfPCell();
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.addElement(paragraph);
+            paragraph = new Paragraph(facultad.getNombre(), new Font(Font.HELVETICA, 14, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.addElement(paragraph);
+            table.addCell(cell);
+            document.add(table);
+
+            paragraph = new Paragraph(tipoChequera.getNombre(), new Font(Font.HELVETICA, 16, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            paragraph = new Paragraph(lectivo.getNombre(), new Font(Font.HELVETICA, 12));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            paragraph = new Paragraph("RapiPago", new Font(Font.HELVETICA, 12, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            document.add(paragraph);
+            paragraph = new Paragraph(
+                    new Phrase("         Alumno: (" + persona.getPersonaId() + ") ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(persona.getApellido() + ", " + persona.getNombre(),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            if (facultadId != 6) {
+                paragraph.add(new Phrase(" - (" + carrera.getNombre() + ")", new Font(Font.HELVETICA, 11)));
+            }
+            document.add(paragraph);
+            paragraph = new Paragraph(new Phrase("Chequera: ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(serie.getChequeraSerieId().toString(),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            document.add(paragraph);
+            paragraph = new Paragraph(new Phrase("Código de Pago Electrónico: ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(
+                    String.format("%02d", serie.getFacultadId()) + String.format("%03d", serie.getTipoChequeraId())
+                            + String.format("%05d", serie.getChequeraSerieId()),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            document.add(paragraph);
+            paragraph = new Paragraph("Alternativa " + alternativaId,
+                    new Font(Font.HELVETICA, 12, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            document.add(new Paragraph(" ", new Font(Font.HELVETICA, 8)));
+
+            for (ChequeraCuotaData cuota : cuotas) {
+                if (cuota.getPagado() == 0 && cuota.getBaja() == 0
+                        && cuota.getImporte1().compareTo(BigDecimal.ZERO) != 0) {
+                    var lectivoAlternativa = gateway.findLectivoAlternativa(serie.getFacultadId(),
+                                    serie.getLectivoId(), serie.getTipoChequeraId(), cuota.getProductoId(),
+                                    serie.getAlternativaId())
+                            .orElseThrow();
+                    float[] columnCuota = {1, 1, 1, 1};
+                    table = new PdfPTable(columnCuota);
+                    table.setWidthPercentage(100);
+                    paragraph = new Paragraph(
+                            new Phrase(lectivoAlternativa.getTitulo() + ": " + cuota.getCuotaId()
+                                    + " de " + lectivoAlternativa.getCuotas(),
+                                    new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    cell = new PdfPCell();
+                    cell.addElement(paragraph);
+                    cell.setBorder(Rectangle.TOP);
+                    table.addCell(cell);
+                    paragraph = new Paragraph(new Phrase("Período: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(cuota.getMes() + "/" + cuota.getAnho(),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    cell = new PdfPCell();
+                    cell.addElement(paragraph);
+                    cell.setBorder(Rectangle.TOP);
+                    table.addCell(cell);
+                    cell = new PdfPCell();
+                    paragraph = new Paragraph(new Phrase("Primer Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(
+                            DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                    .format(cuota.getVencimiento1().withOffsetSameInstant(ZoneOffset.UTC)),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    paragraph = new Paragraph(new Phrase("Segundo Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(
+                            DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                    .format(cuota.getVencimiento2().withOffsetSameInstant(ZoneOffset.UTC)),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    paragraph = new Paragraph(new Phrase("Tercer Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(
+                            DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                    .format(cuota.getVencimiento3().withOffsetSameInstant(ZoneOffset.UTC)),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    cell.setBorder(Rectangle.TOP);
+                    table.addCell(cell);
+
+                    cell = new PdfPCell();
+                    paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte1()),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte2()),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                    paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte3()),
+                            new Font(Font.HELVETICA, 8, Font.BOLD)));
+                    paragraph.setAlignment(Element.ALIGN_RIGHT);
+                    cell.addElement(paragraph);
+                    cell.setBorder(Rectangle.TOP);
+                    table.addCell(cell);
+
+                    BarcodeInter25 code25 = new BarcodeInter25();
+                    code25.setGenerateChecksum(false);
+                    code25.setCode(cuota.getCodigoBarras());
+                    code25.setX(1.3f);
+                    image = code25.createImageWithBarcode(writer.getDirectContent(), null, null);
+                    cell = new PdfPCell(image);
+                    cell.setColspan(4);
+                    cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                    cell.setBorder(Rectangle.BOTTOM);
+                    table.addCell(cell);
+                    document.add(table);
+                }
+            }
+            document.add(new Paragraph(" "));
+            document.close();
+        } catch (Exception ex) {
+            System.out.println(ex.getMessage());
+        }
+        return filename;
+    }
+
+    public String generateCuotaPdf(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                   Integer alternativaId, Integer productoId, Integer cuotaId) {
+        ChequeraSerieData serie = gateway.findSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        ChequeraCuotaData cuota = gateway.findCuotaByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
+                serie.getChequeraSerieId(), serie.getAlternativaId(), productoId, cuotaId);
+        boolean hayAlgoParaImprimir = cuota.getPagado() == 0 && cuota.getBaja() == 0
+                && cuota.getImporte1().compareTo(BigDecimal.ZERO) != 0;
+        if (!hayAlgoParaImprimir) {
+            return "";
+        }
+
+        FacultadData facultad = gateway.findFacultad(serie.getFacultadId());
+        var tipoChequera = gateway.findTipoChequera(serie.getTipoChequeraId());
+        PersonaData persona = gateway.findPersonaOptional(serie.getPersonaId(), serie.getDocumentoId())
+                .orElseGet(PersonaData::new);
+        LectivoData lectivo = gateway.findLectivoOptional(serie.getLectivoId()).orElseGet(LectivoData::new);
+        try {
+            legacyGateway.sincronizarCarreraAlumno(facultadId, persona.getPersonaId(), persona.getDocumentoId());
+        } catch (Exception e) {
+            log.debug("Sin sincronizar");
+        }
+        log.debug("Antes");
+
+        LegajoData legajo = gateway.findLegajo(serie.getFacultadId(), serie.getPersonaId(), serie.getDocumentoId())
+                .orElse(null);
+        CarreraData carrera;
+        if (legajo == null) {
+            carrera = new CarreraData();
+        } else {
+            carrera = gateway.findCarrera(legajo.getFacultadId(), legajo.getPlanId(), legajo.getCarreraId())
+                    .orElseGet(CarreraData::new);
+        }
+
+        String path = environment.getProperty("path.files");
+        String filename = path + "cuota-" + serie.getPersonaId() + "-" + serie.getFacultadId() + "-"
+                + serie.getTipoChequeraId() + "-" + serie.getChequeraSerieId() + "-" + cuota.getProductoId() + "-"
+                + cuota.getCuotaId() + ".pdf";
+
+        try {
+            Document document = new Document(new Rectangle(PageSize.A4));
+            PdfWriter writer = PdfWriter.getInstance(document, new FileOutputStream(filename));
+            document.setMargins(40, 25, 40, 30);
+            document.open();
+
+            float[] columnHeader = {1, 1};
+            PdfPTable table = new PdfPTable(columnHeader);
+            table.setWidthPercentage(100);
+
+            Image image = facultadId == 15 ? Image.getInstance("marca_etec.png")
+                    : Image.getInstance("marca_um.png");
+            image.scalePercent(80);
+            PdfPCell cell = new PdfPCell(image);
+            cell.setBorder(Rectangle.NO_BORDER);
+            table.addCell(cell);
+            Paragraph paragraph = new Paragraph("UNIVERSIDAD DE MENDOZA",
+                    new Font(Font.HELVETICA, 16, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            cell = new PdfPCell();
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.addElement(paragraph);
+            paragraph = new Paragraph(facultad.getNombre(), new Font(Font.HELVETICA, 14, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.addElement(paragraph);
+            table.addCell(cell);
+            document.add(table);
+
+            paragraph = new Paragraph(tipoChequera.getNombre(), new Font(Font.HELVETICA, 16, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            paragraph = new Paragraph(lectivo.getNombre(), new Font(Font.HELVETICA, 12));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            paragraph = new Paragraph("RapiPago", new Font(Font.HELVETICA, 12, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            document.add(paragraph);
+            paragraph = new Paragraph(
+                    new Phrase("         Alumno: (" + persona.getPersonaId() + ") ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(persona.getApellido() + ", " + persona.getNombre(),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            if (facultadId != 6) {
+                paragraph.add(new Phrase(" - (" + carrera.getNombre() + ")", new Font(Font.HELVETICA, 11)));
+            }
+            document.add(paragraph);
+            paragraph = new Paragraph(new Phrase("Chequera: ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(serie.getChequeraSerieId().toString(),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            paragraph.setAlignment(Element.ALIGN_RIGHT);
+            document.add(paragraph);
+            paragraph = new Paragraph(new Phrase("Código de Pago Electrónico: ", new Font(Font.HELVETICA, 11)));
+            paragraph.add(new Phrase(
+                    String.format("%02d", serie.getFacultadId()) + String.format("%03d", serie.getTipoChequeraId())
+                            + String.format("%05d", serie.getChequeraSerieId()),
+                    new Font(Font.HELVETICA, 11, Font.BOLD)));
+            document.add(paragraph);
+            paragraph = new Paragraph("Alternativa " + alternativaId,
+                    new Font(Font.HELVETICA, 12, Font.BOLD));
+            paragraph.setAlignment(Element.ALIGN_CENTER);
+            document.add(paragraph);
+            document.add(new Paragraph(" ", new Font(Font.HELVETICA, 8)));
+
+            if (cuota.getPagado() == 0 && cuota.getBaja() == 0
+                    && cuota.getImporte1().compareTo(BigDecimal.ZERO) != 0) {
+                var lectivoAlternativa = gateway.findLectivoAlternativa(serie.getFacultadId(),
+                                serie.getLectivoId(), serie.getTipoChequeraId(), cuota.getProductoId(),
+                                serie.getAlternativaId())
+                        .orElseThrow();
+                float[] columnCuota = {1, 1, 1, 1};
+                table = new PdfPTable(columnCuota);
+                table.setWidthPercentage(100);
+                paragraph = new Paragraph(
+                        new Phrase(lectivoAlternativa.getTitulo() + ": " + cuota.getCuotaId()
+                                + " de " + lectivoAlternativa.getCuotas(),
+                                new Font(Font.HELVETICA, 8, Font.BOLD)));
+                cell = new PdfPCell();
+                cell.addElement(paragraph);
+                cell.setBorder(Rectangle.TOP);
+                table.addCell(cell);
+                paragraph = new Paragraph(new Phrase("Período: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(cuota.getMes() + "/" + cuota.getAnho(),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                cell = new PdfPCell();
+                cell.addElement(paragraph);
+                cell.setBorder(Rectangle.TOP);
+                table.addCell(cell);
+                cell = new PdfPCell();
+                paragraph = new Paragraph(new Phrase("Primer Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(
+                        DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                .format(cuota.getVencimiento1().withOffsetSameInstant(ZoneOffset.UTC)),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                paragraph = new Paragraph(new Phrase("Segundo Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(
+                        DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                .format(cuota.getVencimiento2().withOffsetSameInstant(ZoneOffset.UTC)),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                paragraph = new Paragraph(new Phrase("Tercer Vencimiento: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(
+                        DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                                .format(cuota.getVencimiento3().withOffsetSameInstant(ZoneOffset.UTC)),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                cell.setBorder(Rectangle.TOP);
+                table.addCell(cell);
+
+                cell = new PdfPCell();
+                paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte1()),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte2()),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                paragraph = new Paragraph(new Phrase("Importe: ", new Font(Font.HELVETICA, 8)));
+                paragraph.add(new Phrase(new DecimalFormat("#.00").format(cuota.getImporte3()),
+                        new Font(Font.HELVETICA, 8, Font.BOLD)));
+                paragraph.setAlignment(Element.ALIGN_RIGHT);
+                cell.addElement(paragraph);
+                cell.setBorder(Rectangle.TOP);
+                table.addCell(cell);
+
+                BarcodeInter25 code25 = new BarcodeInter25();
+                code25.setGenerateChecksum(false);
+                code25.setCode(cuota.getCodigoBarras());
+                code25.setX(1.3f);
+                image = code25.createImageWithBarcode(writer.getDirectContent(), null, null);
+                cell = new PdfPCell(image);
+                cell.setColspan(4);
+                cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                cell.setBorder(Rectangle.BOTTOM);
+                table.addCell(cell);
+                document.add(table);
+            }
+            document.add(new Paragraph(" "));
+            document.close();
+        } catch (Exception ex) {
+            System.out.println(ex.getMessage());
+        }
+        return filename;
+    }
+
+    public String generateMatriculaPdf(BigDecimal personaId, Integer documentoId, Integer facultadId,
+                                       Integer lectivoId) {
+        FacultadData facultad = gateway.findFacultadOptional(facultadId).orElseGet(FacultadData::new);
+        log.debug("Facultad {}", facultad);
+        if (facultad.getApiserver() == null || facultad.getApiserver().isEmpty()) {
+            return "";
+        }
+        String url = "http://" + facultad.getApiserver() + ":" + facultad.getApiport() + "/formularios/matricula/"
+                + personaId + "/" + documentoId + "/" + facultadId + "/" + lectivoId;
+        String path = environment.getProperty("path.files");
+        String filename = path + "matricula-" + personaId + "-" + documentoId + "-" + facultadId + "-" + lectivoId
+                + ".pdf";
+        try {
+            byte[] response = webClientBuilder.build()
+                    .get()
+                    .uri(url)
+                    .accept(MediaType.APPLICATION_OCTET_STREAM)
+                    .retrieve()
+                    .bodyToMono(byte[].class)
+                    .block();
+            if (response != null) {
+                Files.write(response, new File(filename));
+            }
+        } catch (WebClientResponseException e) {
+            log.debug("No se pudo generar {}", filename);
+            filename = null;
+        } catch (IOException e) {
+            log.debug("No se pudo generar {}", filename);
+            filename = null;
+        }
+        return filename;
+    }
+
+}

@@ -8,7 +8,7 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.Create
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.AlumnoGuarani;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.in.CreatePreuniversitarioUseCase;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.PersonalesResponse;
-import um.tesoreria.core.service.facade.MailChequeraService;
+import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.MailChequeraUseCase;
 
 @Component
 @Slf4j
@@ -16,7 +16,7 @@ import um.tesoreria.core.service.facade.MailChequeraService;
 public class CreatePreuniversitarioUseCaseImpl implements CreatePreuniversitarioUseCase {
 
     private final CreatePreuniversitarioChequeraUseCase createPreuniversitarioChequeraUseCase;
-    private final MailChequeraService mailChequeraService;
+    private final MailChequeraUseCase mailChequeraService;
 
     @Override
     public AlumnoGuarani createPreuniversitario(PersonalesResponse alumnoGuaraniFull) {

@@ -8,6 +8,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivoDatos;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
@@ -28,11 +31,11 @@ import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.rep
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioJobTareaRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioSolicitudRepository;
 import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.kotlin.model.ChequeraImpresionCabecera;
-import um.tesoreria.core.kotlin.repository.ChequeraMessageCheckRepository;
-import um.tesoreria.core.model.ChequeraMessageCheck;
-import um.tesoreria.core.repository.ChequeraImpresionCabeceraRepository;
-import um.tesoreria.core.repository.ChequeraImpresionDetalleRepository;
+import um.tesoreria.core.hexagonal.chequera.impresion.domain.model.ChequeraImpresionCabecera;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.ports.out.ChequeraMessageCheckRepository;
+import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.ChequeraMessageCheck;
+import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionCabeceraService;
+import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionDetalleService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -67,9 +70,9 @@ class JpaAuditoriaEnvioReaderAdapterTest {
     @Mock
     private ChequeraMessageCheckRepository messageCheckRepository;
     @Mock
-    private ChequeraImpresionCabeceraRepository impresionCabeceraRepository;
+    private ChequeraImpresionCabeceraService impresionCabeceraService;
     @Mock
-    private ChequeraImpresionDetalleRepository impresionDetalleRepository;
+    private ChequeraImpresionDetalleService impresionDetalleService;
 
     @InjectMocks
     private JpaAuditoriaEnvioReaderAdapter reader;
@@ -154,16 +157,15 @@ class JpaAuditoriaEnvioReaderAdapterTest {
         prepararBase();
         when(eventoRepository.findAllByChequeraIdInOrderByCreatedAsc(List.of(CHEQUERA_ID)))
                 .thenReturn(List.of());
-        when(impresionCabeceraRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdOrderByChequeraImpresionCabeceraIdDesc(
-                        anyInt(), anyInt(), anyLong()))
+        when(impresionCabeceraService
+                .findAllByChequera(anyInt(), anyInt(), anyLong()))
                 .thenReturn(List.of(new ChequeraImpresionCabecera(
                         875396L, 15, 400, SERIE_ID,
                         OffsetDateTime.parse("2026-11-01T10:00:00-03:00"),
                         new BigDecimal("1001"), 1, 37, 1, null, null, "vtorre", 433L, (byte) 0,
                         new BigDecimal("50.00"), "RES-2026-123",
                         OffsetDateTime.parse("2026-03-01T00:00:00-03:00"), null)));
-        when(impresionDetalleRepository.findAllByChequeraImpresionCabeceraIdIn(List.of(875396L)))
+        when(impresionDetalleService.findAllByChequeraImpresionCabeceraIdIn(List.of(875396L)))
                 .thenReturn(List.of());
 
         AuditoriaEnvio envio = unicoResultado();
@@ -208,9 +210,8 @@ class JpaAuditoriaEnvioReaderAdapterTest {
     private void prepararBase() {
         when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(any(), anyInt(), any(Sort.class)))
                 .thenReturn(List.of(serie()));
-        when(impresionCabeceraRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdOrderByChequeraImpresionCabeceraIdDesc(
-                        anyInt(), anyInt(), anyLong()))
+        when(impresionCabeceraService
+                .findAllByChequera(anyInt(), anyInt(), anyLong()))
                 .thenReturn(List.of());
     }
 
@@ -224,12 +225,12 @@ class JpaAuditoriaEnvioReaderAdapterTest {
         return ChequeraSerie.builder()
                 .chequeraId(CHEQUERA_ID)
                 .facultadId(15)
-                .facultad(Facultad.builder().facultadId(15).nombre("Facultad de Ingeniería").build())
+                .facultad(ChequeraSerieFacultad.builder().facultadId(15).nombre("Facultad de Ingeniería").build())
                 .tipoChequeraId(400)
-                .tipoChequera(TipoChequera.builder().tipoChequeraId(400).nombre("Matrícula").build())
+                .tipoChequera(ChequeraSerieTipoChequera.builder().tipoChequeraId(400).nombre("Matrícula").build())
                 .chequeraSerieId(SERIE_ID)
                 .lectivoId(37)
-                .lectivo(Lectivo.builder().lectivoId(37).nombre("2026").build())
+                .lectivo(ChequeraSerieLectivoDatos.builder().lectivoId(37).nombre("2026").build())
                 .geograficaId(1)
                 .enviado((byte) 1)
                 .build();

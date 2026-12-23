@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.extern.consumer.PreInscripcionFacultadConsumer;
-import um.tesoreria.core.extern.model.kotlin.PreInscripcionFacultad;
+import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.PreInscripcionFacultad;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.FindPreInscriptosSinChequeraUseCase;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;

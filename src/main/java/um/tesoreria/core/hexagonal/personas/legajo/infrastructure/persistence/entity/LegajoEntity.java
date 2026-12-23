@@ -19,7 +19,8 @@ import jakarta.persistence.OneToOne;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import lombok.*;
-import um.tesoreria.core.kotlin.model.Carrera;
+import um.tesoreria.core.hexagonal.academico.carrera.domain.model.Carrera;
+import um.tesoreria.core.hexagonal.academico.carrera.infrastructure.persistence.entity.CarreraEntity;
 import um.tesoreria.core.model.Auditable;
 import um.tesoreria.core.util.Jsonifyable;
 
@@ -89,6 +90,50 @@ public class LegajoEntity extends Auditable implements Jsonifyable {
 			@JoinColumn(name = "ale_fac_id", referencedColumnName = "car_fac_id", insertable = false, updatable = false),
 			@JoinColumn(name = "ale_pla_id", referencedColumnName = "car_pla_id", insertable = false, updatable = false),
 			@JoinColumn(name = "ale_car_id", referencedColumnName = "car_id", insertable = false, updatable = false) })
-	private Carrera carrera;
+	private CarreraEntity carrera;
+
+
+	public Carrera toCarreraDomain() {
+		if (this.carrera == null) return null;
+		return Carrera.builder()
+				.uniqueId(this.carrera.getUniqueId())
+				.facultadId(this.carrera.getFacultadId())
+				.planId(this.carrera.getPlanId())
+				.carreraId(this.carrera.getCarreraId())
+				.nombre(this.carrera.getNombre())
+				.iniciales(this.carrera.getIniciales())
+				.titulo(this.carrera.getTitulo())
+				.trabajofinal(this.carrera.getTrabajofinal())
+				.resolucion(this.carrera.getResolucion())
+				.chequeraunica(this.carrera.getChequeraunica())
+				.bloqueId(this.carrera.getBloqueId())
+				.obligatorias(this.carrera.getObligatorias())
+				.optativas(this.carrera.getOptativas())
+				.vigente(this.carrera.getVigente())
+				.build();
+	}
+
+	public void setCarreraDomain(Carrera domain) {
+		if (domain == null) {
+			this.carrera = null;
+			return;
+		}
+		CarreraEntity entity = new CarreraEntity();
+		entity.setUniqueId(domain.getUniqueId());
+		entity.setFacultadId(domain.getFacultadId());
+		entity.setPlanId(domain.getPlanId());
+		entity.setCarreraId(domain.getCarreraId());
+		entity.setNombre(domain.getNombre());
+		entity.setIniciales(domain.getIniciales());
+		entity.setTitulo(domain.getTitulo());
+		entity.setTrabajofinal(domain.getTrabajofinal());
+		entity.setResolucion(domain.getResolucion());
+		entity.setChequeraunica(domain.getChequeraunica());
+		entity.setBloqueId(domain.getBloqueId());
+		entity.setObligatorias(domain.getObligatorias());
+		entity.setOptativas(domain.getOptativas());
+		entity.setVigente(domain.getVigente());
+		this.carrera = entity;
+	}
 
 }

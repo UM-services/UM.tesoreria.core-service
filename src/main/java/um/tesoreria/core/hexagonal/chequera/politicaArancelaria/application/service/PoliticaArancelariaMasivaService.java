@@ -18,8 +18,8 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaJobRepository;
 import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.repository.view.ChequeraAltaResumenProjection;
-import um.tesoreria.core.service.view.ChequeraSerieAltaService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraAltaResumen;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieAltaService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -59,8 +59,8 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
         calculoService.limpiarCache();
 
         Map<PersonaKey, PersonaKey> personas = new LinkedHashMap<>();
-        List<ChequeraAltaResumenProjection> altas = chequeraSerieAltaService.findAllByLectivoId(lectivoId);
-        for (ChequeraAltaResumenProjection alta : altas) {
+        List<ChequeraAltaResumen> altas = chequeraSerieAltaService.findAllByLectivoId(lectivoId);
+        for (ChequeraAltaResumen alta : altas) {
             if (filtro.getFacultadId() != null
                     && !Objects.equals(filtro.getFacultadId(), alta.getFacultadId())) {
                 continue;

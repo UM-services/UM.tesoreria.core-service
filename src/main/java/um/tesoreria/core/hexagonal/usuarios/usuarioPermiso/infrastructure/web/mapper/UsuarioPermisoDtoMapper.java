@@ -1,17 +1,13 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.infrastructure.web.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.usuarios.permiso.infrastructure.web.mapper.PermisoDtoMapper;
+import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.domain.model.PermisoResumen;
 import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.domain.model.UsuarioPermiso;
+import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.infrastructure.web.dto.PermisoResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.infrastructure.web.dto.UsuarioPermisoResponse;
 
 @Component
-@RequiredArgsConstructor
 public class UsuarioPermisoDtoMapper {
-
-    // Excepción cross-slice autorizada: reutiliza el DTO mapper de usuarios.permiso.
-    private final PermisoDtoMapper permisoDtoMapper;
 
     public UsuarioPermisoResponse toResponse(UsuarioPermiso domain) {
         if (domain == null) return null;
@@ -22,7 +18,21 @@ public class UsuarioPermisoDtoMapper {
                 .otorgado(domain.getOtorgado())
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
-                .permiso(permisoDtoMapper.toResponse(domain.getPermiso()))
+                .permiso(toPermisoResponse(domain.getPermiso()))
+                .build();
+    }
+
+    private PermisoResumenResponse toPermisoResponse(PermisoResumen permiso) {
+        if (permiso == null) return null;
+        return PermisoResumenResponse.builder()
+                .permisoId(permiso.getPermisoId())
+                .clave(permiso.getClave())
+                .descripcion(permiso.getDescripcion())
+                .modulo(permiso.getModulo())
+                .aplicacion(permiso.getAplicacion())
+                .activo(permiso.getActivo())
+                .created(permiso.getCreated())
+                .updated(permiso.getUpdated())
                 .build();
     }
 }

@@ -2,7 +2,7 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
-## [16.0.4] - 2026-12-21
+## [16.1.0] - 2026-12-23
 
 ### Added
 
@@ -13,15 +13,622 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 - test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `JpaOrdenPagoConsultaRepositoryAdapterTest` y `OrdenPagoConsultaControllerTest`.
 
-## [16.0.3] - 2026-12-17
+## [16.0.5] - 2026-12-22
 
 ### Added
 
-- feat(contable): slice hexagonal `coeficienteInflacion` con `GET /coeficienteInflacion/{anho}/{mes}` (404 si el mes no tiene registro) y `PUT /coeficienteInflacion/{anho}/{mes}` (alta o actualización por clave única año/mes). Valida año de cuatro dígitos, mes de 1 a 12 y coeficiente mayor a 0; una carga simultánea del mismo mes responde 409. Persiste con la entidad y el repositorio del CRUD legacy, que se mantiene para el VB6 (`/coeficienteinflacion`).
+- **fix(persistencia JPA)**: eliminación total de `@EntityGraph` en `src/main/java` (10 consultas en 4 repositorios) con reemplazo por proyecciones Criteria/read models o fetch explícito con mapeo dentro de transacción (`JpaChequeraCuotaRepositoryCustomImpl`, `JpaChequeraCuotaDeudaRepositoryCustomImpl`, `JpaChequeraPagoRepositoryCustomImpl`, `JpaChequeraSerieRepositoryCustomImpl` y adaptadores asociados). Se agrega la guarda `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph` y las guías `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md`; `AGENTS.md` documenta la regla de JPA con `open-in-view: false`.
+- **feat(compras/correlativo)**: `ReservarCorrelativoAnualUseCase`/`ReservarCorrelativoAnualUseCaseImpl` centraliza la reserva atómica de correlativos anuales que consumen `compraPedidoSecuencia`, `compraCotizacion`, `compraFormalizacion` y `compraRecepcion`.
+- **refactor(hexagonal)**: puertos públicos y gateways outbound nuevos para eliminar deuda cross-slice en `chequera/chequeraCuota`, `chequera/chequeraSerie`, `compras/pedidos` y los slices contables (`asiento`, `cuentaMovimiento`, `asientoIngreso`, `asientoApertura`, `asientoCierre`, `asientoManual`, `movimientoConsulta`, `lectivoTotalImputacion`), con read models/DTOs/mappers locales (`ChequeraCuotaFacultad`, `ChequeraCuotaChequeraSerie`, `DeudaChequeraResponse`, `MovimientoConsultaGateway`, `AsientoAperturaGateway`, `AsientoCierreGateway`, `AsientoManualGateway`, `AsientoIngresoGateway`, `CuentaMovimientoEntregaGateway`, `ChequeraSerieGateway`, `PreuniversitarioChequeraGateway`, `CompraPedidoItemDatos`, etc.).
+
+### Changed
+
+- **refactor(chequera/chequeraCuota)**: 20 entradas retiradas de la allowlist. `ChequeraCuotaEntity` y `ChequeraCuotaMapper` quedan escalares; `ChequeraCuotaSerieEnricher`/`ChequeraCuotaDeudaEnricher` (`ObjectProvider`) enriquecen por puertos públicos; consultas Criteria/derivadas sobre `ChequeraCuotaSerieClave` con `GetChequeraSerieClavesUseCase`; `CalculateDeudaUseCase` usa `SerieDeuda`/`DeudaChequera` locales y `DeudaChequeraResponse` conserva el JSON con alias legacy `tipoChequeraId`/`chequeraSerieId`; se conservan rutas, permisos, transacciones y JSON.
+- **refactor(chequera/chequeraSerie)**: 23 entradas retiradas. `ChequeraSerieEntity` escalar, `ChequeraSerieReferenciasResolver` con `ObjectProvider`, gateways/adaptadores sobre puertos públicos y dominio sin imports de Spring en `ChequeraSerieOrden`/`ChequeraSeriePageRequest`/`ChequeraSeriePage`.
+- **refactor(compras/pedidos)**: 23 entradas retiradas (`compraCotizacion` 6, `compraFormalizacion` 4, `compraPedido` 5, `compraPedidoSecuencia` 3, `compraRecepcion` 5). Gateways outbound con read models locales (`CompraPedidoItemDatos`, `CotizacionProcesoDatos`, `CompraFormalizacionDatos`, etc.) y puertos públicos nuevos (`CompraPedidoTransicionUseCase`, `FindPedidosAutorizadosUseCase`, `SumMontoEstimadoByPedidoIdsUseCase`, `CompraPedidoItemDatosUseCase`, `CompraCotizacionProcesoUseCase`, `CompraFormalizacionProcesoUseCase`, `ResolverMinimoCotizacionesUseCase`); `CompraPedidoController` y DTOs usan ítems locales conservando el JSON.
+- **refactor(contable)**: 35 entradas retiradas (`asiento` 3, `cuentaMovimiento` 5, `asientoIngreso` 6, `asientoApertura` 4, `asientoCierre` 4, `asientoManual` 4, `movimientoConsulta` 3, `lectivoTotalImputacion` 4). Modelos/DTOs/mappers locales, entidades/mappers escalares y gateways outbound sobre puertos públicos; `AsientoManualConflictoException` local conserva `409 CONFLICTO`; `AperturaResponse`, `CierreResponse`, `AsientoManualResponse` y `LectivoTotalImputacionResponse` conservan el JSON.
+- **chore(architecture)**: `cross-slice-baseline.txt` pasa de 264 a **165 entradas** (99 retiradas; 167 líneas); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` quedan vacías. `AGENTS.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados a `16.0.5`.
+- **fix(docs)**: `docs/hexagonal-movimientoConsulta.mmd` actualizado y registrado en `docs/script.js` y `docs/index.html` (contenedor `hexagonal-movimientoConsulta`); títulos de los diagramas modificados actualizados a `v16.0.5` y contenido alineado con los gateways/modelos locales. Resto de diagramas actualizados: `hexagonal-asiento.mmd`, `hexagonal-asientoApertura.mmd`, `hexagonal-asientoCierre.mmd`, `hexagonal-asientoIngreso.mmd`, `hexagonal-asientoManual.mmd`, `hexagonal-chequeraCuota.mmd`, `hexagonal-chequeraPago.mmd`, `hexagonal-chequeraSerie.mmd`, `hexagonal-compraCotizacion.mmd`, `hexagonal-compraCotizacionTramo.mmd`, `hexagonal-compraFormalizacion.mmd`, `hexagonal-compraPedido.mmd`, `hexagonal-compraPedidoItem.mmd`, `hexagonal-compraPedidoSecuencia.mmd`, `hexagonal-compraRecepcion.mmd`, `hexagonal-consultas.mmd`, `hexagonal-cuentaMovimiento.mmd` y `hexagonal-lectivoTotalImputacion.mmd`.
 
 ### Tests
 
-- test(contable): `SaveCoeficienteInflacionUseCaseImplTest`, `FindCoeficienteInflacionUseCaseImplTest` y `CoeficienteInflacionControllerTest`.
+- No ejecutado en este flujo: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters.
+- En el `git diff HEAD` staged se agregan/actualizan tests de persistencia y controllers: `JpaChequeraCuotaRepositoryQueryTest`, `JpaChequeraCuotaDeudaRepositoryQueryTest`, `JpaChequeraPagoRepositoryQueryTest`, `AsientoAperturaControllerTest`, `AsientoCierreControllerTest`, `AsientoManualControllerTest`, `ReservarCorrelativoAnualUseCaseImplTest`, `MovimientoConsultaGatewayAdapterTest` y suites de adaptadores/servicios de los slices tocados.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL; sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- Verificación Mermaid local (no ejecuta build ni instala dependencias): servido `docs/` por HTTP local y abierto `docs/index.html` con Chrome headless (`chrome-headless-shell 156.0.8078.4`): **113/113 diagramas** renderizados como SVG visible, 0 SVG de error, 0 texto plano, sin errores de consola ni promesas rechazadas (sólo 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`, archivos de datos generados por CI ajenos a los diagramas). La URL de GitHub Pages está accesible pero corresponde a la publicación previa (sin el nuevo registro local).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-22): 434 archivos, +12569/−3759; `pom.xml` fija `16.0.5`; `@EntityGraph` eliminado de `src/main/java` (10 consultas/4 repositorios) con proyecciones/read models o fetch explícito transaccional; limpieza cross-slice en 11 slices (99 entradas retiradas: 264 → 165) con gateways outbound, DTOs/read models locales y JSON preservado; `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md` nuevos; diagramas actualizados y `hexagonal-movimientoConsulta.mmd` registrado en el visor. Sin cambio de API pública ni capacidad nueva; corrección de persistencia + refactor interno ⇒ **patch** (`16.0.4` → `16.0.5`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## [16.0.4] - 2026-12-22
+
+### Changed
+
+- **refactor(chequera/eliminacion)**: sin deuda en `cross-slice-baseline.txt` (3 entradas retiradas). `DesasignarChequeraUseCaseImpl` y `EliminarChequeraUseCaseImpl` dependen de `ChequeraEliminacionGateway`/`ChequeraEliminacionGatewayAdapter` sobre `GetChequeraSerieByUniqueUseCase`, `UpdateChequeraSerieUseCase`, `ExistsPagosByChequeraUseCase` y `ChequeraFacadeUseCase`; `ChequeraEliminacionController` usa `ChequeraSerieEliminacionException` local y evita importar el modelo `Usuario`; se conservan `409`, `404`, permisos y JSON.
+- **refactor(chequera/reemplazo)**: sin deuda en `cross-slice-baseline.txt` (3 entradas retiradas). `ChequeraReemplazoService`/`Store`/`Controller` usan `ChequeraReemplazoGateway` con adaptador sobre puertos públicos; modelos locales `ReemplazoChequeraSolicitud`/`ControlReemplazo` y excepción local `ChequeraSerieReemplazoNoEncontradaException`; puertos públicos nuevos `CrearChequeraSerieReemplazoUseCase`, `RestaurarChequeraCuotasReemplazoUseCase`, `CrearChequeraPagoReemplazoUseCase` y métodos `addControl`/`updateControl` en `ChequeraSerieControlUseCase`. Se preservan copia/restauración de tablas `*_reemplazo`, control, validaciones y status.
+- **refactor(chequera/proceso)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `ProcesoChequeraService` y `ProcesoChequeraWorker` usan `ProcesoChequeraGateway`/`Adapter`; puertos públicos nuevos `AlcanceLockUseCase` (+`Impl`), `GeneracionProcesoUseCase` (+`Impl`) y `EnvioProcesoUseCase` (+`Impl`); se preservan bloqueo, transiciones, worker, cancelación/reanudación, purga y permisos.
+- **refactor(chequera/chequeraCuota, personas/persona)**: nuevo read model `ChequeraCuotaDeudaPersona` y puerto público `FindCuotasDeudaPersonaUseCase`/`FindCuotasDeudaPersonaUseCaseImpl`, con consulta Criteria de proyección de tupla sobre `ChequeraCuotaEntity`/`ProductoEntity` en `JpaChequeraCuotaRepositoryCustomImpl` (sin `@Query` ni SQL manual). `GetDeudaPersonaUseCaseImpl` consume el puerto público y se retiran `FindAllByChequeraIdsUseCase`/`FindAllByFacultadTipoChequeraSerieIdsUseCase` y sus métodos en `ChequeraCuotaService`; se conservan filtros, orden, importe, nombre de producto y JSON. `RestaurarChequeraCuotasReemplazoUseCase`/`Impl` restaura las cuotas del reemplazo.
+
+### Fixed
+
+- **fix(docs)**: el visor de documentación ya no queda completamente en texto plano cuando alguno de los diagramas no tiene contenedor en `docs/index.html` o falla su carga: se agregaron los contenedores faltantes (`hexagonal-asientoSueldos`, `hexagonal-compraRecepcion`, `hexagonal-consultas`, `hexagonal-contratados`), `docs/script.js` crea el contenedor si falta, usa `Promise.allSettled` para no abortar el render de todos los diagramas y permite `%%` como comentario inicial antes de la cabecera Mermaid. Verificado localmente con Chrome headless: 111 diagramas renderizados en conjunto como SVG y el restante (`hexagonal-tesoreriaEstado.mmd`) renderizado en prueba aislada tras habilitar comentarios `%%` iniciales.
+
+### Tests
+
+- No ejecutado en este flujo: pruebas realizadas previamente por el usuario. El trabajo previo reporta `mvn clean test`: **2760 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde; allowlists shrink-only `cross-slice-baseline.txt` 274 → **266 líneas** (272 → **264 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas).
+- Tests nuevos: `ChequeraEliminacionGatewayAdapterTest` (2), `ChequeraReemplazoGatewayAdapterTest` (1), `ProcesoChequeraGatewayAdapterTest` (1), `JpaChequeraCuotaDeudaPersonaAdapterTest` y `GetDeudaPersonaUseCaseImplTest`; actualizados `DesasignarChequeraUseCaseImplTest`, `EliminarChequeraUseCaseImplTest`, `ChequeraReemplazoServiceTest`, `ChequeraReemplazoStoreTest` y `ProcesoChequeraServiceTest`.
+- Verificación con datos reales reportada por el trabajo previo (contenedor reconstruido): `GET /api/tesoreria/core/chequeraCuotaReemplazo/chequera/1/2/999999/1` (`200 []`), `/api/tesoreria/core/proceso/chequera/procesos/pendientes` y `/lectivo/37` (`200 []`), `/procesos/999999999` (`404 PROCESO_INEXISTENTE`) y `/api/tesoreria/core/chequera/estado/4/401/2303/1` sin cambios. Diagramas nuevos: `docs/hexagonal-eliminacion.mmd`, `docs/hexagonal-reemplazo.mmd` y `docs/hexagonal-proceso.mmd`; actualizados `docs/hexagonal-chequeraCuota.mmd`, `docs/hexagonal-chequeraEliminacion.mmd`, `docs/hexagonal-chequeraReemplazo.mmd` y `docs/hexagonal-chequeraProceso.mmd`.
+
+### Notes
+
+- Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+- Documentación actualizada: `README.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/README.md`, `docs/plan-refactor-hexagonal-slices.md`, los diagramas indicados y su registro en `docs/script.js`/`docs/index.html`. Mermaid verificado por inspección manual, sin `npx`/CLI (no ejecutado en este flujo).
+- No ejecutado: pruebas realizadas previamente por el usuario.
+
+> Basado en `git diff HEAD` (staged, 2026-12-22): refactor interno de `chequera/eliminacion`, `chequera/reemplazo`, `chequera/proceso` y `chequera/chequeraCuota`/`personas/persona`; se retiraron 8 entradas de la allowlist cross-slice (3+3+2), se reemplazaron imports de servicios/modelos/excepciones/DTOs de otros slices o legacy por gateways outbound, read models/solicitudes locales, puertos públicos y excepciones locales, preservando rutas, permisos, transacciones, validaciones, status y JSON; `pom.xml` fija `16.0.4`; sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.3` → `16.0.4`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## [16.0.3] - 2026-12-21
+
+### Fixed
+
+- **fix(umhub/reservaVacante)**: el alta de una reserva dejaba de crear la preferencia porque `CreateReservaVacanteUseCaseImpl` ejecutaba `@Transactional` la llamada HTTP a `tesoreria-mercadopago-service`; el callback `PATCH /api/tesoreria/core/mercadopago/updateContext/{id}/preferencia` no veía el `mercado_pago_context` aún sin commitear y respondía 500. Se separó la persistencia en `ReservaVacanteRegistroService` (`@Transactional`, commitea persona/domicilio/reserva/contexto) y el caso de uso no transaccional crea la preferencia después del commit; si falla, marca la reserva como `preferencia_fallida` en una transacción de compensación. En `mercadoPagoContext` se dividieron `CreateReservaVacanteContextUseCase` y `SendReservaVacantePreferenceUseCase`; el payload hacia Mercado Pago conserva el contrato anterior. Tests actualizados/nuevos: `CreateReservaVacanteUseCaseImplTest`, `ReservaVacanteRegistroServiceTest`, `ReservaVacantePreferenceGatewayAdapterTest`, `CreateReservaVacanteContextUseCaseImplTest`, `SendReservaVacantePreferenceUseCaseImplTest` y `MercadoPagoCoreServiceTest`.
+
+### Added
+
+- **test(architecture)**: `CrossSliceArchitectureGuardTest` con allowlists *shrink-only* en `src/test/resources/architecture/` para impedir imports cruzados/legacy nuevos, entidades en controllers y `@Query` nuevos; `docs/plan-refactor-hexagonal-slices.md` con decisiones, matriz de los 42 slices legacy y fases 0–5.
+- **refactor(hexagonal)**: Fase 1 completada — se construyeron los **15 slices nuevos** con capas `domain/ports/{in,out}`, `application/{usecases,service,exception}`, `infrastructure/persistence/{entity,mapper,repository,adapter}` y, donde había endpoint, `infrastructure/web/{controller,dto,mapper}`: `academico/cargoMateria`, `academico/carrera`, `academico/curso`, `academico/plan`, `build`, `chequera/carreraChequera`, `chequera/chequeraAlternativa`, `chequera/impresion`, `chequera/lectivoAlternativa`, `cobranza/debitoTipo`, `contratos/categoriaContratado`, `dependencias/facultadGrupo`, `extern/facultad/modelo`, `modulo` y `pagos/tipoPago`. `categoriaContratado` y `modulo` tienen estructura completa sin endpoints nuevos; `extern/facultad/modelo` conserva los 9 modelos propios de la API de facultades.
+- **test(hexagonal)**: 15 suites nuevas (33 tests) para controllers, services y use cases de los slices de Fase 1, incluyendo status HTTP, mapeo request/response, excepciones de dominio, guardado/actualización y modelos de facultad.
+
+### Changed
+
+- **refactor(kotlin)**: se eliminaron todas las fuentes Kotlin legacy (`.kt`). Los **69 archivos** de modelo, DTO, vista y repositorio fueron reescritos a Java y reubicados en `hexagonal/<dominio>/<slice>/legacy/{model,repository}` (paquetes transitorios dentro de cada slice, sin refactor hexagonal todavía). Se conservaron entidades JPA, anotaciones de mapeo/JSON, builders públicos, getters calculados (`getXKey()`, etc.), `jsonify()`, constructores y contratos de serialización. Se ajustaron imports en `src/main` y `src/test` y se retiraron los paquetes/wildcards `um.tesoreria.core.kotlin.*` y `um.tesoreria.core.extern.model.kotlin`.
+- **refactor(hexagonal)**: los 8 controllers legacy con endpoint (`CargoMateria`, `Build`, `Carrera`, `Curso`, `Plan`, `CarreraChequera`, `LectivoAlternativa`, `TipoPago`) fueron migrados a controllers de slice con DTOs y mapper web propios, conservando rutas, alias, status y mensajes de error. Los services, repositorios JPA y excepciones legacy asociados se migraron a sus slices (`application/service`, `infrastructure/persistence/repository`, `application/exception`); se mantuvieron las tablas explícitas (`cargomateria`, `build`, `carrera`, `curso`, `plan`, `carrera_chequera`, `chequera_alternativa`, `chequera_c_impresion`, `chequera_d_impresion`, `lectivo_alternativa`, `debito_tipo`, `categoria_contratado`, `facultad_grupo`, `modulo`, `tipopago`) y las claves únicas legacy.
+- **refactor(hexagonal)**: `Carrera` referencia `Plan` sólo por `facultadId`/`planId` (sin importar el modelo de otro slice); `ChequeraPagoEntity`/`LegajoEntity` mapean sus asociaciones JPA contra las entidades de sus slices dueños, preservando el contrato de respuesta de `ChequeraPago` y `Legajo`. Los cambios de uso de `Curso.jsonify()`/`CarreraChequera.jsonify()` se resolvieron en logging legacy; el `Jsonifier` no se agregó al dominio.
+
+### Removed
+
+- **chore(deps)**: se retiraron de `pom.xml` `org.jetbrains.kotlin:kotlin-stdlib`, `tools.jackson.module:jackson-module-kotlin` y `kotlin-maven-plugin` con sus plugins/dependencias (`kotlin-maven-allopen`, `kotlin-maven-noarg` y `kotlin-maven-lombok`). El proyecto compila y ejecuta todas sus pruebas sólo con Java 25.
+- **refactor(hexagonal)**: se eliminaron las carpetas `legacy/` de los 15 slices de Fase 1 (26 archivos), los 8 controllers raíz migrados, 13 services raíz, 12 repositorios raíz y 8 excepciones raíz reemplazados por las capas de slice. Se retiraron imports legacy de modelos/servicios/controladores/excepciones en `src/main` y `src/test`.
+
+### Added (Fase 2)
+
+- **refactor(hexagonal)**: Fase 2 completada — se migraron los 19 archivos `legacy/` de los 15 slices residuales llevando sus DTOs/vistas a DTOs o read models propios del slice dueño y su persistencia/adaptadores a `infrastructure/persistence`: `ArancelTipoDto`, `ProductoDto`, `TipoChequeraDto`, `FacultadDto`, `GeograficaDto`, `LectivoDto`, `ChequeraCuotaDto`; read models `TipoChequeraFacultadLectivoGeograficaCantidad`, `ContratadoPersona`, `OrdenPagoDetalleView`, `ChequeraCuotaDeuda` y `AsientoInternal`; entidades/servicios/adaptadores `ChequeraPagoAsiento`, `ChequeraEliminada`, `ChequeraFacturacionElectronica`, `ChequeraMessageCheck` y `ReciboMessageCheck`; y se integró `ComprobanteAfip` en `ComprobanteEntity`.
+- **feat(chequera/chequeraCuota)**: `ChequeraCuotaDeudaQueryUseCase` expone las consultas de deuda (rango, grupo, macro, deudores y morosidad) como puerto público; `cobranza/generacionArchivo` y `consultas` lo consumen mediante adaptadores propios y ya no importan el modelo/repositorio legacy. `ChequeraCuotaDeuda` conserva el modelo de lectura con referencias anidadas (`serie`, `facultad`, `persona`, `producto`, etc.).
+
+### Changed (Fase 2)
+
+- **refactor(hexagonal)**: se retiraron los repositorios y modelos raíz reemplazados por slices: `ChequeraCuotaDeudaRepository` (view), `ContratadoPersonaRepository` (view), `OrdenPagoDetalleRepository`/custom (view), `ChequeraPagoAsientoRepository`, `ChequeraEliminadaRepository`, `ChequeraFacturacionElectronicaRepository`, services raíz `ChequeraPagoAsientoService`, `ChequeraEliminadaService`, `ChequeraMessageCheckService`, `ReciboMessageCheckService`, modelos `ChequeraMessageCheck`/`ReciboMessageCheck` y excepciones raíz asociadas; los controllers legacy conservan sus rutas y contratos JSON, actualizados a los modelos/servicios de sus slices.
+- **refactor(hexagonal)**: `ComprobanteEntity` referencia `ComprobanteAfipEntity` local; `CursoCargoContratadoEntity` referencia `ContratadoPersonaEntity` del slice `contratos/contrato`; `JpaChequeraPagoAsientoEscrituraRepositoryAdapter` escribe vía `ChequeraPagoAsientoUseCase` de `chequeraPago`; `ChequeraFacturacionElectronica` se persiste mediante `ChequeraFacturacionElectronicaEntity`/adapter del slice y su controller/service legacy delegan en el servicio del slice.
+- **refactor(consultas)**: `DeudoresPeriodoUseCaseImpl` y `MorosidadUseCaseImpl` usan `CuotaDeudaConsultaRepository` local (read model `CuotaDeudaConsulta`) y un adaptador que invoca el puerto público de `chequeraCuota`; se retiraron sus 3 entradas de la allowlist `cross-slice-baseline.txt` (416 → 415).
+
+### Tests
+
+- `mvn clean test`: **2504 tests** (2487 previos + 17 nuevos de Fase 2), 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde.
+- Suites nuevas de Fase 1: `CargoMateriaControllerTest`, `BuildControllerTest`, `CarreraControllerTest`, `CursoControllerTest`, `PlanServiceTest`, `CarreraChequeraControllerTest`, `ChequeraAlternativaServiceTest`, `ChequeraImpresionUseCasesTest`, `LectivoAlternativaControllerTest`, `DebitoTipoServiceTest`, `CategoriaContratadoServiceTest`, `FacultadGrupoServiceTest`, `ModelosFacultadTest`, `ModuloServiceTest` y `TipoPagoControllerTest`.
+- Suites nuevas de Fase 2: `ChequeraCuotaDeudaMapperTest`, `ChequeraCuotaDeudaQueryUseCaseImplTest`, `GetTipoChequeraFacultadLectivoGeograficaCantidadBySedeUseCaseImplTest`, `GetAllContratadoPersonaUseCaseImplTest`, `GetOrdenPagoDetalleViewByStringsUseCaseImplTest`, `ChequeraPagoAsientoUseCaseImplTest`, `DelegacionFacturacionElectronicaServiceTest`, `ChequeraMessageCheckMapperTest`, `ReciboMessageCheckMapperTest` y `ChequeraEliminadaServiceTest`.
+
+### Notes
+
+- `find src -name '*.kt'` vacío; `pom.xml` sin referencias a Kotlin.
+- Sin cambios de endpoints/URLs, permisos, configuración obligatoria, dependencias, esquema ni DDL; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos. Se preservaron rutas y alias de los controllers migrados.
+- `extern/facultad/modelo` es dueño de los 9 modelos en `domain/model`; los consumidores históricos (fachadas raíz y use cases de slices aún no migrados) continúan importando tipos de otros slices en la allowlist `cross-slice-baseline.txt` y se resolverán con puertos/adaptadores propios en las fases 2–5.
+- Documentación actualizada en `docs/plan-refactor-hexagonal-slices.md` y `CHANGELOG.md`; `AGENTS.md`, `README.md` y diagramas previos sin cambios en esta fase. Fase 2 reutiliza las capas hexagonales existentes y suma `domain/model`, `domain/ports` y adaptadores donde hacían falta; no agrega `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Added (Fase 3)
+
+- **refactor(hexagonal)**: Fase 3 completada — se eliminaron los 14 archivos `legacy/` de los 6 slices acoplados (`chequera/reemplazo`, `chequera/chequeraSerie`, `cobranza/importacionPago`, `compras/proveedorArticulo`, `compras/proveedorMovimiento`, `pagos/entrega`) y se completaron sus capas hexagonales. `ChequeraSerieAlta`, `ChequeraSerieAltaFull`, `ChequeraAltaResumen` y `SpoterData` son read models propios con IDs/escalares y composición mediante puertos públicos; `ChequeraReemplazoStore` opera con dominio de reemplazo propio (`ChequeraSerieReemplazo`, `ChequeraCuotaReemplazo`, `ChequeraPagoReemplazo`, `ChequeraTotalReemplazo`, `ChequeraAlternativaReemplazo`); `ClickPagosLinea` reemplaza `ClickPagosEntity` usando `chequeraCuotaId` y el puerto público de `chequeraCuota`; `ProveedorArticulo` suma el artículo resuelto por puerto de `compras/articulo` y `ProveedorArticuloTrack` guarda sólo IDs; `ProveedorComprobante` guarda IDs de movimientos y se consume por puerto; `Entrega`/`EntregaDetalle` tienen dominio propio con IDs; `CostoService`/`ordenPago` no usan entidades ni agregan `@RequestParam`.
+- **refactor(chequera/reemplazo)**: se migraron controllers, services, repositorios, entidades, mappers y puertos de las tablas de reemplazo; `ChequeraReemplazoPersistenceService` expone el puerto público que consume `cobranza/importacionPago`; el acceso a tablas reales se mantiene con los servicios de los slices dueños.
+- **refactor(chequera/chequeraSerie)**: `ChequeraSerieAltaRepository`/`SpoterDataRepository` con adaptadores que componen datos de facultad, tipo de chequera, persona, domicilio, lectivo, arancel y geográfica mediante `domain.ports.in`; se migraron los controllers y servicios raíz de altas, altas full y spoter data.
+- **refactor(cobranza/importacionPago)**: `ClickPagosController` y `ClickPagosLineaParser` pasan al slice; `ChequeraCuotaLookupAdapter` resuelve `chequeraCuotaId` con `GetChequeraCuotaByUniqueUseCase`.
+- **refactor(compras/proveedorArticulo)**: puertos y casos de uso de consulta/alta/actualización/baja, controller con DTOs/mappers de respuesta y resolución del artículo por puerto público; `ProveedorArticuloTrack` persistido con IDs en tabla `proveedor_articulo_track`.
+- **refactor(compras/proveedorMovimiento)**: `ProveedorComprobante` con su entidad/mapper/repositorio/adaptador y puerto público; los use cases de impresión, detalle y asignables consumen puertos propios en lugar de servicios raíz.
+- **refactor(pagos/entrega)**: puertos y casos de uso de consulta/alta/actualización/baja de entregas y detalles, controllers con DTOs/mappers y adaptación de `CostoService`, `ContabilidadService`, `CuentaMovimientoService`, `EntregaService`, `EntregaDetalleService` y `proveedorMovimiento`.
+
+### Removed (Fase 3)
+
+- **refactor(hexagonal)**: se retiraron de la raíz los controllers `ChequeraCuotaReemplazo`, `ChequeraSerieReemplazo`, `ChequeraPagoReemplazo`, `Entrega`, `EntregaDetalle`, `ProveedorArticulo` y `ClickPagos`; los services/repositorios/modelos/excepciones raíz asociados y los paquetes `legacy/` de los 6 slices de Fase 3. Se conservaron rutas, alias y status; los read models nuevos exponen IDs/escalares propios en lugar de asociaciones JPA anidadas. Sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 3)
+
+- `mvn clean test`: **2504 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists: `cross-slice-baseline.txt` 415 → **411** (4 entradas obsoletas retiradas), `controller-entity-baseline.txt` 13 → **12**.
+
+### Added (Fase 4)
+
+- **refactor(hexagonal)**: Fase 4 completada — se eliminaron los 10 archivos `legacy/` de los 6 slices de alto fan-in (`contable/ejercicio`, `contable/bancaria`, `contable/bancoMovimiento`, `pagos/valorMovimiento`, `pagos/proveedorPago`, `pagos/proveedorValor`) y se retiraron los services/repositorios raíz duplicados (`EjercicioService`/`Repository`, `BancariaService`, `BancoMovimientoService`, `ValorService`/`Repository`, `ValorMovimientoService`, `ProveedorPagoService`/`Repository`, `ProveedorValorService`/`Repository`). Los consumidores legacy de contabilidad, compras, balance, sheet, inflación, sumas y saldos, mayor, notificación, orden de pago y `PagosValoresController` usan los slices/puertos públicos.
+- **refactor(contable/ejercicio)**: `FindAllEjercicioUseCase`, `GetEjercicioByIdUseCase` y `GetLastEjercicioUseCase` (+ impl) y `EjercicioService` ampliado; `EjercicioController` conserva los GET legacy con `EjercicioResponse` y los consumidores usan `FindByFecha`/`GetById`/`FindAll`; `RegenerarAsientoIngresoUseCaseImpl` y `JpaEjercicioActualAdapter` usan puertos de `contable/ejercicio`.
+- **refactor(contable/bancaria)**: `FindAllBancariasUseCase` (+ impl) para el listado legacy; `BancariaController` conserva el JSON del listado (incluida la cuenta anidada) y `CompraService` resuelve la cuenta por `GetBancariaByIdUseCase`; `ValorMovimiento` guarda `bancariaIdOrigen`.
+- **refactor(contable/bancoMovimiento)**: use cases de consulta por valor, actualización y borrado (+ impl), servicio y repositorio/adapter ampliados; `CompraService` usa el servicio del slice.
+- **refactor(pagos/valorMovimiento)**: dominio `ValorMovimiento` con fecha/orden de anulación (`fecha_contable_anulacion`/`orden_contable_anulacion`) mapeados en entidad/mapper; use cases de búsqueda por número/banco/asiento, listado por orden de pago, alta/actualización y borrado; `ValorService` lista el catálogo; puerto `ProveedorValorIdsPort` + adaptador; `ValorMovimientoService`/`ValorService` ampliados; consumidores (`CompraService`, `BalanceService`, `MayorConsultaService`, `NotificacionService`, `PagosValoresController`) migrados; los controllers legacy preservan el JSON anidado (`valor`, `bancaria`, auditoría).
+- **refactor(pagos/proveedorPago)**: use cases de búsqueda por ids, actualización y borrado (+ impl); servicio y repositorio/adapter ampliados; `ProveedorPagoSincronizacionService` actualiza mediante el slice.
+- **refactor(pagos/proveedorValor)**: use cases de consulta por valor/id/último, ids por movimiento y borrado (+ impl); ordenación legacy por `valorId`/`numero` con puerto `ValorMovimientoOrdenPort`; servicio y repositorio/adapter ampliados.
+- **refactor(compras/proveedorMovimiento)**: read models locales `PagoAplicado`/`ValorAplicado` y puertos públicos para enriquecer `ProveedorMovimientoDetalle`, `OrdenPagoImpresion` y la respuesta `ordenPagos`; `ProveedorMovimientoDetalle` y `OrdenPagoImpresion` salen de la allowlist shrink-only.
+- **feat(legacy-json)**: `LegacyJsonMapper` + controllers legacy conservan las claves y anidamientos históricos de `Valor`, `ValorMovimiento`, `ProveedorValor`, `Bancaria` y `Ejercicio` (cuenta, valor, bancaria, auditoría y detalle) sin exponer entidades JPA.
+
+### Changed (Fase 4)
+
+- `Valor`, `ValorMovimiento`, `ProveedorPago`, `ProveedorValor`, `Ejercicio` y `Cuenta` suman los campos de auditoría `created`/`updated` para preservar las respuestas legacy; se mantienen constructores compatibles para los llamadores existentes.
+- `ProveedorMovimiento.ordenPagos` se completa con los pagos de la factura y el resumen de la orden de pago vía puerto público, sin la relación JPA legacy.
+- `BancariaPersistenceTest` recrea en H2 las FK que el esquema MySQL declara fuera de la aplicación; se retiró el test de coexistencia con la entidad legacy eliminada.
+
+### Removed (Fase 4)
+
+- Paquetes `legacy/` de `contable/ejercicio`, `contable/bancaria`, `contable/bancoMovimiento`, `pagos/valorMovimiento`, `pagos/proveedorPago` y `pagos/proveedorValor` (10 archivos); services/repositorios raíz duplicados y el uso de modelos legacy en consumidores. Sin cambios de rutas, permisos, DDL, configuración ni dependencias; sin `@Query`, SQL escrito a mano ni `@RequestParam` nuevos.
+
+### Tests (Fase 4)
+
+- `mvn clean test`: **2526 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. `cross-slice-baseline.txt` 411 → **409**; `controller-entity-baseline.txt` 12 y `query-annotation-baseline.txt` 7 sin cambios.
+- Suites nuevas: `EjercicioServiceTest`, `FindAllBancariasUseCaseImplTest`, `BancoMovimientoServiceTest`, `ValorMovimientoExtendedUseCasesTest`, `ValorMovimientoMapperTest`, `ProveedorPagoExtendedUseCasesTest`, `ProveedorValorUseCasesTest` y `JpaProveedorMovimientoRepositoryAdapterTest` (23 tests). Se actualizaron las suites de consumidores y E2E afectadas.
+
+### Added (Fase 5, parte 1 — académico/dependencias)
+
+- **refactor(hexagonal)**: se crearon los slices completos `academico/materia`, `dependencias/localidad`, `dependencias/provincia` y `dependencias/facultadPagoCuenta` con dominio puro, puertos de entrada/salida, casos de uso, servicios de aplicación, entidades/mappers/repositorios/adaptadores y controllers/DTOs/mappers web. Se preservaron rutas y alias (`/materia`, `/localidad`, `/provincia`, `/facultadpagocuenta` y `/api/tesoreria/core/...`), status y mensajes legacy de excepción; `LocalidadController` conserva el `200` de error histórico y `ProvinciaController` mantiene el `@RequestParam("nombre")` preexistente del contrato.
+- **refactor(dependencias/facultad)**: `FacultadLectivo`, `FacultadLectivoSede` y `FacultadPersona` pasaron al slice con modelos, puertos, casos de uso (`GetFacultadLectivosByLectivoUseCase`, `GetFacultadPersonasByPersonaUseCase`, `GetFacultadLectivoSedesByDisenhoUseCase`), entidades de vista, repositorios y adaptadores; `FacultadService` y `FacultadController` usan el dominio propio sin repositorios legacy.
+- **refactor(dependencias/geografica)**: `GeograficaLectivo` pasó al slice con modelo, puerto, caso de uso, entidad de vista y adaptador; `GeograficaService` y `GeograficaController` conservan `GET /geografica/lectivo/{lectivoId}`.
+- **refactor(academico/carrera)**: `CarreraKey` (`vw_carrera_key`) pasó al slice con puerto, caso de uso `GetCarreraKeysByFacultadIdUseCase`, entidad, repositorio, adaptador y `CarreraKeyService`; `SheetService` lo consume desde el slice.
+
+### Changed (Fase 5, parte 1)
+
+- **refactor(consumidores)**: `RegenerarAsientoIngresoUseCaseImpl` consume `FacultadPagoCuentaPort` (adaptador hacia `GetFacultadPagoCuentaByUniqueUseCase`), `CaptureDomicilioUseCaseImpl` consume `UbicacionDomicilioPort` (adaptador hacia `SyncProvinciaUseCase`/`SyncLocalidadUseCase`, que leen la facultad vía `GetFacultadByIdUseCase` cuando falta el dato local), y `GetConsultaPersonaUseCaseImpl` (UM Hub) consume `UbicacionNombrePort` (adaptador hacia `FindProvinciaByUniqueUseCase`/`FindLocalidadByUniqueUseCase`). `ContratoRioService` usa el `ProvinciaService` del slice y `SheetService` usa `CarreraKeyService` del slice de carrera.
+- **refactor(provincia/localidad)**: la sincronización desde la API de facultad se movió a adaptadores de los slices (`ProvinciaFacultadClientAdapter`/`LocalidadFacultadClientAdapter`) usando `GetFacultadByIdUseCase`; se retiraron los consumers raíz `ProvinciaFacultadConsumer` y `LocalidadFacultadConsumer`.
+
+### Removed (Fase 5, parte 1)
+
+- Se retiraron de la raíz los controllers, services, repositorios, modelos y excepciones de `Materia`, `Localidad`, `Provincia` y `FacultadPagoCuenta`; los modelos/repositorios/servicios de vista de `CarreraKey`, `FacultadLectivo`, `FacultadLectivoSede`, `FacultadPersona` y `GeograficaLectivo`; y los consumers externos de localidad/provincia. Se eliminan entradas obsoletas de las allowlists: `cross-slice-baseline.txt` 407 → **405** entradas y `controller-entity-baseline.txt` 12 → **10**.
+
+### Tests (Fase 5, parte 1)
+
+- `mvn clean test`: **2556 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde.
+- Suites nuevas: `MateriaControllerTest`, `MateriaServiceTest`, `LocalidadControllerTest`, `LocalidadServiceTest`, `ProvinciaControllerTest`, `ProvinciaServiceTest`, `FacultadPagoCuentaControllerTest`, `FacultadPagoCuentaServiceTest`, `SyncProvinciaUseCaseImplTest`, `SyncLocalidadUseCaseImplTest`, `FacultadViewUseCasesTest`, `GetGeograficaLectivoByLectivoUseCaseImplTest`, `GetCarreraKeysByFacultadIdUseCaseImplTest`, `FacultadPagoCuentaAdapterTest`, `UbicacionNombreAdapterTest`, `UbicacionDomicilioAdapterTest` y `FacultadControllerTest`; se actualizaron `RegenerarAsientoIngresoUseCaseImplTest` y `GetConsultaPersonaUseCaseImplTest`.
+
+### Added (Fase 5, parte 2 — compras/proveedores)
+
+- **refactor(hexagonal)**: se crearon los slices `compras/compra` y `compras/costoParameter` con dominio puro, puertos de salida, servicios de aplicación, adaptadores y controllers con las mismas rutas, alias, status y permisos legacy. `compras/compra` absorbe los comandos `Compra` y `Costo` (comprobantes, valores, órdenes de pago, asignaciones de costos y depuración/recalculo) mediante el puerto `CompraGateway` y su adaptador hacia puertos públicos de los slices dueños; `compras/costoParameter` expone `GET /costoParameter/` con DTOs propios que preservan el JSON anidado de artículos, comprobantes, ubicaciones y ubicaciones-artículo.
+- **refactor(puertos)**: se ampliaron los puertos públicos de `compras/proveedorMovimiento` (`UpdateProveedorMovimientoCanceladoUseCase` con cancelado/fecha de anulación), `compras/proveedorArticulo` (`ProveedorArticuloComandoUseCase`), `pagos/entrega` (`EntregaComandoUseCase`), `contable/asiento` (`AsientoHeaderUseCase` + `AsientoHeaderAdapter`), `contable/cuentaMovimiento` (`CreateCuentaMovimientoLineaUseCase`), `pagos/proveedorValor` (alta por IDs), `pagos/valorMovimiento` y `contable/bancoMovimiento` (overloads con request), y `track` (alta por descripción).
+- **refactor(pagos/proveedorPago)**: `ProveedorPagoSincronizacionService` y el query custom raíz se migraron al slice como `ProveedorPagoSincronizacionService`, `SincronizarFechaPagoProveedorUseCase`, `ProveedorPagoSincronizacionQueryPort` y `ProveedorPagoSincronizacionQueryAdapter`, sin Criteria sobre entidades de otros slices; `SheetService` consume el servicio del slice.
+- **refactor(pagos/valorMovimiento, pagos/proveedorValor)**: `ValorController`, `ValorMovimientoController` y `ProveedorValorController` pasaron a sus slices con mappers de JSON legacy propios (cuenta, valor, movimiento, bancaria y movimiento de proveedor anidados), conservando rutas y respuestas.
+- Tests nuevos: `SincronizarFechaPagoProveedorUseCaseImplTest`, `ProveedorPagoSincronizacionQueryAdapterTest`, `CostoParameterGatewayAdapterTest`, `CompraControllerTest`, `CompraServiceAnularComprobanteTest`, `CompraServiceAnulateValorEjercicioTest` y `CompraServiceAddValoresBancariaTest`; se actualizaron `PagosValoresControllerTest` y las pruebas afectadas.
+
+### Changed (Fase 5, parte 2)
+
+- `PagosValoresController` (legacy raíz) usa el `CompraService` del slice `compras/compra`; `SheetService` usa `ProveedorPagoSincronizacionService` del slice `pagos/proveedorPago`.
+- `CompraGatewayAdapter` compone los puertos públicos de los slices para: movimientos de proveedor, pagos aplicados, valores, banco, artículos de factura, entregas, trazas y contabilidad; el contraasiento conserva el comprobante de transacción `99` y el orden devuelto por la reserva.
+
+### Removed (Fase 5, parte 2)
+
+- Se retiraron de la raíz `CompraController`, `CostoController`, `CostoParameterController`, `ValorController`, `ValorMovimientoController`, `ProveedorValorController`, `CompraService`, `CostoService`, `CostoParameterService`, `ProveedorPagoSincronizacionService`, `ProveedorSearchService` (sin consumidores), los repositorios custom de sincronización de pagos, `CostoParameterDto`, `AsignacionCostoDto` y las excepciones raíz `ComprobanteAnulacionException`/`PermisoInsuficienteException`. No cambian endpoints, permisos, DDL ni configuración; sin `@Query`, SQL manual ni `@RequestParam` nuevos. `FacturacionElectronica*` raíz queda para el cluster cobranzas/pagos.
+
+### Tests (Fase 5, parte 2)
+
+- `mvn clean test`: **2560 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios: `cross-slice-baseline.txt` 405 entradas (407 líneas), `controller-entity-baseline.txt` 10, `query-annotation-baseline.txt` 7.
+
+### Added (Fase 5, parte 3a — facturación electrónica, débito y tipo pago fecha)
+
+- **refactor(chequera/facturacionElectronica)**: se migró el CRUD de recibos de facturación electrónica (`FacturacionElectronicaController`, `FacturacionElectronicaService`, modelo, repositorio y excepción) a la capa hexagonal del slice. `FacturacionElectronicaService` usa puertos de salida propios para persistencia, auditoría de lote y alta de pendientes de envío; `FacturacionElectronicaPublicUseCase` expone las operaciones públicas consumidas por `chequeraPago` y `facturacionElectronicaAutomatica`; `SheetService` y `FacturacionElectronicaDataAdapter` resuelven pago y comprobante mediante puertos públicos.
+- **refactor(chequera/facturacionElectronica, chequera/envio/auditoria)**: `ChequeraFacturacionElectronicaController`, `ReciboMessageCheckController` y `ChequeraMessageCheckController` pasaron a controllers de sus slices, conservando rutas cortas/largas, status y mensajes. Se agregó `CrearPendientesEnvioFacturacionUseCase` en `chequera/facturacionElectronicaEnvio`.
+- **refactor(cobranza/debito)**: nuevo slice `cobranza/debito` con dominio puro, puerto/repositorio/adapter JPA y `DebitoService`; `DebitoController` conserva todas las rutas legacy (`/debito` y alias largo), filtros por CBU/VISA/Santander y comportamiento de `PUT`; se actualizaron consumidores de `chequera` y `cobranza` para usar el slice.
+- **refactor(pagos/tipoPagoFecha)**: nuevo slice `pagos/tipoPagoFecha` con modelos de acreditación/pago, repositorio de vistas, mapeo al DTO legacy y controller `/tipopagofecha` + alias; `TipoPagoFechaAcreditacionService` queda disponible para `SheetService`. `TipoPagoFechaService` conserva la regla histórica: acreditaciones con `tipoPagoId != 18` y pagos con `tipoPagoId == 18`.
+- Tests nuevos: `FacturacionElectronicaServiceTest` (actualizado), `FacturacionElectronicaControllerTest`, `ChequeraMessageCheckControllerTest`, `DebitoServiceTest`, `TipoPagoFechaServiceTest` y `TipoPagoFechaControllerTest`; se actualizaron `SheetServiceLibroIvaTest`, `FindPagosPendientesFacturaUseCaseImplTest` y `PagoFacturableCriteriaRepositoryImplTest`.
+
+### Changed (Fase 5, parte 3a)
+
+- `SheetService` usa los slices `chequera/facturacionElectronica` y `pagos/tipoPagoFecha`; `PagoFacturableAdapter` y `FindPagosPendientesFacturaUseCase` consumen `FacturacionElectronicaPublicUseCase`; `PagoFacturableCriteriaRepositoryImpl` referencia la entidad del slice de facturación.
+- `bootstrap.yml` actualiza `summary-entities` a `FacturacionElectronicaEntity` para conservar la auditoría resumida del alta masiva.
+
+### Removed (Fase 5, parte 3a)
+
+- Se retiraron de la raíz `FacturacionElectronicaController/Service`, `ChequeraFacturacionElectronicaController/Service`, los controllers y DTOs root de `TipoPagoFecha`, los modelos/repositorios/servicios de vistas `TipoPagoFecha*`, el controller/service/modelo/repositorio/excepción de `FacturacionElectronica`, `ChequeraMessageCheckController`, `ReciboMessageCheckController`, `DebitoController/Service`, el modelo/repositorio/excepción de `Debito`. Sin cambios de rutas, permisos ni DDL; se conserva el `@RequestParam` preexistente de `FacturacionElectronicaController.findAllByPeriodo`; sin `@Query` ni SQL manual nuevos.
+
+### Tests (Fase 5, parte 3a)
+
+- `mvn clean test`: **2566 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios (405 entradas / 10 / 7).
+
+### Added (Fase 5, parte 4a — base contable)
+
+- **refactor(contable/contabilidad)**: nuevo slice con `ContabilidadController` (`/contabilidad` + alias `/api/tesoreria/core/contabilidad`), `ContabilidadService` (`ContabilidadUseCase`), `ContabilidadGateway`/`ContabilidadGatewayAdapter`, modelos `SaldosCuenta`, `EjercicioContable`, `AsientoContable`, `CuentaMovimientoData`, `SumaCuentaData`, `ProveedorMovimientoData`, `EntregaData` y reglas `ContabilidadCalculos`.
+- **refactor(contable/asiento y cuentaMovimiento)**: `CreateCuentaMovimientoUseCase` suma alta completa por primitivos para el traspaso de líneas del gateway contable.
+- Tests movidos/ampliados al slice: `ContabilidadSaldosPorCuentaTest`, `EjercicioBloqueadoConsumidoresTest` y `ContabilidadServiceTest`; `BalanceServiceExcelTest`, `MayorConsultaServiceTest` y `SumasSaldosServiceTest` se actualizaron a la base contable.
+
+### Changed (Fase 5, parte 4a)
+
+- `BalanceService`, `MayorConsultaService`, `SumasSaldosService`, `SumasSaldosFila`, `CuentaPersistenceTest`, `EjercicioDevE2E` y `RegenerarAsientoIngresoUseCaseImpl` consumen el puerto/exception/modelos del slice `contable/contabilidad`; se preservan saldos, bloqueo por ejercicio, eliminación, contraasiento y ajuste de asiento de costo.
+
+### Removed (Fase 5, parte 4a)
+
+- Se retiraron de la raíz `ContabilidadController`, `ContabilidadService`, `SaldosCuenta`, `ContableException` y `EjercicioBloqueadoException`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 4a)
+
+- `mvn clean test`: **2585 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios (401/10/7).
+
+### Added (Fase 5, parte 4b — reportes contables: balance, mayor y sumas y saldos)
+
+- **refactor(contable/balance)**: nuevo slice con `BalanceController` (mismas rutas `/balance` y `/api/tesoreria/core/balance`: `GET /sumasysaldos/{desde}/{hasta}`, `POST /sumasysaldos/consulta`, `POST /mayor/consulta`, `GET /mayor/{numeroCuenta}/{desde}/{hasta}`), `BalanceExceptionAdvice`, `BalanceService`, `MayorConsultaService`, `SumasSaldosService`, `MayorConsultaException` y modelos propios de dominio (`SaldosCuenta`, `EjercicioReporte`, `CuentaReporte`, `MovimientoReporte`, `ComprobanteReporte`, `ProveedorPagoReporte`, `ProveedorMovimientoReporte`, `ValorMovimientoReporte`, `ProveedorValorReporte`, `ValorReporte`, `MayorConsultaRequest/Response` y variantes, `SumasSaldosRequest/Response/Fila`).
+- **refactor(contable/balance)**: `ContabilidadReportesGateway`/`ContabilidadReportesGatewayAdapter` componen los puertos públicos de contabilidad, ejercicio, cuenta, cuentaMovimiento, comprobante, proveedorPago, proveedorMovimiento, valorMovimiento, proveedorValor y valor; `ContabilidadUseCase` suma overloads por `LocalDate` para saldos iniciales y saldos agrupados. Se preservan el cálculo de saldos, acumulado corrido entre ejercicios, apertura en el primer día, reglas de selección y códigos de error.
+- Tests movidos al slice: `BalanceControllerExcelTest`, `BalanceControllerMayorTest`, `BalanceServiceExcelTest`, `MayorConsultaServiceTest` y `SumasSaldosServiceTest`; `CuentaPersistenceTest` actualizado al gateway nuevo.
+
+### Changed (Fase 5, parte 4b)
+
+- `BalanceService`, `MayorConsultaService`, `SumasSaldosService` y `SumasSaldosFila` dejan la raíz y pasan a `contable/balance`; el Excel, las consultas JSON y los rechazos de negocio conservan el mismo contrato HTTP y contenido. `ContabilidadUseCase` conserva sus métodos existentes y agrega overloads por `LocalDate`.
+
+### Removed (Fase 5, parte 4b)
+
+- Se retiraron de la raíz `BalanceController`, `BalanceExceptionAdvice`, `BalanceService`, `MayorConsultaService`, `MayorConsultaException`, los DTOs de mayor y `SumasSaldosService`/`SumasSaldosFila`/request/response. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 4b)
+
+- `mvn clean test`: **2585 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios (401/10/7). Diagrama nuevo: `docs/hexagonal-balance.mmd`.
+
+### Added (Fase 5, parte 5a — personas y notificaciones)
+
+- **refactor(personas/personaBeneficiario)**: nuevo slice con `PersonaBeneficiarioController` (mismas rutas `/personaBeneficiario` + alias), `PersonaBeneficiarioService`/`PersonaBeneficiarioUseCase`, dominio `PersonaBeneficiario`/`PersonaBeneficiarioPersona`, port `PersonaBeneficiarioRepository` + adapter JPA, entidad/mapper, `PersonaBeneficiarioException` y DTOs/mapper web. El adapter enriquece la persona anidada mediante `GetPersonaByUniqueIdUseCase`.
+- **refactor(personas/personaSuspendido)**: nuevo slice con `PersonaSuspendidoController` (`/personaSuspendido` + alias; conserva los 5 endpoints y el `400` de negocio), `PersonaSuspendidoService`/`PersonaSuspendidoUseCase`, dominio `PersonaSuspendido`, persistencia JPA (tabla `persona_suspendido` y unicidad `persona_id`/`documento_id`), `PersonaSuspendidoException` y DTOs/mapper web. `NotificacionResultadoListener` y `SheetService` consumen el puerto nuevo.
+- **refactor(personas/postal)**: nuevo slice con `PostalController` (`/postal` + alias), `PostalService`/`PostalUseCase`, dominio `Postal`, persistencia JPA (tabla `postal`, columnas `pos_*`), `PostalException`, DTOs/mapper web.
+- **refactor(notificacion)**: nuevo slice con `NotificacionController` (`/notificacion` + alias; conserva `202`/`200` y textos de los 4 endpoints), `NotificacionService`/`NotificacionUseCase`, `NotificacionExamenService`/`NotificacionExamenUseCase` + persistencia JPA de `notificacion_examen`, `NotificacionGateway`/`NotificacionGatewayAdapter` y modelos de correo/lectura propios. El gateway compone los puertos públicos de domicilio, facultad, personaSuspendido, proveedorMovimiento, proveedor, comprobante, proveedorValor, valorMovimiento y valor; `NotificacionOrdenPagoAdapter` pasó a `pagos/ordenPago/infrastructure/adapter` consumiendo `NotificacionUseCase`. Se mantienen los mensajes, destinatarios, cuerpos `MessageFormat` y referencias `PERSONA_SUSPENDIDO`/`PROVEEDOR_MOVIMIENTO`.
+- **refactor(chequera/chequera y personas/domicilio)**: `PublicarCorreoUseCase` como puerto público de correo implementado por `CorreoEventPublisher` (sobrecarga primitiva sin exponer el evento en dominio); `GetDomicilioByUniqueUseCase` suma `findOptionalByUnique` para la notificación sin excepción.
+- Tests nuevos: `PersonaBeneficiarioServiceTest`, `PersonaBeneficiarioControllerTest`, `PersonaSuspendidoServiceTest`, `PersonaSuspendidoControllerTest`, `PostalServiceTest`, `PostalControllerTest`, `NotificacionServiceTest`, `NotificacionExamenServiceTest`, `NotificacionControllerTest`; actualizados `NotificacionResultadoListenerTest` y `CorreoEventPublisherTest`.
+
+### Changed (Fase 5, parte 5a)
+
+- `ContratoAcreditacionService`, `SheetService`, `NotificacionResultadoListener` y `NotificacionOrdenPagoAdapter` consumen los puertos/dominios nuevos. Se preservaron rutas, alias, status, textos y JSON legacy; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Removed (Fase 5, parte 5a)
+
+- Se retiraron de la raíz `PersonaBeneficiarioController`, `PersonaSuspendidoController`, `PostalController`, `NotificacionController`, sus services, modelos, repositorios y excepciones, `NotificacionService`, `NotificacionExamenService` y `OrdenPagoNotificacionAdapter`. Sin cambios de rutas, permisos, configuración ni DDL.
+
+### Tests (Fase 5, parte 5a)
+
+- `mvn clean test`: **2613 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios (401/10/7). Diagramas nuevos: `docs/hexagonal-personaBeneficiario.mmd`, `docs/hexagonal-personaSuspendido.mmd`, `docs/hexagonal-postal.mmd` y `docs/hexagonal-notificacion.mmd`.
+
+### Added (Fase 5, parte 5b — sistema, corte 1)
+
+- **refactor(sistema/ldap)**: nuevo slice con `UsuarioLdapController` (`/usuarioldap` + alias; conserva el `GET /add` con `@RequestParam` preexistente y el `404` de `findByDocumento`), `UsuarioLdapService`/`UsuarioLdapUseCase`, `InfoLdapService`/`InfoLdapUseCase`, modelos `UsuarioLdap`/`InfoLdap`, entidades/mapper/repositorios/adapters JPA (`usuarios_ldap`, `info_ldap`), `UsuarioLdapException`/`InfoLdapException` y DTOs/mapper web.
+- **refactor(sistema/tool)**: nuevo slice con `ToolController` (`/tool/mailvalidate` + alias) y `ToolService`/`ToolUseCase` con la misma validación `InternetAddress` y rechazo de `ñ`; los adaptadores `JpaChequeraEnvioAltaReaderAdapter`, `JpaEnvioBandejaReaderAdapter` y `ValidadorEmailAdapter` consumen `ToolUseCase` (se retiró la entrada de `ValidadorEmailAdapter` de `cross-slice-baseline.txt`).
+- **refactor(contable/coeficienteInflacion)**: nuevo slice con `CoeficienteInflacionController` (`/coeficienteinflacion` + alias), `CoeficienteInflacionService`/`CoeficienteInflacionUseCase`, dominio, entidad/mapper/repositorio/adapter JPA (sin `@Query`, consulta derivada `findByAnhoAndMes`), excepción y DTOs/mapper; se retiró la entrada de `CoeficienteInflacionRepository` de `query-annotation-baseline.txt`. `AsientoInflacionService` consume el slice nuevo.
+- **refactor(controllers existentes)**: `BancariaController` y `BancariaExceptionAdvice` pasaron a `contable/bancaria`; `BancoMovimientoController` a `contable/bancoMovimiento`; `EjercicioController` a `contable/ejercicio`; `ContratadoPersonaController` a `contratos/contrato` (usa `ContratadoPersonaQueryService`); `OrdenPagoDetalleController` a `pagos/ordenPago` (usa `OrdenPagoDetalleViewQueryService`); `TipoChequeraFacultadLectivoGeograficaCantidadController` a `chequera/tipoChequera` (usa la query service del slice). Se retiraron los wrappers `ContratadoPersonaService`, `OrdenPagoDetalleService`, `TipoChequeraFacultadLectivoGeograficaCantidadService` y `LegacyJsonMapper` (la cuenta anidada de `BancariaController` se compone en el propio controller); `EjercicioExceptionAdvice` permanece en raíz hasta migrar `AsientoInflacionController`.
+- Tests nuevos: `UsuarioLdapServiceTest`, `ToolControllerTest`, `CoeficienteInflacionServiceTest`; actualizados `BancariaControllerTest`, `EjercicioControllerTest`, `BancariaDevE2E`, `EjercicioDevE2E`, `AsientoInflacionServiceTest`, `AsientoInflacionEjercicioTest` y el listener de notificación.
+
+### Removed (Fase 5, parte 5b, corte 1)
+
+- Se retiraron de la raíz `UsuarioLdapController/Service`, `InfoLdapService`, `UsuarioLdap`/`InfoLdap` (modelos/repositorios/excepciones), `ToolController/Service`, `CoeficienteInflacionController/Service` (modelo/repositorio/excepción), `BancariaController/Advice`, `BancoMovimientoController`, `EjercicioController`, `ContratadoPersonaController/Service`, `OrdenPagoDetalleController/Service`, `TipoChequeraFacultadLectivoGeograficaCantidadController/Service` y `LegacyJsonMapper`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@RequestParam` nuevos (se conserva el preexistente de `UsuarioLdapController`).
+
+### Tests (Fase 5, parte 5b, corte 1)
+
+- `mvn clean test`: **2618 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 403 → **402 líneas** (400 entradas), `controller-entity-baseline.txt` 11 líneas (10 entradas) y `query-annotation-baseline.txt` 8 → **7 líneas** (6 entradas). Diagramas nuevos: `docs/hexagonal-ldap.mmd`, `docs/hexagonal-tool.mmd` y `docs/hexagonal-coeficienteInflacion.mmd`.
+
+### Changed (Limpieza punto 5 — cierre de `estadoChequera` y `extern/facultad/pendienteInfo`)
+
+- **refactor(chequera/estadoChequera)**: sin deuda en `cross-slice-baseline.txt` (5 entradas retiradas). Read models locales (`ChequeraSerieEstado`, `PersonaEstado`, `HabilitacionTesoreriaEstado`, `HabilitacionTesoreriaSolicitud`, `AlternativaEstado`, `CuotaPagoEstado`, `PagoEstado`, `DebitoChequeraEstado`, `RecalcularPagoEstado`), gateways outbound `EstadoChequeraGateway`/`RecalcularPagadoGateway` y adaptadores `EstadoChequeraGatewayAdapter`/`RecalcularPagadoGatewayAdapter` sobre puertos públicos. `GetEstadoChequeraUseCaseImpl`, `Find/SaveHabilitacionDeudorUseCaseImpl`, `RecalcularPagadoUseCaseImpl` y `EstadoChequeraController` ya no importan servicios/modelos/excepciones de otros slices; se conservan cálculos, fechas, `400/404/502` y JSON de `report-service`.
+- **refactor(extern/facultad/pendienteInfo)**: sin deuda en `cross-slice-baseline.txt` (1 entrada retirada). `PendienteInfoFacultadConsumer` resuelve la URL con `GetFacultadUrlUseCase` en lugar de `FacultadUrlResolver`.
+- **feat(extern/facultad/tesoreriaEstado)**: puerto público `SaveTesoreriaEstadoUseCase`/`SaveTesoreriaEstadoUseCaseImpl`; **feat(cobranza/debito)**: `ChequeraDebitoUseCase.findAllByChequera` para el gateway de estado.
+
+### Tests (Limpieza punto 5 — cierre de `estadoChequera` y `extern/facultad/pendienteInfo`)
+
+- `mvn clean test`: **2755 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 280 → **274 líneas** (278 → **272 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas).
+- Tests nuevos: `EstadoChequeraGatewayAdapterTest` (3), `RecalcularPagadoGatewayAdapterTest` (1), caso de chequera inexistente en `FindHabilitacionDeudorUseCaseImplTest` y `502` en `EstadoChequeraControllerTest`; actualizados `GetEstadoChequeraUseCaseImplTest`, `SaveHabilitacionDeudorUseCaseImplTest`, `RecalcularPagadoUseCaseImplTest`, `EstadoChequeraControllerTest`, `PendienteInfoFacultadConsumerTest` y `MateriasInscriptasEnsambladoTest`.
+- Verificación con datos reales (contenedor reconstruido): JSON idéntico en `GET /api/tesoreria/core/chequera/estado/4/401/2303/1`; `400` en `/estado/1/2/999999/1` y `403` en `/estado/4/401/2303/habilitacionDeudor` conservan status/error/mensaje (timestamp variable). Diagramas actualizados: `docs/hexagonal-estadoChequera.mmd` y `docs/hexagonal-pendienteInfo.mmd`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+> Basado en el working tree al 2026-12-21 (punto 5, cierre de estadoChequera y pendienteInfo): se retiraron 6 entradas de la allowlist cross-slice (5 de estadoChequera + 1 de pendienteInfo), se reemplazaron imports de servicios/modelos/excepciones de otros slices o legacy por gateways outbound, read models locales, puertos públicos y excepciones locales, preservando rutas, permisos, cálculos, status y JSON; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 4 — facturación electrónica y facultad)
+
+- **refactor(chequera/facturacionElectronica)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `ReciboFacturacionElectronica` usa el enum local `EstadoEnvioFacturacion`; `FacturacionElectronicaDataAdapter` compone `GetChequeraSerieByUniqueUseCase`, `FindPagosByChequeraUseCase`, `GetChequeraPagoByIdUseCase`, `GetComprobanteByIdUseCase`, `EnvioFacturacionConsultaUseCase` y `FacturacionElectronicaService` propio. Puertos públicos nuevos `FindChequeraDeReciboUseCase` (`FindChequeraDeReciboUseCaseImpl`) y `SedeAccessUseCase` (implementado también por `SedeAccessAdapter`); se conservan detalle, delegación, planilla y JSON.
+- **refactor(chequera/facturacionElectronicaAutomatica)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `PagoFacturableAdapter` compone `FindPagosFacturablesCandidatosUseCase` (nuevo puerto público en `chequeraPago` con `PagoFacturableCandidatoRepositoryAdapter` Criteria sobre `ChequeraPagoEntity`), `TrabajoFacturacionRepository.findChequeraPagoIdsEnCola`, `GetChequeraPagoByIdUseCase`, `GetComprobanteByIdUseCase` y `FacturacionElectronicaPublicUseCase`; conserva inner joins, filtros, exclusiones, orden y límite. Se eliminan `PagoFacturableCriteriaRepository`/`Impl`; el test de integración ahora prueba `PagoFacturableRepository`.
+- **refactor(chequera/facturacionElectronicaEnvio)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `EnvioFacturacionService` depende de `EnvioFacturacionGateway`, implementado por `EnvioFacturacionGatewayAdapter` sobre `FindChequeraDeReciboUseCase`/`SedeAccessUseCase` con `ChequeraEnvioFacturacion` local; `EnvioFacturacionConsultaUseCaseImpl` separa la consulta para evitar el ciclo de beans; el `404` usa `EnvioFacturacionNotFoundException` local.
+- **refactor(dependencias/facultad)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `FacultadService`/`FacultadController` usan `FacultadException` local con el mismo mensaje y `400`; nuevo puerto público `GetFacultadUrlUseCase`/`GetFacultadUrlUseCaseImpl` con la resolución `apiserver`/`apiport` (80 por defecto); los consumidores que capturaban la excepción legacy pasan a `RuntimeException`.
+- **refactor(extern/facultad/tesoreriaEstado)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). Dominio puro sin `Jsonifyable`; `TesoreriaEstadoFacultadConsumer` usa `GetFacultadUrlUseCase` en lugar de `FacultadUrlResolver`; log de `GetDeudaExamenUseCaseImpl` adaptado al dominio sin `jsonify()`.
+
+### Tests (Limpieza punto 4 — facturación electrónica y facultad)
+
+- `mvn clean test`: **2750 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 290 → **280 líneas** (288 → **278 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas).
+- Tests nuevos: `GetFacultadUrlUseCaseImplTest` (2), `FindChequeraDeReciboUseCaseImplTest` (1) y `EnvioFacturacionGatewayAdapterTest` (1); actualizados `EnvioFacturacionServiceTest`, `EnvioFacturacionControllerTest`, `FacultadControllerTest`, `TesoreriaEstadoFacultadConsumerTest`, `FacturacionElectronicaChequeraControllerTest` y `PagoFacturableCriteriaRepositoryImplTest`.
+- Verificación con datos reales (contenedor reconstruido): JSON idéntico en `GET /api/tesoreria/core/facultad/`, `/facultad/1`, `/api/tesoreria/core/facturacionElectronica/552914`, `/pago/2824305`, `/pago/2824305/existe`, `/api/tesoreria/core/chequera/facturacionElectronica/automatica/estado` y `POST /api/tesoreria/core/chequera/facturacionElectronica/automatica/trabajos` (`{"estado":"EMITIDA","page":0,"size":1}`); los `400/403` conservan status, error y mensaje (timestamp variable). Diagramas actualizados: `docs/hexagonal-facturacionElectronica.mmd`, `docs/hexagonal-facturacionElectronicaAutomatica.mmd`, `docs/hexagonal-facturacionElectronicaEnvio.mmd`, `docs/hexagonal-facultad.mmd` y `docs/hexagonal-tesoreriaEstado.mmd`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+> Basado en el working tree al 2026-12-21 (punto 4, facturación electrónica y facultad): se retiraron 10 entradas de la allowlist cross-slice (2+2+2+2+2), se reemplazaron imports de servicios/modelos/entidades/excepciones de otros slices o legacy por puertos públicos, gateways outbound, read models/enums locales y excepciones locales, preservando rutas, contratos REST, validaciones, `404/400` y JSON; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 3 — slices chicos: compras/pedidos, arancelCalculo, materiasInscriptas y asientoSueldos)
+
+- **refactor(compras/pedidos/compraAutoridadUsuario)**: sin deuda en `cross-slice-baseline.txt` (1 entrada retirada). `CompraAutoridadUsuarioService` depende de `CompraAutoridadUsuarioGateway`; read models locales `PerfilAutoridadResumen`, `ReferenciaAutoridad` y `UsuarioAutoridadResumen`; `CompraAutoridadUsuarioGatewayAdapter` compone `GetPerfilByIdUseCase`, `GetReferenciaByEjercicioUseCase` y `GetUsuarioByIdUseCase`. Se conservan validaciones, cálculo del límite, fail-closed y JSON.
+- **refactor(compras/pedidos/compraCotizacionTramo)**: sin deuda en `cross-slice-baseline.txt` (1 entrada retirada). `CompraCotizacionTramoService` depende de `CompraCotizacionTramoGateway` con `ReferenciaCotizacion` local y adaptador sobre `GetReferenciaByEjercicioUseCase`; se conservan validaciones y resolución del mínimo.
+- **refactor(chequera/arancelCalculo)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `CalcularArancelUseCaseImpl` usa `ArancelCalculoGateway` y read models locales (`ChequeraSerieArancel`, `TipoChequeraArancel`, `FacultadArancel`, `LectivoArancel`, `GuaraniUbicacionArancel`); `ArancelCalculoGatewayAdapter` compone los puertos públicos de chequeraSerie, tipoChequera, facultad, lectivo y guaraníUbicación. `ArancelCalculoController` usa `ArancelCalculoException` local para el `404`; se conservan reglas, advertencias y JSON.
+- **refactor(chequera/materiasInscriptas)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `GetMateriasInscriptasUseCaseImpl` usa `MateriasInscriptasGateway` con read models locales (`ChequeraSerieMaterias`, `TipoChequeraMaterias`, `InscripcionMateriasSium`, `MateriaCursadaSium`, `InscripcionGuaraniMaterias`, `MateriaGuaraniCursada`, `FacultadMaterias`, `LectivoMaterias`) y `MateriasInscriptasGatewayAdapter` sobre los puertos públicos de chequeraSerie, tipoChequera, pendienteInfo, facultad, lectivo y cursada Guaraní; se agregó `FindInscripcionesGuaraniUseCase` en `extern/guarani/cursada`. `MateriasInscriptasController` traduce la serie inexistente con `MateriasInscriptasException` local a `400`. Se conservan fuentes, agrupado, warnings seguros y JSON.
+- **refactor(contable/asientoSueldos)**: sin deuda en `cross-slice-baseline.txt` (2 entradas retiradas). `AsientoSueldosService` depende de `AsientoSueldosGateway`; read models locales `AsientoSueldosCabecera` y `AsientoSueldosMovimiento`; `AsientoSueldosGatewayAdapter` compone los puertos públicos de asiento, cuentaMovimiento, cuenta y reserva de orden. Se amplió `AsientoHeaderUseCase` (`find`, `update`, `deleteById` y `Header`) y `DeleteAsientoUseCase` (`deleteAsientoComprobante`); `AsientoSueldosController` conserva el `409 CONFLICTO` con `AsientoSueldosConflictoException` local. Se conservan vínculo, borrado acotado y validaciones.
+
+### Tests (Limpieza punto 3 — slices chicos: compras/pedidos, arancelCalculo, materiasInscriptas y asientoSueldos)
+
+- `mvn clean test`: **2746 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 298 → **290 líneas** (296 → **288 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas).
+- Tests nuevos/actualizados: `CompraAutoridadUsuarioServiceTest`, `CompraAutoridadUsuarioGatewayAdapterTest`, `CompraCotizacionTramoServiceTest`, `CompraCotizacionTramoGatewayAdapterTest`, `CalcularArancelUseCaseImplTest`, `ArancelCalculoGatewayAdapterTest`, `GetMateriasInscriptasUseCaseImplTest`, `GetMateriasGuaraniTest`, `MateriasInscriptasEnsambladoTest`, `MateriasInscriptasGatewayAdapterTest`, `AsientoSueldosServiceTest` y `AsientoSueldosGatewayAdapterTest`.
+- Verificación con datos reales (contenedor reconstruido): JSON idéntico en `GET /api/tesoreria/core/compraAutoridadUsuario/asignaciones`, `/1`, `/limite/1/1`, `GET /api/tesoreria/core/compraCotizacionTramo`, `POST /api/tesoreria/core/arancel/calculo` (`{"facultadId":2,"tipoChequeraId":2,"chequeraSerieId":31516}`), `GET /api/tesoreria/core/materiasInscriptas/2/2/31516` y `GET /api/tesoreria/core/asientoSueldos/2026-10-31T00:00:00Z/38`; los `404/409` conservan status, error y mensaje (timestamp variable; orden de campos de `Map.of` variable entre JVMs). Diagramas actualizados: `docs/hexagonal-compraAutoridadUsuario.mmd`, `docs/hexagonal-compraCotizacionTramo.mmd`, `docs/hexagonal-arancelCalculo.mmd`, `docs/hexagonal-materiasInscriptas.mmd` y `docs/hexagonal-asientoSueldos.mmd`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+> Basado en el working tree al 2026-12-21 (punto 3, corte de slices chicos): se retiraron 8 entradas de la allowlist cross-slice (1+1+2+2+2), se reemplazaron imports de servicios/modelos de otros slices por read models locales y gateways outbound sobre puertos públicos, y se preservaron contratos REST, transacciones, validaciones y JSON; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 3 — cierre de `umhub/reservaVacante` y `pagos/facturaCompra`)
+
+- **refactor(umhub/reservaVacante)**: el slice queda sin deuda en `cross-slice-baseline.txt` (6 entradas retiradas). Dominio puro `ReservaVacante` con read models locales (`CampanhaReserva`, `PersonaReserva`, `DomicilioReserva`) y `SolicitudReservaVacante`; `ReservaVacanteEntity` queda escalar sin asociaciones JPA cross-slice; `ReservaVacanteMapper` conserva el mapeo escalar. Nuevos puertos outbound `ReservaVacanteGateway` y `ReservaVacantePreferenceGateway`, con `ReservaVacanteGatewayAdapter` sobre los puertos públicos de persona, domicilio, campaña y contexto MP, y `ReservaVacantePreferenceGatewayAdapter` sobre `CreateReservaVacantePreferenceUseCase` (payload propio con los mismos campos/formatos de fecha para Mercado Pago). `CreateReservaVacanteUseCaseImpl`, `FindReservaVacanteUseCaseImpl`, `ReservaVacanteService` y `ReservaVacanteDtoMapper` no importan otros slices; se conservan validaciones, defaults de persona/domicilio, importe, vencimiento a 60 días, `@Transactional` y JSON de respuesta.
+- **refactor(umhub/reservaVacante)**: puertos públicos nuevos en slices de apoyo: `GetPersonaByUniqueUseCase.findOptionalByUnique` y `CreatePersonaReservaVacanteUseCase` (`personas/persona`), `CreateDomicilioReservaVacanteUseCase` (`personas/domicilio`) y `CreateReservaVacantePreferenceUseCase` (`mercadoPagoContext`).
+- **refactor(pagos/facturaCompra)**: el slice queda sin deuda en `cross-slice-baseline.txt` (6 entradas retiradas). `FacturaCompraService` depende de `FacturaCompraGateway`; `FacturaCompraGatewayAdapter` compone los puertos públicos de proveedor, comprobante, proveedorMovimiento, proveedorArticulo, articulo, asiento, cuenta y cuentaMovimiento. Read models locales (`ProveedorFactura`, `ComprobanteFactura`, `ArticuloFactura`, `ProveedorMovimientoFactura`, `ProveedorMovimientoFacturaCommand`, `ProveedorArticuloFactura`, `CuentaMovimientoFactura`, `FacturaCompraAsientoLinea`) y DTO `FacturaCompraAsientoLineaResponse`; `FacturaCompraDetalle`, `FacturaCompraResultado`, respuestas y mapper ya no importan `contable/asiento`. Se preservan validaciones, signo por `comprobante.debita`, numeración, vínculo, líneas, `proveedor_articulo` firmado, detalle y transacción.
+- **refactor(pagos/facturaCompra)**: puertos públicos nuevos en slices de apoyo: `FindProveedorMovimientoByComprobanteUseCase` y `CreateProveedorMovimientoFacturaUseCase` (`compras/proveedorMovimiento`), `CreateProveedorArticuloFacturaUseCase` (`compras/proveedorArticulo`) y `GetCuentasByNumeroCuentaInUseCase` (`contable/cuenta`).
+
+### Tests (Limpieza punto 3 — cierre de `umhub/reservaVacante` y `pagos/facturaCompra`)
+
+- `mvn clean test`: **2728 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 310 → **298 líneas** (308 → **296 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas).
+- Tests nuevos/actualizados: `CreateReservaVacanteUseCaseImplTest`, `FindReservaVacanteUseCaseImplTest`, `ReservaVacanteGatewayAdapterTest`, `ReservaVacanteDtoMapperTest`, `FacturaCompraServiceTest` y `FacturaCompraGatewayAdapterTest`.
+- Verificación con datos reales: JSON idéntico en `GET /api/tesoreria/core/umhub/reservaVacante/6cf253c9-2fd6-4367-99c3-fbcb37e23ddd`, `GET /api/tesoreria/core/pagos/factura/105654`, `/existe/2399/4/6/171` y `/comprobante/2399/4/6/171`. Diagramas: `docs/hexagonal-reservaVacante.mmd` actualizado y `docs/hexagonal-facturaCompra.mmd` nuevo. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+> Basado en el working tree al 2026-12-21 (punto 3, cierre de `umhub/reservaVacante` y `pagos/facturaCompra`): se retiraron 12 entradas de la allowlist cross-slice (6 por slice), se reemplazaron imports de servicios/modelos/DTOs de otros slices por read models locales y gateways outbound sobre puertos públicos, y se preservaron sin cambios los contratos REST, transacciones y reglas de negocio; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 3 — asignaciones de chequera en `usuarios/`)
+
+- **refactor(usuarios/usuarioChequeraFacultad, usuarios/usuarioChequeraGeografica, usuarios/usuarioChequeraClaseChequera)**: los tres slices quedan sin deuda en `cross-slice-baseline.txt` (18 entradas retiradas). Dominios y entidades quedan escalares; entidades sin asociaciones JPA cross-slice; mappers de persistencia sin mappers de otros slices; DTOs de respuesta con read models locales y mappers web sin imports cross-slice.
+- **refactor(puertos)**: nuevos puertos de salida `UsuarioChequeraFacultadCatalogoGateway`, `UsuarioChequeraGeograficaCatalogoGateway` y `UsuarioChequeraClaseChequeraCatalogoGateway` con adaptadores que consumen los puertos públicos de `usuarios/usuario`, `dependencias/facultad`, `dependencias/geografica` y `chequera/claseChequera`. Los casos de uso validan existencia y enriquecen los listados en bloque (`findAllFacultades`/`findAllGeograficas`/`findAllClasesChequera` una vez por listado).
+- Tests nuevos: `CreateUsuarioChequeraFacultadUseCaseImplTest` (2), `GetUsuarioChequeraFacultadesByUserIdUseCaseImplTest` (2), `UsuarioChequeraFacultadMapperTest` (2), `UsuarioChequeraFacultadDtoMapperTest` (2), `UsuarioChequeraFacultadCatalogoGatewayAdapterTest` (1), `UsuarioChequeraGeograficaCatalogoGatewayAdapterTest` (1) y `UsuarioChequeraClaseChequeraCatalogoGatewayAdapterTest` (1); actualizados los tests de casos de uso, mappers y controllers de Geográfica y ClaseChequera. Diagramas actualizados: `docs/hexagonal-usuarioChequeraFacultad.mmd`, `hexagonal-usuarioChequeraGeografica.mmd` y `hexagonal-usuarioChequeraClaseChequera.mmd`.
+
+### Tests (Limpieza punto 3 — asignaciones de chequera en `usuarios/`)
+
+- `mvn clean test`: **2716 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 328 → **310 líneas** (326 → **308 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Verificación con datos reales: JSON idéntico en `GET /api/tesoreria/core/usuarioChequeraFacultad/user/5`, `/usuarioChequeraGeografica/user/5` y `/usuarioChequeraClaseChequera/user/5`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, asignaciones de chequera en `usuarios/`): se eliminaron asociaciones JPA cross-slice y se movieron validación/enriquecimiento a gateways outbound con read models locales y carga en bloque; sin cambio de contrato REST; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 3 — asignaciones de permisos en `usuarios/`)
+
+- **refactor(usuarios/rolPermiso, usuarios/usuarioRol, usuarios/usuarioPermiso)**: los tres slices quedan sin deuda en `cross-slice-baseline.txt` (18 entradas retiradas). Dominios y entidades quedan escalares; entidades sin asociaciones JPA cross-slice; mappers de persistencia sin mappers de otros slices; DTOs de respuesta con read models locales (`RolResumenResponse`/`PermisoResumenResponse`) y mappers web sin imports cross-slice.
+- **refactor(puertos)**: nuevos puertos de salida `RolPermisoCatalogoGateway`, `UsuarioRolCatalogoGateway` y `UsuarioPermisoCatalogoGateway` con adaptadores que consumen los puertos públicos de `usuarios/rol`, `usuarios/permiso` y `usuarios/usuario`. Los casos de uso validan existencia y enriquecen los listados en bloque (`findAllRoles`/`findAllPermisos` una vez por listado).
+- Tests nuevos: `RolPermisoCatalogoGatewayAdapterTest`, `UsuarioRolCatalogoGatewayAdapterTest`, `UsuarioPermisoCatalogoGatewayAdapterTest`, `GetRolPermisosByRolIdUseCaseImplTest`, `GetUsuarioRolesByUserIdUseCaseImplTest` y `GetUsuarioPermisosByUserIdUseCaseImplTest`; actualizados los tests de creación/set, mappers de persistencia y mappers web. Diagramas actualizados: `docs/hexagonal-rolPermiso.mmd`, `hexagonal-usuarioRol.mmd` y `hexagonal-usuarioPermiso.mmd`.
+
+### Tests (Limpieza punto 3 — asignaciones de permisos en `usuarios/`)
+
+- `mvn clean test`: **2709 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 346 → **328 líneas** (344 → **326 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Verificación con datos reales: JSON idéntico en `GET /api/tesoreria/core/usuarioRol/user/5`, `/usuarioPermiso/user/5`, `/rolPermiso/rol/2` y `/permisoEfectivo/usuario/5`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, asignaciones de permisos en `usuarios/`): se eliminaron asociaciones JPA cross-slice y se movieron validación/enriquecimiento a gateways outbound con read models locales y carga en bloque; sin cambio de contrato REST; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 3 — entidades escalares y gateways outbound)
+
+- **refactor(entidades escalares)**: `CuentaEntity`, `GuaraniUbicacionEntity` y `SetupEntity` dejan de declarar asociaciones JPA hacia entidades de otros slices que no se mapeaban; `UbicacionEntity` queda escalar y `JpaUbicacionRepositoryAdapter` resuelve `geograficaId` y filtra por sede mediante el puerto público `GetDependenciaByIdUseCase`, mientras `UbicacionMapper` sólo mapea escalares.
+- **refactor(cobranza/pagoManual)**: nuevo puerto de salida `PagoManualGateway` con read models `CuotaPagoManual`/`PagoManualNuevo` y adaptador `PagoManualGatewayAdapter`; `PagoManualService` ya no importa servicios de otros slices. Se agregó el puerto público `CreateChequeraPagoManualUseCase` en `chequera/chequeraPago` para conservar todos los campos del alta.
+- **refactor(consultas)**: `ChequerasConsultasUseCaseImpl` depende de `ChequerasConsultasGateway` y read models locales (`ChequeraSerieReporteConsulta`, `BajaReporteConsulta`, `LegajoConsulta`, `TipoChequeraConsulta`, `ClaseChequeraConsulta`); `ChequerasConsultasGatewayAdapter` compone los puertos públicos. `BajaConsultaUseCase` expone `findReporteByLectivoAndGeografica`.
+- **refactor(usuarios)**: `SyncRolesUseCaseImpl` usa `CatalogoPermisosGateway`/`RolPermisoSyncGateway` con adaptadores; `GetPermisosEfectivosUseCaseImpl` usa `PermisoEfectivoGateway` con read models locales y adaptador; nuevo `RolPermisoSyncUseCase` en `usuarios/rolPermiso` con implementación sobre `RolPermisoRepository`.
+- Tests nuevos: `PagoManualGatewayAdapterTest` y `ChequerasConsultasUseCaseImplTest` (2 casos). Diagramas actualizados: `docs/hexagonal-consultas.mmd`, `hexagonal-cobranzaOperativas.mmd`, `hexagonal-permisoEfectivo.mmd`, `hexagonal-rol.mmd`, `hexagonal-rolPermiso.mmd` y `hexagonal-ubicacion.mmd`.
+
+### Tests (Limpieza punto 3 — entidades escalares y gateways outbound)
+
+- `mvn clean test`: **2700 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 354 → **346 líneas** (352 → **344 entradas**), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Verificación con datos reales: JSON idéntico en `GET /api/tesoreria/core/consultas/chequeras/curso/14`, `/ubicacion/`, `/ubicacion/sede/1`, `/guaraniUbicacion/`, `/setup/last` y `/cuenta/`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, entidades escalares y gateways outbound): se limpiaron asociaciones JPA cross-slice y se pasó la composición de aplicación a gateways outbound con read models locales; sin cambio de contrato REST; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 3 — cierre de `ubicacionArticulo`)
+
+- **refactor(ubicacionArticulo)**: `UbicacionArticulo` quedó sólo con campos escalares; se agregaron read models locales (`UbicacionArticuloDetalle`, `UbicacionArticuloUbicacion`, `UbicacionArticuloArticulo`, `UbicacionArticuloCuenta`) que conservan los getters y el JSON anidado histórico. `UbicacionArticuloEntity` y `UbicacionArticuloMapper` ya no declaran/mappean asociaciones de otros slices; `JpaUbicacionArticuloRepositoryAdapter` sólo persiste/lee columnas escalares.
+- **refactor(puertos)**: nuevos puertos outbound `UbicacionArticuloReferenciasGateway` y `RegistroHistorialUbicacionArticuloPort`, implementados por `UbicacionArticuloReferenciasGatewayAdapter` (sobre `GetUbicacionByIdUseCase`, `GetArticuloByIdUseCase` y `GetCuentaByNumeroCuentaUseCase`, con cache por id en el completado en lote) y `RegistroHistorialUbicacionArticuloAdapter` (sobre `RegistrarEscrituraHistorialUseCase`). Los casos de uso de aplicación quedan sin imports cross-slice; los de consulta/alta devuelven `UbicacionArticuloDetalle`. `UbicacionArticuloEstado` se movió a `domain/model` con los mismos campos de historial #404.
+- **refactor(consumidores)**: `UbicacionArticuloResponse`/`UbicacionArticuloDtoMapper` y `UbicacionArticuloController` usan los read models locales; `OrdenPagoPreparador` y `CostoParameterGatewayAdapter` conservan su comportamiento con los mismos getters.
+- Test nuevo: `UbicacionArticuloReferenciasGatewayAdapterTest` (2). Diagrama actualizado: `docs/hexagonal-ubicacionArticulo.mmd`.
+
+### Tests (Limpieza punto 3 — cierre de `ubicacionArticulo`)
+
+- `mvn clean test`: **2697 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 361 → **354 líneas** (352 entradas; `ubicacionArticulo` sin entradas), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, cierre de `ubicacionArticulo`): se reemplazaron las asociaciones cross-slice por read models locales y puertos outbound compuestos con puertos públicos; sin cambio de contrato REST; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 3 — corte de slices chicos)
+
+- **refactor(dominios puros)**: `ClaseChequera`, `Lectivo`, `Track` y `LectivoCuota` dejan de implementar `Jsonifyable`; sus imports de `Jsonifier`/Jackson desaparecen de `domain/` (el formato de fechas de `LectivoCuota` sigue en la entidad/mapper y los logs del caso de uso de política arancelaria se adaptaron).
+- **refactor(lectivo)**: `JpaLectivoRepositoryAdapter.findAllByPersona` usa el puerto público `GetChequeraSerieLectivoIdsByPersonaUseCase` en lugar de `JpaChequeraSerieRepository`/`ChequeraSerieEntity`, conservando el orden descendente por `lectivoId`.
+- Tests nuevos: `JpaLectivoRepositoryAdapterTest` y `GetChequeraSerieLectivoIdsByPersonaUseCaseImplTest`. Pendiente de decisión `ubicacionArticulo` (7 entradas: dominio/DTO con modelos de `Articulo`/`Cuenta`/`Ubicacion` y casos de uso con imports cross-slice). Sin cambios de rutas, permisos, configuración ni DDL.
+
+### Tests (Limpieza punto 3 — corte de slices chicos)
+
+- `mvn clean test`: **2695 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 366 → **361 líneas** (359 entradas), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, corte de slices chicos): se limpiaron dominios puros y un adaptador de lectivo; se verificó compilación y tests; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 3 — cierre de `BajaEntity` en `chequera/baja`)
+
+- **refactor(chequera/baja)**: `BajaEntity` quedó con columnas escalares únicamente (sin asociaciones `@OneToOne` ni imports de entidades de otros slices); se eliminó `BajaReporteProjection` y `JpaBajaRepository` usa la consulta derivada `findAllByLectivoId`. `JpaBajaRepositoryAdapter` filtra las bajas y el reporte por la geográfica de la chequera serie mediante `GetChequeraSerieByIdUseCase` (puerto público). `BajaLegacyJsonAdapter` reconstruye el JSON legacy anidado con `BajaRepository` y los puertos públicos `GetFacultadByIdUseCase`, `GetTipoChequeraByIdUseCase`, `GetLectivoByIdUseCase`, `GetPersonaByUniqueUseCase` y `GetChequeraSerieByIdUseCase`, conservando las claves, valores, nulos y orden del contrato anterior (en alta/edición las asociaciones siguen en `null`).
+- **refactor(dominios y mappers)**: `Facultad`, `Geografica`, `ClaseChequera`, `Lectivo`, `Persona`, `Domicilio`, `TipoChequera` y `ChequeraSerie` incorporan métodos de auditoría ocultos para Jackson (`createdAudit()`, `updatedAudit()`, `setAudit(...)`) y sus mappers trasladan `created`/`updated` de la entidad al dominio, sin alterar el JSON de otros endpoints.
+- Tests nuevos: `BajaLegacyJsonAdapterTest` (2) y `JpaBajaRepositoryAdapterTest` (1); actualizado `docs/hexagonal-baja.mmd`.
+
+### Tests (Limpieza punto 3 — cierre de `BajaEntity` en `chequera/baja`)
+
+- `mvn clean test`: **2693 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 367 → **366 líneas** (364 entradas; `chequera/baja` sin entradas), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Verificación con datos reales: `GET /api/tesoreria/core/baja/unique/1/1/236` devuelve `200` con JSON idéntico al fixture anterior (claves, valores y orden). Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+> Basado en el working tree al 2026-12-21 (punto 3, cierre de `BajaEntity`): se eliminaron las asociaciones JPA cross-slice de `BajaEntity` y se reconstruyó el JSON legacy en `BajaLegacyJsonAdapter` con puertos públicos y auditorías ocultas en los dominios; verificado contra la respuesta real sin cambios de contrato; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 3 — corte inicial ArancelTipo y Baja)
+
+- **refactor(chequera/arancelTipo)**: `ArancelTipoService` dejó de importar `JpaArancelTipoRepository` y `ArancelTipoEntity`; usa los use cases públicos del slice. El dominio `ArancelTipo` incorpora `created`/`updated` (mapeados por `ArancelTipoMapper`) y `ArancelTipoDtoMapper`/`ArancelTipoController` trabajan con `ArancelTipo` y DTOs propios conservando el JSON.
+- **refactor(chequera/baja)**: `BajaService` usa el puerto de salida `BajaRepository` con los modelos de dominio `Baja`/`BajaReporte` y el adaptador `JpaBajaRepositoryAdapter` + `BajaMapper`; `AnularBajaService` usa `AnulacionBajaGateway`/`AnulacionBajaGatewayAdapter` sobre puertos públicos de `chequeraCuota` y `chequeraTotal`; `JpaDebitoBajaRepositoryAdapter` usa `ProcesoBajaDebitoUseCase`; `BajaController` conserva el JSON legacy mediante `BajaJsonUseCase`/`BajaLegacyJsonAdapter` y `BajaRequest`/`BajaDtoMapper`. Los consumidores de `BajaService` se ajustaron a `Baja`/`BajaReporte` sin cambiar su salida funcional.
+- Tests actualizados: `ArancelTipoControllerTest`, `BajaControllerTest`, `AnularBajaServiceTest`, `GeneracionBorradoresServiceTest`, `CompletarChequerasIncompletasServiceTest`, `GetEstadoChequeraUseCaseImplTest`, `BorradorEmisionServiceTest` y `EmisionChequeraServiceTest`.
+
+### Tests (Limpieza punto 3 — corte inicial ArancelTipo y Baja)
+
+- `mvn clean test`: **2690 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 371 → **367 líneas** (365 entradas; quedan pendientes `BajaEntity` y los demás slices), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Diagramas actualizados: `hexagonal-arancelTipo.mmd` y `hexagonal-baja.mmd`. Sin cambios de rutas, permisos, configuración ni DDL.
+
+> Basado en el working tree al 2026-12-21 (punto 3, corte inicial): se desacoplaron ArancelTipo y las partes de Baja que no dependían del grafo anidado de `BajaEntity`; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Changed (Limpieza punto 2 — eliminación de `@Query` legacy)
+
+- **refactor(chequera/chequeraCuota)**: `findCuotaPeriodosByLectivoId` se implementó con Criteria y proyección de tupla en `JpaChequeraCuotaRepositoryCustomImpl`; `findAllByChequeraIdIn` y `findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn` son queries derivadas con `@EntityGraph(attributePaths = {"producto"})`.
+- **refactor(chequera/chequeraSerie)**: `findAllFacultadSedeByLectivo` se implementó con Criteria y proyección de tupla en `JpaChequeraSerieRepositoryCustomImpl`.
+- **refactor(compras/facturaPendiente)**: se retiraron el SQL nativo y la entidad de proyección `JpaFacturaPendienteRepository`/`FacturaPendienteEntity`; el adapter compone `GetFacturaPendienteMovimientosUseCase`, `GetProveedoresDatosFacturaPendienteUseCase`, `GetAllComprobantesUseCase` y `GetProveedorPagosByFacturasUseCase`, con filtros, suma de pagos por factura y orden equivalentes.
+- **refactor(compras/proveedorMovimiento)**: el SQL nativo de ajuste de costos se reemplazó por composición de `GetEntregasAjusteCostoUseCase` (Criteria en `pagos/entrega`), `GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase`, `GetClavesMovimientoContableUseCase` (claves de `movcon` vía Criteria) y proyección ligera de fechas de `movprov`.
+- **refactor(usuarios/usuario)**: `findUsuariosBySearch`/`findAllBySearch` se implementaron con Criteria en `JpaUsuarioRepositoryCustomImpl`; `updateLastLog` actualiza la entidad gestionada (sólo `lastLog`) en `JpaUsuarioAuthRepositoryAdapter` y `JpaUsuarioRepositoryAdapter`. El guard ahora detecta también `@Query` totalmente calificadas.
+
+### Removed (Limpieza punto 2 — eliminación de `@Query` legacy)
+
+- Eliminados de raíz/slices `JpaFacturaPendienteRepository`, `FacturaPendienteEntity` y los archivos de `query-annotation-baseline.txt` (la baseline queda vacía, sólo cabecera). Sin cambios de rutas, permisos, configuración ni DDL; sin SQL escrito a mano nuevo ni `@RequestParam` nuevos.
+
+### Tests (Limpieza punto 2 — eliminación de `@Query` legacy)
+
+- `mvn clean test`: **2690 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 371 líneas (369 entradas), `controller-entity-baseline.txt` 1 línea (0 entradas) y `query-annotation-baseline.txt` 1 línea (0 entradas). Verificación con datos reales: periodos (18), resumen (21), usuarios (56/3) JSON idéntico; facturas pendientes 5815 filas equivalentes; ajuste de costo equivalente (vacío). Diagramas actualizados: `docs/hexagonal-facturaPendiente.mmd`, `docs/hexagonal-proveedorMovimiento.mmd`, `docs/hexagonal-usuario.mmd`, `docs/hexagonal-chequeraCuota.mmd` y `docs/hexagonal-chequeraSerie.mmd`.
+
+> Basado en el working tree al 2026-12-21 (punto 2): se eliminaron todos los `@Query` preexistentes y se reemplazaron por Criteria/derived/ports, verificando paridad de resultados contra datos reales; sin cambios de permisos, configuración ni DDL; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza punto 1 — controllers sin entidades)
+
+- **refactor(web)**: los 7 controllers de `controller-entity-baseline.txt` usan DTOs/mappers propios: `ArancelTipoController` (`ArancelTipoRequest`/`ArancelTipoResponse` con `created`/`updated`), `BajaController` (`BajaRequest` y `BajaDtoMapper` con respuesta `JsonNode` que preserva el JSON legacy con asociaciones), `ChequeraCuotaController` (`CuotaPeriodoResponse`), `ChequeraSerieController` (`FacultadSedeChequeraResponse`), `ArticuloController` (`ArticuloPageRequest`/`ArticuloPaginatedResponse`), `ProveedorController` (`ProveedorPageRequest`/`ProveedorPaginatedResponse`) y `CursoCargoContratadoController` (`CursoCargoContratadoRequest`/`CursoCargoContratadoRegistroResponse` + `ContratadoPersonaResponse`).
+- **refactor(dominio)**: `CuotaPeriodoDto` raíz pasó a `CuotaPeriodo` en `chequera/chequeraCuota` y `FacultadSedeChequeraDto` raíz a `FacultadSedeChequera` en `chequera/chequeraSerie`, actualizando puertos, casos de uso, adaptadores y los constructores JPQL existentes de sus repositorios.
+- Tests nuevos/actualizados: `ArancelTipoControllerTest`, `BajaControllerTest`, `ChequeraCuotaControllerTest`, casos paginados en `ArticuloControllerTest` y resumen en `ChequeraSerieUsuarioControllerTest`, y `CursoCargoContratadoControllerTest` usando el mapper real.
+
+### Removed (Limpieza punto 1 — controllers sin entidades)
+
+- Eliminados de raíz `model/internal/CuotaPeriodoDto.java` y `model/internal/FacultadSedeChequeraDto.java`. `controller-entity-baseline.txt` queda sin entradas (sólo cabecera). Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Limpieza punto 1 — controllers sin entidades)
+
+- `mvn clean test`: **2687 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 381 → **371 líneas** (369 entradas), `controller-entity-baseline.txt` 8 → **1 línea** (0 entradas) y `query-annotation-baseline.txt` 6 líneas (5 entradas). Diagramas actualizados: `docs/hexagonal-baja.mmd`, `docs/hexagonal-proveedor.mmd`, `docs/hexagonal-chequeraSerie.mmd` y `docs/hexagonal-arancelTipo.mmd`.
+
+> Basado en el working tree al 2026-12-21 (punto 1): se desacoplaron los controllers de entidades/modelos raíz con DTOs propios, preservando rutas y contratos JSON; sin cambios de permisos, configuración ni DDL; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Limpieza residual de vistas legacy)
+
+- **refactor(chequera/producto)**: vista `ProductoTipoChequera` (`vw_producto_tipochequera`) migrada al slice con dominio, puerto de salida, entidad `@Immutable`, mapper, repositorio derivado, adaptador y `FindAllProductoTipoChequeraByTipoChequeraUseCase`; `ProductoService`/`ProductoController` usan el caso de uso y `ProductoTipoChequeraResponse` (mismo JSON, incluidos `created`/`updated`).
+- **refactor(chequera/arancelTipo)**: vista `ArancelTipoLectivo` (`vw_aranceltipo_lectivo`) migrada al slice con dominio, puerto, entidad `@Immutable`, mapper, repositorio derivado, adaptador y `GetArancelTipoLectivoByLectivoIdUseCase`; el endpoint `/lectivo/{lectivoId}` responde `ArancelTipoLectivoResponse` con el mismo contrato y conserva la consulta de los lectivos actual y anterior.
+- **refactor(consultas)**: vista `CuotaActiva` (`vw_cuotasActivas`) migrada al slice con dominio, puerto `CuotaActivaRepository`, entidad `@Immutable` con `@IdClass`, mapper, repositorio derivado y adaptador; `ConsolidadoEmisionUseCaseImpl` usa `ConsolidadoCatalogoGateway`/`ConsolidadoCatalogoGatewayAdapter` sobre los puertos públicos de facultad, lectivo, tipo de chequera y geográfica.
+- Tests nuevos: `FindAllProductoTipoChequeraByTipoChequeraUseCaseImplTest`, `GetArancelTipoLectivoByLectivoIdUseCaseImplTest` y `ConsolidadoCatalogoGatewayAdapterTest`.
+
+### Changed (Limpieza residual de vistas legacy)
+
+- Se retiraron `ProductoService`, `ProductoController` y `ConsolidadoEmisionUseCaseImpl` de `cross-slice-baseline.txt`; `ProductoController` también salió de `controller-entity-baseline.txt`; `ArancelTipoController` salió de `cross-slice-baseline.txt`. Se quitó `jsonify()` (sin consumidores) de los dominios `Producto` y `ArancelTipo`. Sin cambios de rutas, contratos REST, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Removed (Limpieza residual de vistas legacy)
+
+- Se eliminaron de la raíz `model/view/ArancelTipoLectivo`, `model/view/CuotaActiva`, `model/view/pk/CuotaActivaPk`, `model/view/ProductoTipoChequera` y los repositorios `repository/view/ArancelTipoLectivoRepository`, `repository/view/CuotaActivaRepository` y `repository/view/ProductoTipoChequeraRepository`.
+
+### Tests (Limpieza residual de vistas legacy)
+
+- `mvn clean test`: **2679 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 387 → **381 líneas** (379 entradas), `controller-entity-baseline.txt` 9 → **8 líneas** (7 entradas) y `query-annotation-baseline.txt` 6 líneas (5 entradas). Diagramas actualizados: `docs/hexagonal-consultas.mmd`, `docs/hexagonal-arancelTipo.mmd` y `docs/hexagonal-chequeraProducto.mmd`.
+
+### Added (Fase 5, parte 5b-6 — reportes Sheet y vistas legacy)
+
+- **refactor(sheet)**: nuevo slice `hexagonal/sheet` con `SheetController` (`/sheet` + alias `/api/tesoreria/core/sheet`, 13 endpoints preservando rutas y el `POST /generatedeuda/{facultadId}/{lectivoId}/{soloDeudores}` con body `List<Integer>`), `SheetUseCase`/`SheetService` (Apache POI, mismas hojas, columnas y cálculos legacy), `SheetGateway`/`SheetGatewayAdapter`, `SheetData`, `SheetFacultadClient` y `sheet/infrastructure/client/dto/SheetFacultadResponses` (RestClient con URL resuelta por `GetFacultadByIdUseCase`).
+- **refactor(vistas)**: `ChequeraIncompleta`, `ChequeraKey`, `ChequeraPreuniv` y `ChequeraClase` se migraron a `chequera/chequeraSerie` y `ChequeraCuotaPersona` a `chequera/chequeraCuota`, con dominio, entidades de vista escalares, `ChequeraViewMapper`, repositorios/adaptadores y use cases; `ChequeraIncompletaRepositoryAdapter` enriquece persona y filtra por `GetAllTipoChequeraByClaseChequeraUseCase`, y `ChequeraPreunivRepositoryAdapter` enriquece nombres.
+- Puertos públicos nuevos: `PersonaKeyQueryUseCase`, `BajaConsultaUseCase`, `TipoPagoFechaAcreditacionUseCase`, `FacturacionElectronicaReportUseCase` y `EnvioFacturacionConsultaUseCase`. `RecibosEmitidosReportAdapter` consume `SheetUseCase.generarLibroIvaXlsx`; `GetChequeraSerieIncompletasUseCaseImpl`, `GetChequeraSerieByCbuOrVisaUseCaseImpl`, `ChequeraSerieService`, `ChequeraSerieController` y `CompletarChequerasIncompletasService` usan los nuevos dominios/puertos.
+- Tests nuevos: `SheetControllerTest`, `ChequeraViewsUseCasesTest` y `ChequeraCuotaPersonaUseCaseImplTest`; `SheetServiceLibroIvaTest` movido a `hexagonal/sheet/application/service`.
+
+### Removed (Fase 5, parte 5b-6)
+
+- Se retiraron de la raíz `SheetController/SheetService`, `ChequeraClase`, `ChequeraCuotaPersona`, `ChequeraIncompleta`, `ChequeraKey` y `ChequeraPreuniv` (modelos, repositorios, servicios y excepciones asociados). Sin cambios de rutas, contratos REST, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 5b-6)
+
+- `mvn clean test`: **2676 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 391 → **387 líneas** (385 entradas), `controller-entity-baseline.txt` 9 líneas (8 entradas) y `query-annotation-baseline.txt` 6 líneas (5 entradas). Diagramas nuevos: `docs/hexagonal-sheet.mmd` y `docs/hexagonal-chequeraVistas.mmd`.
+
+> Basado en el working tree al 2026-12-20 (parte 5b-6): se migraron los reportes `Sheet` y las vistas legacy de chequera a sus slices, preservando rutas, contratos REST y reglas de negocio; sin cambios de permisos, configuración ni DDL; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Fase 5, parte 5b-5 — contratos y sincronización)
+
+- **refactor(contratos/contrato)**: se migraron al slice `ContratoFactura`, `ContratoPeriodo`, `ContratoExcluido`, `ContratoEnvioResumen`, `ContratoAcreditacion`, sus puertos/casos de uso, servicios, persistencia JPA (entidades/mappers/repositorios/adaptadores) y controllers con DTOs/mappers propios; se preservaron rutas, alias largos, permisos (`contratados.factura.consultar`, `contratados.ajuste.ejecutar`, `contratados.ajuste.exportar`, `contratados.santander.generar`, `contratados.santander.anular`), status y errores `404` de factura/persona. `ContratoEnvioRepositoryAdapter` usa Criteria + proyección de tupla sobre `ContratoFacturaEntity` (equivalente a `vw_contEnvios`).
+- **refactor(contratos/contrato)**: `ContratoToolController/Service`, `ContratoAcreditacionService` y `ContratoRioService` viven en el slice; `ContratoExternoGateway`/`ContratoExternoGatewayAdapter` componen los puertos públicos de persona, personaBeneficiario, domicilio, provincia, documento, facultad, geográfica y cursoCargoContratado; se agregó `CursoCargoContratadoToolUseCase` para los comandos de cursos. Se preservan la fórmula `CLng(canonSinAjuste × (1 + pct/100))` con `HALF_EVEN`, la planilla XLSX de 24 columnas, el TXT Santander y la anulación de envíos.
+- **refactor(chequera/sincronizacion)**: nuevo slice con `SincronizeController` (`/sincronize` + alias; `institucional`, `carreraalumno`, `carrera`), `SincronizeUseCase`/`SincronizeService`, `SincronizacionGateway`/`SincronizacionGatewayAdapter` y `SincronizacionFacultadClient` (RestClient + resolución de URL por `GetFacultadByIdUseCase`); se preservan la actualización del email institucional y la creación de plan/carrera/legajo faltantes. Puertos públicos nuevos `SincronizacionDomicilioUseCase`, `SyncLegajoUseCase`, `SpoterPersonaUseCase`, `SyncPlanUseCase` y `SyncCarreraUseCase`.
+- **refactor(chequera/spoter)**: nuevo slice con `SpoterUseCase`/`SpoterService`, `SpoterGateway`/`SpoterGatewayAdapter`; `LegacyChequeraGatewayAdapter` pasó a `chequera/chequera/infrastructure/adapter`; puertos nuevos `SpoterChequeraSerieUseCase`, `SpoterChequeraTotalUseCase`, `SpoterChequeraAlternativaUseCase` y `SpoterChequeraCuotaUseCase`. Se preservan la generación de control/serie/totales/alternativas/cuotas y el ajuste de vencimientos vencidos.
+- Tests nuevos: `ContratoFacturaControllerTest`, `ContratoPeriodoControllerTest`, `SincronizeControllerTest`, `SincronizeServiceTest`, `SpoterServiceTest`, `ContratoAcreditacionServiceTest` y `ContratoRioServiceTest`; movidos/actualizados `ContratoToolControllerTest` y `ContratoToolServiceTest` a sus nuevos paquetes.
+
+### Removed (Fase 5, parte 5b-5)
+
+- Se retiraron de la raíz `ContratoFacturaController/Service/Model/Repository/Exception`, `ContratoPeriodoController/Service/Model/Repository/Exception`, `ContratoExcluidoController/Service/Model/Repository`, `ContratoEnvioResumen`, `ContratoEnvioRepositoryCustom`/`ContratoEnvioRepositoryCustomImpl`, `ContratoToolController/Service`, `ContratoAcreditacion`, `ContratoAcreditacionService`, `ContratoRioService`, `SincronizeController/Service`, `SpoterService` y `LegacyChequeraGatewayAdapter`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 5b-5)
+
+- `mvn clean test`: **2669 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios: `cross-slice-baseline.txt` 391 líneas (389 entradas), `controller-entity-baseline.txt` 9 líneas (8 entradas), `query-annotation-baseline.txt` 6 líneas (5 entradas). Diagramas nuevos: `docs/hexagonal-contratoFactura.mmd`, `docs/hexagonal-sincronizacion.mmd` y `docs/hexagonal-spoter.mmd`; actualizado `docs/hexagonal-contratados.mmd`.
+
+> Basado en el working tree al 2026-12-20 (parte 5b-5): se migraron los contratos y la sincronización/Spoter a sus slices, preservando contratos REST y reglas de negocio; los consumidores externos usan `ContratoExternoGateway`, `SincronizacionGatewayAdapter` y `SpoterGatewayAdapter`. Sin cambios de rutas, permisos, configuración ni DDL; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+### Added (Fase 5, parte 5b-4 — inflación, bajas y vistas asociadas)
+
+- **refactor(contable/asientoInflacion)**: nuevo slice con `AsientoInflacionController` (`/asientoinflacion` + alias; GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}`), `AsientoInflacionUseCase`/`Service`, `AsientoInflacionGateway`/`AsientoInflacionGatewayAdapter` sobre ejercicio, cuentaMensual, coeficienteInflacion, reservarOrden, cuentaMovimiento y asiento, modelos propios y `AsientoInflacionConflictoException`; `EjercicioExceptionAdvice` se movió a `contable/ejercicio` y cubre ambos controllers por `basePackages`. Se agregaron `AsientoInflacionEjercicioUseCase`, `CoeficienteInflacionAsientoUseCase` y `AsientoHeaderUseCase.ensureVinculo`.
+- **refactor(chequera/baja)**: `ProcessBajaController/Service` migrado al slice con `BajaProceso`, `ProcessBajaUseCase`/`Service`, `ProcessBajaGateway`/`Adapter`, `BajaProcesoRequest`/mapper y los puertos `ProcesoBajaChequeraCuotaUseCase` (`chequeraCuota`) y `ProcesoBajaDebitoUseCase` (`cobranza/debito`); se conservan validaciones `400`/`404`, `egresado` por defecto y el recálculo de cuotas/débitos.
+- **refactor(vistas y modelos)**: `CuentaMensual` y `CuentaSearch` pasaron a `contable/cuenta` (controller `/cuentamensual` + alias, Criteria `vw_cuenta_search`, JPA `vw_cuentamensual`); `CuentaMovimientoAsiento` a `contable/cuentaMovimiento` (DTO con formato de fecha); `DomicilioKey` a `personas/domicilio` (DTO); `LegajoKey` a `personas/legajo`; `IngresoPeriodo` y `PlantillaArancelDto` (renombrado `PlantillaArancel`) pasaron a slices nuevos `contable/ingresoPeriodo` y `chequera/plantillaArancel`; `OrdenPagoEntregado` a `pagos/ordenPago`; `TipoChequeraLectivoSede`, `TipoChequeraSede` y `TipoChequeraSearch` a `chequera/tipoChequera`; `CuotaDeuda` sin consumidores fue eliminada. `SheetService`, `ChequerasConsultasUseCaseImpl`, `DomicilioService`/`DomicilioController`, `JpaCuentaRepositoryAdapter`, `CuentaMovimientoService`, `CuotaReferenciaService`, `BorradorEmisionService`, tests/E2E de ejercicio y cuenta actualizados.
+
+### Removed (Fase 5, parte 5b-4)
+
+- Se retiraron de la raíz `AsientoInflacionController/Service`, `EjercicioExceptionAdvice`, `ProcessBajaController/Service`, `CuentaMensualController/Service/Model/Pk/Repository`, `CuentaSearchService/Model/Repository/Custom/CustomImpl`, `CuentaMovimientoAsiento` (modelo/repositorio/servicio), `CuotaDeuda` (modelo/repositorio), `DomicilioKey` (modelo/repositorio/servicio), `IngresoPeriodo` (modelo/pk/repositorio/servicio), `LegajoKey` (modelo/repositorio/servicio), `OrdenPagoEntregado` (controller/modelo/repositorio/servicio/excepción), `PlantillaArancel` (controller/servicio/DTO), `TipoChequeraLectivoSede` y `TipoChequeraSede` (controllers/servicios/modelos/pk/repositorios/excepciones), `TipoChequeraSearch` (modelo/repositorio/custom/servicio). Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 5b-4)
+
+- `mvn clean test`: **2647 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 398 → **391 líneas** (389 entradas), `controller-entity-baseline.txt` 11 → **9 líneas** (8 entradas) y `query-annotation-baseline.txt` 7 → **6 líneas** (5 entradas). Diagramas nuevos `docs/hexagonal-asientoInflacion.mmd`, `docs/hexagonal-ingresoPeriodo.mmd` y `docs/hexagonal-plantillaArancel.mmd`; actualizados `docs/hexagonal-cuenta.mmd`, `docs/hexagonal-cuentaMovimiento.mmd`, `docs/hexagonal-baja.mmd`, `docs/hexagonal-domicilio.mmd` y `docs/hexagonal-chequeraTipoChequera.mmd`.
+
+### Added (Fase 5, parte 5b-3 — PayPerTic y archivo)
+
+- **refactor(cobranza/payPerTic)**: nuevo slice con `PayPerTicController` (`/paypertic` + alias; GET `/periodo/{desde}/{hasta}`, PUT `/{payperticId}`) y `PayPerTicFileController` (`/payperticfile` + alias; GET `/generate/{filename_return}/{desde}/{hasta}`, POST `/upload`), DTOs/mapper web propios (`PayPerTicRequest`, `PayPerTicResponse`, `PayPerTicFileRequest`), dominio (`PayPerTic`, `CuotaDeudaPayPerTic` y read models del archivo `ChequeraSerieFileData`, `ChequeraAlternativaFileData`, `PersonaFileData`, `DomicilioFileData`), puertos (`PayPerTicUseCase`, `PayPerTicFileUseCase`, `CuotaDeudaPayPerTicUseCase`), aplicación (`PayPerTicService`, `PayPerTicFileService`, `CuotaDeudaPayPerTicService`, `PayPerTicException`) y persistencia JPA de `paypertic`/`vw_cuota_deuda_ppt` (entidades, mapper, repositorios derivados y adaptadores). Se preservan el XLSX de generación y el procesamiento de subida legacy.
+- **refactor(cobranza/payPerTic)**: `PayPerTicFileGateway`/`PayPerTicFileGatewayAdapter` componen los puertos públicos `GetChequeraSerieByUniqueUseCase`, `GetChequeraAlternativaByUniqueUseCase`, `GetPersonaByUniqueUseCase` y `GetDomicilioByUniqueUseCase`. Consumidores adaptados: `JpaPayPerTicRendicionRepositoryAdapter`, `PayPerTicFileGeneratorAdapter`, `ImportacionPagoController` y `JpaCuotaDeudaRepositoryAdapter`; se retiraron sus 3 entradas de la allowlist cross-slice (398 → 397).
+- Tests nuevos: `PayPerTicServiceTest`, `PayPerTicFileServiceTest`, `PayPerTicControllerTest`, `CuotaDeudaPayPerTicServiceTest` y `ImportacionPagoControllerTest` actualizado.
+
+### Removed (Fase 5, parte 5b-3)
+
+- Se retiraron de la raíz `PayPerTicController`, `PayPerTicFileController`, `PayPerTicService`, `PayPerTicFileService`, `CuotaDeudaPayPerTicService`, `PayPerTic` (modelo/repositorio/excepción) y `CuotaDeudaPayPerTic` (modelo/repositorio). Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 5b-3)
+
+- `mvn clean test`: **2635 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 400 → **398 líneas** (397 entradas), `controller-entity-baseline.txt` 11 líneas (10 entradas) y `query-annotation-baseline.txt` 7 líneas (6 entradas). Diagrama nuevo `docs/hexagonal-payPerTic.mmd`; actualizados `docs/hexagonal-cobranzaGeneracion.mmd` y `docs/hexagonal-cobranzaImportacion.mmd`.
+
+### Added (Fase 5, parte 5b-2 — sistema base y archivos)
+
+- **refactor(contable/lectivoTotal)**: nuevo slice con `LectivoTotalController` (`/lectivototal` + alias), `LectivoTotalUseCase`/`LectivoTotalService`, dominio `LectivoTotal`, entidad/mapper/repositorio/adapter JPA (`lectivo_total`), `LectivoTotalException`, DTOs/mapper web. `EmisionChequeraService`, `PreuniversitarioChequeraDetailsCreator`, `JpaTipoChequeraRepositoryAdapter` y `SpoterService` consumen el slice.
+- **refactor(contable/asientoIngreso)**: `IngresoAsiento` (dominio, `IngresoAsientoUseCase`/`Service`, `IngresoAsientoRepository`, entidad/mapper/JPA repo/adapter y `IngresoAsientoException`) integrado al slice existente; `JpaIngresoAsientoMapaRepositoryAdapter` reutiliza `JpaIngresoAsientoRepository` y `IngresoAsientoEntity`; `JpaAsientoOrdenMaximoRepositoryAdapter` apunta a la nueva entidad; `SheetService` usa `IngresoAsientoService`/`IngresoAsiento` del slice.
+- **refactor(sistema/tipoImpresion)**: nuevo slice con `TipoImpresionUseCase`/`Service`, dominio, entidad/mapper/repositorio/adapter JPA (`tipoimpresion`, `tim_id`/`tim_nombre`), `TipoImpresionException`. `estadoChequera` incorpora el puerto `TipoImpresionNombrePort` + `TipoImpresionNombreAdapter` que consume `TipoImpresionUseCase`, desacoplando `GetEstadoChequeraUseCaseImpl`.
+- **refactor(chequera/pagarFile)**: nuevo slice con `PagarFileController` (`/pagarfile` + alias), `PagarFileUseCase`/`Service`, `PagarFileDeuda`, `PagarFileDeudaGateway` + adapter sobre `ChequeraCuotaDeudaQueryUseCase` (se agrega la sobrecarga con `reduced`/página/tamaño). `PagarFileGeneratorAdapter` de `cobranza/generacionArchivo` consume `PagarFileUseCase`. Se preserva el armado exacto del ZIP, formatos y totales.
+- Tests nuevos: `LectivoTotalControllerTest`, `IngresoAsientoServiceTest`, `PagarFileServiceTest`; movido `TipoImpresionServiceTest` a su slice; actualizados `GetEstadoChequeraUseCaseImplTest`, `EmisionChequeraServiceTest` y `SpoterService`/`SheetService`.
+
+### Removed (Fase 5, parte 5b-2)
+
+- Se retiraron de raíz `LectivoTotalController/Service` (modelo/repositorio/excepción), `IngresoAsientoService` (modelo/repositorio/excepción), `TipoImpresionService` (modelo/repositorio/excepción) y `PagarFileController/Service`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 5b-2)
+
+- `mvn clean test`: **2622 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 402 → **400 líneas** (398 entradas), `controller-entity-baseline.txt` 11 líneas (10 entradas) y `query-annotation-baseline.txt` 7 líneas (6 entradas). Diagramas nuevos: `docs/hexagonal-lectivoTotal.mmd`, `docs/hexagonal-tipoImpresion.mmd` y `docs/hexagonal-pagarFile.mmd`; actualizado `docs/hexagonal-asientoIngreso.mmd`.
+
+### Pending (Fase 5, parte 5b — sistema)
+
+- **5b-6 — Sheet y cierre de vistas legacy**: `SheetController/SheetService` y vistas `ChequeraClase`, `ChequeraCuotaPersona`, `ChequeraIncompleta`, `ChequeraKey`, `ChequeraPreuniv`.
+
+### Added (Fase 5, parte 3c — fachada Chequera, correo, PDF y control de series)
+
+- **refactor(chequera/chequera)**: nuevo slice con `ChequeraController`, `ChequeraService` (`ChequeraFacadeUseCase`), `MailChequeraService` (`MailChequeraUseCase`), `FormulariosToPdfService`, `CorreoEventPublisher`, `ChequeraGateway`/`ChequeraGatewayAdapter`, `LegacyChequeraGateway` (puente temporal para Spoter/sincronización de carrera), dominio de datos y DTOs/mapper web propios. Conserva las rutas `/chequera` y `/api/tesoreria/core/chequera`, el envío idempotente por `EnvioSolicitudUseCase`, la extensión de débitos, la eliminación/desasignación, el estado de chequera y el PDF de chequera/cuota/matrícula.
+- **refactor(chequera/chequeraSerie)**: `ChequeraSerieControl` migrado a dominio, puerto `ChequeraSerieControlUseCase`, servicio, entidad, mapper, repositorio JPA y adapter; `JpaNumeradorChequeraAdapter`, `ChequeraReemplazoService`, `PreuniversitarioChequeraService` y `SpoterService` consumen el puerto.
+- **refactor(chequera/impresion)**: `ChequeraImpresionProperties`, `ChequeraImpresionSnapshotComparator` y `TrackChequeraImpresionUseCase`/`TrackChequeraImpresionUseCaseImpl` con `ChequeraImpresionTrackingGateway`/`Adapter` para el registro y purga de impresiones.
+- **refactor(mercadoPagoContext)**: `MercadoPagoContextDto` movido a `mercadoPagoContext/infrastructure/web/dto` y consumido por los clientes Feign de preferencia.
+- Casos de uso públicos nuevos en slices colaboradores: `ChequeraSerieControlUseCase`, `SpoterDataUseCase`, sobrecarga primitiva de `CreateChequeraEliminadaUseCase` y `ChequeraDebitoUseCase`; `EnvioChequeraGatewayAdapter` pasó a consumir puertos públicos (`CaptureDomicilioUseCase`, `ChequeraFacadeUseCase`, `MailChequeraUseCase`).
+- Tests nuevos/movidos: `ChequeraServiceTest`, `MailChequeraServiceTest`, `MailChequeraServiceEnvioTest`, `ChequeraImpresionSnapshotComparatorTest` (movido) y `CorreoEventPublisherTest` (movido); actualizados `JpaNumeradorChequeraAdapterTest`, `GetEstadoChequeraUseCaseImplTest`, `PreuniversitarioChequeraServiceTest`, `ChequeraReemplazoServiceTest` y consumidores.
+
+### Changed (Fase 5, parte 3c)
+
+- `EmisionChequeraService`, `CompletarChequerasIncompletasService`, `EliminarChequeraUseCaseImpl`, `ChequeraReemplazoService`, `GetEstadoChequeraUseCaseImpl` y `CreatePreuniversitarioUseCaseImpl` consumen `ChequeraFacadeUseCase`/`MailChequeraUseCase`; `GetEstadoChequeraUseCaseImpl` usa el read model `ChequeraCuotaPagoData` del slice `chequera/chequera`.
+- `ChequeraImpresionProperties` y el comparador de snapshots mantienen `tesoreria.chequera.impresion.max-history` y la deduplicación de reimpresiones con la misma semántica.
+
+### Removed (Fase 5, parte 3c)
+
+- Se retiraron de la raíz `ChequeraController`, `ChequeraService`, `MailChequeraService`, `FormulariosToPdfService`, `CorreoEventPublisher`, `ChequeraSerieControl` (modelo/repositorio/servicio/excepción), `ChequeraImpresionProperties`, `ChequeraImpresionSnapshotComparator` y los DTOs root `ChequeraCuotaPagosDto`, `ChequeraDetailDto`, `ChequeraPagoDto` y `MercadoPagoContextDto`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 3c)
+
+- `mvn clean test`: **2577 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists shrink-only: `cross-slice-baseline.txt` 405 → **401** entradas (403 líneas), `controller-entity-baseline.txt` 10 y `query-annotation-baseline.txt` 7.
+
+### Added (Fase 5, parte 3b — pagos, Mercado Pago, valores de OP y tarjetas MP)
+
+- **refactor(pagos/pago)**: nuevo slice `pagos/pago` con dominio `Pago`, `ItemAsiento` y `PagoMercadoPago`, puerto de salida `PagoGateway` + `PagoGatewayAdapter`, `PagoService` (implementa `PagoConsultaUseCase`) y `PagoController` con DTOs/mapper propios. Conserva las rutas `/api/tesoreria/core/pago/...`, la consulta unificada de pagos/reemplazos, la agrupación de ítems de asiento y la idempotencia del registro de pagos de Mercado Pago.
+- **refactor(pagos/valorMovimiento, compras/compra)**: `ExistsValorMovimientoByBancoUseCase` y `CompraGateway.existsValorMovimientoByBanco`; `PagosValoresController` pasó al slice `compras/compra` con `PagoValorRequest` propio, validaciones legacy (duplicado, total de OP, cuenta contable), preview y permiso `pagos.valores.editar`.
+- **refactor(mercadoPagoContext)**: `MercadoPagoCoreController` y `MercadoPagoCoreService` se movieron al slice con `ChequeraCuotaCorePort`/`ChequeraCuotaCoreAdapter` (sin importar el modelo de `chequeraCuota`), `UMPreferenceMPDto` como modelo del slice con referencias opacas para cuota/reserva y DTOs de request propios; se preservaron renovaciones, sanitización, preferencias, contexto por cuota y contexto de reserva vacante. `ProcessPaymentEventUseCase` pasó a consumir `PagoConsultaUseCase`.
+- **refactor(chequera/tipoChequeraMercadoPagoCreditCard)**: nuevo slice con dominio, puerto/adaptador JPA, servicio y controller con las mismas rutas y status; `TipoChequeraMercadoPagoCreditCardEntity` conserva la tabla y claves de la entidad legacy.
+- Se agregaron casos de uso públicos en slices colaboradores: `FindChequeraPagoReemplazosByTipoPagoAndFechaUseCase`, `CreateChequeraPagoSolicitudUseCase`, `MarcarPagoCuotaUseCase`, `UpdateMercadoPagoContextChequeraPagoUseCase` y `ExistsValorMovimientoByBancoUseCase`.
+- Tests nuevos: `PagoControllerTest`, `TipoChequeraMercadoPagoCreditCardServiceTest` y `MercadoPagoCoreServiceTest`; se actualizaron/movieron `PagoServiceTest`, `PagosValoresControllerTest`, `RegenerarAsientoIngresoUseCaseImplTest`, `ProcessPaymentEventUseCaseImplTest`, `CreateReservaVacanteUseCaseImplTest`, `GetDeudaPersonaUseCaseImpl` y las pruebas de Mercado Pago afectadas.
+
+### Changed (Fase 5, parte 3b)
+
+- `RegenerarAsientoIngresoUseCaseImpl` consume `PagoConsultaUseCase`; `GetDeudaPersonaUseCaseImpl` y `CreateReservaVacanteUseCaseImpl` consumen `MercadoPagoCoreService` del slice `mercadoPagoContext`; los clientes Feign `PreferenceClient`/`PreferenceVacanteClient` reciben el `UMPreferenceMPDto` del slice.
+- `UMPreferenceMPDto` queda en el dominio de `mercadoPagoContext` con `chequeraCuota` y `reservaVacante` opacas para evitar dependencias de modelos de otros slices; el JSON se mantiene al serializar los objetos reales.
+
+### Removed (Fase 5, parte 3b)
+
+- Se retiraron de la raíz `PagoController`, `PagoService`, `PagoDto`, `ItemAsientoDto`, `PagosValoresController`, `MercadoPagoCoreController`, `MercadoPagoCoreService`, los DTOs root de Mercado Pago (`UMPreferenceMPDto`, `PreferenciaContextPatchDto`, `RenovacionesCandidatosRequest`, `SanitizacionContextosRequest`), `TipoChequeraMercadoPagoCreditCardController/Service`, el modelo/repositorio/excepción de `TipoChequeraMercadoPagoCreditCard`. Sin cambios de rutas, permisos, configuración ni DDL; sin `@Query`, SQL manual ni `@RequestParam` nuevos.
+
+### Tests (Fase 5, parte 3b)
+
+- `mvn clean test`: **2571 tests**, 0 failures, 0 errors, 0 skipped; `CrossSliceArchitectureGuardTest` en verde. Allowlists sin cambios (405 entradas / 10 / 7).
+
+> Basado en el working tree al 2026-12-20: Fases 0–4 del refactor hexagonal más las **Fase 5 partes 1–3c, 4a, 4b, 5a y 5b (corte 1)**. Se migraron los 69 archivos `.kt` a Java, se retiró Kotlin de `pom.xml` y se eliminaron los 10 `legacy/` restantes de Fase 4; la parte 1 migra académico/dependencias; la parte 2 agrega `compras/compra`/`compras/costoParameter` y comandos/sincronización/controllers de valores; la parte 3a migra recibos de facturación electrónica, delegación/mensajes, `Debito` y `TipoPagoFecha`; la parte 3b agrega `pagos/pago`, mueve `PagosValoresController` a `compras/compra`, migra `MercadoPagoCore` a `mercadoPagoContext` y crea `tipoChequeraMercadoPagoCreditCard`; la parte 3c migra la fachada `Chequera` (controller, facade, mail, PDF, gateway y bridge legacy), `ChequeraSerieControl` y el tracking de impresión, moviendo los DTOs root; la parte 4a migra la base contable (`ContabilidadController/Service` → slice `contable/contabilidad`, gateway, saldos y bloqueo); la parte 4b migra los reportes contables (`BalanceController/Service`, `MayorConsultaService`, `SumasSaldosService` y DTOs → slice `contable/balance`, gateway de reportes y overloads de `ContabilidadUseCase`); la parte 5a migra personas/notificaciones (`personas/personaBeneficiario`, `personas/personaSuspendido`, `personas/postal` y `notificacion`, con gateway, persistencia y puertos nuevos); la parte 5b (corte 1) agrega `sistema/ldap`, `sistema/tool`, `contable/coeficienteInflacion` y absorbe controllers en slices existentes; la parte 5b-2 integra `lectivoTotal`, `asientoIngreso` y `pagarFile`; la parte 5b-3 migra `cobranza/payPerTic` (`PayPerTic`, `PayPerTicFile` y `CuotaDeudaPayPerTic`) con consumidores adaptados; la parte 5b-4 migra `asientoInflacion`, `ProcessBaja`, `EjercicioExceptionAdvice` y las vistas/modelos contables, de bajas, domicilio, legajo, ingreso por período, orden de pago entregado, plantilla de arancel y tipo de chequera por sede, dejando el resto de sistema listado como pendiente. Allowlists shrink-only: `cross-slice-baseline.txt` 409 → 391 líneas (389 entradas), `controller-entity-baseline.txt` 12 → 8 entradas, `query-annotation-baseline.txt` 7 → 5 entradas; **2647 tests en verde**. La parte 5b quedó dividida en 5b-2, 5b-3 y 5b-4 (completadas), 5b-5 y 5b-6. Sin cambios de rutas, contratos exitosos, permisos, configuración ni DDL; sin cambio de `16.0.2` en `pom.xml` por ahora.
+
+> Basado en `git diff HEAD` (staged, 2026-12-21): 2747 archivos, +71509/−30509 líneas. Se completó el refactor hexagonal de los slices legacy (Fases 0–5 y limpiezas residuales), se eliminaron las 69 fuentes Kotlin legacy y se retiraron `kotlin-stdlib`, `jackson-module-kotlin` y `kotlin-maven-plugin` de `pom.xml`; se corrigió `umhub/reservaVacante` para crear la preferencia de Mercado Pago fuera de la transacción y se preservaron rutas, alias, contratos REST, permisos, configuración y DDL en el alcance documentado. Sin cambios de API pública ni capacidad nueva; refactor interno + fix ⇒ **patch** (`16.0.2` → `16.0.3`). No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.0.2] - 2026-12-18
 
 ### Fixed
@@ -55,7 +662,7 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 ### Fixed
 
-- **fix(personas/deudaExamen)**: `GetDeudaExamenUseCaseImpl` consulta el legajo (`FindLegajoByUniqueUseCase.findByFacultadIdAndPersonaIdAndDocumentoId`) cuando no hay chequeras de la persona en el lectivo corriente. Si la carrera del legajo tiene `chequeraunica == 1` (flag `Byte`, tolerante a nulos y a legajo/carrera ausentes), reintenta la búsqueda con las chequeras de lectivo `<=` el corriente ordenadas por `lectivoId` descendente (`ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual` → `GetChequeraSerieByPersonaUseCase` → `ChequeraSerieRepository` → query derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`). Sin flag o con legajo/carrera inexistente/carrera nula se mantiene el fallback anterior (respuesta `autorizadoRendir=false`, `matriculaPagada=false`, `cuotasAdeudadas=1000`, `importeAdeudado=100000000`, `habilitadoTesoreria=false`). El contrato `DeudaExamen`/`DeudaExamenResponse` y la ruta del endpoint no cambian.
+- **fix(personas/deudaExamen)**: `GetDeudaExamenUseCaseImpl` consulta el legajo (`FindLegajoByUniqueUseCase.findByFacultadIdAndPersonaIdAndDocumentoId`) cuando no hay chequeras de la persona en el lectivo corriente. Si la carrera del legajo tiene `chequeraunica == 1` (flag `Byte`, tolerante a nulos y a legajo/carrera ausentes), reintenta la búsqueda con las chequeras de lectivo `<=` el corriente ordenadas por `lectivoId` descendente (`ChequeraSerieService.findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual` → `GetChequeraSerieLectivoIdsByPersonaUseCase` → `ChequeraSerieRepository` → query derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`). Sin flag o con legajo/carrera inexistente/carrera nula se mantiene el fallback anterior (respuesta `autorizadoRendir=false`, `matriculaPagada=false`, `cuotasAdeudadas=1000`, `importeAdeudado=100000000`, `habilitadoTesoreria=false`). El contrato `DeudaExamen`/`DeudaExamenResponse` y la ruta del endpoint no cambian.
 
 ### Tests
 
@@ -66,7 +673,7 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 - Sin cambios de esquema, `pom.xml` (dependencias) ni permisos nuevos; query derivada JPA sin `@Query`. `docs/hexagonal-deudaExamen.mmd` actualizado con la dependencia `FindLegajoByUniqueUseCase` y registrado en `docs/README.md`.
 - No ejecutado: pruebas realizadas previamente por el usuario. Verificación de Mermaid por inspección manual (sin `mmdc`/`npx` por indicación del usuario).
 
-> Based on `git diff HEAD` (staged, 2026-12-17): 8 archivos, +256/−11 —`ChequeraSerieService`, `GetChequeraSerieByPersonaUseCase(Impl)`, `ChequeraSerieRepository`, `JpaChequeraSerieRepositoryAdapter`, `JpaChequeraSerieRepository` (nueva derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`), `GetDeudaExamenUseCaseImpl` (dependencia `FindLegajoByUniqueUseCase` + fallback por `Carrera.chequeraunica == 1`) y `GetDeudaExamenUseCaseImplTest`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y `docs/hexagonal-deudaExamen.mmd` en esta preparación. Fix correctivo de comportamiento sobre un endpoint existente, sin cambios de URL, contrato, configuración, permisos, esquema ni nuevas capacidades públicas ⇒ **patch** (`16.0.0` → `16.0.1`).
+> Based on `git diff HEAD` (staged, 2026-12-17): 8 archivos, +256/−11 —`ChequeraSerieService`, `GetChequeraSerieLectivoIdsByPersonaUseCase(Impl)`, `ChequeraSerieRepository`, `JpaChequeraSerieRepositoryAdapter`, `JpaChequeraSerieRepository` (nueva derivada `findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqualOrderByLectivoIdDesc`), `GetDeudaExamenUseCaseImpl` (dependencia `FindLegajoByUniqueUseCase` + fallback por `Carrera.chequeraunica == 1`) y `GetDeudaExamenUseCaseImplTest`— más `pom.xml`, `CHANGELOG.md`, `README.md`, `docs/README.md` y `docs/hexagonal-deudaExamen.mmd` en esta preparación. Fix correctivo de comportamiento sobre un endpoint existente, sin cambios de URL, contrato, configuración, permisos, esquema ni nuevas capacidades públicas ⇒ **patch** (`16.0.0` → `16.0.1`).
 
 ## [16.0.0] - 2026-12-17
 
@@ -2824,7 +3431,7 @@ Decisiones provisorias, hasta revisar `frmGasto` de VB6: se acepta el nombre vac
   - `ChequeraCuotaService` simplificado: lógica delegada a casos de uso individuales
   - `ChequeraCuotaException` movido a `hexagonal/chequera/chequeraCuota/application/exception/`
 - feat(chequeraSerie): Migración completa a casos de uso individuales con arquitectura hexagonal
-  - 15 nuevos casos de uso en `application/usecases/`: `CreateChequeraSerieUseCaseImpl`, `DeleteChequeraSerieUseCaseImpl`, `GetChequeraSerieAltasUseCaseImpl`, `GetChequeraSerieByCbuOrVisaUseCaseImpl`, `GetChequeraSerieByFacultadUseCaseImpl`, `GetChequeraSerieByIdUseCaseImpl`, `GetChequeraSerieByNumberUseCaseImpl`, `GetChequeraSerieByPersonaUseCaseImpl`, `GetChequeraSerieByUniqueUseCaseImpl`, `GetChequeraSerieIncompletasUseCaseImpl`, `GetChequeraSerieSpecialQueriesUseCaseImpl`, `GetResumenLectivoUseCaseImpl`, `MarkSentUseCaseImpl`, `SetPayPerTicUseCaseImpl`, `UpdateChequeraSerieUseCaseImpl`
+  - 15 nuevos casos de uso en `application/usecases/`: `CreateChequeraSerieUseCaseImpl`, `DeleteChequeraSerieUseCaseImpl`, `GetChequeraSerieAltasUseCaseImpl`, `GetChequeraSerieByCbuOrVisaUseCaseImpl`, `GetChequeraSerieByFacultadUseCaseImpl`, `GetChequeraSerieByIdUseCaseImpl`, `GetChequeraSerieByNumberUseCaseImpl`, `GetChequeraSerieLectivoIdsByPersonaUseCaseImpl`, `GetChequeraSerieByUniqueUseCaseImpl`, `GetChequeraSerieIncompletasUseCaseImpl`, `GetChequeraSerieSpecialQueriesUseCaseImpl`, `GetResumenLectivoUseCaseImpl`, `MarkSentUseCaseImpl`, `SetPayPerTicUseCaseImpl`, `UpdateChequeraSerieUseCaseImpl`
   - Nuevos puertos de entrada (15) correspondientes en `domain/ports/in/`
   - Nuevo puerto de salida: `ChequeraSerieRepository` con métodos completos CRUD y búsquedas
   - NUEvos DTOs: `ChequeraSerieRequest`, `ChequeraSerieResponse`

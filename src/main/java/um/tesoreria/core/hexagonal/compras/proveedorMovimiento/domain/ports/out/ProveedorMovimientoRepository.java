@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out;
 
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.FacturaPendienteMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 
 import java.math.BigDecimal;
@@ -62,5 +63,10 @@ public interface ProveedorMovimientoRepository {
 
     List<Long> findDistinctProveedorMovimientoIdsForCostAdjustment();
 
+    List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta);
+
     List<ProveedorMovimiento> findAllByIdsSortedByFechaComprobanteDesc(List<Long> proveedorMovimientoIds);
+
+    Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable);
+
 }

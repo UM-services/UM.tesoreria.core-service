@@ -8,14 +8,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DomicilioDto;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.PersonaDto;
-import um.tesoreria.core.kotlin.model.dto.ArancelTipoDto;
-import um.tesoreria.core.kotlin.model.dto.ChequeraCuotaDto;
-import um.tesoreria.core.kotlin.model.dto.FacultadDto;
-import um.tesoreria.core.kotlin.model.dto.GeograficaDto;
-import um.tesoreria.core.kotlin.model.dto.LectivoDto;
-import um.tesoreria.core.kotlin.model.dto.TipoChequeraDto;
 import um.tesoreria.core.util.Jsonifier;
 
 @Data
@@ -35,14 +27,14 @@ public class ChequeraSerieDto {
     @Builder.Default
     private Integer alternativaId = 0;
 
-    private FacultadDto facultad;
-    private TipoChequeraDto tipoChequera;
-    private PersonaDto persona;
-    private DomicilioDto mails;
-    private LectivoDto lectivo;
-    private ArancelTipoDto arancelTipo;
-    private GeograficaDto geografica;
-    private List<ChequeraCuotaDto> chequeraCuotas;
+    private ChequeraSerieFacultadDto facultad;
+    private ChequeraSerieTipoChequeraDto tipoChequera;
+    private ChequeraSeriePersonaDto persona;
+    private ChequeraSerieDomicilioDto mails;
+    private ChequeraSerieLectivoDto lectivo;
+    private ChequeraSerieArancelTipoDto arancelTipo;
+    private ChequeraSerieGeograficaDto geografica;
+    private List<ChequeraSerieCuotaDto> chequeraCuotas;
 
     public String jsonify() {
         return Jsonifier.builder(this).build();

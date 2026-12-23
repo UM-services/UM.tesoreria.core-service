@@ -31,15 +31,53 @@ classDiagram
             +Long chequeraPagoId
             +boolean eliminado
         }
+        class CuotaPagoManual {
+            +Long chequeraCuotaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer mes
+            +Integer anho
+            +BigDecimal importe1
+            +Byte baja
+        }
+        class PagoManualNuevo {
+            +Long chequeraCuotaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer orden
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime fecha
+            +BigDecimal importe
+            +String observaciones
+            +Integer tipoPagoId
+        }
+        class PagoManualGateway {
+            << interface >>
+            +findCuotaById(Long) Optional~CuotaPagoManual~
+            +findImportesByCuota(Integer, Integer, Long, Integer, Integer, Integer) List~BigDecimal~
+            +nextOrden(Integer, Integer, Long, Integer, Integer, Integer) Integer
+            +createPago(PagoManualNuevo) PagoManual
+            +findPagoById(Long) Optional~PagoManual~
+            +deletePago(Long) void
+            +marcarPago(Integer, Integer, Long, Integer, Integer, Integer) void
+            +findGeograficaIdByChequeraSerie(Integer, Integer, Long) Integer
+        }
         class RegistrarPagoManualUseCase { << interface >> }
         class EliminarPagoManualUseCase { << interface >> }
     }
 
     namespace pagoManual_application {
         class PagoManualService {
-            -ChequeraPagoService chequeraPagoService
-            -ChequeraCuotaService chequeraCuotaService
-            -ChequeraSerieService chequeraSerieService
+            -PagoManualGateway pagoManualGateway
             +registrar(SolicitudPagoManual) PagoManual
             +eliminar(Long) ResultadoEliminacionPago
         }
@@ -59,6 +97,19 @@ classDiagram
         class PagoManualDtoMapper
     }
 
+    namespace pagoManual_infrastructure {
+        class PagoManualGatewayAdapter {
+            -GetChequeraCuotaByIdUseCase getChequeraCuotaByIdUseCase
+            -FindPagosByCuotaUseCase findPagosByCuotaUseCase
+            -GetNextOrdenUseCase getNextOrdenUseCase
+            -CreateChequeraPagoManualUseCase createChequeraPagoManualUseCase
+            -GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase
+            -DeleteChequeraPagoUseCase deleteChequeraPagoUseCase
+            -MarcarPagoCuotaUseCase marcarPagoCuotaUseCase
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+        }
+    }
+
     namespace chequeraPago_application {
         class ChequeraPagoService {
             +create(ChequeraPago) ChequeraPago
@@ -71,6 +122,10 @@ classDiagram
             +findByChequeraPagoId(Long) ChequeraPago
         }
         class DeleteChequeraPagoUseCaseImpl
+        class CreateChequeraPagoManualUseCase {
+            << interface >>
+            +createChequeraPago(Request) Long
+        }
     }
 
     namespace baja_domain {
@@ -176,13 +231,22 @@ classDiagram
     RegistrarPagoManualUseCaseImpl --> PagoManualService : delegates
     EliminarPagoManualUseCaseImpl --> PagoManualService : delegates
 
-    PagoManualService --> ChequeraPagoService : create / delete / marcarPago
-    PagoManualService --> ChequeraCuotaService : valida saldo y baja
-    PagoManualService --> ChequeraSerieService : valida sede
+    PagoManualService --> PagoManualGateway : puerto de salida
+    PagoManualGatewayAdapter ..|> PagoManualGateway : implements
+    PagoManualGatewayAdapter --> GetChequeraCuotaByIdUseCase : cuota
+    PagoManualGatewayAdapter --> FindPagosByCuotaUseCase : saldo
+    PagoManualGatewayAdapter --> GetNextOrdenUseCase : orden
+    PagoManualGatewayAdapter --> CreateChequeraPagoManualUseCase : alta con observaciones
+    PagoManualGatewayAdapter --> GetChequeraPagoByIdUseCase : pago
+    PagoManualGatewayAdapter --> DeleteChequeraPagoUseCase : baja
+    PagoManualGatewayAdapter --> MarcarPagoCuotaUseCase : recalcula cuota y totales
+    PagoManualGatewayAdapter --> GetChequeraSerieByUniqueUseCase : sede
 
     PagoManualController --> RegistrarPagoManualUseCase : calls
     PagoManualController --> EliminarPagoManualUseCase : calls
     PagoManualController --> PagoManualDtoMapper : uses
+    PagoManualService ..> CuotaPagoManual : lee
+    PagoManualService ..> PagoManualNuevo : crea
 
     ChequeraPagoService --> DeleteChequeraPagoUseCaseImpl : delete
     ChequeraPagoService --> ChequeraCuotaService : update pagado

@@ -2,31 +2,34 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persis
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.AuditProperties;
 import um.tesoreria.core.audit.BulkContext;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaReferenciaGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.mapper.ChequeraCuotaMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.repository.JpaChequeraCuotaRepository;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
-import um.tesoreria.core.repository.view.ChequeraCuotaDeudaRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.mapper.ChequeraPagoMapper;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.repository.JpaChequeraPagoRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.ports.out.ChequeraTotalRepository;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Tool;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.FindPagosByChequeraUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.ports.in.FindAllTotalByChequeraUseCase;
+import um.tesoreria.core.hexagonal.chequera.producto.domain.ports.in.GetProductoByIdUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Component
@@ -35,32 +38,40 @@ import java.util.Optional;
 public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepository {
 
     private final JpaChequeraCuotaRepository jpaChequeraCuotaRepository;
-    private final JpaChequeraPagoRepository chequeraPagoRepository;
-    private final ChequeraTotalRepository chequeraTotalRepository;
     private final ChequeraCuotaMapper mapper;
-    private final ChequeraCuotaDeudaRepository chequeraCuotaDeudaRepository;
-    private final ChequeraPagoMapper chequeraPagoMapper;
+    private final ChequeraCuotaSerieEnricher serieEnricher;
+    private final ChequeraCuotaReferenciaGateway referenciaGateway;
+    private final ObjectProvider<FindPagosByChequeraUseCase> findPagosByChequeraUseCaseProvider;
+    private final ObjectProvider<FindAllTotalByChequeraUseCase> findTotalsByChequeraUseCaseProvider;
+    private final ObjectProvider<GetProductoByIdUseCase> getProductoByIdUseCaseProvider;
     private final AuditBulkService auditBulkService;
     private final AuditProperties auditProperties;
 
     @Override
+    @Transactional(readOnly = true)
     public DeudaData findDeudaData(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
         var cuotas = jpaChequeraCuotaRepository
                 .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
                         facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, (byte) 0,
-                        Tool.hourAbsoluteArgentina(), BigDecimal.ZERO)
+                        um.tesoreria.core.util.Tool.hourAbsoluteArgentina(), BigDecimal.ZERO)
                 .stream()
                 .map(mapper::toDomain)
                 .toList();
 
-        var pagos = chequeraPagoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
-                .stream()
-                .map(chequeraPagoMapper::toDomain)
+        var pagos = findPagosByChequeraUseCaseProvider.getObject()
+                .findPagosByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
+                .map(pago -> DeudaData.DeudaPago.builder()
+                        .cuotaKey(pago.getCuotaKey())
+                        .importe(pago.getImporte())
+                        .build())
                 .toList();
 
-        var totals = chequeraTotalRepository
-                .findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        var totals = findTotalsByChequeraUseCaseProvider.getObject()
+                .findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
+                .map(total -> DeudaData.DeudaTotal.builder()
+                        .total(total.getTotal())
+                        .build())
+                .toList();
 
         return DeudaData.builder()
                 .cuotas(cuotas)
@@ -70,117 +81,129 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<ChequeraCuota> findCuota1(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
         return jpaChequeraCuotaRepository
                 .findTopByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndCuotaIdOrderByProductoIdDesc(
                         facultadId, tipoChequeraId, chequeraSerieId, alternativaId, 1)
-                .map(mapper::toDomain);
+                .map(this::toDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId)
-                .stream()
-                .map(mapper::toDomain)
-                .toList();
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+                facultadId, tipoChequeraId, chequeraSerieId));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByChequeraAlternativa(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
         log.debug("\n\nProcessing JpaChequeraCuotaRepositoryAdapter.findAllByChequeraAlternativa\n\n");
         var cuotas = jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, Sort.by("vencimiento1").ascending()
                         .and(Sort.by("productoId").ascending().and(Sort.by("cuotaId").ascending()))
         );
-//        log.debug("\n\nJpaChequeraCuotaRepositoryAdapter.findAllByChequeraAlternativa.cuotas -> {}\n\n", Jsonifier.builder(cuotas).build());
-        return cuotas.stream().map(mapper::toDomain).toList();
+        return toDomains(cuotas);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByChequeraAlternativaConImporte(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndImporte1GreaterThan(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndImporte1GreaterThan(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, BigDecimal.ZERO,
                 Sort.by("vencimiento1").ascending()
                         .and(Sort.by("productoId").ascending().and(Sort.by("cuotaId").ascending()))
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByCuotasActivas(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Byte baja) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndBaja(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndBaja(
                 facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, baja
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByCuotasPagadas(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Byte pagado) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndPagado(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndPagado(
                 facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, pagado
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllDebidas(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, OffsetDateTime referencia) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllDebidasByFacultadAndLectivoAndGeografica(Integer facultadId, Integer lectivoId,
                                                                               Integer geograficaId,
                                                                               OffsetDateTime referencia) {
-        return jpaChequeraCuotaRepository
-                .findAllByFacultadIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
-                        facultadId, lectivoId, geograficaId, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO)
-                .stream().map(mapper::toDomain).toList();
+        var claves = referenciaGateway.findClavesByFacultadLectivoGeografica(facultadId, lectivoId, geograficaId);
+        return toDomains(jpaChequeraCuotaRepository
+                .findAllByFacultadIdAndSeriesAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+                        facultadId, claves, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllDebidasByFacultadAndTipoChequeraAndLectivoAndGeografica(Integer facultadId,
                                                                                              Integer tipoChequeraId,
                                                                                              Integer lectivoId,
                                                                                              Integer geograficaId,
                                                                                              OffsetDateTime referencia) {
-        return jpaChequeraCuotaRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieLectivoIdAndChequeraSerieGeograficaIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
-                        facultadId, tipoChequeraId, lectivoId, geograficaId, (byte) 0, (byte) 0, referencia,
-                        BigDecimal.ZERO)
-                .stream().map(mapper::toDomain).toList();
+        var claves = referenciaGateway.findClavesByFacultadTipoLectivoGeografica(facultadId, tipoChequeraId,
+                lectivoId, geograficaId);
+        return toDomains(jpaChequeraCuotaRepository
+                .findAllByFacultadIdAndTipoChequeraIdAndSeriesAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+                        facultadId, tipoChequeraId, claves, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllDebidasByProducto(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, Integer productoId, OffsetDateTime referencia) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndProductoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndProductoIdAndBajaAndPagadoAndVencimiento1LessThanEqualAndImporte1GreaterThan(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, productoId, (byte) 0, (byte) 0, referencia, BigDecimal.ZERO
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllPendientes(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndPagadoAndBajaAndCompensadaAndImporte1GreaterThan(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndPagadoAndBajaAndCompensadaAndImporte1GreaterThan(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, (byte) 0, (byte) 0, BigDecimal.ZERO
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllPendientesBaja(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndPagadoAndBaja(
+        return toDomains(jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndPagadoAndBaja(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, (byte) 0
-        ).stream().map(mapper::toDomain).toList();
+        ));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<ChequeraCuota> findByChequeraCuotaId(Long chequeraCuotaId) {
-        return jpaChequeraCuotaRepository.findByChequeraCuotaId(chequeraCuotaId).map(mapper::toDomain);
+        return jpaChequeraCuotaRepository.findByChequeraCuotaId(chequeraCuotaId).map(this::toDomain);
     }
 
     @Override
+    @Transactional
     public Optional<ChequeraCuota> findByChequeraCuotaIdForUpdate(Long chequeraCuotaId) {
-        return jpaChequeraCuotaRepository.findWithLockByChequeraCuotaId(chequeraCuotaId).map(mapper::toDomain);
+        return jpaChequeraCuotaRepository.findWithLockByChequeraCuotaId(chequeraCuotaId).map(this::toDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllPoliticaBySeries(Integer facultadId, Integer tipoChequeraId,
                                                        List<Long> chequeraSerieIds, Integer alternativaId) {
         if (chequeraSerieIds == null || chequeraSerieIds.isEmpty()) {
@@ -228,17 +251,19 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<ChequeraCuota> findByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId) {
         return jpaChequeraCuotaRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
                 facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId
-        ).map(mapper::toDomain);
+        ).map(this::toDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<ChequeraCuota> findOneActivaImpagaPrevia(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer alternativaId, OffsetDateTime referencia) {
         return jpaChequeraCuotaRepository.findTopByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdAndBajaAndPagadoAndImporte1GreaterThanAndVencimiento1LessThanOrderByVencimiento1Desc(
                 facultadId, tipoChequeraId, chequeraSerieId, alternativaId, (byte) 0, (byte) 0, BigDecimal.ZERO, referencia
-        ).map(mapper::toDomain);
+        ).map(this::toDomain);
     }
 
     @Override
@@ -275,31 +300,29 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
-    public List<CuotaPeriodoDto> findCuotaPeriodosByLectivoId(Integer lectivoId) {
-        return jpaChequeraCuotaRepository.findCuotaPeriodosByLectivoId(lectivoId);
+    @Transactional(readOnly = true)
+    public List<CuotaPeriodo> findCuotaPeriodosByLectivoId(Integer lectivoId) {
+        return jpaChequeraCuotaRepository.findCuotaPeriodosByClaves(
+                referenciaGateway.findClavesByLectivo(lectivoId));
     }
 
     @Override
-    public List<ChequeraCuota> findAllByChequeraIds(List<Long> chequeraIds) {
-        return jpaChequeraCuotaRepository.findAllByChequeraIdIn(chequeraIds).stream().map(mapper::toDomain).toList();
+    @Transactional(readOnly = true)
+    public List<ChequeraCuotaDeudaPersona> findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+            Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds) {
+        return enrichProductos(jpaChequeraCuotaRepository
+                .findCuotasDeudaPersonaByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+                        facultadId, tipoChequeraId, chequeraSerieIds));
     }
 
     @Override
-    public List<ChequeraCuota> findAllByFacultadTipoChequeraSerieIds(Integer facultadId, Integer tipoChequeraId, List<Long> chequeraSerieIds) {
-        return jpaChequeraCuotaRepository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(facultadId, tipoChequeraId, chequeraSerieIds)
-                .stream().map(mapper::toDomain).toList();
-    }
-
-    @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllByVencimiento1Between(OffsetDateTime desde, OffsetDateTime hasta) {
-        return chequeraCuotaDeudaRepository.findAllByVencimiento1Between(desde, hasta, null)
-                .stream()
-                .filter(cuotaDeuda -> cuotaDeuda.getChequeraCuota() != null)
-                .map(cuotaDeuda -> mapper.toDomain(cuotaDeuda.getChequeraCuota()))
-                .toList();
+        return toDomains(jpaChequeraCuotaRepository.findAllByVencimiento1Between(desde, hasta));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuotaInconsistencia> findAllInconsistenciasResumen(OffsetDateTime desde, OffsetDateTime hasta) {
         return jpaChequeraCuotaRepository.findResumenByVencimiento1Between(desde, hasta)
                 .stream()
@@ -318,13 +341,35 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ChequeraCuota> findAllById(List<Long> chequeraCuotaIds) {
         if (chequeraCuotaIds == null || chequeraCuotaIds.isEmpty()) {
             return List.of();
         }
-        return jpaChequeraCuotaRepository.findAllById(chequeraCuotaIds)
-                .stream()
-                .map(mapper::toDomain)
-                .toList();
+        return toDomains(jpaChequeraCuotaRepository.findAllById(chequeraCuotaIds));
+    }
+
+    private List<ChequeraCuota> toDomains(List<ChequeraCuotaEntity> entities) {
+        return serieEnricher.enrich(entities.stream().map(mapper::toDomain).toList());
+    }
+
+    private ChequeraCuota toDomain(ChequeraCuotaEntity entity) {
+        return serieEnricher.enrich(mapper.toDomain(entity));
+    }
+
+    private List<ChequeraCuotaDeudaPersona> enrichProductos(List<ChequeraCuotaDeudaPersona> filas) {
+        if (filas == null || filas.isEmpty()) {
+            return filas;
+        }
+        GetProductoByIdUseCase getProductoByIdUseCase = getProductoByIdUseCaseProvider.getObject();
+        Map<Integer, Optional<String>> cache = new HashMap<>();
+        for (ChequeraCuotaDeudaPersona fila : filas) {
+            if (fila.getProductoId() != null) {
+                String nombre = cache.computeIfAbsent(fila.getProductoId(),
+                        id -> getProductoByIdUseCase.getProductoById(id).map(p -> p.getNombre())).orElse(null);
+                fila.setProductoNombre(nombre);
+            }
+        }
+        return filas;
     }
 }

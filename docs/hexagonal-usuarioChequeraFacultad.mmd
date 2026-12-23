@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo UsuarioChequeraFacultad (v4.7.0)
+title: Arquitectura Hexagonal - Módulo UsuarioChequeraFacultad (v4.7.0 + punto 3, 2026-12-21)
 ---
 
 classDiagram
@@ -12,21 +12,35 @@ classDiagram
             +Integer facultadId
             +LocalDateTime created
             +LocalDateTime updated
-            +Usuario usuario
-            +Facultad facultad
+            +UsuarioResumen usuario
+            +FacultadResumen facultad
         }
 
-        class Usuario {
+        class UsuarioResumen {
             << domain >>
             +Long userId
             +String login
             +String nombre
+            +Integer dependenciaId
+            +Integer geograficaId
+            +OffsetDateTime lastLog
+            +String googleMail
+            +Byte activo
+            +Byte administrador
         }
 
-        class Facultad {
+        class FacultadResumen {
             << domain >>
             +Integer facultadId
             +String nombre
+            +String codigoempresa
+            +String server
+            +String dbadm
+            +String dsn
+            +BigDecimal cuentacontable
+            +String apiserver
+            +Long apiport
+            +Integer guaraniResponsableAcademica
         }
 
         class UsuarioChequeraFacultadRepository {
@@ -35,6 +49,13 @@ classDiagram
             +findByUserIdAndFacultadId(Long, Integer) Optional~UsuarioChequeraFacultad~
             +save(UsuarioChequeraFacultad) UsuarioChequeraFacultad
             +deleteByUserIdAndFacultadId(Long, Integer) void
+        }
+
+        class UsuarioChequeraFacultadCatalogoGateway {
+            << interface >>
+            +findUsuario(Long) Optional~UsuarioResumen~
+            +findFacultad(Integer) Optional~FacultadResumen~
+            +findAllFacultades() List~FacultadResumen~
         }
     }
 
@@ -80,6 +101,22 @@ classDiagram
             << external >>
             +getById(Integer) Optional~Facultad~
         }
+
+        class GetAllFacultadesUseCase {
+            << external >>
+            +getAll() List~Facultad~
+        }
+    }
+
+    namespace infrastructure_adapter {
+        class UsuarioChequeraFacultadCatalogoGatewayAdapter {
+            -GetUsuarioByIdUseCase getUsuarioByIdUseCase
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+            -GetAllFacultadesUseCase getAllFacultadesUseCase
+            +findUsuario(Long) Optional~UsuarioResumen~
+            +findFacultad(Integer) Optional~FacultadResumen~
+            +findAllFacultades() List~FacultadResumen~
+        }
     }
 
     namespace infrastructure_persistence {
@@ -87,8 +124,6 @@ classDiagram
             +Long usuarioChequeraFacultadId
             +Long userId
             +Integer facultadId
-            +UsuarioEntity usuario
-            +FacultadEntity facultad
         }
 
         class JpaUsuarioChequeraFacultadRepository {
@@ -108,8 +143,6 @@ classDiagram
         }
 
         class UsuarioChequeraFacultadMapper {
-            -UsuarioMapper usuarioMapper
-            -FacultadMapper facultadMapper
             +toDomain(UsuarioChequeraFacultadEntity) UsuarioChequeraFacultad
             +toEntity(UsuarioChequeraFacultad) UsuarioChequeraFacultadEntity
         }
@@ -135,20 +168,21 @@ classDiagram
             +Integer facultadId
             +LocalDateTime created
             +LocalDateTime updated
-            +UsuarioResponse usuario
-            +FacultadResponse facultad
+            +UsuarioResumenResponse usuario
+            +FacultadResumenResponse facultad
         }
 
+        class UsuarioResumenResponse
+        class FacultadResumenResponse
+
         class UsuarioChequeraFacultadDtoMapper {
-            -UsuarioDtoMapper usuarioDtoMapper
-            -FacultadDtoMapper facultadDtoMapper
             +toDomain(UsuarioChequeraFacultadRequest) UsuarioChequeraFacultad
             +toResponse(UsuarioChequeraFacultad) UsuarioChequeraFacultadResponse
         }
     }
 
-    UsuarioChequeraFacultad --> Usuario : referencia
-    UsuarioChequeraFacultad --> Facultad : referencia
+    UsuarioChequeraFacultad --> UsuarioResumen : read model local
+    UsuarioChequeraFacultad --> FacultadResumen : read model local
 
     UsuarioChequeraFacultadService --> GetUsuarioChequeraFacultadesByUserIdUseCase : uses
     UsuarioChequeraFacultadService --> CreateUsuarioChequeraFacultadUseCase : uses
@@ -157,15 +191,19 @@ classDiagram
     CreateUsuarioChequeraFacultadUseCaseImpl ..|> CreateUsuarioChequeraFacultadUseCase : implements
     DeleteUsuarioChequeraFacultadUseCaseImpl ..|> DeleteUsuarioChequeraFacultadUseCase : implements
     GetUsuarioChequeraFacultadesByUserIdUseCaseImpl --> UsuarioChequeraFacultadRepository : uses
+    GetUsuarioChequeraFacultadesByUserIdUseCaseImpl --> UsuarioChequeraFacultadCatalogoGateway : enriquece en bloque
     CreateUsuarioChequeraFacultadUseCaseImpl --> UsuarioChequeraFacultadRepository : uses
+    CreateUsuarioChequeraFacultadUseCaseImpl --> UsuarioChequeraFacultadCatalogoGateway : valida y enriquece
     DeleteUsuarioChequeraFacultadUseCaseImpl --> UsuarioChequeraFacultadRepository : uses
-    CreateUsuarioChequeraFacultadUseCaseImpl --> GetUsuarioByIdUseCase : valida userId
-    CreateUsuarioChequeraFacultadUseCaseImpl --> GetFacultadByIdUseCase : valida facultadId
+
+    UsuarioChequeraFacultadCatalogoGatewayAdapter ..|> UsuarioChequeraFacultadCatalogoGateway : implements
+    UsuarioChequeraFacultadCatalogoGatewayAdapter --> GetUsuarioByIdUseCase : usuario
+    UsuarioChequeraFacultadCatalogoGatewayAdapter --> GetFacultadByIdUseCase : facultad
+    UsuarioChequeraFacultadCatalogoGatewayAdapter --> GetAllFacultadesUseCase : facultades en bloque
 
     JpaUsuarioChequeraFacultadRepositoryAdapter ..|> UsuarioChequeraFacultadRepository : implements
     JpaUsuarioChequeraFacultadRepositoryAdapter --> JpaUsuarioChequeraFacultadRepository : uses
     JpaUsuarioChequeraFacultadRepositoryAdapter --> UsuarioChequeraFacultadMapper : uses
-
     UsuarioChequeraFacultadMapper --> UsuarioChequeraFacultad : maps
     UsuarioChequeraFacultadMapper --> UsuarioChequeraFacultadEntity : maps
     JpaUsuarioChequeraFacultadRepository --> UsuarioChequeraFacultadEntity : persists
@@ -175,3 +213,5 @@ classDiagram
     UsuarioChequeraFacultadDtoMapper --> UsuarioChequeraFacultad : maps
     UsuarioChequeraFacultadDtoMapper --> UsuarioChequeraFacultadRequest : maps
     UsuarioChequeraFacultadDtoMapper --> UsuarioChequeraFacultadResponse : maps
+    UsuarioChequeraFacultadDtoMapper --> UsuarioResumenResponse : maps
+    UsuarioChequeraFacultadDtoMapper --> FacultadResumenResponse : maps

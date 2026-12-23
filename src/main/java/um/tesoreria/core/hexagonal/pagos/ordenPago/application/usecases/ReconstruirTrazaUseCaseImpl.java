@@ -7,7 +7,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.servi
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
 import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
@@ -104,7 +104,7 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
                 }
             }
         }
-        asientoService.add(new AsientoEntity(null, fecha, orden, vinculo, null, null, null, null));
+        asientoService.add(Asiento.builder().fecha(fecha).orden(orden).vinculo(vinculo).build());
         int item = 0;
         for (LineaPropuesta linea : asiento.aAgregar()) {
             crearLinea(fecha, orden, ++item, linea, proveedorMovimientoId);

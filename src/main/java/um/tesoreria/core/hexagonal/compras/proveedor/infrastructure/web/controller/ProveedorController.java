@@ -10,6 +10,8 @@ import um.tesoreria.core.hexagonal.compras.proveedor.application.exception.Prove
 import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorErrorResponse;
+import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorPageRequest;
+import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorPaginatedResponse;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorRequest;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorResponse;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorSearchResponse;
@@ -20,8 +22,6 @@ import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.mapper.P
 
 import java.util.List;
 import java.util.stream.Collectors;
-import um.tesoreria.core.model.PageRequest;
-import um.tesoreria.core.model.PaginatedResponse;
 
 @RestController
 @RequestMapping({"/proveedor", "/api/tesoreria/core/proveedor"})
@@ -34,15 +34,15 @@ public class ProveedorController {
 
 
     @PostMapping("/page")
-    public ResponseEntity<PaginatedResponse<ProveedorResponse>> findPaginated(
-            @RequestBody(required = false) PageRequest pageRequest) {
+    public ResponseEntity<ProveedorPaginatedResponse<ProveedorResponse>> findPaginated(
+            @RequestBody(required = false) ProveedorPageRequest pageRequest) {
         int page = pageRequest == null || pageRequest.page() == null ? 0 : pageRequest.page();
         int size = pageRequest == null || pageRequest.size() == null ? 50 : pageRequest.size();
-        PaginatedResponse<Proveedor> result = proveedorService.getPaginated(page, size);
+        var result = proveedorService.getPaginated(page, size);
         List<ProveedorResponse> responses = result.getData().stream()
                 .map(proveedorDtoMapper::toResponse)
                 .collect(Collectors.toList());
-        PaginatedResponse<ProveedorResponse> paginatedResponse = new PaginatedResponse<>(
+        ProveedorPaginatedResponse<ProveedorResponse> paginatedResponse = new ProveedorPaginatedResponse<>(
                 responses, result.getTotalElements(), result.getTotalPages(), result.getCurrentPage(), result.getPageSize());
         return ResponseEntity.ok(paginatedResponse);
     }

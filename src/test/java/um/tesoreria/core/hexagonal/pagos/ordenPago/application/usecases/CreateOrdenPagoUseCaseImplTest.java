@@ -12,7 +12,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.servi
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
 import um.tesoreria.core.hexagonal.contable.bancoMovimiento.application.service.BancoMovimientoService;
@@ -156,9 +156,9 @@ class CreateOrdenPagoUseCaseImplTest {
 
         verify(reservarOrdenContable, times(2)).reservar(FECHA_OP);
 
-        ArgumentCaptor<AsientoEntity> asientos = ArgumentCaptor.forClass(AsientoEntity.class);
+        ArgumentCaptor<Asiento> asientos = ArgumentCaptor.forClass(Asiento.class);
         verify(asientoService, times(2)).add(asientos.capture());
-        assertThat(asientos.getAllValues()).extracting(AsientoEntity::getOrden).containsExactly(70, 71);
+        assertThat(asientos.getAllValues()).extracting(Asiento::getOrden).containsExactly(70, 71);
         assertThat(asientos.getAllValues()).allSatisfy(asiento -> {
             assertThat(asiento.getFecha()).isEqualTo(FECHA_OP);
             assertThat(asiento.getVinculo()).isEqualTo("Pago 0015-00004086 - DOLTIN S.R.L. (30-12345678-9)");

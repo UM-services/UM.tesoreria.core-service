@@ -1,17 +1,10 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Jsonifyable;
+import lombok.AccessLevel;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 @Getter
@@ -19,7 +12,8 @@ import java.time.OffsetDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ChequeraSerie implements Jsonifyable {
+@ToString
+public class ChequeraSerie {
 
     private Long chequeraId;
     private Integer facultadId;
@@ -49,13 +43,13 @@ public class ChequeraSerie implements Jsonifyable {
     private OffsetDateTime becaFecha;
     private Long becaUserId;
 
-    private ArancelTipo arancelTipo;
-    private Domicilio domicilio;
-    private Facultad facultad;
-    private Geografica geografica;
-    private Lectivo lectivo;
-    private Persona persona;
-    private TipoChequera tipoChequera;
+    private ChequeraSerieArancelTipo arancelTipo;
+    private ChequeraSerieDomicilio domicilio;
+    private ChequeraSerieFacultad facultad;
+    private ChequeraSerieGeografica geografica;
+    private ChequeraSerieLectivoDatos lectivo;
+    private ChequeraSeriePersona persona;
+    private ChequeraSerieTipoChequera tipoChequera;
 
     // Transient fields
     private int cuotasDeuda;
@@ -65,12 +59,36 @@ public class ChequeraSerie implements Jsonifyable {
     @Builder.Default
     private Boolean justCreated = false;
 
+    public String jsonify() {
+        return toString();
+    }
+
     public String getPersonaKey() {
         return this.personaId.toString() + "." + this.documentoId;
     }
 
     public String getFacultadKey() {
         return this.facultadId.toString() + "." + this.lectivoId + "." + this.geograficaId + "." + this.getPersonaKey();
+    }
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditCreated;
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditUpdated;
+
+    public LocalDateTime createdAudit() {
+        return auditCreated;
+    }
+
+    public LocalDateTime updatedAudit() {
+        return auditUpdated;
+    }
+
+    public void setAudit(LocalDateTime created, LocalDateTime updated) {
+        this.auditCreated = created;
+        this.auditUpdated = updated;
     }
 
 }

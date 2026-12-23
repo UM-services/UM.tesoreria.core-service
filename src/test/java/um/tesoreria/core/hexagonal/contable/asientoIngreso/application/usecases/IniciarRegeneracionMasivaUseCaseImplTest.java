@@ -12,8 +12,8 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoI
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobEstado;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTarea;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoJobRepository;
-import um.tesoreria.core.kotlin.model.TipoPago;
-import um.tesoreria.core.service.TipoPagoService;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.TipoPagoResumen;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoGateway;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -31,18 +31,18 @@ import static org.mockito.Mockito.when;
 class IniciarRegeneracionMasivaUseCaseImplTest {
 
     @Mock AsientoIngresoJobRepository repository;
-    @Mock TipoPagoService tipoPagoService;
+    @Mock AsientoIngresoGateway gateway;
 
     private IniciarRegeneracionMasivaUseCaseImpl useCase(int maxDias) {
-        return new IniciarRegeneracionMasivaUseCaseImpl(repository, tipoPagoService,
+        return new IniciarRegeneracionMasivaUseCaseImpl(repository, gateway,
                 TransactionOperations.withoutTransaction(), maxDias);
     }
 
     @BeforeEach
     void preparar() {
-        lenient().when(tipoPagoService.findAll()).thenReturn(List.of(
-                new TipoPago(3, "Efectivo"),
-                new TipoPago(18, "Mercado Pago")));
+        lenient().when(gateway.findTiposPago()).thenReturn(List.of(
+                new TipoPagoResumen(3, "Efectivo"),
+                new TipoPagoResumen(18, "Mercado Pago")));
         lenient().when(repository.create(any(), anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }

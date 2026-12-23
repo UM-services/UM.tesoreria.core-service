@@ -13,6 +13,7 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.p
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.persistence.repository.JpaCompraPedidoRepository;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +43,13 @@ public class JpaCompraPedidoRepositoryAdapter implements CompraPedidoRepository 
     @Override
     public Optional<CompraPedido> findById(Integer compraPedidoId) {
         return jpaCompraPedidoRepository.findById(compraPedidoId).map(compraPedidoMapper::toDomain);
+    }
+
+    @Override
+    public List<CompraPedido> findByIds(Collection<Integer> compraPedidoIds) {
+        return jpaCompraPedidoRepository.findAllById(compraPedidoIds).stream()
+                .map(compraPedidoMapper::toDomain)
+                .toList();
     }
 
     @Override

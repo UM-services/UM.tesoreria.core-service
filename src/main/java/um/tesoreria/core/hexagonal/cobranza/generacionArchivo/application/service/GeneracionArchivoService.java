@@ -714,7 +714,7 @@ public class GeneracionArchivoService {
     }
 
     private CuotaReferencia referencia(ChequeraCuota cuota) {
-        ChequeraSerie serie = cuota.getChequeraSerie();
+        var serie = cuota.getChequeraSerie();
         return new CuotaReferencia(cuota.getChequeraId(), cuota.getFacultadId(),
                 cuota.getFacultad() == null ? null : cuota.getFacultad().getNombre(),
                 cuota.getTipoChequeraId(),
@@ -724,7 +724,9 @@ public class GeneracionArchivoService {
                 serie == null || serie.getLectivo() == null ? null : serie.getLectivo().getNombre(),
                 serie == null ? null : serie.getPersonaId(),
                 serie == null ? null : serie.getDocumentoId(),
-                nombrePersona(serie),
+                serie == null || serie.getPersona() == null ? null
+                        : (Objects.toString(serie.getPersona().getApellido(), "") + ", "
+                        + Objects.toString(serie.getPersona().getNombre(), "")).trim(),
                 cuota.getProductoId(),
                 cuota.getProducto() == null ? null : cuota.getProducto().getNombre(),
                 cuota.getAlternativaId(), cuota.getCuotaId(), cuota.getMes(), cuota.getAnho(),

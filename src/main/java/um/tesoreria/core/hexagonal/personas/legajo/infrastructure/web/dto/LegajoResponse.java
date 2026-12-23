@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
-import um.tesoreria.core.kotlin.model.Carrera;
+import um.tesoreria.core.hexagonal.academico.carrera.domain.model.Carrera;
 
 @Data
 @Builder

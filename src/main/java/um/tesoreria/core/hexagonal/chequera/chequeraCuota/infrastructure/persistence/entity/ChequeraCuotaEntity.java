@@ -3,10 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persis
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.persistence.entity.ProductoEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
 import um.tesoreria.core.model.Auditable;
 import um.tesoreria.core.util.Jsonifier;
 
@@ -119,22 +115,6 @@ public class ChequeraCuotaEntity extends Auditable {
     @Builder.Default
     @Column(name = "chc_tra_id")
     private Integer tramoId = 0;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chc_fac_id", insertable = false, updatable = false)
-    private FacultadEntity facultad;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chc_tch_id", insertable = false, updatable = false)
-    private TipoChequeraEntity tipoChequera;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chc_pro_id", insertable = false, updatable = false)
-    private ProductoEntity producto;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chequeraId", referencedColumnName = "clave", insertable = false, updatable = false)
-    private ChequeraSerieEntity chequeraSerie;
 
     public String cuotaKey() {
         return this.facultadId + "." + this.tipoChequeraId + "." + this.chequeraSerieId + "." + this.productoId + "."

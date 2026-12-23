@@ -1,0 +1,98 @@
+---
+title: Arquitectura Hexagonal - Módulo Chequera (Fase 5 parte 3c, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class ChequeraSerieData
+        class ChequeraCuotaData
+        class ChequeraPagoData
+        class ChequeraCuotaPagoData
+        class ChequeraSerieDetalleData
+        class ChequeraStatusData
+        class SpoterDataData
+        class MercadoPagoContextData
+        class ChequeraFacadeUseCase {
+            << interface >>
+        }
+        class MailChequeraUseCase {
+            << interface >>
+        }
+        class ChequeraGateway {
+            << interface >>
+        }
+        class LegacyChequeraGateway {
+            << interface >>
+        }
+        class TrackChequeraImpresionUseCase {
+            << interface >>
+        }
+        class ChequeraSerieControlUseCase {
+            << interface >>
+        }
+        class ChequeraDebitoUseCase {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class ChequeraService
+        class MailChequeraService
+        class FormulariosToPdfService
+        class CorreoEventPublisher
+        class TrackChequeraImpresionUseCaseImpl
+        class ChequeraSerieControlService
+    }
+
+    namespace infrastructure {
+        class ChequeraController
+        class ChequeraDtoMapper
+        class ChequeraGatewayAdapter
+        class LegacyChequeraGatewayAdapter
+        class ChequeraImpresionTrackingGatewayAdapter
+        class JpaChequeraSerieControlRepositoryAdapter
+    }
+
+    namespace web_dtos {
+        class ChequeraSerieDto
+        class ChequeraCuotaDto
+        class ChequeraPagoDto
+        class ChequeraCuotaPagosDto
+        class ChequeraDetailDto
+        class MercadoPagoContextDto
+        class SpoterDataResponse
+    }
+
+    ChequeraController --> ChequeraService
+    ChequeraController --> MailChequeraService
+    ChequeraController --> FormulariosToPdfService
+    ChequeraController --> ChequeraDtoMapper
+    ChequeraDtoMapper --> ChequeraSerieDto
+    ChequeraDtoMapper --> ChequeraCuotaDto
+    ChequeraDtoMapper --> ChequeraPagoDto
+    ChequeraDtoMapper --> ChequeraCuotaPagosDto
+    ChequeraDtoMapper --> ChequeraDetailDto
+    ChequeraDtoMapper --> MercadoPagoContextDto
+    ChequeraDtoMapper --> SpoterDataResponse
+    ChequeraService ..|> ChequeraFacadeUseCase
+    MailChequeraService ..|> MailChequeraUseCase
+    ChequeraService --> ChequeraGateway
+    MailChequeraService --> ChequeraGateway
+    FormulariosToPdfService --> ChequeraGateway
+    MailChequeraService --> LegacyChequeraGateway
+    FormulariosToPdfService --> LegacyChequeraGateway
+    MailChequeraService --> CorreoEventPublisher
+    ChequeraService --> ChequeraSerieDetalleData
+    ChequeraService --> ChequeraStatusData
+    ChequeraGatewayAdapter ..|> ChequeraGateway
+    ChequeraGatewayAdapter --> ChequeraSerieControlUseCase
+    ChequeraGatewayAdapter --> ChequeraDebitoUseCase
+    ChequeraGatewayAdapter --> TrackChequeraImpresionUseCase
+    LegacyChequeraGatewayAdapter ..|> LegacyChequeraGateway
+    TrackChequeraImpresionUseCaseImpl ..|> TrackChequeraImpresionUseCase
+    TrackChequeraImpresionUseCaseImpl --> ChequeraImpresionTrackingGatewayAdapter
+    ChequeraSerieControlService ..|> ChequeraSerieControlUseCase
+    ChequeraSerieControlService --> JpaChequeraSerieControlRepositoryAdapter
+    TrackChequeraImpresionUseCaseImpl --> ChequeraImpresionSnapshotComparator

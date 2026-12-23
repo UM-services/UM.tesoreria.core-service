@@ -1,42 +1,62 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieClave;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieOrden;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePage;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePageRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
-import um.tesoreria.core.model.internal.FacultadSedeChequeraDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivo;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface ChequeraSerieRepository {
 
-    List<ChequeraSerie> findAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort);
+    List<ChequeraSerie> findAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, ChequeraSerieOrden orden);
 
     List<ChequeraSerie> findPoliticaByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId);
 
-    List<ChequeraSerie> findAllByFacultadIdAndChequeraSerieId(Integer facultadId, Long chequeraSerieId, Sort sort);
+    List<ChequeraSerie> findAllByFacultadIdAndChequeraSerieId(Integer facultadId, Long chequeraSerieId, ChequeraSerieOrden orden);
 
     List<ChequeraSerie> findAllByPersonaIdAndDocumentoIdAndLectivoIdAndFacultadId(BigDecimal personaId,
                                                                                         Integer documentoId, Integer lectivoId, Integer facultadId);
 
     List<ChequeraSerie> findAllByLectivoIdAndFacultadId(Integer lectivoId, Integer facultadId);
 
-    Page<ChequeraSerie> findAllByLectivoIdAndFacultadIdIn(Integer lectivoId, List<Integer> facultadIds, Pageable pageable);
+    List<ChequeraSerieClave> findClavesByLectivoId(Integer lectivoId);
 
-    Page<ChequeraSerie> findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
-            Integer lectivoId, List<Integer> facultadIds, BigDecimal personaId, Integer documentoId, Pageable pageable);
+    List<ChequeraSerieClave> findClavesByGeograficaId(Integer geograficaId);
 
-    Page<ChequeraSerie> findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
+    List<ChequeraSerieClave> findClavesByFacultadIdAndLectivoId(Integer facultadId, Integer lectivoId);
+
+    List<ChequeraSerieClave> findClavesByFacultadIdAndLectivoIdAndGeograficaId(Integer facultadId, Integer lectivoId,
+                                                                              Integer geograficaId);
+
+    List<ChequeraSerieClave> findClavesByFacultadIdAndTipoChequeraIdAndLectivoIdAndGeograficaId(
+            Integer facultadId, Integer tipoChequeraId, Integer lectivoId, Integer geograficaId);
+
+    boolean existsByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndPersonaIdIsNotNullAndDocumentoIdIsNotNull(
+            Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    ChequeraSeriePage findAllByLectivoIdAndFacultadIdIn(Integer lectivoId, List<Integer> facultadIds, ChequeraSeriePageRequest request);
+
+    ChequeraSeriePage findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
+            Integer lectivoId, List<Integer> facultadIds, BigDecimal personaId, Integer documentoId,
+            ChequeraSeriePageRequest request);
+
+    ChequeraSeriePage findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
             Integer lectivoId, List<Integer> facultadIds, List<Integer> geograficaIds,
-            List<Integer> tipoChequeraIds, Pageable pageable);
+            List<Integer> tipoChequeraIds, ChequeraSeriePageRequest request);
 
-    Page<ChequeraSerie> findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
+    ChequeraSeriePage findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
             Integer lectivoId, List<Integer> facultadIds, List<Integer> geograficaIds,
-            List<Integer> tipoChequeraIds, BigDecimal personaId, Integer documentoId, Pageable pageable);
+            List<Integer> tipoChequeraIds, BigDecimal personaId, Integer documentoId,
+            ChequeraSeriePageRequest request);
 
     List<ChequeraSerie> findAllByFacultadIdAndLectivoIdAndGeograficaId(Integer facultadId, Integer lectivoId, Integer geograficaId);
 
@@ -91,15 +111,20 @@ public interface ChequeraSerieRepository {
             List<Integer> tipoChequeraIds);
 
     Optional<ChequeraSerie> findFirstByPersonaIdAndDocumentoIdAndFacultadIdAndTipoChequeraIdIn(
-            BigDecimal personaId, Integer documentoId, Integer facultadId, List<Integer> tipoChequeraIds, Sort sort);
+            BigDecimal personaId, Integer documentoId, Integer facultadId, List<Integer> tipoChequeraIds,
+            ChequeraSerieOrden orden);
 
     List<ChequeraSerie> findAllByPersonaIdAndDocumentoIdAndFacultadIdAndTipoChequeraIdIn(
-            BigDecimal personaId, Integer documentoId, Integer facultadId, List<Integer> tipoChequeraIds, Sort sort);
+            BigDecimal personaId, Integer documentoId, Integer facultadId, List<Integer> tipoChequeraIds,
+            ChequeraSerieOrden orden);
 
     void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
                                                                        Long chequeraSerieId);
 
-    List<FacultadSedeChequeraDto> findAllFacultadSedeByLectivo(Integer lectivoId);
+    List<FacultadSedeChequera> findAllFacultadSedeByLectivo(Integer lectivoId);
 
     ChequeraSerie save(ChequeraSerie chequeraSerie);
+    List<ChequeraSerieLectivo> findLectivosByClaves(Collection<Integer> facultadIds,
+                                                    Collection<Integer> tipoChequeraIds,
+                                                    Collection<Long> chequeraSerieIds);
 }

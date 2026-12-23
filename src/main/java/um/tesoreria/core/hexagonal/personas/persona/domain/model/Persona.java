@@ -1,6 +1,9 @@
 package um.tesoreria.core.hexagonal.personas.persona.domain.model;
 
+import java.time.LocalDateTime;
+
 import lombok.*;
+import lombok.AccessLevel;
 import um.tesoreria.core.util.Jsonifier;
 import um.tesoreria.core.util.Jsonifyable;
 
@@ -38,6 +41,26 @@ public class Persona implements Jsonifyable {
      */
     public static String numeroOrEmpty(String numero) {
         return numero == null ? "" : numero;
+    }
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditCreated;
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime auditUpdated;
+
+    public LocalDateTime createdAudit() {
+        return auditCreated;
+    }
+
+    public LocalDateTime updatedAudit() {
+        return auditUpdated;
+    }
+
+    public void setAudit(LocalDateTime created, LocalDateTime updated) {
+        this.auditCreated = created;
+        this.auditUpdated = updated;
     }
 
 }

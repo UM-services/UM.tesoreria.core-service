@@ -4,20 +4,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableLinea;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.AsientoContableResultado;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.application.exception.AsientoAperturaException;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.application.exception.AsientoAperturaException.Codigo;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.model.AsientoAperturaLinea;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.model.AsientoAperturaResultado;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.model.CuentaApertura;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.model.EjercicioApertura;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.model.MovimientoApertura;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.ports.in.AsientoAperturaUseCase;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.out.EjercicioRepository;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.ports.out.AsientoAperturaGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,27 +33,22 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AsientoAperturaService implements AsientoAperturaUseCase {
 
-    private static final int COMPROBANTE_ASIENTO = 1;
     private static final String VINCULO = "Asiento Apertura";
 
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final CuentaService cuentaService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
-    private final EjercicioRepository ejercicioRepository;
+    private final AsientoAperturaGateway gateway;
 
     @Override
-    public AsientoContableResultado preview(Integer ejercicioId, Integer referencia) {
-        Ejercicio ejercicio = ejercicio(ejercicioId);
+    public AsientoAperturaResultado preview(Integer ejercicioId, Integer referencia) {
+        EjercicioApertura ejercicio = ejercicio(ejercicioId);
         if (referencia == null) {
             throw new AsientoAperturaException(Codigo.REFERENCIA_INVALIDA,
                     "Falta el asiento de referencia (cierre del ejercicio anterior)");
         }
-        Ejercicio anterior = ejercicioRepository.findByEjercicioId(ejercicioId - 1)
+        EjercicioApertura anterior = gateway.findEjercicio(ejercicioId - 1)
                 .orElseThrow(() -> new AsientoAperturaException(Codigo.EJERCICIO_ANTERIOR_INEXISTENTE,
                         "No existe el ejercicio anterior " + (ejercicioId - 1)));
 
-        List<CuentaMovimiento> referenciaLineas = cuentaMovimientoService.findAllByAsiento(
+        List<MovimientoApertura> referenciaLineas = gateway.findMovimientos(
                 fecha(anterior.getFechaFinal()), referencia, 0, 2);
         if (referenciaLineas.isEmpty()) {
             throw new AsientoAperturaException(Codigo.REFERENCIA_INVALIDA,
@@ -67,8 +57,8 @@ public class AsientoAperturaService implements AsientoAperturaUseCase {
         }
 
         Map<BigDecimal, String> nombres = nombres(referenciaLineas);
-        List<AsientoContableLinea> lineas = referenciaLineas.stream()
-                .map(movimiento -> new AsientoContableLinea(
+        List<AsientoAperturaLinea> lineas = referenciaLineas.stream()
+                .map(movimiento -> new AsientoAperturaLinea(
                         movimiento.getNumeroCuenta(),
                         nombre(movimiento, nombres),
                         (byte) (1 - movimiento.getDebita()),
@@ -80,18 +70,18 @@ public class AsientoAperturaService implements AsientoAperturaUseCase {
 
     @Override
     @Transactional
-    public AsientoContableResultado registrar(Integer ejercicioId, String concepto,
-                                              List<AsientoContableLinea> lineas) {
-        Ejercicio ejercicio = ejercicio(ejercicioId);
+    public AsientoAperturaResultado registrar(Integer ejercicioId, String concepto,
+                                              List<AsientoAperturaLinea> lineas) {
+        EjercicioApertura ejercicio = ejercicio(ejercicioId);
         if (Byte.valueOf((byte) 1).equals(ejercicio.getBloqueado())) {
             throw new AsientoAperturaException(Codigo.EJERCICIO_BLOQUEADO,
                     "El ejercicio " + ejercicioId + " está bloqueado");
         }
-        List<AsientoContableLinea> validas = validarLineas(lineas);
+        List<AsientoAperturaLinea> validas = validarLineas(lineas);
         OffsetDateTime fecha = fecha(ejercicio.getFechaInicio());
-        Integer orden = reservarOrdenContable.reservar(fecha);
+        Integer orden = gateway.reservarOrden(fecha);
 
-        asientoService.add(new AsientoEntity(null, fecha, orden, VINCULO, null, null, null, null));
+        gateway.crearCabecera(fecha, orden, VINCULO);
         String conceptoLinea = (concepto == null || concepto.isBlank())
                 ? "Asiento Apertura " + ejercicio.getNombre()
                 : concepto;
@@ -99,37 +89,28 @@ public class AsientoAperturaService implements AsientoAperturaUseCase {
         return resultado(fecha, orden, validas);
     }
 
-    private List<CuentaMovimiento> crearLineas(OffsetDateTime fecha, Integer orden, String concepto,
-                                               List<AsientoContableLinea> lineas) {
-        List<CuentaMovimiento> movimientos = new ArrayList<>();
+    private List<MovimientoApertura> crearLineas(OffsetDateTime fecha, Integer orden, String concepto,
+                                                 List<AsientoAperturaLinea> lineas) {
+        List<MovimientoApertura> movimientos = new ArrayList<>();
         int item = 0;
-        for (AsientoContableLinea linea : lineas) {
-            CuentaMovimiento movimiento = CuentaMovimiento.builder()
-                    .fechaContable(fecha)
-                    .ordenContable(orden)
-                    .item(++item)
-                    .numeroCuenta(linea.numeroCuenta())
-                    .debita(linea.debita())
-                    .comprobanteId(COMPROBANTE_ASIENTO)
-                    .concepto(concepto)
-                    .importe(linea.importe())
-                    .build();
-            movimientos.add(cuentaMovimientoService.createCuentaMovimiento(movimiento));
+        for (AsientoAperturaLinea linea : lineas) {
+            movimientos.add(gateway.crearLinea(fecha, orden, ++item, linea.numeroCuenta(), linea.debita(),
+                    concepto, linea.importe()));
         }
         return movimientos;
     }
 
-    private Ejercicio ejercicio(Integer ejercicioId) {
-        return ejercicioRepository.findByEjercicioId(ejercicioId)
+    private EjercicioApertura ejercicio(Integer ejercicioId) {
+        return gateway.findEjercicio(ejercicioId)
                 .orElseThrow(() -> new AsientoAperturaException(Codigo.EJERCICIO_INEXISTENTE,
                         "No existe el ejercicio " + ejercicioId));
     }
 
-    private List<AsientoContableLinea> validarLineas(List<AsientoContableLinea> lineas) {
+    private List<AsientoAperturaLinea> validarLineas(List<AsientoAperturaLinea> lineas) {
         if (lineas == null || lineas.isEmpty()) {
             throw new AsientoAperturaException(Codigo.SIN_LINEAS, "El asiento de apertura no tiene líneas");
         }
-        for (AsientoContableLinea linea : lineas) {
+        for (AsientoAperturaLinea linea : lineas) {
             if (linea.numeroCuenta() == null || linea.debita() == null
                     || (linea.debita() != 0 && linea.debita() != 1)
                     || linea.importe() == null || linea.importe().signum() == 0) {
@@ -139,46 +120,44 @@ public class AsientoAperturaService implements AsientoAperturaUseCase {
         return lineas;
     }
 
-    private AsientoContableResultado resultado(OffsetDateTime fecha, Integer orden,
-                                                List<AsientoContableLinea> lineas) {
+    private AsientoAperturaResultado resultado(OffsetDateTime fecha, Integer orden,
+                                               List<AsientoAperturaLinea> lineas) {
         BigDecimal debe = total(lineas, (byte) 1);
         BigDecimal haber = total(lineas, (byte) 0);
-        return new AsientoContableResultado(fecha, orden, VINCULO, debe, haber,
+        return new AsientoAperturaResultado(fecha, orden, VINCULO, debe, haber,
                 debe.compareTo(haber) == 0, lineas);
     }
 
-    private Map<BigDecimal, String> nombres(List<CuentaMovimiento> movimientos) {
+    private Map<BigDecimal, String> nombres(List<MovimientoApertura> movimientos) {
         List<BigDecimal> cuentas = movimientos.stream()
-                .map(CuentaMovimiento::getNumeroCuenta)
+                .map(MovimientoApertura::getNumeroCuenta)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
         if (cuentas.isEmpty()) {
             return Map.of();
         }
-        return cuentaService.findAllByNumeroCuentaIn(cuentas).stream()
-                .filter(cuenta -> cuenta.getNumeroCuenta() != null)
-                .collect(Collectors.toMap(Cuenta::getNumeroCuenta,
-                        cuenta -> cuenta.getNombre() == null ? "" : cuenta.getNombre(),
+        return gateway.findCuentas(cuentas).stream()
+                .filter(cuenta -> cuenta.numeroCuenta() != null)
+                .collect(Collectors.toMap(CuentaApertura::numeroCuenta, CuentaApertura::nombre,
                         (primero, segundo) -> primero));
     }
 
-    private static String nombre(CuentaMovimiento movimiento, Map<BigDecimal, String> nombres) {
-        if (movimiento.getCuenta() != null && movimiento.getCuenta().getNombre() != null) {
-            return movimiento.getCuenta().getNombre();
+    private static String nombre(MovimientoApertura movimiento, Map<BigDecimal, String> nombres) {
+        if (movimiento.getCuentaNombre() != null) {
+            return movimiento.getCuentaNombre();
         }
         return nombres.get(movimiento.getNumeroCuenta());
     }
 
-    private static BigDecimal total(List<AsientoContableLinea> lineas, byte debita) {
+    private static BigDecimal total(List<AsientoAperturaLinea> lineas, byte debita) {
         return lineas.stream()
                 .filter(linea -> linea.debita() != null && linea.debita() == debita)
-                .map(AsientoContableLinea::importe)
+                .map(AsientoAperturaLinea::importe)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static OffsetDateTime fecha(LocalDate fecha) {
         return fecha.atStartOfDay().atOffset(ZoneOffset.UTC);
     }
-
 }

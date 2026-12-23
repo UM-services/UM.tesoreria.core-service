@@ -14,21 +14,17 @@ import org.springframework.stereotype.Service;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosException;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosException.Codigo;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.application.exception.AsientoSueldosConflictoException;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosCabecera;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosLinea;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosMovimiento;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.model.AsientoSueldosResultado;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.ConsultarAsientoSueldosUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.EliminarAsientoSueldosUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.in.RegistrarAsientoSueldosUseCase;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
+import um.tesoreria.core.hexagonal.contable.asientoSueldos.domain.ports.out.AsientoSueldosGateway;
 
 /**
  * Asiento de sueldos generado por haberes (migración de {@code frmAsiento.frm} de bonos.vb6).
@@ -56,10 +52,7 @@ public class AsientoSueldosService implements RegistrarAsientoSueldosUseCase,
      */
     private static final String VINCULO_MANUAL = "Registro de Asiento";
 
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final CuentaService cuentaService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
+    private final AsientoSueldosGateway gateway;
 
     @Override
     @Transactional
@@ -71,39 +64,39 @@ public class AsientoSueldosService implements RegistrarAsientoSueldosUseCase,
         List<AsientoSueldosLinea> validas = validarLineas(lineas);
         validarCuentas(validas);
 
-        Integer orden = numero == null ? reservarOrdenContable.reservar(f) : numero;
+        Integer orden = numero == null ? gateway.reservarOrdenContable(f) : numero;
 
-        AsientoEntity cabecera = cabecera(f, orden);
-        if (cabecera != null && !esVinculoSueldos(cabecera.getVinculo(), textoVinculo)) {
+        AsientoSueldosCabecera cabecera = cabecera(f, orden);
+        if (cabecera != null && !esVinculoSueldos(cabecera.vinculo(), textoVinculo)) {
             throw new AsientoSueldosException(Codigo.ORDEN_AJENO,
                     "El asiento " + f.toLocalDate() + "/" + orden + " tiene otro vínculo ("
-                            + cabecera.getVinculo() + "); no se reemplaza");
+                            + cabecera.vinculo() + "); no se reemplaza");
         }
 
-        // Borra sólo las líneas del comprobante de asiento; aborta si hay líneas ajenas.
-        cuentaMovimientoService.deleteAsiento(f, orden, COMPROBANTE_ASIENTO);
+        eliminarLineasAsiento(f, orden);
         guardarCabecera(f, orden, textoVinculo, cabecera);
 
-        List<CuentaMovimiento> movimientos = new ArrayList<>();
+        List<AsientoSueldosMovimiento> movimientos = new ArrayList<>();
         int item = 0;
         for (AsientoSueldosLinea linea : validas) {
             String conceptoLinea = linea.concepto() == null || linea.concepto().isBlank()
                     ? textoConcepto
                     : linea.concepto();
-            movimientos.add(cuentaMovimientoService.createCuentaMovimiento(CuentaMovimiento.builder()
-                    .fechaContable(f)
-                    .ordenContable(orden)
-                    .item(++item)
-                    .numeroCuenta(linea.numeroCuenta())
-                    .debita(linea.debita())
-                    .comprobanteId(COMPROBANTE_ASIENTO)
-                    .concepto(conceptoLinea)
-                    .importe(linea.importe())
-                    .build()));
+            movimientos.add(gateway.createMovimiento(new AsientoSueldosMovimiento(
+                    null,
+                    f,
+                    orden,
+                    ++item,
+                    linea.numeroCuenta(),
+                    null,
+                    linea.debita(),
+                    COMPROBANTE_ASIENTO,
+                    conceptoLinea,
+                    linea.importe())));
         }
 
         if (numero != null) {
-            reservarOrdenContable.registrarUso(f, numero);
+            gateway.registrarUsoOrdenContable(f, numero);
         }
         return resultado(f, orden, textoVinculo, movimientos);
     }
@@ -112,62 +105,64 @@ public class AsientoSueldosService implements RegistrarAsientoSueldosUseCase,
     @Transactional
     public void eliminar(OffsetDateTime fecha, Integer orden) {
         OffsetDateTime f = normalizar(fecha);
-        AsientoEntity cabecera = cabecera(f, orden);
-        if (cabecera != null && !esVinculoSueldos(cabecera.getVinculo(), null)) {
+        AsientoSueldosCabecera cabecera = cabecera(f, orden);
+        if (cabecera != null && !esVinculoSueldos(cabecera.vinculo(), null)) {
             throw new AsientoSueldosException(Codigo.ORDEN_AJENO,
                     "El asiento " + f.toLocalDate() + "/" + orden + " no es un asiento de sueldos");
         }
-        List<CuentaMovimiento> lineas = cuentaMovimientoService.findAllByAsiento(f, orden, 0, 2);
+        List<AsientoSueldosMovimiento> lineas = gateway.findMovimientosByAsiento(f, orden, 0, 2);
         if (lineas.isEmpty() && cabecera == null) {
             throw new AsientoSueldosException(Codigo.ASIENTO_INEXISTENTE,
                     "No existe el asiento " + f.toLocalDate() + "/" + orden);
         }
-        cuentaMovimientoService.deleteAsiento(f, orden, COMPROBANTE_ASIENTO);
+        eliminarLineasAsiento(f, orden);
         if (cabecera != null) {
-            asientoService.deleteByAsientoId(cabecera.getAsientoId());
+            gateway.deleteCabecera(cabecera.asientoId());
         }
     }
 
     @Override
     public AsientoSueldosResultado consultar(OffsetDateTime fecha, Integer orden) {
         OffsetDateTime f = normalizar(fecha);
-        AsientoEntity cabecera = cabecera(f, orden);
-        List<CuentaMovimiento> lineas = cuentaMovimientoService.findAllByAsiento(f, orden, 0, 2);
+        AsientoSueldosCabecera cabecera = cabecera(f, orden);
+        List<AsientoSueldosMovimiento> lineas = gateway.findMovimientosByAsiento(f, orden, 0, 2);
         if (lineas.isEmpty() && cabecera == null) {
             throw new AsientoSueldosException(Codigo.ASIENTO_INEXISTENTE,
                     "No existe el asiento " + f.toLocalDate() + "/" + orden);
         }
-        String vinculo = cabecera == null ? null : cabecera.getVinculo();
+        String vinculo = cabecera == null ? null : cabecera.vinculo();
         return resultado(f, orden, vinculo, lineas);
     }
 
-    private AsientoEntity cabecera(OffsetDateTime fecha, Integer orden) {
+    private AsientoSueldosCabecera cabecera(OffsetDateTime fecha, Integer orden) {
         if (orden == null) {
             return null;
         }
-        try {
-            return asientoService.findByAsiento(fecha, orden);
-        } catch (AsientoException e) {
-            return null;
-        }
+        return gateway.findCabecera(fecha, orden).orElse(null);
     }
 
-    private void guardarCabecera(OffsetDateTime fecha, Integer orden, String vinculo, AsientoEntity existente) {
+    private void eliminarLineasAsiento(OffsetDateTime fecha, Integer orden) {
+        gateway.deleteLineasAsiento(fecha, orden, COMPROBANTE_ASIENTO)
+                .ifPresent(mensaje -> {
+                    throw new AsientoSueldosConflictoException(mensaje);
+                });
+    }
+
+    private void guardarCabecera(OffsetDateTime fecha, Integer orden, String vinculo,
+                                 AsientoSueldosCabecera existente) {
         if (existente == null) {
-            asientoService.add(new AsientoEntity(null, fecha, orden, vinculo, null, null, null, null));
+            gateway.createCabecera(fecha, orden, vinculo);
             return;
         }
-        asientoService.update(new AsientoEntity(null, fecha, orden, vinculo, existente.getFechaContra(),
-                existente.getOrdenContra(), existente.getTrackId(), null), existente.getAsientoId());
+        gateway.updateCabecera(existente.asientoId(), fecha, orden, vinculo, existente.fechaContra(),
+                existente.ordenContra(), existente.trackId());
     }
 
     private void validarCuentas(List<AsientoSueldosLinea> lineas) {
         Set<BigDecimal> numeros = lineas.stream()
                 .map(AsientoSueldosLinea::numeroCuenta)
                 .collect(Collectors.toSet());
-        Set<BigDecimal> existentes = cuentaService.findAllByNumeroCuentaIn(new ArrayList<>(numeros)).stream()
-                .map(Cuenta::getNumeroCuenta)
-                .collect(Collectors.toSet());
+        Set<BigDecimal> existentes = gateway.findCuentasExistentes(new ArrayList<>(numeros));
         List<BigDecimal> faltantes = numeros.stream().filter(numero -> !existentes.contains(numero)).toList();
         if (!faltantes.isEmpty()) {
             throw new AsientoSueldosException(Codigo.CUENTA_INEXISTENTE,
@@ -225,19 +220,19 @@ public class AsientoSueldosService implements RegistrarAsientoSueldosUseCase,
     }
 
     private static AsientoSueldosResultado resultado(OffsetDateTime fecha, Integer orden, String vinculo,
-            List<CuentaMovimiento> movimientos) {
+            List<AsientoSueldosMovimiento> movimientos) {
         BigDecimal debe = movimientos.stream()
-                .filter(movimiento -> movimiento.getDebita() != null && movimiento.getDebita() == 1)
-                .map(CuentaMovimiento::getImporte)
+                .filter(movimiento -> movimiento.debita() != null && movimiento.debita() == 1)
+                .map(AsientoSueldosMovimiento::importe)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal haber = movimientos.stream()
-                .filter(movimiento -> movimiento.getDebita() == null || movimiento.getDebita() == 0)
-                .map(CuentaMovimiento::getImporte)
+                .filter(movimiento -> movimiento.debita() == null || movimiento.debita() == 0)
+                .map(AsientoSueldosMovimiento::importe)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         List<AsientoSueldosLinea> lineas = movimientos.stream()
-                .map(movimiento -> new AsientoSueldosLinea(movimiento.getNumeroCuenta(),
-                        movimiento.getCuenta() == null ? null : movimiento.getCuenta().getNombre(),
-                        movimiento.getDebita(), movimiento.getImporte(), movimiento.getConcepto()))
+                .map(movimiento -> new AsientoSueldosLinea(movimiento.numeroCuenta(),
+                        movimiento.nombreCuenta(), movimiento.debita(), movimiento.importe(),
+                        movimiento.concepto()))
                 .toList();
         return new AsientoSueldosResultado(fecha, orden, vinculo, debe, haber, debe.compareTo(haber) == 0, lineas);
     }

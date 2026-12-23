@@ -7,7 +7,7 @@ import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persiste
 public class FacultadMapper {
     public Facultad toDomain(FacultadEntity entity) {
         if (entity == null) return null;
-        return Facultad.builder()
+        Facultad domain = Facultad.builder()
                 .facultadId(entity.getFacultadId())
                 .nombre(entity.getNombre())
                 .codigoempresa(entity.getCodigoempresa())
@@ -19,5 +19,7 @@ public class FacultadMapper {
                 .apiport(entity.getApiport())
                 .guaraniResponsableAcademica(entity.getGuaraniResponsableAcademica())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 }

@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.in.*;
-import um.tesoreria.core.model.view.DomicilioKey;
+import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.DomicilioKey;
 
 import java.math.BigDecimal;
 import java.util.List;
