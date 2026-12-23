@@ -13,6 +13,12 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 - test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `JpaOrdenPagoConsultaRepositoryAdapterTest` y `OrdenPagoConsultaControllerTest`.
 
+### Changed
+
+- refactor(pagos/ordenPago): la consulta de ids del listado pasó de `@Query` nativa a `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura) para cumplir la guarda de arquitectura de `@Query`.
+
+> Basado en `git diff origin/develop` (2026-12-23): feature aditiva en `pagos/ordenPago` (dos endpoints y el permiso `pagos.orden_pago.editar`), sin cambios de rutas existentes ni DDL ⇒ **minor** (`16.0.5` → `16.1.0`); `pom.xml` fija `16.1.0`.
+
 ## [16.0.5] - 2026-12-22
 
 ### Added

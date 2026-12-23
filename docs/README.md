@@ -1,6 +1,8 @@
 # Diagramas de Documentación
 
-**Versión actual del servicio: 16.0.5** (actualizada: 2026-12-22)
+**Versión actual del servicio: 16.1.0** (actualizada: 2026-12-23)
+
+> **Release 16.1.0 (2026-12-23, minor)**: `pagos/ordenPago` suma el listado de órdenes de pago (`POST .../ordenPago/search`) y la edición de beneficiario y concepto (`PUT .../ordenPago/{id}/datos`); ver `hexagonal-ordenPago.mmd`.
 
 > **Release 16.0.5 (2026-12-22, patch)**: eliminación total de `@EntityGraph` en `src/main/java` (10 consultas en 4 repositorios reemplazadas por proyecciones Criteria/read models o fetch explícito dentro de transacción; guarda `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph`; guías `persistencia-jpa-sin-sesion.md` y `plan-eliminar-entitygraph.md`) y limpieza de deuda cross-slice en `chequera/chequeraCuota` (20), `chequera/chequeraSerie` (23), `compras/pedidos` (23), `contable/asiento` (3), `contable/cuentaMovimiento` (5), `contable/asientoIngreso` (6), `contable/asientoApertura`/`asientoCierre`/`asientoManual` (4+4+4), `contable/movimientoConsulta` (3) y `contable/lectivoTotalImputacion` (4): allowlist shrink-only **264 → 165/0/0** entradas. Sin cambios de rutas, permisos, DDL, configuración, `@Query`, SQL manual ni `@RequestParam`; se preserva el JSON de los endpoints. Diagrama `hexagonal-movimientoConsulta.mmd` registrado en `docs/script.js`/`docs/index.html`. No ejecutado: pruebas realizadas previamente por el usuario.
 
