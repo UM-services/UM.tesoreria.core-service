@@ -2,6 +2,23 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.1.0] - 2026-12-23
+
+### Added
+
+- feat(pagos/ordenPago): listado de órdenes de pago (`frmListadoOrdenesPago`) con `POST /api/tesoreria/core/pagos/ordenPago/search` (`pagos.orden_pago.consultar`): comprobante 6 dentro del ejercicio, sólo órdenes con al menos un valor, vigentes y anuladas, filtros por proveedor, fechas, número de valor y texto (titular, concepto o beneficiario), orden por número descendente. Un usuario de sede sólo ve las órdenes de su sede.
+- feat(pagos/ordenPago): `PUT /api/tesoreria/core/pagos/ordenPago/{id}/datos` (clave nueva `pagos.orden_pago.editar` en `permisos.yaml`) edita beneficiario y concepto; sólo actualiza esas dos columnas de `movprov` y un usuario de sede recibe 403.
+
+### Tests
+
+- test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `JpaOrdenPagoConsultaRepositoryAdapterTest` y `OrdenPagoConsultaControllerTest`.
+
+### Changed
+
+- refactor(pagos/ordenPago): la consulta de ids del listado pasó de `@Query` nativa a `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura) para cumplir la guarda de arquitectura de `@Query`.
+
+> Basado en `git diff origin/develop` (2026-12-23): feature aditiva en `pagos/ordenPago` (dos endpoints y el permiso `pagos.orden_pago.editar`), sin cambios de rutas existentes ni DDL ⇒ **minor** (`16.0.5` → `16.1.0`); `pom.xml` fija `16.1.0`.
+
 ## [16.0.5] - 2026-12-22
 
 ### Added

@@ -14,13 +14,21 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.5-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.1.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.5**
+**Versión actual (SemVer): 16.1.0**
+
+## Novedades 16.1.0 (verificado en código)
+
+- **feat(pagos/ordenPago)**: listado de órdenes de pago con `POST /api/tesoreria/core/pagos/ordenPago/search` (permiso `pagos.orden_pago.consultar`; comprobante 6 dentro del ejercicio, con al menos un valor, filtros por proveedor, fechas, número de valor y texto; un usuario de sede sólo ve su sede) y `PUT /api/tesoreria/core/pagos/ordenPago/{id}/datos` (permiso nuevo `pagos.orden_pago.editar`; sólo actualiza beneficiario y concepto).
+- La consulta de ids vive en `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura), sin `@Query` ni `createNativeQuery`.
+- Sin cambios de DDL ni de rutas existentes.
+
+> Basado en `git diff origin/develop` (2026-12-23): feature aditiva en `pagos/ordenPago` con dos endpoints nuevos y un permiso nuevo ⇒ **minor** (`16.0.5` → `16.1.0`).
 
 ## Novedades 16.0.5 (verificado en código)
 
