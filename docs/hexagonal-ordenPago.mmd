@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Orden de Pago de Proveedor
+title: Arquitectura Hexagonal - Orden de Pago de Proveedor (v16.0.6)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -7,16 +7,18 @@ flowchart TD
         M2["OrdenPagoContexto<br/>ContextoFactura<br/>ContextoEntrega<br/>ContextoValor"]
         M3["AsientoPropuesto<br/>LineaPropuesta<br/>OrigenAsiento"]
         M4["OrdenPagoPreview<br/>OrdenPagoResultado<br/>OrdenPagoDetalle"]
+        M5["Read models locales<br/>OrdenPagoMovimiento, OrdenPagoComprobante,<br/>OrdenPagoProveedor, OrdenPagoEjercicio,<br/>OrdenPagoTipoValor, OrdenPagoBancaria,<br/>OrdenPagoArticulo, OrdenPagoProveedorArticulo,<br/>OrdenPagoEntrega*, OrdenPagoPago,<br/>OrdenPagoProveedorValor, OrdenPagoValorMovimiento,<br/>OrdenPagoCuentaMovimiento, OrdenPagoBancoMovimiento"]
         B["AsientoPropuestoBuilder<br/>motor puro de líneas"]
-        IN["PreviewOrdenPagoUseCase<br/>CreateOrdenPagoUseCase<br/>GetOrdenPagoDetalleUseCase<br/>(Puertos de Entrada)"]
-        OUT["NotificacionOrdenPagoPort<br/>(Puerto de Salida)"]
+        IN["PreviewOrdenPagoUseCase<br/>CreateOrdenPagoUseCase<br/>GetOrdenPagoDetalleUseCase<br/>ReconstruirTrazaUseCase<br/>(Puertos de Entrada)"]
+        OUT["NotificacionOrdenPagoPort<br/>OrdenPagoReferenciaGateway<br/>OrdenPagoContableGateway<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        P["OrdenPagoPreparador<br/>resuelve comprobante, facturas,<br/>artículos, entregas, valores y numeración<br/>rechaza valores repetidos o ya emitidos<br/>(valor/número/banco)"]
+        P["OrdenPagoPreparador<br/>resuelve comprobante, facturas,<br/>artículos, entregas, valores y numeración<br/>rechaza valores repetidos o ya emitidos"]
         U1["PreviewOrdenPagoUseCaseImpl"]
         U2["CreateOrdenPagoUseCaseImpl<br/>@Transactional"]
         U3["GetOrdenPagoDetalleUseCaseImpl"]
+        U4["ReconstruirTrazaUseCaseImpl<br/>TrazaContableCalculator"]
         S["OrdenPagoService"]
         E["OrdenPagoException<br/>OrdenPagoValidacionException"]
         PM["OrdenPagoPreparado"]
@@ -27,24 +29,14 @@ flowchart TD
         C["OrdenPagoController<br/>/pagos/ordenPago"]
         DTO["OrdenPagoRequest<br/>OrdenPagoPreviewResponse<br/>OrdenPagoResponse<br/>OrdenPagoDetalleResponse"]
         DM["OrdenPagoDtoMapper"]
+        RA["OrdenPagoReferenciaGatewayAdapter"]
+        CA["OrdenPagoContableGatewayAdapter"]
     end
 
-    subgraph Dependientes ["Slices dependientes"]
-        PA["compras/proveedorArticulo"]
-        PMV["compras/proveedorMovimiento"]
-        VM["pagos/valorMovimiento"]
-        PV["pagos/proveedorValor"]
-        PP["pagos/proveedorPago"]
-        EN["pagos/entrega"]
-        BM["contable/bancoMovimiento"]
-        AS["contable/asiento<br/>reserva de orden"]
-        CM["contable/cuentaMovimiento"]
-        EJ["contable/ejercicio"]
-        BA["contable/bancaria"]
-        CP["comprobante"]
-        PR["compras/proveedor"]
-        AR["compras/articulo"]
-        UA["ubicacionArticulo"]
+    subgraph PuertosPublicos ["Puertos públicos de otros slices"]
+        P1["comprobante, proveedor, proveedorMovimiento,<br/>proveedorArticulo, articulo, ubicacionArticulo"]
+        P2["entrega, valorMovimiento, proveedorPago,<br/>proveedorValor, bancaria, ejercicio"]
+        P3["asiento, cuentaMovimiento, bancoMovimiento"]
     end
 
     subgraph Legacy ["Capa legacy"]
@@ -61,49 +53,36 @@ flowchart TD
     S --> U1
     S --> U2
     S --> U3
+    S --> OUT
     U1 --> P
     U1 --> B
     U2 --> P
     U2 --> B
-    U3 --> PMV
-    U3 --> PP
-    U3 --> PV
-    U3 --> VM
-    P --> PMV
-    P --> CP
-    P --> PR
-    P --> PA
-    P --> AR
-    P --> EN
-    P --> UA
-    P --> VM
-    P --> BA
-    P --> EJ
+    U3 --> OUT
+    U4 --> OUT
+    P --> OUT
     P --> PM
     P --> FV
-    FV --> AS
-    FV --> CM
+    FV --> OUT
     B --> M2
     B --> M3
-    U2 --> AS
-    U2 --> CM
-    U2 --> VM
-    U2 --> PV
-    U2 --> PP
-    U2 --> BM
-    U2 --> EN
-    N --> OUT
-    N --> NS
-    PVAL --> PMV
-    PVAL --> CP
-    PVAL --> PR
-    PVAL --> VM
-    PVAL --> PV
-    PVAL --> CS
-    CS --> VM
-    CS --> PV
+    U2 --> M5
+    U3 --> M5
+    U4 --> M5
     U1 --> E
     U2 --> E
     U3 --> E
+    U4 --> E
     M1 --> U1
     M4 --> U3
+    RA -->|implementa| OUT
+    CA -->|implementa| OUT
+    RA --> P1
+    RA --> P2
+    CA --> P3
+    N --> OUT
+    N --> NS
+    PVAL --> P1
+    PVAL --> P2
+    PVAL --> CS
+    CS --> P2

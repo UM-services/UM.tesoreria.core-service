@@ -8,7 +8,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.util.Jsonifier;
 
 @Data
 @Builder
@@ -36,7 +35,4 @@ public class ChequeraSerieDto {
     private ChequeraSerieGeograficaDto geografica;
     private List<ChequeraSerieCuotaDto> chequeraCuotas;
 
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 }

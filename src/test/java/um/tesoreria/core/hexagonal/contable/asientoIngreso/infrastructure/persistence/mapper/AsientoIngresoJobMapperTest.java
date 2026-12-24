@@ -1,6 +1,8 @@
 package um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persistence.mapper;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJob;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobEstado;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTarea;
@@ -18,7 +20,11 @@ class AsientoIngresoJobMapperTest {
 
     private static final OffsetDateTime FECHA = OffsetDateTime.of(2026, 11, 17, 0, 0, 0, 0, ZoneOffset.UTC);
 
-    private final AsientoIngresoJobMapper mapper = new AsientoIngresoJobMapper();
+    private final AsientoIngresoJobMapper mapper = new AsientoIngresoJobMapper(
+            JsonMapper.builder()
+                    .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                    .findAndAddModules()
+                    .build());
 
     @Test
     void mapeaElJobCompleto() {

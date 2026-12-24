@@ -6,8 +6,6 @@ package um.tesoreria.core.util;
 import java.util.ArrayList;
 import java.util.List;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -92,18 +90,5 @@ public class Periodo {
 		}
 		return periodos;
 	}
-
-    public String jsonify() {
-        try {
-            return JsonMapper
-                    .builder()
-                    .findAndAddModules()
-                    .build()
-                    .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(this);
-        } catch (JacksonException e) {
-            return "jsonify error -> " + e.getMessage();
-        }
-    }
 
 }

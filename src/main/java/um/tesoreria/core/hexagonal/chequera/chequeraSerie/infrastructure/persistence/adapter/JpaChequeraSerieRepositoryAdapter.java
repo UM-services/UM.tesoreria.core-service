@@ -351,6 +351,12 @@ public class JpaChequeraSerieRepositoryAdapter implements ChequeraSerieRepositor
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<String> findPersonaKeysByFacultadIdIn(List<Integer> facultadIds) {
+        return jpaRepository.findPersonaKeysByFacultadIdIn(facultadIds);
+    }
+
+    @Override
     public ChequeraSerie save(ChequeraSerie chequeraSerie) {
         ChequeraSerieEntity entity = mapper.toEntity(chequeraSerie);
         ChequeraSerieEntity saved = jpaRepository.save(entity);

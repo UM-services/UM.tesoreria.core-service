@@ -18,7 +18,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobE
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.IncompletasJobRepository;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -43,7 +43,7 @@ class IncompletasChequerasFacadeTest {
     @Mock
     private IncompletasJobService jobService;
     @Mock
-    private UsuarioService usuarioService;
+    private EmisionPersonaGateway personaGateway;
     @Mock
     private TransactionOperations transaction;
 

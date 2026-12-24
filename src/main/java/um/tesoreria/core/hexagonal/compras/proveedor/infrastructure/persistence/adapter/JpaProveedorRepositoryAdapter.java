@@ -5,25 +5,29 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.proveedor.application.exception.ProveedorConflictoException;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorCuit;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorCuenta;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorDatosFacturaPendiente;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorPagina;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorSearch;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.out.ProveedorRepository;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.mapper.ProveedorMapper;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.repository.JpaProveedorRepository;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.repository.JpaProveedorSearchRepository;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentasByNumeroCuentaInUseCase;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import um.tesoreria.core.model.PaginatedResponse;
-
 
 @Component
 @RequiredArgsConstructor
@@ -32,6 +36,7 @@ public class JpaProveedorRepositoryAdapter implements ProveedorRepository {
     private final JpaProveedorRepository jpaProveedorRepository;
     private final JpaProveedorSearchRepository jpaProveedorSearchRepository;
     private final ProveedorMapper proveedorMapper;
+    private final GetCuentasByNumeroCuentaInUseCase getCuentasByNumeroCuentaInUseCase;
 
     @Override
     public Proveedor create(Proveedor proveedor) {
@@ -43,13 +48,13 @@ public class JpaProveedorRepositoryAdapter implements ProveedorRepository {
     @Override
     public Optional<Proveedor> findByProveedorId(Integer proveedorId) {
         return jpaProveedorRepository.findByProveedorId(proveedorId)
-                .map(proveedorMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public Optional<Proveedor> findByCuit(String cuit) {
         return jpaProveedorRepository.findFirstByCuitOrderByProveedorIdAsc(cuit)
-                .map(proveedorMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
@@ -63,14 +68,12 @@ public class JpaProveedorRepositoryAdapter implements ProveedorRepository {
     @Override
     public Optional<Proveedor> findLast() {
         return jpaProveedorRepository.findTopByOrderByProveedorIdDesc()
-                .map(proveedorMapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public List<Proveedor> findAll() {
-        return jpaProveedorRepository.findAll().stream()
-                .map(proveedorMapper::toDomainModel)
-                .collect(Collectors.toList());
+        return mapAll(jpaProveedorRepository.findAll());
     }
 
     @Override
@@ -91,13 +94,12 @@ public class JpaProveedorRepositoryAdapter implements ProveedorRepository {
     }
 
     @Override
-    public PaginatedResponse<Proveedor> findAllPaginated(int page, int size) {
+    public ProveedorPagina findAllPaginated(int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("razonSocial").ascending());
         Page<ProveedorEntity> entityPage = jpaProveedorRepository.findAll(pageRequest);
-        List<Proveedor> domainList = entityPage.getContent().stream()
-                .map(proveedorMapper::toDomainModel)
-                .collect(Collectors.toList());
-        return new PaginatedResponse<>(domainList, entityPage.getTotalElements(), entityPage.getTotalPages(), entityPage.getNumber(), entityPage.getSize());
+        List<Proveedor> domainList = mapAll(entityPage.getContent());
+        return new ProveedorPagina(domainList, entityPage.getTotalElements(), entityPage.getTotalPages(),
+                entityPage.getNumber(), entityPage.getSize());
     }
 
     @Override
@@ -133,4 +135,77 @@ public class JpaProveedorRepositoryAdapter implements ProveedorRepository {
         }
         return true;
     }
+
+    private Proveedor map(ProveedorEntity entity) {
+        if (entity == null) {
+            return null;
+        }
+        Proveedor domain = proveedorMapper.toDomainModel(entity);
+        domain.setCuenta(cuenta(entity.getNumeroCuenta()));
+        return domain;
+    }
+
+    private List<Proveedor> mapAll(List<ProveedorEntity> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return List.of();
+        }
+        List<BigDecimal> numeros = entities.stream()
+                .map(ProveedorEntity::getNumeroCuenta)
+                .filter(numero -> numero != null)
+                .distinct()
+                .toList();
+        Map<BigDecimal, ProveedorCuenta> cuentas = numeros.isEmpty() ? Map.of()
+                : getCuentasByNumeroCuentaInUseCase.findAllByNumeroCuentaIn(new ArrayList<>(numeros)).stream()
+                        .collect(Collectors.toMap(cuenta -> cuenta.getNumeroCuenta(),
+                                cuenta -> ProveedorCuenta.builder()
+                                        .numeroCuenta(cuenta.getNumeroCuenta())
+                                        .nombre(cuenta.getNombre())
+                                        .integradora(cuenta.getIntegradora())
+                                        .grado(cuenta.getGrado())
+                                        .grado1(cuenta.getGrado1())
+                                        .grado2(cuenta.getGrado2())
+                                        .grado3(cuenta.getGrado3())
+                                        .grado4(cuenta.getGrado4())
+                                        .geograficaId(cuenta.getGeograficaId())
+                                        .fechaBloqueo(cuenta.getFechaBloqueo())
+                                        .visible(cuenta.getVisible())
+                                        .cuentaContableId(cuenta.getCuentaContableId())
+                                        .created(cuenta.getCreated())
+                                        .updated(cuenta.getUpdated())
+                                        .build(),
+                                (a, b) -> a));
+        return entities.stream()
+                .map(entity -> {
+                    Proveedor domain = proveedorMapper.toDomainModel(entity);
+                    domain.setCuenta(cuentas.get(entity.getNumeroCuenta()));
+                    return domain;
+                })
+                .toList();
+    }
+
+    private ProveedorCuenta cuenta(BigDecimal numeroCuenta) {
+        if (numeroCuenta == null) {
+            return null;
+        }
+        return getCuentasByNumeroCuentaInUseCase.findAllByNumeroCuentaIn(List.of(numeroCuenta)).stream()
+                .findFirst()
+                .map(cuenta -> ProveedorCuenta.builder()
+                        .numeroCuenta(cuenta.getNumeroCuenta())
+                        .nombre(cuenta.getNombre())
+                        .integradora(cuenta.getIntegradora())
+                        .grado(cuenta.getGrado())
+                        .grado1(cuenta.getGrado1())
+                        .grado2(cuenta.getGrado2())
+                        .grado3(cuenta.getGrado3())
+                        .grado4(cuenta.getGrado4())
+                        .geograficaId(cuenta.getGeograficaId())
+                        .fechaBloqueo(cuenta.getFechaBloqueo())
+                        .visible(cuenta.getVisible())
+                        .cuentaContableId(cuenta.getCuentaContableId())
+                        .created(cuenta.getCreated())
+                        .updated(cuenta.getUpdated())
+                        .build())
+                .orElse(null);
+    }
+
 }

@@ -9,7 +9,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.CuotaCheq
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.CuotaLectivo;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.TotalChequeraInput;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
-import um.tesoreria.core.util.Jsonifier;
 import um.tesoreria.core.util.Tool;
 
 import java.math.BigDecimal;
@@ -39,7 +38,7 @@ class PreuniversitarioChequeraDetailsCreator {
                     chequeraSerie.getChequeraSerieId(), source.productoId(), source.total(), BigDecimal.ZERO));
         }
         gateway.saveChequeraTotales(totals);
-        log.debug("ChequeraTotals -> {}", Jsonifier.builder(totals).build());
+        log.debug("ChequeraTotals -> {}", totals);
     }
 
     private void createAlternatives(ChequeraSerie chequeraSerie) {
@@ -52,7 +51,7 @@ class PreuniversitarioChequeraDetailsCreator {
                     Objects.requireNonNull(source.cuotas())));
         }
         gateway.saveChequeraAlternativas(alternatives);
-        log.debug("ChequeraAlternativas -> {}", Jsonifier.builder(alternatives).build());
+        log.debug("ChequeraAlternativas -> {}", alternatives);
     }
 
     private void createCuotas(ChequeraSerie chequeraSerie) {
@@ -80,6 +79,6 @@ class PreuniversitarioChequeraDetailsCreator {
             cuotas.add(cuota);
         }
         gateway.saveChequeraCuotas(cuotas);
-        log.debug("ChequeraCuotas -> {}", Jsonifier.builder(cuotas).build());
+        log.debug("ChequeraCuotas -> {}", cuotas);
     }
 }

@@ -1,17 +1,14 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.exception.ArancelPorcentajeException;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaLectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCalculoGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCuotaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -29,15 +26,14 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
     private static final Integer ARANCEL_TIPO_ID = 46;
     private static final Integer LECTIVO_ID = 37;
 
-    private final ArancelPorcentajeService arancelPorcentajeService = mock(ArancelPorcentajeService.class);
-    private final LectivoCuotaService lectivoCuotaService = mock(LectivoCuotaService.class);
-    private final UpdateBarrasUseCase updateBarrasUseCase = mock(UpdateBarrasUseCase.class);
+    private final PoliticaArancelariaCalculoGateway calculoGateway = mock(PoliticaArancelariaCalculoGateway.class);
+    private final PoliticaArancelariaCuotaGateway cuotaGateway = mock(PoliticaArancelariaCuotaGateway.class);
 
     private final SanitizeChequeraCuotaArancelUseCaseImpl useCase = new SanitizeChequeraCuotaArancelUseCaseImpl(
-            arancelPorcentajeService, lectivoCuotaService, updateBarrasUseCase);
+            calculoGateway, cuotaGateway);
 
-    private ChequeraCuota.ChequeraCuotaBuilder cuotaCompleta() {
-        return ChequeraCuota.builder()
+    private PoliticaArancelariaCuota.PoliticaArancelariaCuotaBuilder cuotaCompleta() {
+        return PoliticaArancelariaCuota.builder()
                 .chequeraCuotaId(3167274L)
                 .facultadId(FACULTAD_ID)
                 .tipoChequeraId(TIPO_CHEQUERA_ID)
@@ -58,17 +54,17 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
     }
 
     private void porcentaje(Integer arancelTipoId, Integer productoId, String porcentaje) {
-        when(arancelPorcentajeService.findByUnique(arancelTipoId, productoId))
-                .thenReturn(ArancelPorcentaje.builder().porcentaje(new BigDecimal(porcentaje)).build());
+        when(calculoGateway.findPorcentaje(arancelTipoId, productoId))
+                .thenReturn(Optional.of(new BigDecimal(porcentaje)));
     }
 
     private void diseno(String importe1, String importe2, String importe3) {
-        when(lectivoCuotaService.findByUniqueKey(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(LectivoCuota.builder()
+        when(calculoGateway.findLectivoCuotaByUniqueKey(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(PoliticaArancelariaLectivoCuota.builder()
                         .importe1(new BigDecimal(importe1))
                         .importe2(new BigDecimal(importe2))
                         .importe3(new BigDecimal(importe3))
-                        .build());
+                        .build()));
     }
 
     @Test
@@ -104,8 +100,8 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
 
     @Test
     void sinFilaDePorcentajeAsumeCienYNoCorrige() {
-        when(arancelPorcentajeService.findByUnique(ARANCEL_TIPO_ID, PRODUCTO_ID))
-                .thenThrow(new ArancelPorcentajeException(ARANCEL_TIPO_ID, PRODUCTO_ID));
+        when(calculoGateway.findPorcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID))
+                .thenReturn(Optional.empty());
         diseno("325000.0000", "341250.0000", "357500.0000");
         var cuota = cuotaCompleta().build();
 
@@ -130,8 +126,8 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
     @Test
     void saneaAunqueNoExistaElDiseno() {
         porcentaje(ARANCEL_TIPO_ID, PRODUCTO_ID, "50.00");
-        when(lectivoCuotaService.findByUniqueKey(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenThrow(new LectivoCuotaException(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID));
+        when(calculoGateway.findLectivoCuotaByUniqueKey(FACULTAD_ID, LECTIVO_ID, TIPO_CHEQUERA_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.empty());
         var cuota = cuotaCompleta().build();
 
         var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
@@ -157,7 +153,7 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getCodigoBarras()).isNull();
-        verify(updateBarrasUseCase, org.mockito.Mockito.never()).calculateCodigoBarras(cuota);
+        verify(cuotaGateway, org.mockito.Mockito.never()).calcularCodigoBarras(cuota);
     }
 
     @Test
@@ -171,13 +167,13 @@ class SanitizeChequeraCuotaArancelUseCaseImplTest {
                 .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
                 .codigoBarras("codigo-viejo")
                 .build();
-        when(updateBarrasUseCase.calculateCodigoBarras(cuota)).thenReturn(codigoBarras);
+        when(cuotaGateway.calcularCodigoBarras(cuota)).thenReturn(codigoBarras);
 
         var corregida = useCase.sanitize(cuota, ARANCEL_TIPO_ID, LECTIVO_ID, BigDecimal.ZERO);
 
         assertThat(corregida).isTrue();
         assertThat(cuota.getCodigoBarras()).isEqualTo(codigoBarras);
-        verify(updateBarrasUseCase).calculateCodigoBarras(cuota);
+        verify(cuotaGateway).calcularCodigoBarras(cuota);
     }
 
     @Test

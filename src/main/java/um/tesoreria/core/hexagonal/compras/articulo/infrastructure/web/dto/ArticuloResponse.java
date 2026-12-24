@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
 import java.math.BigDecimal;
 
 @Data
@@ -23,5 +23,5 @@ public class ArticuloResponse {
     private String tipo;
     private Byte directo;
     private Byte habilitado;
-    private Cuenta cuenta;
+    private ArticuloCuenta cuenta;
 }

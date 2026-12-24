@@ -6,6 +6,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorCuenta;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.GetProveedorByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoByIdUseCase;
@@ -58,7 +59,7 @@ class JpaCuentaMovimientoRepositoryAdapterTest {
                         .cuentaContableId(2401L).build()));
         when(getProveedorByIdUseCase.getProveedorById(714)).thenReturn(Optional.of(Proveedor.builder()
                 .proveedorId(714).cuit("23-06623884-9").razonSocial("Proveedor")
-                .habilitado((byte) 1).cuenta(Cuenta.builder().numeroCuenta(new BigDecimal("20101090099"))
+                .habilitado((byte) 1).cuenta(ProveedorCuenta.builder().numeroCuenta(new BigDecimal("20101090099"))
                         .nombre("Obligaciones").visible((byte) 1).build()).build()));
         when(getComprobanteByIdUseCase.getComprobanteById(4)).thenReturn(Optional.of(Comprobante.builder()
                 .comprobanteId(4).descripcion("Factura B").tipoTransaccionId(3).build()));

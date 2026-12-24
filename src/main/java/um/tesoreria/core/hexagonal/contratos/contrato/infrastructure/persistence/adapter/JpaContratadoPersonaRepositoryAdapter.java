@@ -8,7 +8,9 @@ import um.tesoreria.core.hexagonal.contratos.contrato.domain.ports.out.Contratad
 import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.mapper.ContratadoPersonaMapper;
 import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.repository.JpaContratadoPersonaRepository;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Component
@@ -22,6 +24,12 @@ public class JpaContratadoPersonaRepositoryAdapter implements ContratadoPersonaR
     public List<ContratadoPersona> findAll() {
         return jpaRepository.findAll(Sort.by("apellido").ascending().and(Sort.by("nombre").ascending()))
                 .stream().map(mapper::toDomain).collect(Collectors.toList());
+    }
+
+    @Override
+    public Optional<ContratadoPersona> findByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId) {
+        return jpaRepository.findFirstByPersonaIdAndDocumentoId(personaId, documentoId)
+                .map(mapper::toDomain);
     }
 
 }

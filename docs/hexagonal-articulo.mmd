@@ -1,14 +1,19 @@
 ---
-title: Arquitectura Hexagonal - Módulo Artículo (v9.2.1)
+title: Arquitectura Hexagonal - Módulo Artículo (v16.0.6 — sin deuda cross-slice)
 ---
 
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         A[Articulo / ArticuloSearch<br/>Modelo de Dominio]
+        ACU[ArticuloCuenta<br/>Cuenta local del artículo]
+        PG[PaginaArticulos<br/>Página local del listado]
         RA[ReferenciaArticulo<br/>tabla + cantidad]
         AR[ArticuloRepository<br/>Puerto de Salida]
         RR[ReferenciasArticuloRepository<br/>Puerto de Salida]
-        IN[Create/Update/Delete/GetById/GetAll/<br/>GetNew/GetPaginated/Search ArticuloUseCase<br/>Puertos de Entrada]
+        GCU[ArticuloCuentaGateway<br/>Puerto de Salida]
+        GHI[ArticuloHistorialGateway<br/>Puerto de Salida]
+        GUB[ArticuloUbicacionGateway<br/>Puerto de Salida]
+        IN[Create/Update/Delete/GetById/GetAll/<br/>GetNew/GetPaginated/Search ArticuloUseCase<br/>GetArticuloCuentaByNumeroUseCase<br/>Puertos de Entrada]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -17,6 +22,7 @@ flowchart TD
         UP[UpdateArticuloUseCaseImpl]
         DE[DeleteArticuloUseCaseImpl]
         RD[Get* / Search* UseCaseImpl<br/>lecturas]
+        GCB[GetArticuloCuentaByNumeroUseCaseImpl<br/>cuenta local para el controller]
         REG[ArticuloReglas<br/>validación y escala de columnas]
         EST[ArticuloEstado<br/>foto para el historial]
         EX[ArticuloException 404<br/>ArticuloValidationException 400<br/>ArticuloConflictException 409]
@@ -24,20 +30,25 @@ flowchart TD
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         AC[ArticuloController<br/>ProblemDetail con codigo/campo/referencias]
-        JPA[JpaArticuloRepositoryAdapter<br/>persist + flush, lectura con bloqueo @Lock PESSIMISTIC_WRITE]
+        JPA[JpaArticuloRepositoryAdapter<br/>persist + flush, lectura con bloqueo @Lock PESSIMISTIC_WRITE<br/>enriquece cuenta por lote con el gateway]
         RES[ArticuloRestricciones<br/>traduce por excepción de Spring + restricción<br/>texto no admitido: específico de MySQL]
         REF[JpaReferenciasArticuloAdapter<br/>countByArticuloId sobre entrega_detalle y movprov_detallefactura<br/>entidades de solo lectura del slice]
-        ENT[ArticuloEntity / ArticuloMapper]
+        ENT[ArticuloEntity / ArticuloMapper<br/>escalares, sin asociación CuentaEntity]
+        ACUA[ArticuloCuentaGatewayAdapter<br/>mapea cuenta local por puerto público]
+        GHIA[ArticuloHistorialGatewayAdapter<br/>delega en el puerto público de historial]
+        GUBA[ArticuloUbicacionGatewayAdapter<br/>traduce el resultado de borrar vínculos]
     end
 
     subgraph OtrosSlices ["Otros slices (puertos públicos)"]
-        CTA[contable.cuenta<br/>GetCuentaByNumeroCuentaUseCase]
-        DUA[ubicacionArticulo<br/>DeleteUbicacionArticulosByArticuloUseCase]
+        CTA[contable.cuenta<br/>GetCuentaByNumeroCuentaUseCase<br/>GetCuentasByNumeroCuentaInUseCase]
+        DUA[ubicacionArticulo<br/>DeleteUbicacionArticulosByArticuloResultUseCase]
         HIS[gestion.escrituraHistorial<br/>RegistrarEscrituraHistorialUseCase]
     end
 
     AC -->|usa| AS
+    AC -->|consulta cuenta| GCB
     AS -->|depende| IN
+    GCB -.->|implementa| IN
     CR -.->|implementa| IN
     UP -.->|implementa| IN
     DE -.->|implementa| IN
@@ -45,38 +56,56 @@ flowchart TD
 
     CR -->|valida| REG
     UP -->|valida| REG
-    CR -->|existe la cuenta| CTA
-    UP -->|existe la cuenta| CTA
-    CR -->|ALTA| HIS
-    UP -->|EDICION si cambió| HIS
-    DE -->|BAJA| HIS
+    CR -->|existe la cuenta| GCU
+    UP -->|existe la cuenta| GCU
+    GCB -->|usa| GCU
+    CR -->|ALTA| GHI
+    UP -->|EDICION si cambió| GHI
+    DE -->|BAJA| GHI
     CR & UP & DE -->|foto| EST
 
     DE -->|1. bloquea el artículo| AR
     DE -->|2. cuenta referencias| RR
-    DE -->|3. borra vínculos| DUA
+    DE -->|3. borra vínculos| GUB
     DE -->|4. borra el artículo| AR
     CR -->|usa| AR
     UP -->|bloquea y guarda| AR
     RD -->|usa| AR
 
     JPA -->|implementa| AR
+    JPA -->|enriquece| GCU
     REF -->|implementa| RR
     JPA -->|traduce errores| RES
     JPA -->|gestiona| ENT
     RR -->|devuelve| RA
     RES -->|lanza| EX
 
+    ACUA -->|implementa| GCU
+    ACUA -->|consume| CTA
+    GHIA -->|implementa| GHI
+    GHIA -->|consume| HIS
+    GUBA -->|implementa| GUB
+    GUBA -->|consume| DUA
+
+    A -->|cuenta| ACU
+    AR -->|devuelve| PG
+
     style A fill:#e1f5fe
+    style ACU fill:#e1f5fe
+    style PG fill:#e1f5fe
     style RA fill:#e1f5fe
     style AR fill:#f3e5f5
     style RR fill:#f3e5f5
+    style GCU fill:#f3e5f5
+    style GHI fill:#f3e5f5
+    style GUB fill:#f3e5f5
     style IN fill:#f3e5f5
     style AS fill:#fff3e0
     style CR fill:#fff3e0
     style UP fill:#fff3e0
     style DE fill:#fff3e0
     style RD fill:#fff3e0
+    style GCB fill:#fff3e0
     style REG fill:#fff3e0
     style EST fill:#fff3e0
     style EX fill:#fff3e0
@@ -85,6 +114,9 @@ flowchart TD
     style RES fill:#e8f5e8
     style REF fill:#e8f5e8
     style ENT fill:#e8f5e8
+    style ACUA fill:#e8f5e8
+    style GHIA fill:#e8f5e8
+    style GUBA fill:#e8f5e8
     style CTA fill:#fce4ec
     style DUA fill:#fce4ec
     style HIS fill:#fce4ec

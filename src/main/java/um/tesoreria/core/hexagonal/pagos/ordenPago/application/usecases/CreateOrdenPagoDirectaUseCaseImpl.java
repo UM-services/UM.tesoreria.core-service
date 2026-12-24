@@ -3,37 +3,13 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.usecases;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
-import um.tesoreria.core.hexagonal.contable.bancoMovimiento.application.service.BancoMovimientoService;
-import um.tesoreria.core.hexagonal.contable.bancoMovimiento.domain.model.BancoMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.model.OrdenPagoDirectaPreparado;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.service.OrdenPagoDirectaPreparador;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.AsientoPropuesto;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.AsientoPropuestoBuilder;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.LineaPropuesta;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaContexto;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaSolicitud;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoResultado;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoValor;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrigenAsiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.*;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.CreateOrdenPagoDirectaUseCase;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.application.service.ProveedorValorService;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.Valor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -55,16 +31,8 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
     private static final String VINCULO_ENCABEZADO = "Asiento OP Directa";
 
     private final OrdenPagoDirectaPreparador preparador;
-    private final ProveedorMovimientoService proveedorMovimientoService;
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
-    private final ValorMovimientoService valorMovimientoService;
-    private final ProveedorValorService proveedorValorService;
-    private final BancoMovimientoService bancoMovimientoService;
-    private final ValorService valorService;
-    private final GetBancariaByIdUseCase getBancariaByIdUseCase;
-    private final EjercicioService ejercicioService;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
+    private final OrdenPagoContableGateway contableGateway;
 
     @Override
     @Transactional
@@ -79,9 +47,9 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
                 ? fecha
                 : normalizar(solicitud.fechaVencimiento());
         BigDecimal importe = preparado.totalGastos();
-        int ordenEncabezado = reservarOrdenContable.reservar(fecha);
+        int ordenEncabezado = contableGateway.reservarOrdenContable(fecha);
 
-        ProveedorMovimiento ordenPago = proveedorMovimientoService.createProveedorMovimiento(ProveedorMovimiento.builder()
+        OrdenPagoMovimiento ordenPago = referenciaGateway.createMovimiento(OrdenPagoMovimiento.builder()
                 .nombreBeneficiario(solicitud.nombreBeneficiario())
                 .comprobanteId(preparado.comprobante().getComprobanteId())
                 .fechaComprobante(fecha)
@@ -136,32 +104,50 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
                     .map(asiento -> normalizar(asiento.fechaContable()))
                     .orElseGet(() -> normalizar(valor.fechaEmision()));
             validarEjercicio(fechaValor);
-            int orden = reservarOrdenContable.reservar(fechaValor);
+            int orden = contableGateway.reservarOrdenContable(fechaValor);
             List<LineaPropuesta> lineas = propuesto.map(AsientoPropuesto::lineas).orElseGet(List::of);
             asientos.add(registrarAsiento(fechaValor, orden, contexto.conceptoPago(), lineas,
                     List.of(new OrigenAsiento(OrigenAsiento.Tipo.VALOR, (long) i)), proveedorMovimientoId));
 
-            Valor tipoValor = valorService.getValorById(valor.valorId());
-            ValorMovimiento valorMovimiento = valorMovimientoService.create(new ValorMovimiento(
-                    null, valor.valorId(), fechaValor,
-                    valor.numero() == null ? 0L : valor.numero(),
-                    valor.bancariaIdOrigen(), valor.fechaEfectivizacion(),
-                    valorAbsoluto(valor.importe()), "Emitido",
-                    nombreTitular(valor, solicitud.nombreBeneficiario()), texto(valor.cuitTitular()),
-                    0L, fechaValor, orden, texto(valor.letras())));
-            valorMovimientoIds.add(valorMovimiento.valorMovimientoId());
+            OrdenPagoTipoValor tipoValor = referenciaGateway.getValorById(valor.valorId());
+            OrdenPagoValorMovimiento valorMovimiento = contableGateway.crearValorMovimiento(
+                    OrdenPagoValorMovimiento.builder()
+                            .valorId(valor.valorId())
+                            .fechaEmision(fechaValor)
+                            .numero(valor.numero() == null ? 0L : valor.numero())
+                            .bancariaIdOrigen(valor.bancariaIdOrigen())
+                            .fechaEfectivizacion(valor.fechaEfectivizacion())
+                            .importe(valorAbsoluto(valor.importe()))
+                            .estado("Emitido")
+                            .nombreTitular(nombreTitular(valor, solicitud.nombreBeneficiario()))
+                            .cuitTitular(texto(valor.cuitTitular()))
+                            .reemplazo(0L)
+                            .fechaContable(fechaValor)
+                            .ordenContable(orden)
+                            .letras(texto(valor.letras()))
+                            .build());
+            valorMovimientoIds.add(valorMovimiento.getValorMovimientoId());
 
-            proveedorValorService.create(new ProveedorValor(null, proveedorMovimientoId, i + 1,
-                    valorMovimiento.valorMovimientoId()));
+            contableGateway.crearProveedorValor(proveedorMovimientoId, i + 1,
+                    valorMovimiento.getValorMovimientoId());
 
             if (valor.bancariaIdOrigen() != null) {
-                Bancaria bancaria = getBancariaByIdUseCase.getBancariaById(valor.bancariaIdOrigen());
-                bancoMovimientoService.create(new BancoMovimiento(null, valor.bancariaIdOrigen(), fechaValor,
-                        bancoMovimientoService.nextOrden(valor.bancariaIdOrigen(), fechaValor),
+                OrdenPagoBancaria bancaria = referenciaGateway.getBancariaById(valor.bancariaIdOrigen());
+                contableGateway.crearBancoMovimiento(new OrdenPagoBancoMovimiento(
+                        valor.bancariaIdOrigen(),
+                        fechaValor,
+                        contableGateway.siguienteOrdenBanco(valor.bancariaIdOrigen(), fechaValor),
                         tipoBanco(tipoValor.categoria()),
                         String.valueOf(valor.numero() == null ? 0L : valor.numero()),
-                        contexto.conceptoPago(), valorAbsoluto(valor.importe()), bancaria.getNumeroCuenta(),
-                        (byte) 0, null, (byte) 0, fechaValor, orden, valorMovimiento.valorMovimientoId()));
+                        contexto.conceptoPago(),
+                        valorAbsoluto(valor.importe()),
+                        bancaria.numeroCuenta(),
+                        (byte) 0,
+                        null,
+                        (byte) 0,
+                        fechaValor,
+                        orden,
+                        valorMovimiento.getValorMovimientoId()));
             }
         }
         return valorMovimientoIds;
@@ -170,11 +156,11 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
     private AsientoPropuesto registrarAsiento(OffsetDateTime fecha, Integer orden, String vinculo,
                                               List<LineaPropuesta> lineas, List<OrigenAsiento> origenes,
                                               Long proveedorMovimientoId) {
-        asientoService.add(Asiento.builder().fecha(fecha).orden(orden).vinculo(vinculo).build());
+        contableGateway.crearAsiento(fecha, orden, vinculo);
         int item = 0;
         for (LineaPropuesta linea : lineas) {
             item++;
-            cuentaMovimientoService.createCuentaMovimiento(CuentaMovimiento.builder()
+            contableGateway.crearCuentaMovimiento(OrdenPagoCuentaMovimiento.builder()
                     .fechaContable(fecha)
                     .ordenContable(orden)
                     .item(item)
@@ -195,11 +181,11 @@ public class CreateOrdenPagoDirectaUseCaseImpl implements CreateOrdenPagoDirecta
 
     private void validarEjercicio(OffsetDateTime fecha) {
         var dia = fecha.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
-        Optional<Ejercicio> ejercicio = ejercicioService.findByFecha(dia);
+        Optional<OrdenPagoEjercicio> ejercicio = referenciaGateway.findEjercicioByFecha(dia);
         if (ejercicio.isEmpty()) {
             throw new OrdenPagoValidacionException(List.of("ERROR: No hay Ejercicio para la Fecha " + dia));
         }
-        if (ejercicio.get().getBloqueado() != null && ejercicio.get().getBloqueado() == 1) {
+        if (ejercicio.get().bloqueado() != null && ejercicio.get().bloqueado() == 1) {
             throw new OrdenPagoValidacionException(List.of("ERROR: Ejercicio BLOQUEADO"));
         }
     }

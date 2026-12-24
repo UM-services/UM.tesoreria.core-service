@@ -3,22 +3,12 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.usecases;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.pagos.entrega.application.service.EntregaService;
-import um.tesoreria.core.hexagonal.pagos.entrega.domain.model.Entrega;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.service.TrazaContableCalculator;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.*;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.ReconstruirTrazaUseCase;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -48,13 +38,8 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
             "ERROR: La traza comparte asientos con otros comprobantes; confirme forzar";
 
     private final TrazaContableCalculator trazaContableCalculator;
-    private final ProveedorMovimientoService proveedorMovimientoService;
-    private final EntregaService entregaService;
-    private final ValorMovimientoService valorMovimientoService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final EjercicioService ejercicioService;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
+    private final OrdenPagoContableGateway contableGateway;
 
     @Override
     @Transactional
@@ -69,8 +54,7 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
         if (plan.sinCambios()) {
             return plan;
         }
-        ProveedorMovimiento ordenPago = proveedorMovimientoService
-                .findByProveedorMovimientoId(proveedorMovimientoId);
+        OrdenPagoMovimiento ordenPago = referenciaGateway.getMovimientoById(proveedorMovimientoId);
         String vinculo = String.format("Pago %04d-%08d",
                 ordenPago.getPrefijo() == null ? 0 : ordenPago.getPrefijo(),
                 ordenPago.getNumeroComprobante() == null ? 0L : ordenPago.getNumeroComprobante());
@@ -85,17 +69,17 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
         return trazaContableCalculator.calcular(proveedorMovimientoId);
     }
 
-    private void crear(ProveedorMovimiento ordenPago, ReconstruccionAsiento asiento, String vinculo) {
+    private void crear(OrdenPagoMovimiento ordenPago, ReconstruccionAsiento asiento, String vinculo) {
         OffsetDateTime fecha = normalizar(asiento.fechaContable());
         validarEjercicio(fecha);
-        Integer orden = reservarOrdenContable.reservar(fecha);
+        Integer orden = contableGateway.reservarOrdenContable(fecha);
         Long proveedorMovimientoId = null;
         for (OrigenAsiento origen : asiento.origenes()) {
             switch (origen.tipo()) {
                 case FACTURA -> proveedorMovimientoId = actualizarFactura(origen.referenciaId(), fecha, orden);
-                case ENTREGA -> actualizarEntrega(origen.referenciaId(), fecha, orden);
+                case ENTREGA -> contableGateway.actualizarAsientoEntrega(origen.referenciaId(), fecha, orden);
                 case VALOR -> {
-                    valorMovimientoService.updateAsiento(origen.referenciaId(), fecha, orden);
+                    contableGateway.actualizarAsientoValor(origen.referenciaId(), fecha, orden);
                     proveedorMovimientoId = ordenPago.getProveedorMovimientoId();
                 }
                 case ENCABEZADO -> {
@@ -104,25 +88,24 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
                 }
             }
         }
-        asientoService.add(Asiento.builder().fecha(fecha).orden(orden).vinculo(vinculo).build());
+        contableGateway.crearAsiento(fecha, orden, vinculo);
         int item = 0;
         for (LineaPropuesta linea : asiento.aAgregar()) {
             crearLinea(fecha, orden, ++item, linea, proveedorMovimientoId);
         }
     }
 
-    private void actualizarOrdenPago(ProveedorMovimiento ordenPago, OffsetDateTime fecha, Integer orden) {
+    private void actualizarOrdenPago(OrdenPagoMovimiento ordenPago, OffsetDateTime fecha, Integer orden) {
         if (orden.equals(ordenPago.getOrdenContable()) && fecha.equals(ordenPago.getFechaContable())) {
             return;
         }
         ordenPago.setFechaContable(fecha);
         ordenPago.setOrdenContable(orden);
-        proveedorMovimientoService.updateProveedorMovimiento(ordenPago,
-                ordenPago.getProveedorMovimientoId());
+        referenciaGateway.updateMovimientoAsiento(ordenPago.getProveedorMovimientoId(), fecha, orden);
     }
 
-    private void actualizar(ProveedorMovimiento ordenPago, ReconstruccionAsiento asiento) {
-        asiento.idsEliminar().forEach(cuentaMovimientoService::deleteByCuentaMovimientoId);
+    private void actualizar(OrdenPagoMovimiento ordenPago, ReconstruccionAsiento asiento) {
+        asiento.idsEliminar().forEach(contableGateway::eliminarCuentaMovimiento);
         if (asiento.aAgregar().isEmpty()) {
             return;
         }
@@ -138,7 +121,7 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
      * Igual que el legacy: las líneas de una factura llevan el id de la factura, las de los
      * valores y del encabezado el de la orden de pago, y las de asignación de costos ninguno.
      */
-    private Long proveedorMovimientoIdDe(ProveedorMovimiento ordenPago, ReconstruccionAsiento asiento) {
+    private Long proveedorMovimientoIdDe(OrdenPagoMovimiento ordenPago, ReconstruccionAsiento asiento) {
         boolean conOrdenPago = false;
         for (OrigenAsiento origen : asiento.origenes()) {
             if (origen.tipo() == OrigenAsiento.Tipo.FACTURA) {
@@ -152,24 +135,16 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
     }
 
     private Long actualizarFactura(Long proveedorMovimientoId, OffsetDateTime fecha, Integer orden) {
-        ProveedorMovimiento factura = proveedorMovimientoService
-                .findByProveedorMovimientoId(proveedorMovimientoId);
+        OrdenPagoMovimiento factura = referenciaGateway.getMovimientoById(proveedorMovimientoId);
         factura.setFechaContable(fecha);
         factura.setOrdenContable(orden);
-        proveedorMovimientoService.updateProveedorMovimiento(factura, proveedorMovimientoId);
+        referenciaGateway.updateMovimientoAsiento(proveedorMovimientoId, fecha, orden);
         return proveedorMovimientoId;
-    }
-
-    private void actualizarEntrega(Long entregaId, OffsetDateTime fecha, Integer orden) {
-        Entrega entrega = entregaService.findById(entregaId);
-        entregaService.updateAsiento(new Entrega(entrega.entregaId(), entrega.fecha(), entrega.ubicacionId(),
-                entrega.recibe(), entrega.observacion(), fecha, orden, entrega.anulada(), entrega.tipo(),
-                entrega.trackId()));
     }
 
     private void crearLinea(OffsetDateTime fecha, Integer orden, int item, LineaPropuesta linea,
                             Long proveedorMovimientoId) {
-        cuentaMovimientoService.createCuentaMovimiento(CuentaMovimiento.builder()
+        contableGateway.crearCuentaMovimiento(OrdenPagoCuentaMovimiento.builder()
                 .fechaContable(fecha)
                 .ordenContable(orden)
                 .item(item)
@@ -187,8 +162,8 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
     }
 
     private int maxItem(OffsetDateTime fecha, Integer orden) {
-        return cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2).stream()
-                .map(CuentaMovimiento::getItem)
+        return contableGateway.findLineasAsiento(fecha, orden).stream()
+                .map(OrdenPagoCuentaMovimiento::getItem)
                 .filter(java.util.Objects::nonNull)
                 .mapToInt(Integer::intValue)
                 .max()
@@ -197,12 +172,12 @@ public class ReconstruirTrazaUseCaseImpl implements ReconstruirTrazaUseCase {
 
     private void validarEjercicio(OffsetDateTime fecha) {
         LocalDate dia = fecha.toLocalDate();
-        Optional<Ejercicio> ejercicio = ejercicioService.findByFecha(dia);
+        Optional<OrdenPagoEjercicio> ejercicio = referenciaGateway.findEjercicioByFecha(dia);
         if (ejercicio.isEmpty()) {
             throw new OrdenPagoValidacionException(
                     List.of("ERROR: No hay Ejercicio para la Fecha " + dia));
         }
-        if (ejercicio.get().getBloqueado() != null && ejercicio.get().getBloqueado() == 1) {
+        if (ejercicio.get().bloqueado() != null && ejercicio.get().bloqueado() == 1) {
             throw new OrdenPagoValidacionException(List.of("ERROR: Ejercicio BLOQUEADO"));
         }
     }

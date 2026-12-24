@@ -1,33 +1,54 @@
 ---
-title: Arquitectura Hexagonal - Caso de Uso Curso Cargo Contratado
+title: Arquitectura Hexagonal - Caso de Uso Curso Cargo Contratado (v16.0.6)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        D["Entidades<br/>Casos de Uso<br/>Reglas de Negocio"]
+        D["Casos de uso y reglas<br/>CursoCargoContratadoService"]
+        MOD["Modelos locales<br/>CursoHaberes + facultad/geográfica<br/>CursoCargoContratadoContrato + resúmenes"]
+        PIN["Puertos de entrada<br/>GetAllCargosByPersonaUseCase<br/>CursoCargoContratadoToolUseCase"]
+        POUT["Puertos de salida<br/>CatalogoHaberesPort<br/>CursoCargoContratadoRepository"]
+        GATE["Gateways outbound<br/>GetContratoByIdUseCase<br/>GetAllContratadoPersonaUseCase"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        IP["Puertos de Entrada<br/>(Interfaces de Casos de Uso)"]
-        OP["Puertos de Salida<br/>(Interfaces de Repositorios)"]
+        SVC["ContratadoCatalogoService<br/>CursoCargoContratadoService<br/>CursoCargoContratadoToolUseCaseImpl"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        C["Controladores Web<br/>(Adaptadores de Entrada)"]
-        R["Repositorios JPA<br/>(Adaptadores de Salida)"]
-        M["Mappers<br/>DTOs"]
+        C["ContratadoCatalogoController<br/>CursoCargoContratadoController"]
+        FA["FeignCatalogoHaberesAdapter<br/>CargoTipoClient / CursoClient"]
+        R["JpaCursoCargoContratadoRepositoryAdapter<br/>JpaCursoCargoContratadoRepository<br/>CursoCargoContratadoEntity escalar"]
+        M["CursoCargoContratadoDtoMapper<br/>ContratadoCatalogoDtoMapper<br/>DTOs locales"]
+        E["CursoCargoContratadoEntity<br/>sin asociación ContratadoPersonaEntity"]
     end
 
-    C --> IP
-    IP --> D
-    D --> OP
-    R --> OP
+    subgraph Colaboradores ["Puertos públicos de otros slices"]
+        CP["Contrato / contratadoPersona<br/>GetContratoByIdUseCase<br/>GetAllContratadoPersonaUseCase"]
+    end
 
+    C --> SVC
+    SVC --> PIN
+    SVC --> D
+    D --> MOD
+    D --> POUT
+    POUT --> FA
+    POUT --> R
+    R --> E
     C --> M
-    R --> M
+    M --> GATE
+    GATE --> CP
+    C --> M
+    FA --> MOD
 
     style D fill:#e1f5fe
-    style IP fill:#f3e5f5
-    style OP fill:#f3e5f5
+    style MOD fill:#e1f5fe
+    style PIN fill:#f3e5f5
+    style POUT fill:#f3e5f5
+    style GATE fill:#f3e5f5
+    style SVC fill:#fff3e0
     style C fill:#e8f5e8
     style R fill:#e8f5e8
-    style M fill:#fff3e0
+    style FA fill:#e8f5e8
+    style M fill:#e8f5e8
+    style E fill:#e8f5e8
+    style CP fill:#e8f5e8

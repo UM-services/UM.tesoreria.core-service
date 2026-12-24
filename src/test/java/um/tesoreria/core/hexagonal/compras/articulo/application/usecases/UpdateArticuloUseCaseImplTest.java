@@ -7,10 +7,10 @@ import org.mockito.InOrder;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloException;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloValidationException;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloCuentaGateway;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloHistorialGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloRepository;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
-import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.in.RegistrarEscrituraHistorialUseCase;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -28,17 +28,17 @@ import static org.mockito.Mockito.when;
 class UpdateArticuloUseCaseImplTest {
 
     private ArticuloRepository repository;
-    private GetCuentaByNumeroCuentaUseCase cuentas;
-    private RegistrarEscrituraHistorialUseCase historial;
+    private ArticuloCuentaGateway cuentas;
+    private ArticuloHistorialGateway historial;
     private UpdateArticuloUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         repository = mock(ArticuloRepository.class);
-        cuentas = mock(GetCuentaByNumeroCuentaUseCase.class);
-        historial = mock(RegistrarEscrituraHistorialUseCase.class);
+        cuentas = mock(ArticuloCuentaGateway.class);
+        historial = mock(ArticuloHistorialGateway.class);
         useCase = new UpdateArticuloUseCaseImpl(repository, cuentas, historial);
-        when(cuentas.getCuentaByNumeroCuenta(any())).thenAnswer(inv -> Optional.of(Cuenta.builder().numeroCuenta(inv.getArgument(0)).build()));
+        when(cuentas.findByNumeroCuenta(any())).thenAnswer(inv -> Optional.of(ArticuloCuenta.builder().numeroCuenta(inv.getArgument(0)).build()));
         when(repository.update(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -110,7 +110,7 @@ class UpdateArticuloUseCaseImplTest {
 
     @Test
     void cuentaInexistente_400SinBloquearNiEscribir() {
-        when(cuentas.getCuentaByNumeroCuenta(new BigDecimal("99999999999"))).thenReturn(Optional.empty());
+        when(cuentas.findByNumeroCuenta(new BigDecimal("99999999999"))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.updateArticulo(7L, Articulo.builder().numeroCuenta(new BigDecimal("99999999999")).build()))
                 .isInstanceOfSatisfying(ArticuloValidationException.class, ex -> {
@@ -126,7 +126,7 @@ class UpdateArticuloUseCaseImplTest {
 
         var guardado = useCase.updateArticulo(7L, Articulo.builder().numeroCuenta(new BigDecimal("5.101E+7")).build());
 
-        verify(cuentas).getCuentaByNumeroCuenta(new BigDecimal("51010000"));
+        verify(cuentas).findByNumeroCuenta(new BigDecimal("51010000"));
         assertThat(guardado.getNumeroCuenta()).isEqualTo(new BigDecimal("51010000"));
     }
 

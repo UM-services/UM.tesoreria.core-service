@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Domicilio (Fase 5 parte 1, 2026-12-20)
+title: Arquitectura Hexagonal - Módulo Domicilio (v16.0.6, 2026-12-24)
 ---
 
 classDiagram
@@ -26,11 +26,6 @@ classDiagram
             +String emailInstitucional
             +String laboral
             +String emailPagador
-        }
-
-        class Jsonifyable {
-            << interface >>
-            +jsonify() String
         }
 
         class DomicilioKey {
@@ -60,6 +55,26 @@ classDiagram
         class UbicacionDomicilioPort {
             << interface >>
             +sincronizarProvinciaYLocalidad(Integer, Integer, Integer) void
+        }
+
+        class DomicilioFacultad {
+            +Integer facultadId
+            +String apiserver
+        }
+
+        class DomicilioFacultadGateway {
+            << interface >>
+            +findFacultades() List~DomicilioFacultad~
+        }
+
+        class DomicilioExternoGateway {
+            << interface >>
+            +findByUnique(Integer, BigDecimal, Integer) Optional~Domicilio~
+        }
+
+        class DomicilioPagadorGateway {
+            << interface >>
+            +findEmailPagador(Integer, BigDecimal, Integer, Integer) Optional~String~
         }
     }
 
@@ -208,9 +223,6 @@ classDiagram
     DomicilioService --> GetAllDomiciliosByUnifiedsUseCase : uses
     DomicilioService --> GetDomicilioByPersonaIdUseCase : uses
 
-    Domicilio ..|> Jsonifyable : implements
-    DomicilioEntity ..|> Jsonifyable : implements
-
     CreateDomicilioUseCaseImpl ..|> CreateDomicilioUseCase : implements
     GetDomicilioByIdUseCaseImpl ..|> GetDomicilioByIdUseCase : implements
     GetDomicilioByUniqueUseCaseImpl ..|> GetDomicilioByUniqueUseCase : implements
@@ -228,6 +240,14 @@ classDiagram
     DeleteDomicilioUseCaseImpl --> DomicilioRepository : uses
     GetDomicilioByPersonaIdUseCaseImpl --> DomicilioRepository : uses
     CaptureDomicilioUseCaseImpl --> UbicacionDomicilioPort : uses
+    CaptureDomicilioUseCaseImpl --> DomicilioFacultadGateway : uses
+    CaptureDomicilioUseCaseImpl --> DomicilioExternoGateway : uses
+    GetDomicilioWithPagadorUseCaseImpl --> DomicilioPagadorGateway : uses
+    DomicilioFacultadGatewayAdapter ..|> DomicilioFacultadGateway : implements
+    DomicilioExternoGatewayAdapter ..|> DomicilioExternoGateway : implements
+    DomicilioPagadorGatewayAdapter ..|> DomicilioPagadorGateway : implements
+    DomicilioFacultadGatewayAdapter --> DomicilioFacultad : maps
+    DomicilioExternoGatewayAdapter --> Domicilio : maps
     UbicacionDomicilioAdapter ..|> UbicacionDomicilioPort : implements
     UbicacionDomicilioAdapter --> SyncProvinciaUseCase : uses
     UbicacionDomicilioAdapter --> SyncLocalidadUseCase : uses

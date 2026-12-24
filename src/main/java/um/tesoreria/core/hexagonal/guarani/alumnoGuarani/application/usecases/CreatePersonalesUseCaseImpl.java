@@ -4,36 +4,31 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.exception.DomicilioException;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.AlumnoGuarani;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.ContactoGuarani;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonaGuarani;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonalesDomicilio;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonalesPersona;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonalesResultado;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.in.CreatePersonalesUseCase;
-import um.tesoreria.core.hexagonal.personas.documento.application.exception.DocumentoException;
-import um.tesoreria.core.hexagonal.personas.documento.application.service.DocumentoService;
-import um.tesoreria.core.hexagonal.personas.persona.application.exception.PersonaException;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.out.AlumnoGuaraniGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collections;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
 
-    private final DocumentoService documentoService;
-    private final PersonaService personaService;
-    private final DomicilioService domicilioService;
+    private final AlumnoGuaraniGateway gateway;
 
     @Override
     @Transactional
     public PersonalesResultado createPersonales(AlumnoGuarani alumnoGuarani) {
-        Persona persona = null;
-        Domicilio domicilio = null;
+        PersonalesPersona persona = null;
+        PersonalesDomicilio domicilio = null;
         try {
             PersonaGuarani personaRel = alumnoGuarani.getPersonaRel();
             String nroDocumento = personaRel.getDocumentoPrincipalRel().getNroDocumento();
@@ -42,23 +37,27 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
                 return PersonalesResultado.builder().result(false).build();
             }
             BigDecimal personaId = new BigDecimal(nroDocumento);
-            Integer documentoId = documentoService.findFirstByGuaraniTipoDocumento(
-                    personaRel.getDocumentoPrincipalRel().getTipoDocumentoRel().getTipoDocumento())
-                    .getDocumentoId();
+            Integer documentoId = gateway.findDocumentoIdByGuaraniTipoDocumento(
+                    personaRel.getDocumentoPrincipalRel().getTipoDocumentoRel().getTipoDocumento());
+            if (documentoId == null) {
+                log.error("No se pudo obtener el tipo de documento");
+                return PersonalesResultado.builder().result(false).build();
+            }
 
-            try {
-                persona = personaService.findByUnique(personaId, documentoId);
+            var personaExistente = gateway.findPersonaByUnique(personaId, documentoId);
+            if (personaExistente.isPresent()) {
+                persona = personaExistente.get();
                 if (requiereSincronizacion(persona, personaRel)) {
                     sincronizarConGuarani(persona, personaRel);
-                    persona = personaService.create(persona);
+                    persona = gateway.savePersona(persona);
                     if (persona == null) {
                         log.error("La sincronización de la persona devolvió null");
                         return PersonalesResultado.builder().result(false).build();
                     }
                 }
-            } catch (PersonaException e) {
-                log.debug("Persona no encontrada, se intentará crear: {}", e.getMessage());
-                persona = Persona.builder()
+            } else {
+                log.debug("Persona no encontrada, se intentará crear");
+                persona = PersonalesPersona.builder()
                         .personaId(personaId)
                         .documentoId(documentoId)
                         .apellido(personaRel.getApellido())
@@ -72,28 +71,29 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
                         .numeroPosfijo(orEmpty(personaRel.getNumeroPosfijo()))
                         .guaraniPersona(personaRel.getPersona())
                         .build();
-                persona = personaService.create(persona);
+                persona = gateway.savePersona(persona);
                 if (persona == null) {
                     log.error("La creación de la persona devolvió null");
                     return PersonalesResultado.builder().result(false).build();
                 }
             }
-            log.debug("Persona -> {}", persona.jsonify());
+            log.debug("Persona -> {}/{}", persona.getPersonaId(), persona.getDocumentoId());
 
             DatosContactoExtraidos contactosExtraidos = extraerDatosContacto(personaRel);
-            try {
-                domicilio = domicilioService.findByUnique(persona.getPersonaId(), persona.getDocumentoId());
+            var domicilioExistente = gateway.findDomicilioByUnique(persona.getPersonaId(), persona.getDocumentoId());
+            if (domicilioExistente.isPresent()) {
+                domicilio = domicilioExistente.get();
                 if (requiereSincronizacionDomicilio(domicilio, contactosExtraidos)) {
                     sincronizarDomicilioConGuarani(domicilio, contactosExtraidos);
-                    domicilio = domicilioService.create(domicilio);
+                    domicilio = gateway.saveDomicilio(domicilio);
                     if (domicilio == null) {
                         log.error("La sincronización del domicilio devolvió null");
                         return PersonalesResultado.builder().result(false).persona(persona).build();
                     }
                 }
-            } catch (DomicilioException e) {
-                log.debug("Domicilio no encontrado, se intentará crear: {}", e.getMessage());
-                domicilio = Domicilio.builder()
+            } else {
+                log.debug("Domicilio no encontrado, se intentará crear");
+                domicilio = PersonalesDomicilio.builder()
                         .personaId(persona.getPersonaId())
                         .documentoId(persona.getDocumentoId())
                         .fecha(OffsetDateTime.now())
@@ -109,24 +109,21 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
                         .movil(contactosExtraidos.movil())
                         .observaciones(contactosExtraidos.observaciones())
                         .build();
-                domicilio = domicilioService.create(domicilio);
+                domicilio = gateway.saveDomicilio(domicilio);
                 if (domicilio == null) {
                     log.error("La creación del domicilio devolvió null");
                     return PersonalesResultado.builder().result(false).persona(persona).build();
                 }
             }
-            log.debug("Domicilio -> {}", domicilio.jsonify());
+            log.debug("Domicilio -> {}/{}", domicilio.getPersonaId(), domicilio.getDocumentoId());
             return PersonalesResultado.builder().result(true).persona(persona).domicilio(domicilio).build();
-        } catch (DocumentoException e) {
-            log.error("No se pudo obtener el tipo de documento -> {}", e.getMessage());
-            return PersonalesResultado.builder().result(false).build();
         } catch (RuntimeException e) {
             log.error("No se pudo completar la creación de personales -> {}", e.getMessage());
             return PersonalesResultado.builder().result(false).build();
         }
     }
 
-    private boolean requiereSincronizacion(Persona persona, PersonaGuarani personaRel) {
+    private boolean requiereSincronizacion(PersonalesPersona persona, PersonaGuarani personaRel) {
         if (persona == null || personaRel == null) {
             return false;
         }
@@ -135,7 +132,7 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
                 || (persona.getGuaraniPersona() == null && personaRel.getPersona() != null);
     }
 
-    private void sincronizarConGuarani(Persona persona, PersonaGuarani personaRel) {
+    private void sincronizarConGuarani(PersonalesPersona persona, PersonaGuarani personaRel) {
         if (estaPendiente(persona.getNumeroPrefijo(), personaRel.getNumeroPrefijo())) {
             persona.setNumeroPrefijo(personaRel.getNumeroPrefijo());
         }
@@ -147,7 +144,7 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
         }
     }
 
-    private boolean requiereSincronizacionDomicilio(Domicilio domicilio, DatosContactoExtraidos contactos) {
+    private boolean requiereSincronizacionDomicilio(PersonalesDomicilio domicilio, DatosContactoExtraidos contactos) {
         if (domicilio == null || contactos == null) {
             return false;
         }
@@ -159,7 +156,7 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
                 || estaPendiente(domicilio.getObservaciones(), contactos.observaciones());
     }
 
-    private void sincronizarDomicilioConGuarani(Domicilio domicilio, DatosContactoExtraidos contactos) {
+    private void sincronizarDomicilioConGuarani(PersonalesDomicilio domicilio, DatosContactoExtraidos contactos) {
         if (estaPendiente(domicilio.getEmailPersonal(), contactos.emailPersonal())) {
             domicilio.setEmailPersonal(contactos.emailPersonal());
         }
@@ -185,7 +182,7 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
             return new DatosContactoExtraidos("", "", "", "", "", "");
         }
 
-        var contactos = personaRel.getContactos() != null ? personaRel.getContactos() : java.util.Collections.<um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.ContactoGuarani>emptyList();
+        var contactos = personaRel.getContactos() != null ? personaRel.getContactos() : Collections.<ContactoGuarani>emptyList();
 
         String emailPersonal = "";
         String emailInstitucional = "";
@@ -272,7 +269,7 @@ public class CreatePersonalesUseCaseImpl implements CreatePersonalesUseCase {
         );
     }
 
-    private boolean esTipo(um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.ContactoGuarani contacto, String tipoBuscado) {
+    private boolean esTipo(ContactoGuarani contacto, String tipoBuscado) {
         return contacto != null && contacto.getContactoTipo() != null && contacto.getContactoTipo().trim().equalsIgnoreCase(tipoBuscado);
     }
 

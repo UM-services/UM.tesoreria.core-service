@@ -2,8 +2,6 @@ package um.tesoreria.core.hexagonal.chequera.chequera.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.json.JsonMapper;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetArancelTipoByIdUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.ArancelTipoData;
 import um.tesoreria.core.hexagonal.chequera.chequera.domain.model.CarreraData;
@@ -65,6 +63,8 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioSolicitud
 import um.tesoreria.core.hexagonal.chequera.impresion.domain.ports.in.TrackChequeraImpresionUseCase;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -73,10 +73,6 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ChequeraGatewayAdapter implements ChequeraGateway {
 
-    private static final JsonMapper MAPPER = JsonMapper.builder()
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .findAndAddModules()
-            .build();
 
     private final GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase;
     private final GetChequeraSerieByIdUseCase getChequeraSerieByIdUseCase;
@@ -119,16 +115,18 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     private final EnvioSolicitudUseCase envioSolicitudUseCase;
     private final TrackChequeraImpresionUseCase trackChequeraImpresionUseCase;
 
-    private static ChequeraSerieData toSerieData(Object source) {
-        return MAPPER.convertValue(source, ChequeraSerieData.class);
+    private static Map<String, Object> productoData(Object productoId, Object nombre) {
+        Map<String, Object> producto = new LinkedHashMap<>();
+        producto.put("productoId", productoId);
+        producto.put("nombre", nombre);
+        return producto;
     }
 
-    private static ChequeraCuotaData toCuotaData(Object source) {
-        return MAPPER.convertValue(source, ChequeraCuotaData.class);
-    }
-
-    private static ChequeraPagoData toPagoData(Object source) {
-        return MAPPER.convertValue(source, ChequeraPagoData.class);
+    private static Map<String, Object> tipoPagoData(Object tipoPagoId, Object nombre) {
+        Map<String, Object> tipoPago = new LinkedHashMap<>();
+        tipoPago.put("tipoPagoId", tipoPagoId);
+        tipoPago.put("nombre", nombre);
+        return tipoPago;
     }
 
     @Override
@@ -136,14 +134,70 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
         var serie = getChequeraSerieByUniqueUseCase.getByUnique(facultadId, tipoChequeraId, chequeraSerieId)
                 .orElseThrow(() -> new IllegalStateException(
                         "Cannot find ChequeraSerie " + facultadId + "/" + tipoChequeraId + "/" + chequeraSerieId));
-        return toSerieData(serie);
+        return ChequeraSerieData.builder()
+                .chequeraId(serie.getChequeraId())
+                .facultadId(serie.getFacultadId())
+                .tipoChequeraId(serie.getTipoChequeraId())
+                .chequeraSerieId(serie.getChequeraSerieId())
+                .personaId(serie.getPersonaId())
+                .documentoId(serie.getDocumentoId())
+                .lectivoId(serie.getLectivoId())
+                .arancelTipoId(serie.getArancelTipoId())
+                .cursoId(serie.getCursoId())
+                .asentado(serie.getAsentado())
+                .geograficaId(serie.getGeograficaId())
+                .fecha(serie.getFecha())
+                .cuotasPagadas(serie.getCuotasPagadas())
+                .observaciones(serie.getObservaciones())
+                .alternativaId(serie.getAlternativaId())
+                .algoPagado(serie.getAlgoPagado())
+                .tipoImpresionId(serie.getTipoImpresionId())
+                .flagPayperTic(serie.getFlagPayperTic())
+                .usuarioId(serie.getUsuarioId())
+                .enviado(serie.getEnviado())
+                .retenida(serie.getRetenida())
+                .version(serie.getVersion())
+                .hpum(serie.getHpum())
+                .becaPorcentaje(serie.getBecaPorcentaje())
+                .becaResolucion(serie.getBecaResolucion())
+                .becaFecha(serie.getBecaFecha())
+                .becaUserId(serie.getBecaUserId())
+                .build();
     }
 
     @Override
     public ChequeraSerieData findSerieByChequeraId(Long chequeraId) {
         var serie = getChequeraSerieByIdUseCase.getById(chequeraId)
                 .orElseThrow(() -> new IllegalStateException("Cannot find ChequeraSerie " + chequeraId));
-        return toSerieData(serie);
+        return ChequeraSerieData.builder()
+                .chequeraId(serie.getChequeraId())
+                .facultadId(serie.getFacultadId())
+                .tipoChequeraId(serie.getTipoChequeraId())
+                .chequeraSerieId(serie.getChequeraSerieId())
+                .personaId(serie.getPersonaId())
+                .documentoId(serie.getDocumentoId())
+                .lectivoId(serie.getLectivoId())
+                .arancelTipoId(serie.getArancelTipoId())
+                .cursoId(serie.getCursoId())
+                .asentado(serie.getAsentado())
+                .geograficaId(serie.getGeograficaId())
+                .fecha(serie.getFecha())
+                .cuotasPagadas(serie.getCuotasPagadas())
+                .observaciones(serie.getObservaciones())
+                .alternativaId(serie.getAlternativaId())
+                .algoPagado(serie.getAlgoPagado())
+                .tipoImpresionId(serie.getTipoImpresionId())
+                .flagPayperTic(serie.getFlagPayperTic())
+                .usuarioId(serie.getUsuarioId())
+                .enviado(serie.getEnviado())
+                .retenida(serie.getRetenida())
+                .version(serie.getVersion())
+                .hpum(serie.getHpum())
+                .becaPorcentaje(serie.getBecaPorcentaje())
+                .becaResolucion(serie.getBecaResolucion())
+                .becaFecha(serie.getBecaFecha())
+                .becaUserId(serie.getBecaUserId())
+                .build();
     }
 
     @Override
@@ -151,7 +205,35 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                                                 Integer facultadId) {
         return getChequeraSerieSpecialQueriesUseCase
                 .findLastPreuniversitarioByPersonaIdAndDocumentoIdAndFacultadId(personaId, documentoId, facultadId)
-                .map(ChequeraGatewayAdapter::toSerieData);
+                .map(serie -> ChequeraSerieData.builder()
+                        .chequeraId(serie.getChequeraId())
+                        .facultadId(serie.getFacultadId())
+                        .tipoChequeraId(serie.getTipoChequeraId())
+                        .chequeraSerieId(serie.getChequeraSerieId())
+                        .personaId(serie.getPersonaId())
+                        .documentoId(serie.getDocumentoId())
+                        .lectivoId(serie.getLectivoId())
+                        .arancelTipoId(serie.getArancelTipoId())
+                        .cursoId(serie.getCursoId())
+                        .asentado(serie.getAsentado())
+                        .geograficaId(serie.getGeograficaId())
+                        .fecha(serie.getFecha())
+                        .cuotasPagadas(serie.getCuotasPagadas())
+                        .observaciones(serie.getObservaciones())
+                        .alternativaId(serie.getAlternativaId())
+                        .algoPagado(serie.getAlgoPagado())
+                        .tipoImpresionId(serie.getTipoImpresionId())
+                        .flagPayperTic(serie.getFlagPayperTic())
+                        .usuarioId(serie.getUsuarioId())
+                        .enviado(serie.getEnviado())
+                        .retenida(serie.getRetenida())
+                        .version(serie.getVersion())
+                        .hpum(serie.getHpum())
+                        .becaPorcentaje(serie.getBecaPorcentaje())
+                        .becaResolucion(serie.getBecaResolucion())
+                        .becaFecha(serie.getBecaFecha())
+                        .becaUserId(serie.getBecaUserId())
+                        .build());
     }
 
     @Override
@@ -159,7 +241,35 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                                                       Integer facultadId, Integer lectivoId) {
         return getChequeraSerieByPersonaUseCase
                 .getAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(personaId, documentoId, facultadId,
-                        lectivoId).stream().map(ChequeraGatewayAdapter::toSerieData).toList();
+                        lectivoId).stream().map(serie -> ChequeraSerieData.builder()
+                        .chequeraId(serie.getChequeraId())
+                        .facultadId(serie.getFacultadId())
+                        .tipoChequeraId(serie.getTipoChequeraId())
+                        .chequeraSerieId(serie.getChequeraSerieId())
+                        .personaId(serie.getPersonaId())
+                        .documentoId(serie.getDocumentoId())
+                        .lectivoId(serie.getLectivoId())
+                        .arancelTipoId(serie.getArancelTipoId())
+                        .cursoId(serie.getCursoId())
+                        .asentado(serie.getAsentado())
+                        .geograficaId(serie.getGeograficaId())
+                        .fecha(serie.getFecha())
+                        .cuotasPagadas(serie.getCuotasPagadas())
+                        .observaciones(serie.getObservaciones())
+                        .alternativaId(serie.getAlternativaId())
+                        .algoPagado(serie.getAlgoPagado())
+                        .tipoImpresionId(serie.getTipoImpresionId())
+                        .flagPayperTic(serie.getFlagPayperTic())
+                        .usuarioId(serie.getUsuarioId())
+                        .enviado(serie.getEnviado())
+                        .retenida(serie.getRetenida())
+                        .version(serie.getVersion())
+                        .hpum(serie.getHpum())
+                        .becaPorcentaje(serie.getBecaPorcentaje())
+                        .becaResolucion(serie.getBecaResolucion())
+                        .becaFecha(serie.getBecaFecha())
+                        .becaUserId(serie.getBecaUserId())
+                        .build()).toList();
     }
 
     @Override
@@ -183,7 +293,36 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                               Integer alternativaId) {
         return findAllByChequeraAlternativaUseCase
                 .findAllByChequeraAlternativa(facultadId, tipoChequeraId, chequeraSerieId, alternativaId).stream()
-                .map(ChequeraGatewayAdapter::toCuotaData).toList();
+                .map(cuota -> ChequeraCuotaData.builder()
+                        .chequeraCuotaId(cuota.getChequeraCuotaId())
+                        .chequeraId(cuota.getChequeraId())
+                        .facultadId(cuota.getFacultadId())
+                        .tipoChequeraId(cuota.getTipoChequeraId())
+                        .chequeraSerieId(cuota.getChequeraSerieId())
+                        .productoId(cuota.getProductoId())
+                        .alternativaId(cuota.getAlternativaId())
+                        .cuotaId(cuota.getCuotaId())
+                        .mes(cuota.getMes())
+                        .anho(cuota.getAnho())
+                        .arancelTipoId(cuota.getArancelTipoId())
+                        .vencimiento1(cuota.getVencimiento1())
+                        .importe1(cuota.getImporte1())
+                        .importe1Original(cuota.getImporte1Original())
+                        .vencimiento2(cuota.getVencimiento2())
+                        .importe2(cuota.getImporte2())
+                        .importe2Original(cuota.getImporte2Original())
+                        .vencimiento3(cuota.getVencimiento3())
+                        .importe3(cuota.getImporte3())
+                        .importe3Original(cuota.getImporte3Original())
+                        .codigoBarras(cuota.getCodigoBarras())
+                        .i2Of5(cuota.getI2Of5())
+                        .pagado(cuota.getPagado())
+                        .baja(cuota.getBaja())
+                        .manual(cuota.getManual())
+                        .compensada(cuota.getCompensada())
+                        .tramoId(cuota.getTramoId())
+                        .producto(cuota.getProducto() == null ? null : productoData(cuota.getProducto().getProductoId(), cuota.getProducto().getNombre()))
+                        .build()).toList();
     }
 
     @Override
@@ -191,14 +330,72 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                                         Long chequeraSerieId, Integer alternativaId) {
         return findAllByChequeraAlternativaConImporteUseCase
                 .findAllByChequeraAlternativaConImporte(facultadId, tipoChequeraId, chequeraSerieId, alternativaId)
-                .stream().map(ChequeraGatewayAdapter::toCuotaData).toList();
+                .stream().map(cuota -> ChequeraCuotaData.builder()
+                        .chequeraCuotaId(cuota.getChequeraCuotaId())
+                        .chequeraId(cuota.getChequeraId())
+                        .facultadId(cuota.getFacultadId())
+                        .tipoChequeraId(cuota.getTipoChequeraId())
+                        .chequeraSerieId(cuota.getChequeraSerieId())
+                        .productoId(cuota.getProductoId())
+                        .alternativaId(cuota.getAlternativaId())
+                        .cuotaId(cuota.getCuotaId())
+                        .mes(cuota.getMes())
+                        .anho(cuota.getAnho())
+                        .arancelTipoId(cuota.getArancelTipoId())
+                        .vencimiento1(cuota.getVencimiento1())
+                        .importe1(cuota.getImporte1())
+                        .importe1Original(cuota.getImporte1Original())
+                        .vencimiento2(cuota.getVencimiento2())
+                        .importe2(cuota.getImporte2())
+                        .importe2Original(cuota.getImporte2Original())
+                        .vencimiento3(cuota.getVencimiento3())
+                        .importe3(cuota.getImporte3())
+                        .importe3Original(cuota.getImporte3Original())
+                        .codigoBarras(cuota.getCodigoBarras())
+                        .i2Of5(cuota.getI2Of5())
+                        .pagado(cuota.getPagado())
+                        .baja(cuota.getBaja())
+                        .manual(cuota.getManual())
+                        .compensada(cuota.getCompensada())
+                        .tramoId(cuota.getTramoId())
+                        .producto(cuota.getProducto() == null ? null : productoData(cuota.getProducto().getProductoId(), cuota.getProducto().getNombre()))
+                        .build()).toList();
     }
 
     @Override
     public List<ChequeraCuotaData> findCuotasDebidas(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                                      Integer alternativaId, OffsetDateTime referencia) {
         return findAllDebidasUseCase.findAllDebidas(facultadId, tipoChequeraId, chequeraSerieId, alternativaId,
-                referencia).stream().map(ChequeraGatewayAdapter::toCuotaData).toList();
+                referencia).stream().map(cuota -> ChequeraCuotaData.builder()
+                        .chequeraCuotaId(cuota.getChequeraCuotaId())
+                        .chequeraId(cuota.getChequeraId())
+                        .facultadId(cuota.getFacultadId())
+                        .tipoChequeraId(cuota.getTipoChequeraId())
+                        .chequeraSerieId(cuota.getChequeraSerieId())
+                        .productoId(cuota.getProductoId())
+                        .alternativaId(cuota.getAlternativaId())
+                        .cuotaId(cuota.getCuotaId())
+                        .mes(cuota.getMes())
+                        .anho(cuota.getAnho())
+                        .arancelTipoId(cuota.getArancelTipoId())
+                        .vencimiento1(cuota.getVencimiento1())
+                        .importe1(cuota.getImporte1())
+                        .importe1Original(cuota.getImporte1Original())
+                        .vencimiento2(cuota.getVencimiento2())
+                        .importe2(cuota.getImporte2())
+                        .importe2Original(cuota.getImporte2Original())
+                        .vencimiento3(cuota.getVencimiento3())
+                        .importe3(cuota.getImporte3())
+                        .importe3Original(cuota.getImporte3Original())
+                        .codigoBarras(cuota.getCodigoBarras())
+                        .i2Of5(cuota.getI2Of5())
+                        .pagado(cuota.getPagado())
+                        .baja(cuota.getBaja())
+                        .manual(cuota.getManual())
+                        .compensada(cuota.getCompensada())
+                        .tramoId(cuota.getTramoId())
+                        .producto(cuota.getProducto() == null ? null : productoData(cuota.getProducto().getProductoId(), cuota.getProducto().getNombre()))
+                        .build()).toList();
     }
 
     @Override
@@ -207,7 +404,36 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
         var cuota = getChequeraCuotaByUniqueUseCase.getChequeraCuotaByUnique(facultadId, tipoChequeraId,
                 chequeraSerieId, productoId, alternativaId, cuotaId)
                 .orElseThrow(() -> new IllegalStateException("Cannot find ChequeraCuota"));
-        return toCuotaData(cuota);
+        return ChequeraCuotaData.builder()
+                .chequeraCuotaId(cuota.getChequeraCuotaId())
+                .chequeraId(cuota.getChequeraId())
+                .facultadId(cuota.getFacultadId())
+                .tipoChequeraId(cuota.getTipoChequeraId())
+                .chequeraSerieId(cuota.getChequeraSerieId())
+                .productoId(cuota.getProductoId())
+                .alternativaId(cuota.getAlternativaId())
+                .cuotaId(cuota.getCuotaId())
+                .mes(cuota.getMes())
+                .anho(cuota.getAnho())
+                .arancelTipoId(cuota.getArancelTipoId())
+                .vencimiento1(cuota.getVencimiento1())
+                .importe1(cuota.getImporte1())
+                .importe1Original(cuota.getImporte1Original())
+                .vencimiento2(cuota.getVencimiento2())
+                .importe2(cuota.getImporte2())
+                .importe2Original(cuota.getImporte2Original())
+                .vencimiento3(cuota.getVencimiento3())
+                .importe3(cuota.getImporte3())
+                .importe3Original(cuota.getImporte3Original())
+                .codigoBarras(cuota.getCodigoBarras())
+                .i2Of5(cuota.getI2Of5())
+                .pagado(cuota.getPagado())
+                .baja(cuota.getBaja())
+                .manual(cuota.getManual())
+                .compensada(cuota.getCompensada())
+                .tramoId(cuota.getTramoId())
+                .producto(cuota.getProducto() == null ? null : productoData(cuota.getProducto().getProductoId(), cuota.getProducto().getNombre()))
+                .build();
     }
 
     @Override
@@ -219,7 +445,31 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     public List<ChequeraPagoData> findPagosByChequera(Integer facultadId, Integer tipoChequeraId,
                                                       Long chequeraSerieId) {
         return findPagosByChequeraUseCase.findPagosByChequera(facultadId, tipoChequeraId, chequeraSerieId).stream()
-                .map(ChequeraGatewayAdapter::toPagoData).toList();
+                .map(pago -> ChequeraPagoData.builder()
+                        .chequeraPagoId(pago.getChequeraPagoId())
+                        .chequeraCuotaId(pago.getChequeraCuotaId())
+                        .facultadId(pago.getFacultadId())
+                        .tipoChequeraId(pago.getTipoChequeraId())
+                        .chequeraSerieId(pago.getChequeraSerieId())
+                        .productoId(pago.getProductoId())
+                        .alternativaId(pago.getAlternativaId())
+                        .cuotaId(pago.getCuotaId())
+                        .orden(pago.getOrden())
+                        .mes(pago.getMes())
+                        .anho(pago.getAnho())
+                        .fecha(pago.getFecha())
+                        .acreditacion(pago.getAcreditacion())
+                        .importe(pago.getImporte())
+                        .path(pago.getPath())
+                        .archivo(pago.getArchivo())
+                        .observaciones(pago.getObservaciones())
+                        .archivoBancoId(pago.getArchivoBancoId())
+                        .archivoBancoIdAcreditacion(pago.getArchivoBancoIdAcreditacion())
+                        .verificador(pago.getVerificador())
+                        .tipoPagoId(pago.getTipoPagoId())
+                        .idMercadoPago(pago.getIdMercadoPago())
+                        .tipoPago(pago.getTipoPago() == null ? null : tipoPagoData(pago.getTipoPago().getTipoPagoId(), pago.getTipoPago().getNombre()))
+                        .build()).toList();
     }
 
     @Override
@@ -267,32 +517,56 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     public FacultadData findFacultad(Integer facultadId) {
         var facultad = getFacultadByIdUseCase.getById(facultadId)
                 .orElseThrow(() -> new IllegalStateException("Cannot find Facultad " + facultadId));
-        return MAPPER.convertValue(facultad, FacultadData.class);
+        return FacultadData.builder()
+                .facultadId(facultad.getFacultadId())
+                .nombre(facultad.getNombre())
+                .apiserver(facultad.getApiserver())
+                .apiport(facultad.getApiport())
+                .build();
     }
 
     @Override
     public Optional<FacultadData> findFacultadOptional(Integer facultadId) {
         return getFacultadByIdUseCase.getById(facultadId)
-                .map(facultad -> MAPPER.convertValue(facultad, FacultadData.class));
+                .map(facultad -> FacultadData.builder()
+                        .facultadId(facultad.getFacultadId())
+                        .nombre(facultad.getNombre())
+                        .apiserver(facultad.getApiserver())
+                        .apiport(facultad.getApiport())
+                        .build());
     }
 
     @Override
     public TipoChequeraData findTipoChequera(Integer tipoChequeraId) {
         var tipoChequera = getTipoChequeraByIdUseCase.getTipoChequeraById(tipoChequeraId)
                 .orElseThrow(() -> new IllegalStateException("Cannot find TipoChequera " + tipoChequeraId));
-        return MAPPER.convertValue(tipoChequera, TipoChequeraData.class);
+        return TipoChequeraData.builder()
+                .tipoChequeraId(tipoChequera.getTipoChequeraId())
+                .nombre(tipoChequera.getNombre())
+                .build();
     }
 
     @Override
     public PersonaData findPersona(BigDecimal personaId, Integer documentoId) {
-        return MAPPER.convertValue(getPersonaByUniqueUseCase.findByUnique(personaId, documentoId), PersonaData.class);
+        var persona = getPersonaByUniqueUseCase.findByUnique(personaId, documentoId);
+        return PersonaData.builder()
+                .personaId(persona.getPersonaId())
+                .documentoId(persona.getDocumentoId())
+                .apellido(persona.getApellido())
+                .nombre(persona.getNombre())
+                .build();
     }
 
     @Override
     public Optional<PersonaData> findPersonaOptional(BigDecimal personaId, Integer documentoId) {
         try {
-            return Optional.of(MAPPER.convertValue(getPersonaByUniqueUseCase.findByUnique(personaId, documentoId),
-                    PersonaData.class));
+            var persona = getPersonaByUniqueUseCase.findByUnique(personaId, documentoId);
+            return Optional.of(PersonaData.builder()
+                .personaId(persona.getPersonaId())
+                .documentoId(persona.getDocumentoId())
+                .apellido(persona.getApellido())
+                .nombre(persona.getNombre())
+                .build());
         } catch (Exception e) {
             return Optional.empty();
         }
@@ -300,14 +574,26 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
 
     @Override
     public PersonaData findPersonaById(BigDecimal personaId) {
-        return MAPPER.convertValue(getPersonaByIdUseCase.findByPersonaId(personaId), PersonaData.class);
+        var persona = getPersonaByIdUseCase.findByPersonaId(personaId);
+        return PersonaData.builder()
+                .personaId(persona.getPersonaId())
+                .documentoId(persona.getDocumentoId())
+                .apellido(persona.getApellido())
+                .nombre(persona.getNombre())
+                .build();
     }
 
     @Override
     public Optional<DomicilioData> findDomicilio(BigDecimal personaId, Integer documentoId) {
         try {
-            return Optional.of(MAPPER.convertValue(getDomicilioByUniqueUseCase.getDomicilioByUnique(personaId,
-                    documentoId), DomicilioData.class));
+            var domicilio = getDomicilioByUniqueUseCase.getDomicilioByUnique(personaId, documentoId);
+            return Optional.of(DomicilioData.builder()
+                .domicilioId(domicilio.getDomicilioId())
+                .personaId(domicilio.getPersonaId())
+                .documentoId(domicilio.getDocumentoId())
+                .emailPersonal(domicilio.getEmailPersonal())
+                .emailInstitucional(domicilio.getEmailInstitucional())
+                .build());
         } catch (Exception e) {
             return Optional.empty();
         }
@@ -320,7 +606,13 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
             var domicilio = getDomicilioByUniqueUseCase.getDomicilioByUnique(personaId, documentoId);
             domicilio.setEmailInstitucional(email);
             return updateDomicilioUseCase.updateDomicilio(domicilio.getDomicilioId(), domicilio)
-                    .map(d -> MAPPER.convertValue(d, DomicilioData.class));
+                    .map(actualizado -> DomicilioData.builder()
+                        .domicilioId(actualizado.getDomicilioId())
+                        .personaId(actualizado.getPersonaId())
+                        .documentoId(actualizado.getDocumentoId())
+                        .emailPersonal(actualizado.getEmailPersonal())
+                        .emailInstitucional(actualizado.getEmailInstitucional())
+                        .build());
         } catch (Exception e) {
             return Optional.empty();
         }
@@ -330,32 +622,53 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     public LectivoData findLectivo(Integer lectivoId) {
         var lectivo = getLectivoByIdUseCase.getLectivoById(lectivoId)
                 .orElseThrow(() -> new IllegalStateException("Cannot find Lectivo " + lectivoId));
-        return MAPPER.convertValue(lectivo, LectivoData.class);
+        return LectivoData.builder()
+                .lectivoId(lectivo.getLectivoId())
+                .nombre(lectivo.getNombre())
+                .fechaInicio(lectivo.getFechaInicio())
+                .fechaFinal(lectivo.getFechaFinal())
+                .build();
     }
 
     @Override
     public Optional<LectivoData> findLectivoOptional(Integer lectivoId) {
         return getLectivoByIdUseCase.getLectivoById(lectivoId)
-                .map(lectivo -> MAPPER.convertValue(lectivo, LectivoData.class));
+                .map(lectivo -> LectivoData.builder()
+                        .lectivoId(lectivo.getLectivoId())
+                        .nombre(lectivo.getNombre())
+                        .fechaInicio(lectivo.getFechaInicio())
+                        .fechaFinal(lectivo.getFechaFinal())
+                        .build());
     }
 
     @Override
     public LectivoData findLectivoByFecha(OffsetDateTime fecha) {
         var lectivo = getLectivoByFechaUseCase.getLectivoByFecha(fecha)
                 .orElseThrow(() -> new IllegalStateException("Cannot find Lectivo at " + fecha));
-        return MAPPER.convertValue(lectivo, LectivoData.class);
+        return LectivoData.builder()
+                .lectivoId(lectivo.getLectivoId())
+                .nombre(lectivo.getNombre())
+                .fechaInicio(lectivo.getFechaInicio())
+                .fechaFinal(lectivo.getFechaFinal())
+                .build();
     }
 
     @Override
     public Optional<ArancelTipoData> findArancelTipo(Integer arancelTipoId) {
         return getArancelTipoByIdUseCase.getArancelTipoById(arancelTipoId)
-                .map(a -> MAPPER.convertValue(a, ArancelTipoData.class));
+                .map(arancel -> ArancelTipoData.builder()
+                        .arancelTipoId(arancel.getArancelTipoId())
+                        .descripcion(arancel.getDescripcion())
+                        .build());
     }
 
     @Override
     public Optional<GeograficaData> findGeografica(Integer geograficaId) {
         return getGeograficaByIdUseCase.getGeograficaById(geograficaId)
-                .map(g -> MAPPER.convertValue(g, GeograficaData.class));
+                .map(geografica -> GeograficaData.builder()
+                        .geograficaId(geografica.getGeograficaId())
+                        .nombre(geografica.getNombre())
+                        .build());
     }
 
     @Override
@@ -368,7 +681,17 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     public Optional<MercadoPagoContextData> findActiveContext(Long chequeraCuotaId) {
         try {
             var context = findActiveByChequeraCuotaIdUseCase.findActiveByChequeraCuotaId(chequeraCuotaId);
-            return Optional.of(MAPPER.convertValue(context, MercadoPagoContextData.class));
+            return Optional.of(MercadoPagoContextData.builder()
+                .mercadoPagoContextId(context.getMercadoPagoContextId())
+                .chequeraCuotaId(context.getChequeraCuotaId())
+                .initPoint(context.getInitPoint())
+                .fechaVencimiento(context.getFechaVencimiento())
+                .importe(context.getImporte())
+                .preferenceId(context.getPreferenceId())
+                .preference(context.getPreference())
+                .activo(context.getActivo())
+                .status(context.getStatus())
+                .build());
         } catch (Exception e) {
             return Optional.empty();
         }
@@ -379,14 +702,40 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                                Integer alternativaId) {
         return chequeraDebitoUseCase
                 .findOptionalLastByChequera(facultadId, tipoChequeraId, chequeraSerieId, alternativaId)
-                .map(debito -> MAPPER.convertValue(debito, DebitoData.class));
+                .map(debito -> DebitoData.builder()
+                        .facultadId(debito.getFacultadId())
+                        .tipoChequeraId(debito.getTipoChequeraId())
+                        .chequeraSerieId(debito.getChequeraSerieId())
+                        .chequeraId(debito.getChequeraId())
+                        .productoId(debito.getProductoId())
+                        .alternativaId(debito.getAlternativaId())
+                        .cuotaId(debito.getCuotaId())
+                        .debitoTipoId(debito.getDebitoTipoId())
+                        .cbu(debito.getCbu())
+                        .numeroTarjeta(debito.getNumeroTarjeta())
+                        .observaciones(debito.getObservaciones())
+                        .fechaBaja(debito.getFechaBaja())
+                        .build());
     }
 
     @Override
     public List<DebitoData> findDebitosByAlternativa(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                                      Integer alternativaId, Integer debitoTipoId) {
         return chequeraDebitoUseCase.findAllByAlternativa(facultadId, tipoChequeraId, chequeraSerieId, alternativaId,
-                debitoTipoId).stream().map(debito -> MAPPER.convertValue(debito, DebitoData.class)).toList();
+                debitoTipoId).stream().map(debito -> DebitoData.builder()
+                        .facultadId(debito.getFacultadId())
+                        .tipoChequeraId(debito.getTipoChequeraId())
+                        .chequeraSerieId(debito.getChequeraSerieId())
+                        .chequeraId(debito.getChequeraId())
+                        .productoId(debito.getProductoId())
+                        .alternativaId(debito.getAlternativaId())
+                        .cuotaId(debito.getCuotaId())
+                        .debitoTipoId(debito.getDebitoTipoId())
+                        .cbu(debito.getCbu())
+                        .numeroTarjeta(debito.getNumeroTarjeta())
+                        .observaciones(debito.getObservaciones())
+                        .fechaBaja(debito.getFechaBaja())
+                        .build()).toList();
     }
 
     @Override
@@ -401,29 +750,72 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
     public Optional<SpoterDataData> findSpoterData(BigDecimal personaId, Integer documentoId, Integer facultadId,
                                                    Integer geograficaId, Integer lectivoId) {
         return spoterDataUseCase.findOptionalByUnique(personaId, documentoId, facultadId, geograficaId, lectivoId)
-                .map(data -> MAPPER.convertValue(data, SpoterDataData.class));
+                .map(data -> SpoterDataData.builder()
+                        .spoterDataId(data.getSpoterDataId())
+                        .personaId(data.getPersonaId())
+                        .documentoId(data.getDocumentoId())
+                        .apellido(data.getApellido())
+                        .nombre(data.getNombre())
+                        .facultadId(data.getFacultadId())
+                        .geograficaId(data.getGeograficaId())
+                        .lectivoId(data.getLectivoId())
+                        .planId(data.getPlanId())
+                        .carreraId(data.getCarreraId())
+                        .emailPersonal(data.getEmailPersonal())
+                        .celular(data.getCelular())
+                        .status(data.getStatus())
+                        .message(data.getMessage())
+                        .tipoChequeraId(data.getTipoChequeraId())
+                        .chequeraSerieId(data.getChequeraSerieId())
+                        .alternativaId(data.getAlternativaId())
+                        .build());
     }
 
     @Override
     public SpoterDataData addSpoterData(SpoterDataData data) {
-        return MAPPER.convertValue(spoterDataUseCase.addSpoterData(data.getSpoterDataId(), data.getPersonaId(),
+        var saved = spoterDataUseCase.addSpoterData(data.getSpoterDataId(), data.getPersonaId(),
                 data.getDocumentoId(), data.getApellido(), data.getNombre(), data.getFacultadId(),
                 data.getGeograficaId(), data.getLectivoId(), data.getPlanId(), data.getCarreraId(),
                 data.getEmailPersonal(), data.getCelular(), data.getStatus(), data.getMessage(),
-                data.getTipoChequeraId(), data.getChequeraSerieId(), data.getAlternativaId()), SpoterDataData.class);
+                data.getTipoChequeraId(), data.getChequeraSerieId(), data.getAlternativaId());
+        return SpoterDataData.builder()
+                .spoterDataId(saved.getSpoterDataId())
+                .personaId(saved.getPersonaId())
+                .documentoId(saved.getDocumentoId())
+                .apellido(saved.getApellido())
+                .nombre(saved.getNombre())
+                .facultadId(saved.getFacultadId())
+                .geograficaId(saved.getGeograficaId())
+                .lectivoId(saved.getLectivoId())
+                .planId(saved.getPlanId())
+                .carreraId(saved.getCarreraId())
+                .emailPersonal(saved.getEmailPersonal())
+                .celular(saved.getCelular())
+                .status(saved.getStatus())
+                .message(saved.getMessage())
+                .tipoChequeraId(saved.getTipoChequeraId())
+                .chequeraSerieId(saved.getChequeraSerieId())
+                .alternativaId(saved.getAlternativaId())
+                .build();
     }
 
     @Override
     public Optional<LegajoData> findLegajo(Integer facultadId, BigDecimal personaId, Integer documentoId) {
         return findLegajoByUniqueUseCase.findByFacultadIdAndPersonaIdAndDocumentoId(facultadId, personaId,
-                documentoId).map(legajo -> MAPPER.convertValue(legajo, LegajoData.class));
+                documentoId).map(legajo -> LegajoData.builder()
+                        .facultadId(legajo.getFacultadId())
+                        .planId(legajo.getPlanId())
+                        .carreraId(legajo.getCarreraId())
+                        .build());
     }
 
     @Override
     public Optional<CarreraData> findCarrera(Integer facultadId, Integer planId, Integer carreraId) {
         return getCarreraByFacultadIdAndPlanIdAndCarreraIdUseCase
                 .getCarreraByFacultadIdAndPlanIdAndCarreraId(facultadId, planId, carreraId)
-                .map(carrera -> MAPPER.convertValue(carrera, CarreraData.class));
+                .map(carrera -> CarreraData.builder()
+                        .nombre(carrera.getNombre())
+                        .build());
     }
 
     @Override
@@ -432,7 +824,10 @@ public class ChequeraGatewayAdapter implements ChequeraGateway {
                                                                    Integer alternativaId) {
         return getLectivoAlternativaByUniqueUseCase
                 .getLectivoAlternativaByUnique(facultadId, lectivoId, tipoChequeraId, productoId, alternativaId)
-                .map(la -> MAPPER.convertValue(la, LectivoAlternativaData.class));
+                .map(la -> LectivoAlternativaData.builder()
+                        .titulo(la.getTitulo())
+                        .cuotas(la.getCuotas())
+                        .build());
     }
 
     @Override

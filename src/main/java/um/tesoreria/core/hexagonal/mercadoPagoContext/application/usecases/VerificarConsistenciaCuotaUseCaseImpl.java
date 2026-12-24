@@ -3,21 +3,20 @@ package um.tesoreria.core.hexagonal.mercadoPagoContext.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceClient;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.ConsistenciaCuotaContextoPolicy;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.CuotaLockRegistry;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.VencimientoMercadoPagoResolver;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ChequeraCuotaCore;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PreferenciaPatch;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.VencimientoMercadoPago;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.VerificarConsistenciaCuotaUseCase;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.ChequeraCuotaCorePort;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPreferenceGateway;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -46,11 +45,11 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
     private static final byte ACTIVO = 1;
     private static final byte PENDIENTE = 1;
 
-    private final ChequeraCuotaService chequeraCuotaService;
+    private final ChequeraCuotaCorePort chequeraCuotaCorePort;
     private final MercadoPagoContextRepository contextoRepository;
     private final VencimientoMercadoPagoResolver vencimientoResolver;
     private final ConsistenciaCuotaContextoPolicy policy;
-    private final PreferenceClient preferenceClient;
+    private final MercadoPagoPreferenceGateway preferenceGateway;
     private final CuotaLockRegistry cuotaLockRegistry;
     private final Clock clock;
 
@@ -69,16 +68,28 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
     }
 
     private ConsistenciaContexto doVerificar(Long chequeraCuotaId, boolean dryRun, boolean crearSiFalta) {
-        ChequeraCuota cuota;
+        ChequeraCuotaCore cuota;
         try {
-            cuota = chequeraCuotaService.findByChequeraCuotaId(chequeraCuotaId);
-        } catch (ChequeraCuotaException e) {
-            return ConsistenciaContexto.builder()
-                    .chequeraCuotaId(chequeraCuotaId)
-                    .dryRun(dryRun)
-                    .estado(EstadoConsistencia.CUOTA_NO_ENCONTRADA)
-                    .error(e.getMessage())
-                    .build();
+            var optional = chequeraCuotaCorePort.findById(chequeraCuotaId);
+            if (optional.isEmpty()) {
+                return ConsistenciaContexto.builder()
+                        .chequeraCuotaId(chequeraCuotaId)
+                        .dryRun(dryRun)
+                        .estado(EstadoConsistencia.CUOTA_NO_ENCONTRADA)
+                        .error("Cannot find ChequeraCuota " + chequeraCuotaId)
+                        .build();
+            }
+            cuota = optional.get();
+        } catch (RuntimeException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("Cannot find ChequeraCuota ")) {
+                return ConsistenciaContexto.builder()
+                        .chequeraCuotaId(chequeraCuotaId)
+                        .dryRun(dryRun)
+                        .estado(EstadoConsistencia.CUOTA_NO_ENCONTRADA)
+                        .error(e.getMessage())
+                        .build();
+            }
+            throw e;
         }
 
         if (noAplica(cuota)) {
@@ -178,10 +189,10 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
         return actualizarPreferencia(cuota, contexto, destino, builder);
     }
 
-    private ConsistenciaContexto crearContextoYPreferencia(ChequeraCuota cuota, VencimientoMercadoPago destino,
+    private ConsistenciaContexto crearContextoYPreferencia(ChequeraCuotaCore cuota, VencimientoMercadoPago destino,
                                                            ConsistenciaContexto.ConsistenciaContextoBuilder builder) {
         var contexto = contextoRepository.save(MercadoPagoContext.builder()
-                .chequeraCuotaId(cuota.getChequeraCuotaId())
+                .chequeraCuotaId(cuota.chequeraCuotaId())
                 .fechaVencimiento(destino.fechaVencimiento())
                 .importe(destino.importe())
                 .changed(PENDIENTE)
@@ -192,26 +203,26 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
         return crearPreferencia(cuota, contexto, destino, builder);
     }
 
-    private ConsistenciaContexto crearPreferencia(ChequeraCuota cuota, MercadoPagoContext contexto,
+    private ConsistenciaContexto crearPreferencia(ChequeraCuotaCore cuota, MercadoPagoContext contexto,
                                                   VencimientoMercadoPago destino,
                                                   ConsistenciaContexto.ConsistenciaContextoBuilder builder) {
         return llamarMercadoPago(cuota, contexto, destino, builder, EstadoConsistencia.CREADO);
     }
 
-    private ConsistenciaContexto actualizarPreferencia(ChequeraCuota cuota, MercadoPagoContext contexto,
+    private ConsistenciaContexto actualizarPreferencia(ChequeraCuotaCore cuota, MercadoPagoContext contexto,
                                                        VencimientoMercadoPago destino,
                                                        ConsistenciaContexto.ConsistenciaContextoBuilder builder) {
         return llamarMercadoPago(cuota, contexto, destino, builder, EstadoConsistencia.ACTUALIZADO);
     }
 
-    private ConsistenciaContexto llamarMercadoPago(ChequeraCuota cuota, MercadoPagoContext contexto,
+    private ConsistenciaContexto llamarMercadoPago(ChequeraCuotaCore cuota, MercadoPagoContext contexto,
                                                    VencimientoMercadoPago destino,
                                                    ConsistenciaContexto.ConsistenciaContextoBuilder builder,
                                                    EstadoConsistencia exito) {
         try {
-            var respuesta = preferenceClient.createPreference(UMPreferenceMPDto.builder()
+            var respuesta = preferenceGateway.createPreference(UMPreferenceMPDto.builder()
                     .mercadoPagoContext(contexto)
-                    .chequeraCuota(cuota)
+                    .chequeraCuota(cuota.raw())
                     .build());
             if (respuesta == null) {
                 return builder
@@ -221,7 +232,7 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
             }
         } catch (RuntimeException e) {
             log.warn("Consistencia MP - cuota {}: fallo al actualizar la preferencia: {}",
-                    cuota.getChequeraCuotaId(), e.getMessage());
+                    cuota.chequeraCuotaId(), e.getMessage());
             return builder
                     .estado(EstadoConsistencia.ERROR)
                     .error(e.getMessage())
@@ -259,8 +270,8 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
                 .build();
     }
 
-    private VencimientoMercadoPago resolverDestino(ChequeraCuota cuota, OffsetDateTime hoy) {
-        if (cuota.getVencimiento1() == null || cuota.getVencimiento2() == null) {
+    private VencimientoMercadoPago resolverDestino(ChequeraCuotaCore cuota, OffsetDateTime hoy) {
+        if (cuota.vencimiento1() == null || cuota.vencimiento2() == null) {
             return null;
         }
         try {
@@ -268,13 +279,13 @@ public class VerificarConsistenciaCuotaUseCaseImpl implements VerificarConsisten
             return policy.destinoVigente(destino, hoy) ? destino : null;
         } catch (RuntimeException e) {
             log.warn("Consistencia MP - cuota {}: no se pudo resolver el vencimiento: {}",
-                    cuota.getChequeraCuotaId(), e.getMessage());
+                    cuota.chequeraCuotaId(), e.getMessage());
             return null;
         }
     }
 
-    private boolean noAplica(ChequeraCuota cuota) {
-        return activo(cuota.getPagado()) || activo(cuota.getBaja()) || activo(cuota.getCompensada());
+    private boolean noAplica(ChequeraCuotaCore cuota) {
+        return activo(cuota.pagado()) || activo(cuota.baja()) || activo(cuota.compensada());
     }
 
     private boolean activo(Byte flag) {

@@ -17,8 +17,4 @@ public class ContactoGuarani {
     private String telefonoCodigoArea;
     private String telefonoNumero;
 
-    public String jsonify() {
-        return um.tesoreria.core.util.Jsonifier.builder(this).build();
-    }
-
 }

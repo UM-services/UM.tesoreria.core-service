@@ -10,12 +10,11 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequer
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorImpresion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.ObtenerBorradorImpresionUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,8 +26,8 @@ import java.util.Objects;
 public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpresionUseCase {
 
     private final BorradorEmisionService borradorEmisionService;
-    private final PersonaService personaService;
-    private final LectivoService lectivoService;
+    private final EmisionPersonaGateway personaGateway;
+    private final EmisionCatalogoGateway catalogoGateway;
 
     @Override
     public BorradorImpresion obtener(Long borradorId) {
@@ -38,8 +37,8 @@ public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpre
                     "El borrador está " + borrador.getEstado() + ": sólo se imprime como borrador mientras está ABIERTO");
         }
 
-        Persona persona = persona(borrador);
-        Lectivo lectivo = lectivo(borrador.getLectivoId());
+        PersonaEmision persona = persona(borrador);
+        String lectivoNombre = lectivoNombre(borrador.getLectivoId());
         String alternativaTitulo = tituloAlternativa(borrador.getAlternativas(), null, borrador.getAlternativaId());
         String arancelDescripcion = nombreArancel(borrador);
 
@@ -64,7 +63,7 @@ public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpre
                 .tipoChequeraId(borrador.getTipoChequeraId())
                 .tipoChequeraNombre(borrador.getTipoChequeraNombre())
                 .lectivoId(borrador.getLectivoId())
-                .lectivoNombre(lectivo == null ? null : lectivo.getNombre())
+                .lectivoNombre(lectivoNombre)
                 .arancelTipoId(borrador.getArancelTipoId())
                 .arancelTipoDescripcion(arancelDescripcion)
                 .alternativaId(borrador.getAlternativaId())
@@ -114,9 +113,9 @@ public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpre
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private Persona persona(BorradorChequera borrador) {
+    private PersonaEmision persona(BorradorChequera borrador) {
         try {
-            return personaService.findByUnique(borrador.getPersonaId(), borrador.getDocumentoId());
+            return personaGateway.findPersona(borrador.getPersonaId(), borrador.getDocumentoId());
         } catch (RuntimeException e) {
             log.warn("Impresión de borrador {}: sin datos de persona {}/{}", borrador.getBorradorId(),
                     borrador.getPersonaId(), borrador.getDocumentoId());
@@ -124,9 +123,9 @@ public class ObtenerBorradorImpresionUseCaseImpl implements ObtenerBorradorImpre
         }
     }
 
-    private Lectivo lectivo(Integer lectivoId) {
+    private String lectivoNombre(Integer lectivoId) {
         try {
-            return lectivoService.findByLectivoId(lectivoId);
+            return catalogoGateway.lectivoNombre(lectivoId).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }

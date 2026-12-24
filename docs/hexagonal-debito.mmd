@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Debito (Fase 5 parte 3a, 2026-12-20)
+title: Arquitectura Hexagonal - Módulo Debito (Fase 5 parte 3a, 2026-12-20 · v16.0.6)
 ---
 
 classDiagram
@@ -9,6 +9,14 @@ classDiagram
         class Debito
         class DebitoRepository {
             << interface >>
+        }
+        class ChequeraDebitoUseCase {
+            << interface >>
+            +findOptionalByDebitoId(Long) Optional~Debito~
+            +findOptionalByCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) Optional~Debito~
+            +marcarArchivoBanco(Long, Long)
+            +marcarRechazado(Long, String, Long)
+            +findAllByArchivoBancoIds(Collection~Long~) List~Debito~
         }
     }
 
@@ -26,6 +34,7 @@ classDiagram
     }
 
     DebitoController --> DebitoService
+    DebitoService ..|> ChequeraDebitoUseCase : implements
     DebitoService --> DebitoRepository
     DebitoService --> DebitoException
     DebitoRepositoryAdapter ..|> DebitoRepository

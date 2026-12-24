@@ -7,16 +7,13 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
-import um.tesoreria.core.hexagonal.personas.documento.infrastructure.persistence.entity.DocumentoEntity;
-import um.tesoreria.core.hexagonal.personas.documento.infrastructure.persistence.repository.JpaDocumentoRepository;
+import um.tesoreria.core.hexagonal.personas.documento.domain.ports.in.GetAllDocumentosUseCase;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaSugerencia;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaChequeraGateway;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaSugerenciaRepository;
 import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.infrastructure.persistence.entity.UsuarioChequeraFacultadEntity;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -40,19 +37,29 @@ import java.util.stream.Collectors;
 public class JpaPersonaSugerenciaRepositoryAdapter implements PersonaSugerenciaRepository {
 
     private final EntityManager entityManager;
-    private final JpaDocumentoRepository documentoRepository;
+    private final PersonaChequeraGateway personaChequeraGateway;
+    private final GetAllDocumentosUseCase getAllDocumentosUseCase;
 
     @Override
     public List<PersonaSugerencia> findByUsuarioAndTerms(Long userId, List<String> terms, int limite) {
         if (terms == null || terms.isEmpty()) {
             return List.of();
         }
+        List<Integer> facultades = personaChequeraGateway.findFacultadesByUsuarioId(userId);
+        if (facultades.isEmpty()) {
+            return List.of();
+        }
+        Set<String> claves = new LinkedHashSet<>(
+                personaChequeraGateway.findPersonaKeysByFacultades(facultades));
+        if (claves.isEmpty()) {
+            return List.of();
+        }
+
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = builder.createTupleQuery();
         Root<PersonaEntity> persona = query.from(PersonaEntity.class);
 
         List<Predicate> condiciones = new ArrayList<>();
-        condiciones.add(builder.exists(chequeraDeFacultadesDelUsuario(query, builder, persona, userId)));
         for (String term : terms) {
             String patron = "%" + escapeLike(term) + "%";
             condiciones.add(builder.or(
@@ -78,46 +85,33 @@ public class JpaPersonaSugerenciaRepositoryAdapter implements PersonaSugerenciaR
                         builder.asc(persona.get("personaId")),
                         builder.asc(persona.get("documentoId")));
 
-        List<Tuple> filas = entityManager.createQuery(query).setMaxResults(limite).getResultList();
-        Map<Integer, String> documentos = documentos(filas);
-        return filas.stream()
-                .map(fila -> new PersonaSugerencia(
-                        fila.get("personaId", BigDecimal.class),
-                        fila.get("documentoId", Integer.class),
-                        documentos.get(fila.get("documentoId", Integer.class)),
-                        fila.get("apellido", String.class),
-                        fila.get("nombre", String.class)))
-                .toList();
-    }
-
-    /** {@code EXISTS (chequera_serie de las facultades del usuario para esta persona)}. */
-    private Subquery<Integer> chequeraDeFacultadesDelUsuario(CriteriaQuery<?> query, CriteriaBuilder builder,
-                                                             Root<PersonaEntity> persona, Long userId) {
-        Subquery<Integer> existe = query.subquery(Integer.class);
-        Root<ChequeraSerieEntity> serie = existe.from(ChequeraSerieEntity.class);
-
-        Subquery<Integer> facultades = existe.subquery(Integer.class);
-        Root<UsuarioChequeraFacultadEntity> asignada = facultades.from(UsuarioChequeraFacultadEntity.class);
-        facultades.select(asignada.get("facultadId"))
-                .where(builder.equal(asignada.get("userId"), userId));
-
-        existe.select(builder.literal(1)).where(
-                builder.equal(serie.get("personaId"), persona.get("personaId")),
-                builder.equal(serie.get("documentoId"), persona.get("documentoId")),
-                serie.get("facultadId").in(facultades));
-        return existe;
-    }
-
-    private Map<Integer, String> documentos(List<Tuple> filas) {
-        Set<Integer> ids = new LinkedHashSet<>();
+        List<Tuple> filas = entityManager.createQuery(query).getResultList();
+        Map<Integer, String> documentos = documentos();
+        List<PersonaSugerencia> sugerencias = new ArrayList<>();
         for (Tuple fila : filas) {
+            BigDecimal personaId = fila.get("personaId", BigDecimal.class);
             Integer documentoId = fila.get("documentoId", Integer.class);
-            if (documentoId != null) {
-                ids.add(documentoId);
+            if (personaId == null || documentoId == null
+                    || !claves.contains(personaId.toPlainString() + "." + documentoId)) {
+                continue;
+            }
+            sugerencias.add(new PersonaSugerencia(
+                    personaId,
+                    documentoId,
+                    documentos.get(documentoId),
+                    fila.get("apellido", String.class),
+                    fila.get("nombre", String.class)));
+            if (sugerencias.size() >= limite) {
+                break;
             }
         }
-        return documentoRepository.findAllById(ids).stream()
-                .collect(Collectors.toMap(DocumentoEntity::getDocumentoId, DocumentoEntity::getNombre, (a, b) -> a));
+        return sugerencias;
+    }
+
+    private Map<Integer, String> documentos() {
+        return getAllDocumentosUseCase.getAllDocumentos().stream()
+                .collect(Collectors.toMap(documento -> documento.getDocumentoId(), documento -> documento.getNombre(),
+                        (a, b) -> a));
     }
 
     private static String escapeLike(String term) {

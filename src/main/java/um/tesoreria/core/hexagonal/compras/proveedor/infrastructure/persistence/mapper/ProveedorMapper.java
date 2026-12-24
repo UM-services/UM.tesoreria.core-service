@@ -1,7 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.mapper;
 
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorSearch;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
@@ -9,12 +8,6 @@ import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.
 
 @Component
 public class ProveedorMapper {
-
-    private final CuentaMapper cuentaMapper;
-
-    public ProveedorMapper(CuentaMapper cuentaMapper) {
-        this.cuentaMapper = cuentaMapper;
-    }
 
     public ProveedorEntity toEntity(Proveedor domain) {
         if (domain == null) return null;
@@ -55,7 +48,6 @@ public class ProveedorMapper {
                 .numeroCuenta(entity.getNumeroCuenta())
                 .habilitado(entity.getHabilitado())
                 .cbu(entity.getCbu())
-                .cuenta(cuentaMapper.toDomain(entity.getCuenta()))
                 .build();
     }
 

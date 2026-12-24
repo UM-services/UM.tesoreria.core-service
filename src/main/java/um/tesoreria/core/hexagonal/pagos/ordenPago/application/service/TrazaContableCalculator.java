@@ -2,28 +2,15 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.AsientoPropuesto;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.AsientoPropuestoBuilder;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoGasto;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.LineaPropuesta;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoContexto;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrigenAsiento;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAccion;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAsiento;
-import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionPlan;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.application.service.ProveedorPagoService;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.*;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -48,13 +35,12 @@ public class TrazaContableCalculator {
 
     private static final Integer COMPROBANTE_COSTOS = 1;
 
-    private final ProveedorMovimientoService proveedorMovimientoService;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
     private final OrdenPagoPreparador ordenPagoPreparador;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final ProveedorPagoService proveedorPagoService;
+    private final OrdenPagoContableGateway contableGateway;
 
     public ReconstruccionPlan calcular(Long proveedorMovimientoId) {
-        ProveedorMovimiento ordenPago = proveedorMovimientoService.findByProveedorMovimientoId(proveedorMovimientoId);
+        OrdenPagoMovimiento ordenPago = referenciaGateway.getMovimientoById(proveedorMovimientoId);
         List<AsientoPropuesto> propuestos = propuestasDe(ordenPago);
         Set<Long> facturasPago = facturasDePago(ordenPago.getProveedorMovimientoId());
         List<ReconstruccionAsiento> asientos = new ArrayList<>();
@@ -83,7 +69,7 @@ public class TrazaContableCalculator {
      * Una OP directa no tiene proveedor ni facturas: el legacy la reconstruye con
      * {@code makeAsientosDirecta}, tomando como gastos las líneas al debe de su propio asiento.
      */
-    private List<AsientoPropuesto> propuestasDe(ProveedorMovimiento ordenPago) {
+    private List<AsientoPropuesto> propuestasDe(OrdenPagoMovimiento ordenPago) {
         if (ordenPago.getProveedorId() != null) {
             return AsientoPropuestoBuilder.buildOrdenPago(ordenPagoPreparador.contextoDe(ordenPago), false);
         }
@@ -91,12 +77,12 @@ public class TrazaContableCalculator {
                 ordenPagoPreparador.contextoDirectaDe(ordenPago, gastosDe(ordenPago)), false);
     }
 
-    private List<ContextoGasto> gastosDe(ProveedorMovimiento ordenPago) {
+    private List<ContextoGasto> gastosDe(OrdenPagoMovimiento ordenPago) {
         if (ordenPago.getFechaContable() == null || ordenPago.getOrdenContable() == null
                 || ordenPago.getOrdenContable() == 0) {
             return List.of();
         }
-        return cuentaMovimientoService.findAllByAsiento(ordenPago.getFechaContable(), ordenPago.getOrdenContable(), 0, 2)
+        return contableGateway.findLineasAsiento(ordenPago.getFechaContable(), ordenPago.getOrdenContable())
                 .stream()
                 .filter(linea -> COMPROBANTE_COSTOS.equals(linea.getComprobanteId()))
                 .filter(linea -> Byte.valueOf((byte) 1).equals(linea.getDebita()))
@@ -104,23 +90,23 @@ public class TrazaContableCalculator {
                 .toList();
     }
 
-    private ReconstruccionAsiento comparar(AsientoPropuesto propuesto, ProveedorMovimiento ordenPago,
-                                          Set<Long> facturasPago) {
+    private ReconstruccionAsiento comparar(AsientoPropuesto propuesto, OrdenPagoMovimiento ordenPago,
+                                           Set<Long> facturasPago) {
         if (propuesto.ordenContable() == null) {
             return new ReconstruccionAsiento(propuesto.fechaContable(), null, propuesto.origenes(),
                     ReconstruccionAccion.CREAR, propuesto.lineas(), List.of(),
                     propuesto.lineas().size(), 0, false);
         }
-        List<CuentaMovimiento> existentes = cuentaMovimientoService
-                .findAllByAsiento(propuesto.fechaContable(), propuesto.ordenContable(), 0, 2);
-        List<CuentaMovimiento> propias = existentes.stream()
+        List<OrdenPagoCuentaMovimiento> existentes = contableGateway
+                .findLineasAsiento(propuesto.fechaContable(), propuesto.ordenContable());
+        List<OrdenPagoCuentaMovimiento> propias = existentes.stream()
                 .filter(linea -> esLineaPropia(linea, propuesto.origenes(), ordenPago, facturasPago))
                 .toList();
         boolean compartido = propias.size() < existentes.size();
-        List<CuentaMovimiento> pendientes = new ArrayList<>(propias);
+        List<OrdenPagoCuentaMovimiento> pendientes = new ArrayList<>(propias);
         List<LineaPropuesta> aAgregar = new ArrayList<>();
         for (LineaPropuesta linea : propuesto.lineas()) {
-            CuentaMovimiento encontrada = pendientes.stream()
+            OrdenPagoCuentaMovimiento encontrada = pendientes.stream()
                     .filter(actual -> coincide(actual, linea))
                     .findFirst()
                     .orElse(null);
@@ -131,7 +117,7 @@ public class TrazaContableCalculator {
             }
         }
         List<Long> idsEliminar = pendientes.stream()
-                .map(CuentaMovimiento::getCuentaMovimientoId)
+                .map(OrdenPagoCuentaMovimiento::getCuentaMovimientoId)
                 .toList();
         ReconstruccionAccion accion = aAgregar.isEmpty() && idsEliminar.isEmpty()
                 ? ReconstruccionAccion.SIN_CAMBIOS
@@ -145,8 +131,8 @@ public class TrazaContableCalculator {
         if (proveedorMovimientoId == null) {
             return Set.of();
         }
-        return proveedorPagoService.findAllByProveedorMovimientoIdPago(proveedorMovimientoId).stream()
-                .map(um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPago::proveedorMovimientoIdFactura)
+        return referenciaGateway.findPagosByPagoId(proveedorMovimientoId).stream()
+                .map(OrdenPagoPago::proveedorMovimientoIdFactura)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
     }
@@ -157,8 +143,8 @@ public class TrazaContableCalculator {
      * aunque comparta el tipo de comprobante (4/5), y una factura no se apropia de líneas de
      * asignación. Así la reconstrucción nunca borra líneas ajenas de un asiento compartido.
      */
-    private boolean esLineaPropia(CuentaMovimiento linea, List<OrigenAsiento> origenes,
-                                  ProveedorMovimiento ordenPago, Set<Long> facturasPago) {
+    private boolean esLineaPropia(OrdenPagoCuentaMovimiento linea, List<OrigenAsiento> origenes,
+                                  OrdenPagoMovimiento ordenPago, Set<Long> facturasPago) {
         Set<Long> facturasOrigen = new HashSet<>();
         for (OrigenAsiento origen : origenes) {
             if (origen.tipo() == OrigenAsiento.Tipo.FACTURA) {
@@ -182,8 +168,7 @@ public class TrazaContableCalculator {
             // Líneas nuevas de FacturaCompraService que históricamente quedaron con pm nulo:
             // se aceptan sólo si el comprobante coincide con el de la factura origen.
             for (Long facturaId : facturasOrigen) {
-                ProveedorMovimiento factura = proveedorMovimientoService
-                        .findByProveedorMovimientoId(facturaId);
+                OrdenPagoMovimiento factura = referenciaGateway.getMovimientoById(facturaId);
                 if (factura != null && Objects.equals(factura.getComprobanteId(), linea.getComprobanteId())) {
                     return true;
                 }
@@ -210,7 +195,7 @@ public class TrazaContableCalculator {
         return false;
     }
 
-    private boolean esAsignacion(CuentaMovimiento linea) {
+    private boolean esAsignacion(OrdenPagoCuentaMovimiento linea) {
         String concepto = linea.getConcepto();
         if (concepto == null) {
             return false;
@@ -221,7 +206,7 @@ public class TrazaContableCalculator {
         return normalizado.contains("asignacion de costos");
     }
 
-    private boolean coincide(CuentaMovimiento actual, LineaPropuesta propuesta) {
+    private boolean coincide(OrdenPagoCuentaMovimiento actual, LineaPropuesta propuesta) {
         return igual(actual.getNumeroCuenta(), propuesta.numeroCuenta())
                 && Objects.equals(actual.getDebita(), propuesta.debita())
                 && igual(actual.getImporte(), propuesta.importe())

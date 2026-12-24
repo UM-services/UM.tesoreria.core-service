@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Cobranzas / Importacion de rendiciones
+title: Arquitectura Hexagonal - Cobranzas / Importacion de rendiciones (v16.0.6)
 ---
 
 classDiagram
@@ -127,6 +127,41 @@ classDiagram
             +String motivoRechazo
             +Long archivoBancoId
         }
+        class SerieImportacion {
+            +Integer alternativaId
+            +String facultadNombre
+            +String tipoChequeraNombre
+            +String geograficaNombre
+            +String personaNombre
+        }
+        class CuotaImportacion {
+            +Long chequeraCuotaId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer mes
+            +Integer anho
+            +BigDecimal importe1
+            +BigDecimal importe2
+            +BigDecimal importe3
+            +String productoNombre
+        }
+        class PagoImportacion {
+            +Long chequeraPagoId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer orden
+            +OffsetDateTime fecha
+            +OffsetDateTime acreditacion
+            +BigDecimal importe
+            +Long archivoBancoId
+            +Long archivoBancoIdAcreditacion
+            +Integer verificador
+        }
     }
 
     namespace domain_ports_in {
@@ -141,6 +176,7 @@ classDiagram
         class ArchivoImportadoRepository { << interface >> }
         class ArchivoBancoRepository { << interface >> }
         class DebitoCobranzaRepository { << interface >> }
+        class ImportacionChequeraGateway { << interface >> }
         class PayPerTicRendicionRepository { << interface >> }
         class ReemplazoRepository { << interface >> }
         class ParserArchivoPago { << interface >> }
@@ -151,9 +187,7 @@ classDiagram
             -List~ParserArchivoPago~ parsers
             -ArchivoImportadoRepository archivoImportadoRepository
             -ArchivoBancoRepository archivoBancoRepository
-            -ChequeraSerieService chequeraSerieService
-            -ChequeraCuotaService chequeraCuotaService
-            -ChequeraPagoService chequeraPagoService
+            -ImportacionChequeraGateway chequeraGateway
             +preview(SolicitudImportacion) PreviewImportacion
             +importar(SolicitudImportacion) ResultadoImportacion
             +reacreditar(Integer, SolicitudImportacion) ResultadoReacreditacion
@@ -184,11 +218,11 @@ classDiagram
         class JpaArchivoImportadoRepositoryAdapter
         class JpaArchivoBancoRepositoryAdapter
         class JpaDebitoCobranzaRepositoryAdapter
+        class JpaImportacionChequeraGatewayAdapter
         class JpaPayPerTicRendicionRepositoryAdapter
         class JpaReemplazoRepositoryAdapter
         class ArchivoImportadoEntity
         class ArchivoBancoEntity
-        class ReemplazoTotalEntity
     }
 
     namespace infrastructure_web {
@@ -213,8 +247,7 @@ classDiagram
     ImportacionPagoService --> DebitoCobranzaRepository : uses
     ImportacionPagoService --> PayPerTicRendicionRepository : uses
     ImportacionPagoService --> ReemplazoRepository : uses
-    ImportacionPagoService --> ChequeraCuotaService : recalcula
-    ImportacionPagoService --> ChequeraPagoService : marcarPago
+    ImportacionPagoService --> ImportacionChequeraGateway : serie, cuota y pago
 
     PreviewImportacionUseCaseImpl ..|> PreviewImportacionUseCase : implements
     ImportarArchivoUseCaseImpl ..|> ImportarArchivoUseCase : implements
@@ -239,13 +272,15 @@ classDiagram
     JpaArchivoImportadoRepositoryAdapter ..|> ArchivoImportadoRepository : implements
     JpaArchivoBancoRepositoryAdapter ..|> ArchivoBancoRepository : implements
     JpaDebitoCobranzaRepositoryAdapter ..|> DebitoCobranzaRepository : implements
+    JpaDebitoCobranzaRepositoryAdapter --> ChequeraDebitoUseCase : usa puerto público
+    JpaImportacionChequeraGatewayAdapter ..|> ImportacionChequeraGateway : implements
     JpaPayPerTicRendicionRepositoryAdapter ..|> PayPerTicRendicionRepository : implements
     JpaPayPerTicRendicionRepositoryAdapter --> PayPerTicUseCase : findPendientesByPeriodo/marcarImportado
     JpaReemplazoRepositoryAdapter ..|> ReemplazoRepository : implements
 
     JpaArchivoImportadoRepositoryAdapter --> ArchivoImportadoEntity : persists
     JpaArchivoBancoRepositoryAdapter --> ArchivoBancoEntity : persists
-    JpaReemplazoRepositoryAdapter --> ReemplazoTotalEntity : persists
+    JpaReemplazoRepositoryAdapter --> ChequeraReemplazoPersistenceUseCase : delega en slice reemplazo
 
     ImportacionPagoController --> ImportacionPagoService : calls
     ImportacionPagoController --> ImportacionPagoDtoMapper : uses
@@ -260,17 +295,15 @@ classDiagram
         << external >>
         +upload(String, String)
     }
-    class ChequeraCuotaService {
+    class ChequeraDebitoUseCase {
         << external >>
-        +findByUnique(Integer, Integer, Long, Integer, Integer, Integer) ChequeraCuota
-        +update(ChequeraCuota, Long) ChequeraCuota
+        +findOptionalByDebitoId(Long) Optional~Debito~
+        +findOptionalByCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) Optional~Debito~
+        +marcarArchivoBanco(Long, Long)
+        +marcarRechazado(Long, String, Long)
+        +findAllByArchivoBancoIds(Collection~Long~) List~Debito~
     }
-    class ChequeraPagoService {
+    class ChequeraReemplazoPersistenceUseCase {
         << external >>
-        +create(ChequeraPago) ChequeraPago
-        +marcarPago(Integer, Integer, Long, Integer, Integer, Integer)
     }
-    class ChequeraSerieService {
-        << external >>
-        +findByUnique(Integer, Integer, Long) ChequeraSerie
-    }
+    note for JpaImportacionChequeraGatewayAdapter "Compone puertos públicos de chequeraSerie, chequeraCuota y chequeraPago: GetChequeraSerieByUniqueUseCase; FindAllCuotasByChequeraUseCase; GetChequeraCuotaByUniqueUseCase; GetChequeraCuotaByIdUseCase; UpdateChequeraCuotaUseCase; FindPagosByArchivoUseCase; DeletePagosByArchivoUseCase; CreateChequeraPagoImportacionUseCase; FindPagosByCuotaUseCase; GetChequeraPagoByIdUseCase; UpdateChequeraPagoUseCase; GetNextOrdenUseCase; MarcarPagoCuotaUseCase."

@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.U
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 
 @Component
 @RequiredArgsConstructor
@@ -25,10 +26,19 @@ public class UpdateProveedorMovimientoCanceladoUseCaseImpl
     }
 
     @Override
-    public void updateFechaAnulacion(Long proveedorMovimientoId, java.time.OffsetDateTime fechaAnulacion) {
+    public void updateFechaAnulacion(Long proveedorMovimientoId, OffsetDateTime fechaAnulacion) {
         ProveedorMovimiento movimiento = repository.findById(proveedorMovimientoId)
                 .orElseThrow(() -> new ProveedorMovimientoException(proveedorMovimientoId));
         movimiento.setFechaAnulacion(fechaAnulacion);
+        repository.save(movimiento);
+    }
+
+    @Override
+    public void updateAsiento(Long proveedorMovimientoId, OffsetDateTime fechaContable, Integer ordenContable) {
+        ProveedorMovimiento movimiento = repository.findById(proveedorMovimientoId)
+                .orElseThrow(() -> new ProveedorMovimientoException(proveedorMovimientoId));
+        movimiento.setFechaContable(fechaContable);
+        movimiento.setOrdenContable(ordenContable);
         repository.save(movimiento);
     }
 }

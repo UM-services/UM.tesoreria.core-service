@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo TipoChequera (v3.49.0)
+title: Arquitectura Hexagonal - Módulo TipoChequera (v3.49.0 · v16.0.6 — sin deuda cross-slice)
 ---
 
 classDiagram
@@ -16,9 +16,26 @@ classDiagram
             +Byte contado
             +Byte multiple
             +String emailCopia
-            +Geografica geografica
-            +ClaseChequera claseChequera
-            +jsonify() String
+            +TipoChequeraGeografica geografica
+            +TipoChequeraClase claseChequera
+        }
+
+        class TipoChequeraGeografica {
+            +Integer geograficaId
+            +String nombre
+            +Byte sinChequera
+        }
+
+        class TipoChequeraClase {
+            +Integer claseChequeraId
+            +String nombre
+            +Byte preuniversitario
+            +Byte grado
+            +Byte posgrado
+            +Byte curso
+            +Byte secundario
+            +Byte titulo
+            +Byte tramite
         }
 
         class TipoChequeraRepository {
@@ -103,8 +120,6 @@ classDiagram
                 +Byte contado
                 +Byte multiple
                 +String emailCopia
-                +GeograficaEntity geografica
-                +ClaseChequeraEntity claseChequera
             }
 
             class JpaTipoChequeraRepository {
@@ -118,20 +133,22 @@ classDiagram
 
             class JpaTipoChequeraRepositoryAdapter {
                 -JpaTipoChequeraRepository repository
-                -LectivoTotalService lectivoTotalService
+                -LectivoTotalUseCase lectivoTotalUseCase
                 -TipoChequeraMapper mapper
             }
 
             class TipoChequeraMapper {
+                -GetGeograficaByIdUseCase getGeograficaByIdUseCase
+                -GetClaseChequeraByIdUseCase getClaseChequeraByIdUseCase
                 +toDomainModel(TipoChequeraEntity) TipoChequera
                 +toEntity(TipoChequera) TipoChequeraEntity
-                +toSearchDomain(TipoChequeraSearch) TipoChequeraSearch
+                +toSearchDomain(TipoChequeraSearchEntity) TipoChequeraSearch
             }
 
-            class TipoChequeraSearchRepository {
+            class JpaTipoChequeraSearchRepository {
                 << interface >>
-                +findAllByStrings(List~String~) List~TipoChequeraSearch~
-                +findAllByStringsAndGeograficaId(List~String~, Integer) List~TipoChequeraSearch~
+                +findAllByStrings(List~String~) List~TipoChequeraSearchEntity~
+                +findAllByStringsAndGeograficaId(List~String~, Integer) List~TipoChequeraSearchEntity~
             }
     }
     namespace infrastructure_web {
@@ -172,8 +189,8 @@ classDiagram
                 +Byte contado
                 +Byte multiple
                 +String emailCopia
-                +GeograficaResponse geografica
-                +ClaseChequeraResponse claseChequera
+                +TipoChequeraGeografica geografica
+                +TipoChequeraClase claseChequera
             }
 
             class TipoChequeraDtoMapper {
@@ -233,7 +250,7 @@ classDiagram
     JpaTipoChequeraRepositoryAdapter ..|> TipoChequeraRepository : implements
     JpaTipoChequeraRepositoryAdapter --> JpaTipoChequeraRepository : uses
     JpaTipoChequeraRepositoryAdapter --> TipoChequeraMapper : uses
-    JpaTipoChequeraRepositoryAdapter --> TipoChequeraSearchRepository : uses
+    JpaTipoChequeraRepositoryAdapter --> JpaTipoChequeraSearchRepository : uses
 
     TipoChequeraMapper --> TipoChequera : maps
     TipoChequeraMapper --> TipoChequeraEntity : maps

@@ -1,12 +1,13 @@
 ---
-title: Arquitectura Hexagonal - Módulo Proveedor (v12.12.0)
+title: Arquitectura Hexagonal - Módulo Proveedor (v16.0.6)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         P[Proveedor<br/>Modelo de Dominio]
+        PCU[ProveedorCuenta<br/>Read Model local de Cuenta]
+        PPag[ProveedorPagina<br/>Read Model local de Paginación]
         PS[ProveedorSearch<br/>Modelo de Búsqueda]
         PR[ProveedorRepository<br/>Puerto de Salida]
-        C[Cuenta<br/>Modelo de Cuenta]
         PN[ProveedorNombre<br/>id, razón social y CUIT]
     end
 
@@ -25,17 +26,21 @@ flowchart TD
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        PC[ProveedorController<br/>Adaptador Web]
-        JPA[JpaProveedorRepositoryAdapter<br/>Adaptador JPA]
-        PM[ProveedorMapper<br/>Mapeador]
-        DM[ProveedorDtoMapper<br/>Mapeador DTO]
+        PCtrl[ProveedorController<br/>Adaptador Web]
+        JPA[JpaProveedorRepositoryAdapter<br/>Adaptador JPA + enriquecimiento]
+        PM[ProveedorMapper<br/>Mapeador escalar]
+        DM[ProveedorDtoMapper<br/>Mapeador DTO local]
         Req[ProveedorRequest<br/>DTO Entrada]
-        Resp[ProveedorResponse<br/>DTO Salida<br/>+cbu, +Cuenta]
-        Resp2[ProveedorSearchResponse<br/>DTO Búsqueda<br/>+fechaAuditoria, +usuarioAuditoria, +Cuenta, +numeroCuenta]
+        Resp[ProveedorResponse<br/>DTO Salida<br/>+cbu, +ProveedorCuenta]
+        Resp2[ProveedorSearchResponse<br/>DTO Búsqueda<br/>+fechaAuditoria, +usuarioAuditoria, +ProveedorCuenta, +numeroCuenta]
         Resp3[ProveedorPaginatedResponse<br/>DTO Paginación]
         ReqPage[ProveedorPageRequest<br/>DTO Paginación Entrada]
-        ENT[ProveedorEntity<br/>Entidad JPA]
+        ENT[ProveedorEntity<br/>Entidad JPA escalar]
         PNP[ProveedorNombreProjection<br/>id, razón social y CUIT, sin la cuenta]
+    end
+
+    subgraph PuertosPublicos ["Puertos públicos de otros slices"]
+        CUENTAS[GetCuentasByNumeroCuentaInUseCase<br/>contable/cuenta]
     end
 
     subgraph Externo ["Externo (External)"]
@@ -43,14 +48,13 @@ flowchart TD
         JPSR[JpaProveedorSearchRepository<br/>Repositorio de Búsqueda]
     end
 
-    %% Flujo de Dependencias
-    PC -->|usa| Svc
-    PC -->|recibe| Req
-    PC -->|recibe| ReqPage
-    PC -->|envía| Resp
-    PC -->|envía| Resp2
-    PC -->|envía| Resp3
-    PC -->|usa| DM
+    PCtrl -->|usa| Svc
+    PCtrl -->|recibe| Req
+    PCtrl -->|recibe| ReqPage
+    PCtrl -->|envía| Resp
+    PCtrl -->|envía| Resp2
+    PCtrl -->|envía| Resp3
+    PCtrl -->|usa| DM
 
     Svc -->|depende| PR
     Svc -->|ejecuta| UC1
@@ -64,6 +68,7 @@ flowchart TD
     Svc -->|ejecuta| UC9
     Svc -->|ejecuta| UC10
     UC10 -->|produce| PN
+    UC9 -->|produce| PPag
 
     JPA -->|implementa| PR
     JPA -->|persiste| JPAR
@@ -71,10 +76,14 @@ flowchart TD
     JPA -->|usa| PM
     JPA -->|usa| JPSR
     JPA -->|lee con| PNP
+    JPA -->|enriquece cuenta| CUENTAS
+    JPA -->|produce| PPag
 
     PM -->|convierte| P
     PM -->|convierte| PS
     PM -->|convierte| ENT
+    P --> PCU
+    PPag --> P
 
     DM -->|convierte| Req
     DM -->|convierte| Resp
@@ -82,15 +91,16 @@ flowchart TD
     DM -->|convierte| Resp3
     DM -->|convierte| P
     DM -->|convierte| PS
-    DM -->|convierte| C
+    DM -->|convierte| PCU
 
     style P fill:#e1f5fe
+    style PCU fill:#e1f5fe
+    style PPag fill:#e1f5fe
     style PS fill:#e1f5fe
-    style C fill:#e1f5fe
     style PN fill:#e1f5fe
     style PR fill:#f3e5f5
     style Svc fill:#fff3e0
-    style PC fill:#e8f5e8
+    style PCtrl fill:#e8f5e8
     style JPA fill:#e8f5e8
     style PM fill:#e8f5e8
     style DM fill:#e8f5e8

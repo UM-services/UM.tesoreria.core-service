@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.cobranza.debito.domain.ports.in;
 import um.tesoreria.core.hexagonal.cobranza.debito.domain.model.Debito;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,5 +28,24 @@ public interface ChequeraDebitoUseCase {
     List<Debito> findAllByCbu(String cbu, Integer debitoTipoId);
 
     List<Debito> findAllByVisa(String numeroTarjeta, Integer debitoTipoId);
+
+    void actualizarVencimientos(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                List<CambioVencimiento> cambios);
+
+    Optional<Debito> findOptionalByDebitoId(Long debitoId);
+
+    Optional<Debito> findOptionalByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                         Integer productoId, Integer alternativaId, Integer cuotaId,
+                                         Integer debitoTipoId);
+
+    void marcarArchivoBanco(Long debitoId, Long archivoBancoId);
+
+    void marcarRechazado(Long debitoId, String motivoRechazo, Long archivoBancoId);
+
+    List<Debito> findAllByArchivoBancoIds(Collection<Long> archivoBancoIds);
+
+    record CambioVencimiento(Integer productoId, Integer alternativaId, Integer cuotaId,
+                             OffsetDateTime fechaVencimiento) {
+    }
 
 }

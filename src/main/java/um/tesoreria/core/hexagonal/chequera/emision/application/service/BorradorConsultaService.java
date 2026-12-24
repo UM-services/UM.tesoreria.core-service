@@ -5,26 +5,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorListadoItem;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorListadoPagina;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorSede;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PaginaBorradores;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResumenBorradoresSede;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoItemResponse;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoRequest;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoResponse;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.FacultadSedeBorradorResponse;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 
 import java.math.BigDecimal;
 import java.text.Collator;
@@ -34,8 +24,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Consultas de borradores ABIERTO para la exportación por facultad y sede.
@@ -50,67 +38,61 @@ public class BorradorConsultaService {
 
     private final BorradorChequeraRepository borradorRepository;
     private final BorradorEmisionService borradorEmisionService;
-    private final TipoChequeraService tipoChequeraService;
-    private final FacultadService facultadService;
-    private final GeograficaService geograficaService;
-    private final LectivoService lectivoService;
-    private final PersonaKeyService personaKeyService;
-    private final UsuarioService usuarioService;
+    private final EmisionCatalogoGateway catalogoGateway;
+    private final EmisionPersonaGateway personaGateway;
 
     @Transactional(readOnly = true)
-    public BorradorListadoResponse listar(BorradorListadoRequest request) {
-        if (request == null || request.lectivoId() == null || request.facultadId() == null
-                || request.geograficaId() == null) {
-            return BorradorListadoResponse.builder().items(List.of()).total(0).page(0).size(0).build();
+    public BorradorListadoPagina listar(Integer lectivoId, Integer facultadId, Integer geograficaId,
+                                        Integer pageRequest, Integer sizeRequest) {
+        if (lectivoId == null || facultadId == null || geograficaId == null) {
+            return new BorradorListadoPagina(List.of(), 0, 0, 0);
         }
-        int page = request.page() == null || request.page() < 0 ? 0 : request.page();
-        int size = request.size() == null || request.size() <= 0 ? 20 : Math.min(request.size(), 200);
-        List<Integer> tipos = tiposDeSede(request.geograficaId());
+        int page = pageRequest == null || pageRequest < 0 ? 0 : pageRequest;
+        int size = sizeRequest == null || sizeRequest <= 0 ? 20 : Math.min(sizeRequest, 200);
+        List<Integer> tipos = tiposDeSede(geograficaId);
         PaginaBorradores pagina = borradorRepository.findAllByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(
-                request.lectivoId(), request.facultadId(), tipos, EstadoBorrador.ABIERTO, page, size);
+                lectivoId, facultadId, tipos, EstadoBorrador.ABIERTO, page, size);
         if (pagina.items().isEmpty()) {
-            return BorradorListadoResponse.builder().items(List.of()).total(pagina.total())
-                    .page(page).size(size).build();
+            return new BorradorListadoPagina(List.of(), pagina.total(), page, size);
         }
 
         Map<Integer, String> facultades = facultades();
         Map<Integer, String> geograficas = geograficas();
         Map<Integer, String> tiposNombre = tiposNombre();
         Map<Integer, String> lectivos = lectivos();
-        Map<String, PersonaKey> personas = personas(pagina.items());
+        Map<String, PersonaEmision> personas = personas(pagina.items());
         Map<String, String> usuarios = usuarios(pagina.items());
 
-        List<BorradorListadoItemResponse> items = pagina.items().stream()
+        List<BorradorListadoItem> items = pagina.items().stream()
                 .map(borrador -> {
-                    PersonaKey persona = personas.get(clavePersona(borrador.getPersonaId(),
+                    PersonaEmision persona = personas.get(clavePersona(borrador.getPersonaId(),
                             borrador.getDocumentoId()));
-                    return BorradorListadoItemResponse.builder()
-                            .borradorId(borrador.getBorradorId())
-                            .estado(borrador.getEstado() == null ? null : borrador.getEstado().name())
-                            .personaId(borrador.getPersonaId())
-                            .documentoId(borrador.getDocumentoId())
-                            .personaApellido(persona == null ? null : persona.getApellido())
-                            .personaNombre(persona == null ? null : persona.getNombre())
-                            .facultadId(borrador.getFacultadId())
-                            .facultadNombre(facultades.get(borrador.getFacultadId()))
-                            .geograficaId(borrador.getGeograficaId())
-                            .geograficaNombre(geograficas.get(borrador.getGeograficaId()))
-                            .tipoChequeraId(borrador.getTipoChequeraId())
-                            .tipoChequeraNombre(tiposNombre.get(borrador.getTipoChequeraId()))
-                            .lectivoId(borrador.getLectivoId())
-                            .lectivoNombre(lectivos.get(borrador.getLectivoId()))
-                            .alternativaId(borrador.getAlternativaId())
-                            .arancelTipoId(borrador.getArancelTipoId())
-                            .chequeraSerieId(borrador.getChequeraSerieId())
-                            .totalBorrador(borrador.totalBorrador())
-                            .usuarioId(borrador.getUsuarioId())
-                            .usuarioNombre(usuarios.get(borrador.getUsuarioId()))
-                            .createdAt(borrador.getCreatedAt())
-                            .updatedAt(borrador.getUpdatedAt())
-                            .build();
+                    return new BorradorListadoItem(
+                            borrador.getBorradorId(),
+                            borrador.getEstado() == null ? null : borrador.getEstado().name(),
+                            borrador.getPersonaId(),
+                            borrador.getDocumentoId(),
+                            persona == null ? null : persona.getApellido(),
+                            persona == null ? null : persona.getNombre(),
+                            borrador.getFacultadId(),
+                            facultades.get(borrador.getFacultadId()),
+                            borrador.getGeograficaId(),
+                            geograficas.get(borrador.getGeograficaId()),
+                            borrador.getTipoChequeraId(),
+                            tiposNombre.get(borrador.getTipoChequeraId()),
+                            borrador.getLectivoId(),
+                            lectivos.get(borrador.getLectivoId()),
+                            borrador.getAlternativaId(),
+                            borrador.getArancelTipoId(),
+                            borrador.getChequeraSerieId(),
+                            borrador.totalBorrador(),
+                            borrador.getUsuarioId(),
+                            usuarios.get(borrador.getUsuarioId()),
+                            borrador.getCreatedAt(),
+                            borrador.getUpdatedAt());
                 })
                 .toList();
-        return BorradorListadoResponse.builder().items(items).total(pagina.total()).page(page).size(size).build();
+        return new BorradorListadoPagina(items, pagina.total(), page, size);
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +105,7 @@ public class BorradorConsultaService {
     }
 
     @Transactional(readOnly = true)
-    public List<FacultadSedeBorradorResponse> resumenLectivo(Integer lectivoId) {
+    public List<ResumenBorradoresSede> resumenLectivo(Integer lectivoId) {
         if (lectivoId == null) {
             return List.of();
         }
@@ -147,14 +129,14 @@ public class BorradorConsultaService {
         Map<Integer, String> facultades = facultades();
         Map<Integer, String> geograficas = geograficas();
         return conteo.entrySet().stream()
-                .map(entry -> new FacultadSedeBorradorResponse(
+                .map(entry -> new ResumenBorradoresSede(
                         entry.getKey().facultadId(),
                         facultades.get(entry.getKey().facultadId()),
                         entry.getKey().geograficaId(),
                         geograficas.get(entry.getKey().geograficaId()),
                         entry.getValue()))
-                .sorted(Comparator.comparing(FacultadSedeBorradorResponse::facultadId)
-                        .thenComparing(FacultadSedeBorradorResponse::geograficaId))
+                .sorted(Comparator.comparing(ResumenBorradoresSede::facultadId)
+                        .thenComparing(ResumenBorradoresSede::geograficaId))
                 .toList();
     }
 
@@ -181,7 +163,7 @@ public class BorradorConsultaService {
 
     private Map<Integer, Integer> sedePorTipo() {
         Map<Integer, Integer> sedePorTipo = new LinkedHashMap<>();
-        for (TipoChequera tipo : tipoChequeraService.findAll()) {
+        for (var tipo : catalogoGateway.tiposChequera()) {
             if (tipo.getTipoChequeraId() != null && tipo.getGeograficaId() != null) {
                 sedePorTipo.putIfAbsent(tipo.getTipoChequeraId(), tipo.getGeograficaId());
             }
@@ -191,9 +173,9 @@ public class BorradorConsultaService {
 
     private Map<Integer, String> facultades() {
         Map<Integer, String> facultades = new LinkedHashMap<>();
-        for (Facultad facultad : facultadService.findAll()) {
-            if (facultad.getFacultadId() != null) {
-                facultades.putIfAbsent(facultad.getFacultadId(), facultad.getNombre());
+        for (var facultad : catalogoGateway.facultades()) {
+            if (facultad.facultadId() != null) {
+                facultades.putIfAbsent(facultad.facultadId(), facultad.nombre());
             }
         }
         return facultades;
@@ -201,9 +183,9 @@ public class BorradorConsultaService {
 
     private Map<Integer, String> geograficas() {
         Map<Integer, String> geograficas = new LinkedHashMap<>();
-        for (Geografica geografica : geograficaService.findAll()) {
-            if (geografica.getGeograficaId() != null) {
-                geograficas.putIfAbsent(geografica.getGeograficaId(), geografica.getNombre());
+        for (var geografica : catalogoGateway.geograficas()) {
+            if (geografica.geograficaId() != null) {
+                geograficas.putIfAbsent(geografica.geograficaId(), geografica.nombre());
             }
         }
         return geograficas;
@@ -218,7 +200,7 @@ public class BorradorConsultaService {
 
     private Map<Integer, String> tiposNombre() {
         Map<Integer, String> tipos = new LinkedHashMap<>();
-        for (TipoChequera tipo : tipoChequeraService.findAll()) {
+        for (var tipo : catalogoGateway.tiposChequera()) {
             if (tipo.getTipoChequeraId() != null) {
                 tipos.putIfAbsent(tipo.getTipoChequeraId(), tipo.getNombre());
             }
@@ -228,15 +210,15 @@ public class BorradorConsultaService {
 
     private Map<Integer, String> lectivos() {
         Map<Integer, String> lectivos = new LinkedHashMap<>();
-        for (Lectivo lectivo : lectivoService.findAll()) {
-            if (lectivo.getLectivoId() != null) {
-                lectivos.putIfAbsent(lectivo.getLectivoId(), lectivo.getNombre());
+        for (var lectivo : catalogoGateway.lectivos()) {
+            if (lectivo.lectivoId() != null) {
+                lectivos.putIfAbsent(lectivo.lectivoId(), lectivo.nombre());
             }
         }
         return lectivos;
     }
 
-    private Map<String, PersonaKey> personas(List<BorradorChequera> borradores) {
+    private Map<String, PersonaEmision> personas(List<BorradorChequera> borradores) {
         List<String> claves = borradores.stream()
                 .map(borrador -> clavePersona(borrador.getPersonaId(), borrador.getDocumentoId()))
                 .distinct()
@@ -244,8 +226,7 @@ public class BorradorConsultaService {
         if (claves.isEmpty()) {
             return Map.of();
         }
-        return personaKeyService.findAllByUnifiedIn(claves, List.of("apellido", "nombre")).stream()
-                .collect(Collectors.toMap(PersonaKey::getUnified, Function.identity(), (primera, segunda) -> primera));
+        return personaGateway.personas(claves);
     }
 
     private Map<String, String> usuarios(List<BorradorChequera> borradores) {
@@ -256,33 +237,8 @@ public class BorradorConsultaService {
                 .map(String::trim)
                 .filter(usuarioId -> !usuarioId.isEmpty())
                 .distinct()
-                .forEach(usuarioId -> usuarios.put(usuarioId, nombreUsuario(usuarioId)));
+                .forEach(usuarioId -> usuarios.put(usuarioId, personaGateway.nombreUsuario(usuarioId)));
         return usuarios;
-    }
-
-    private String nombreUsuario(String usuarioId) {
-        try {
-            Long userId = Long.valueOf(usuarioId);
-            return usuarioService.findByUserId(userId).map(this::nombreUsuario).orElse(usuarioId);
-        } catch (NumberFormatException e) {
-            try {
-                return nombreUsuario(usuarioService.findByLogin(usuarioId));
-            } catch (RuntimeException ex) {
-                return usuarioId;
-            }
-        } catch (RuntimeException e) {
-            return usuarioId;
-        }
-    }
-
-    private String nombreUsuario(Usuario usuario) {
-        if (usuario == null) {
-            return null;
-        }
-        String apellido = usuario.getApellido() == null ? "" : usuario.getApellido().trim();
-        String nombre = usuario.getNombre() == null ? "" : usuario.getNombre().trim();
-        String completo = (apellido + ", " + nombre).replaceAll("^,\\s*", "").trim();
-        return completo.isEmpty() ? usuario.getLogin() : completo;
     }
 
     private static String clavePersona(BigDecimal personaId, Integer documentoId) {

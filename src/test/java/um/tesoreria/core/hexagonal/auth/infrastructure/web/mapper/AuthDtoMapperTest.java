@@ -7,8 +7,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
 import um.tesoreria.core.configuration.security.JwtTokenService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
 
 import java.util.Optional;
 
@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 class AuthDtoMapperTest {
 
     @Mock
-    private GeograficaService geograficaService;
+    private GetGeograficaByIdUseCase getGeograficaByIdUseCase;
 
     @Mock
     private JwtTokenService jwtTokenService;
@@ -38,7 +38,7 @@ class AuthDtoMapperTest {
         var geografica = new Geografica();
         geografica.setGeograficaId(7);
         geografica.setNombre("Sede Centro");
-        when(geograficaService.findByGeograficaId(7)).thenReturn(Optional.of(geografica));
+        when(getGeograficaByIdUseCase.getGeograficaById(7)).thenReturn(Optional.of(geografica));
 
         var usuario = new UsuarioAuth();
         usuario.setUserId(1L);
@@ -76,7 +76,7 @@ class AuthDtoMapperTest {
 
     @Test
     void toResponse_whenGeograficaNotFound_usesFallbackSede() {
-        when(geograficaService.findByGeograficaId(7)).thenReturn(Optional.empty());
+        when(getGeograficaByIdUseCase.getGeograficaById(7)).thenReturn(Optional.empty());
 
         var usuario = new UsuarioAuth();
         usuario.setUserId(1L);

@@ -16,6 +16,10 @@ public interface CatalogoHaberesPort {
 
     List<CargoTipo> cargos();
 
+    CargoTipo findByCargoTipoId(Integer cargoTipoId);
+
+    CursoHaberes findByCursoId(Long cursoId);
+
     List<CursoHaberes> cursos(Integer facultadId, Integer geograficaId);
 
     List<CursoHaberes> buscarCursos(Integer facultadId, Integer geograficaId, List<String> condiciones);

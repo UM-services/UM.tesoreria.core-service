@@ -8,12 +8,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.hexagonal.umhub.consulta.application.service.ConsultaPersonaDeudaService;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeuda;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeudaChequera;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDomicilio;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaVencimiento;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.TipoDocumentoConsulta;
 import um.tesoreria.core.hexagonal.umhub.consulta.infrastructure.web.mapper.ConsultaDtoMapper;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -101,6 +104,52 @@ class ConsultaPersonaDeudaControllerTest {
         response.bodyJson().extractingPath("$.numeroDocumento").isEqualTo("30123456");
         response.bodyJson().extractingPath("$.cuotas").isEqualTo(4);
         response.bodyJson().extractingPath("$.deuda").isEqualTo(458.25);
+    }
+
+    @Test
+    void deudaConservaLosAliasLegacyYElFormatoDeFecha() {
+        ConsultaDeuda deuda = ConsultaDeuda.builder()
+                .numeroDocumento(new BigDecimal("30123456"))
+                .cuotas(2)
+                .deuda(new BigDecimal("458.25"))
+                .deudas(List.of(ConsultaDeudaChequera.builder()
+                        .personaId(new BigDecimal("30123456"))
+                        .documentoId(8)
+                        .facultadId(2)
+                        .facultad("Ingeniería")
+                        .tipochequeraId(400)
+                        .tipochequera("Matrícula")
+                        .chequeraserieId(1567L)
+                        .lectivoId(37)
+                        .lectivo("2026")
+                        .alternativaId(1)
+                        .total(new BigDecimal("558.25"))
+                        .deuda(new BigDecimal("458.25"))
+                        .cuotas(2)
+                        .chequeraId(331541L)
+                        .vencimiento1(OffsetDateTime.parse("2026-10-01T00:00:00Z"))
+                        .importe1(new BigDecimal("229.12"))
+                        .build()))
+                .vencimientos(List.of(ConsultaVencimiento.builder()
+                        .chequeraCuotaId(99L)
+                        .mercadoPagoContextId(5L)
+                        .producto("Cuota")
+                        .periodo("2026-10")
+                        .vencimiento("2026-10-01")
+                        .importe(new BigDecimal("229.12"))
+                        .initPoint("https://mp")
+                        .build()))
+                .build();
+        when(service.findDeuda(new BigDecimal("30123456"), false)).thenReturn(Optional.of(deuda));
+
+        var response = mockMvc.get().uri(URL + "/deuda").assertThat().hasStatusOk();
+
+        response.bodyJson().extractingPath("$.deudas[0].tipochequeraId").isEqualTo(400);
+        response.bodyJson().extractingPath("$.deudas[0].tipoChequeraId").isEqualTo(400);
+        response.bodyJson().extractingPath("$.deudas[0].chequeraserieId").isEqualTo(1567);
+        response.bodyJson().extractingPath("$.deudas[0].chequeraSerieId").isEqualTo(1567);
+        response.bodyJson().extractingPath("$.deudas[0].vencimiento1").isEqualTo("2026-10-01T00:00:00Z");
+        response.bodyJson().extractingPath("$.vencimientos[0].initPoint").isEqualTo("https://mp");
     }
 
     @Test
