@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v13.12.0)
+title: Arquitectura Hexagonal - Módulo PoliticaArancelaria (v16.0.6 — sin deuda cross-slice)
 ---
 
 classDiagram
@@ -8,40 +8,35 @@ classDiagram
     namespace application {
         class PoliticaArancelariaService {
             -RecalculateCuotaByUniqueIndexUseCase findPoliticaArancelariaUseCase
-            +recalculateCuotaByUniqueIndex(Integer, Integer, Long, Integer, Integer, Integer, Integer) ChequeraCuota
+            +recalculateCuotaByUniqueIndex(Integer, Integer, Long, Integer, Integer, Integer, Integer) PoliticaArancelariaCuota
         }
 
     }
     namespace application_usecases {
             class RecalculateCuotaByUniqueIndexUseCaseImpl {
-                -ChequeraCuotaService chequeraCuotaService
-                -LectivoCuotaService lectivoCuotaService
-                -LectivoService lectivoService
-                -ChequeraSerieService chequeraSerieService
+                -PoliticaArancelariaCuotaGateway cuotaGateway
+                -PoliticaArancelariaSerieGateway serieGateway
+                -PoliticaArancelariaCalculoGateway calculoGateway
                 -SanitizeChequeraCuotaArancelUseCase sanitizeChequeraCuotaArancelUseCase
-                -UpdateBarrasUseCase updateBarrasUseCase
-                +recalculateCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) ChequeraCuota
-                -sanitize(ChequeraCuota, ChequeraSerie) boolean
-                -recalcularCodigoBarras(ChequeraCuota) void
-                -persistirSiCorregida(ChequeraCuota, boolean) void
-                -esPersistible(ChequeraCuota) boolean
-                -activo(Byte) boolean
-                -findCuotaEnRevision(Integer, Integer, Long, Integer, Integer, Integer, OffsetDateTime) ChequeraCuota
-                -findCuotaEnRevisionFromLectivo(Integer, Integer, Integer, Integer, Integer, OffsetDateTime) ChequeraCuota
-                -resolveCuotaReferencia(Integer, Integer, Long, Integer, Integer, Integer, OffsetDateTime) ChequeraCuota
-                -resolveImporteReferencia(ChequeraCuota, ChequeraCuota) BigDecimal
-                -buildChequeraCuotaFromLectivo(Integer, Integer, Integer, Integer, Integer, LectivoCuota) ChequeraCuota
+                +recalculateCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) PoliticaArancelariaCuota
+                -sanitize(PoliticaArancelariaCuota, PoliticaArancelariaSerie) boolean
+                -recalcularCodigoBarras(PoliticaArancelariaCuota) void
+                -persistirSiCorregida(PoliticaArancelariaCuota, boolean) void
+                -esPersistible(PoliticaArancelariaCuota) boolean
+                -findCuotaEnRevision(Integer, Integer, Long, Integer, Integer, Integer, OffsetDateTime) PoliticaArancelariaCuota
+                -resolveCuotaReferencia(Integer, Integer, Long, Integer, Integer, Integer, OffsetDateTime) PoliticaArancelariaCuota
+                -resolveImporteReferencia(PoliticaArancelariaCuota, PoliticaArancelariaCuota) BigDecimal
+                -buildChequeraCuotaFromLectivo(Integer, Integer, Integer, Integer, Integer, PoliticaArancelariaLectivoCuota) PoliticaArancelariaCuota
             }
 
             class SanitizeChequeraCuotaArancelUseCaseImpl {
-                -ArancelPorcentajeService arancelPorcentajeService
-                -LectivoCuotaService lectivoCuotaService
-                -UpdateBarrasUseCase updateBarrasUseCase
-                +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
-                -recalcularCodigoBarras(ChequeraCuota) void
+                -PoliticaArancelariaCalculoGateway calculoGateway
+                -PoliticaArancelariaCuotaGateway cuotaGateway
+                +sanitize(PoliticaArancelariaCuota, Integer, Integer, BigDecimal) boolean
+                -recalcularCodigoBarras(PoliticaArancelariaCuota) void
                 -resolvePorcentaje(Integer, Integer) BigDecimal
-                -diagnosticar(ChequeraCuota, Integer) void
-                -compararBase(ChequeraCuota, int, BigDecimal, BigDecimal) void
+                -diagnosticar(PoliticaArancelariaCuota, Integer) void
+                -compararBase(PoliticaArancelariaCuota, int, BigDecimal, BigDecimal) void
                 -cambio(BigDecimal, BigDecimal) boolean
             }
     }
@@ -51,7 +46,7 @@ classDiagram
 
         class SanitizeChequeraCuotaArancelUseCase {
             << interface >>
-            +sanitize(ChequeraCuota, Integer, Integer, BigDecimal) boolean
+            +sanitize(PoliticaArancelariaCuota, Integer, Integer, BigDecimal) boolean
         }
 
         class UpdateBarrasUseCase {
@@ -99,8 +94,83 @@ classDiagram
             }
 
             class PoliticaArancelariaDtoMapper {
-                +toResponse(ChequeraCuota) PoliticaArancelariaResponse
+                +toResponse(PoliticaArancelariaCuota) PoliticaArancelariaResponse
             }
+    }
+
+    namespace domain_local {
+        class PoliticaArancelariaCuota {
+            +Long chequeraCuotaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +OffsetDateTime vencimiento3
+            +BigDecimal importe3
+            +String codigoBarras
+            +String i2Of5
+            +cuotaKey() String
+            +aplicarBecaYPorcentajeArancel(BigDecimal, BigDecimal) void
+        }
+        class PoliticaArancelariaSerie {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer arancelTipoId
+            +Integer alternativaId
+            +BigDecimal becaPorcentaje
+        }
+        class PoliticaArancelariaLectivoCuota {
+            +Integer mes
+            +Integer anho
+            +BigDecimal importe1
+            +BigDecimal importe2
+            +BigDecimal importe3
+        }
+        class PoliticaArancelariaReferencia {
+            +Long chequeraCuotaId
+            +String key
+            +String regla
+            +String origen
+            +BigDecimal valor
+        }
+        class PoliticaArancelariaSeleccion {
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Integer alternativaId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer cuotaId
+        }
+        class PoliticaArancelariaConsistencia {
+            +Long chequeraCuotaId
+            +PoliticaArancelariaEstadoConsistencia estado
+            +String preferenceId
+            +String error
+        }
+        class PoliticaArancelariaEstadoConsistencia {
+            << enum >>
+        }
+        class PoliticaArancelariaContextoMercadoPago {
+            +Long chequeraCuotaId
+            +OffsetDateTime fechaVencimiento
+            +BigDecimal importe
+            +Byte changed
+            +Byte activo
+        }
+        class PoliticaArancelariaCuotaGateway { << interface >> }
+        class PoliticaArancelariaSerieGateway { << interface >> }
+        class PoliticaArancelariaCalculoGateway { << interface >> }
+        class PoliticaArancelariaProcesoGateway { << interface >> }
+        class PoliticaArancelariaPreferenciaGateway { << interface >> }
     }
 
     PoliticaArancelariaService --> RecalculateCuotaByUniqueIndexUseCase : uses
@@ -109,16 +179,13 @@ classDiagram
     SanitizeChequeraCuotaArancelUseCaseImpl ..|> SanitizeChequeraCuotaArancelUseCase : implements
 
     RecalculateCuotaByUniqueIndexUseCaseImpl --> SanitizeChequeraCuotaArancelUseCase : uses
-    RecalculateCuotaByUniqueIndexUseCaseImpl --> ChequeraCuotaService : uses
-    RecalculateCuotaByUniqueIndexUseCaseImpl --> LectivoCuotaService : uses
-    RecalculateCuotaByUniqueIndexUseCaseImpl --> LectivoService : uses
-    RecalculateCuotaByUniqueIndexUseCaseImpl --> ChequeraSerieService : uses
+    RecalculateCuotaByUniqueIndexUseCaseImpl --> PoliticaArancelariaCuotaGateway : usa
+    RecalculateCuotaByUniqueIndexUseCaseImpl --> PoliticaArancelariaSerieGateway : usa
+    RecalculateCuotaByUniqueIndexUseCaseImpl --> PoliticaArancelariaCalculoGateway : usa
 
-    SanitizeChequeraCuotaArancelUseCaseImpl --> ArancelPorcentajeService : uses
-    SanitizeChequeraCuotaArancelUseCaseImpl --> LectivoCuotaService : uses
-    SanitizeChequeraCuotaArancelUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
-    RecalculateCuotaByUniqueIndexUseCaseImpl --> UpdateBarrasUseCase : recalcula código de barras
-    SanitizeChequeraCuotaArancelUseCaseImpl --> ChequeraCuota : uses
+    SanitizeChequeraCuotaArancelUseCaseImpl --> PoliticaArancelariaCalculoGateway : usa
+    SanitizeChequeraCuotaArancelUseCaseImpl --> PoliticaArancelariaCuotaGateway : recalcula código de barras
+    SanitizeChequeraCuotaArancelUseCaseImpl --> PoliticaArancelariaCuota : usa
 
     PoliticaArancelariaController --> PoliticaArancelariaService : calls
     PoliticaArancelariaController --> PoliticaArancelariaDtoMapper : uses
@@ -203,28 +270,22 @@ classDiagram
 
     namespace application_masiva {
         class PoliticaArancelariaPersonaService {
-            -PersonaService personaService
-            -ChequeraSerieRepository chequeraSerieRepository
-            -ChequeraCuotaService chequeraCuotaService
-            -ChequeraCuotaRepository chequeraCuotaRepository
-            -ChequeraPagoRepository chequeraPagoRepository
-            -BajaService bajaService
-            -BorradorChequeraRepository borradorRepository
+            -PoliticaArancelariaProcesoGateway procesoGateway
+            -PoliticaArancelariaSerieGateway serieGateway
+            -PoliticaArancelariaCuotaGateway cuotaGateway
             -PoliticaArancelariaCalculoService calculoService
-            -UpdateBarrasUseCase updateBarrasUseCase
             -PoliticaArancelariaDetalleRepository detalleRepository
             -AuditBulkService auditBulkService
-            -MercadoPagoContextRepository mercadoPagoContextRepository
             +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaResultado
             -marcarContextosPendientes(PoliticaArancelariaPersonaResultado, PoliticaArancelariaContexto) void
             -procesarDocumento(BigDecimal, Integer, PoliticaArancelariaContexto, PoliticaArancelariaPersonaResultado) void
-            -procesarCuota(ChequeraSerie, ChequeraCuota, List~ChequeraCuota~, Set~String~, Integer, PoliticaArancelariaContexto, List~ChequeraCuota~) PoliticaArancelariaResultado
+            -procesarCuota(PoliticaArancelariaSerie, PoliticaArancelariaCuota, Set~String~, Integer, PoliticaArancelariaContexto, List~PoliticaArancelariaCuota~) PoliticaArancelariaResultado
             -persistirDetalles(PoliticaArancelariaPersonaResultado, PoliticaArancelariaContexto) void
         }
 
         class PoliticaArancelariaPersonaCompletaService {
             -AplicarPoliticaPersonaUseCase personaUseCase
-            -VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase
+            -PoliticaArancelariaPreferenciaGateway preferenciaGateway
             -PoliticaArancelariaPersonaProperties properties
             +procesar(BigDecimal, Integer, PoliticaArancelariaContexto) PoliticaArancelariaPersonaCompleta
             -presupuestoAgotado(long, long) boolean
@@ -236,14 +297,13 @@ classDiagram
 
         class PoliticaArancelariaPersonaCompleta {
             +PoliticaArancelariaPersonaResultado resultado
-            +List~ConsistenciaContexto~ preferencias
+            +List~PoliticaArancelariaConsistencia~ preferencias
             +int preferenciasOmitidasPorTiempo
         }
 
         class PoliticaArancelariaCalculoService {
-            -ArancelPorcentajeService arancelPorcentajeService
-            -CuotaReferenciaService cuotaReferenciaService
-            +calcular(ChequeraCuota, ChequeraSerie, PoliticaArancelariaContexto) PoliticaArancelariaCalculo
+            -PoliticaArancelariaCalculoGateway calculoGateway
+            +calcular(PoliticaArancelariaCuota, PoliticaArancelariaSerie, PoliticaArancelariaContexto) PoliticaArancelariaCalculo
             +limpiarCache() void
         }
 
@@ -262,9 +322,8 @@ classDiagram
         class PoliticaArancelariaMasivaService {
             -PoliticaArancelariaJobRepository jobRepository
             -PoliticaArancelariaDetalleRepository detalleRepository
-            -ChequeraSerieAltaService chequeraSerieAltaService
-            -LectivoService lectivoService
-            -CuotaReferenciaService cuotaReferenciaService
+            -PoliticaArancelariaSerieGateway serieGateway
+            -PoliticaArancelariaCalculoGateway calculoGateway
             -PoliticaArancelariaCalculoService calculoService
             -PoliticaArancelariaMasivaProperties properties
             +iniciar(PoliticaArancelariaFiltro, Long, String) PoliticaArancelariaJob
@@ -380,6 +439,18 @@ classDiagram
         class PoliticaArancelariaTareaEstado {
             << enum >>
         }
+
+        class PoliticaArancelariaAltaResumen {
+            +Long chequeraId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer alternativaId
+            +Integer lectivoId
+            +Integer geograficaId
+        }
     }
 
     namespace domain_ports_masiva {
@@ -455,8 +526,8 @@ classDiagram
             +toFiltro(PoliticaArancelariaMasivaRequest) PoliticaArancelariaFiltro
             +toResponse(PoliticaArancelariaJob) PoliticaArancelariaJobResponse
             +toResponse(PoliticaArancelariaPersonaCompleta) PoliticaArancelariaPersonaResponse
-            +toResponse(ConsistenciaContexto) PoliticaArancelariaPreferenciaResponse
-            +contar(List~ConsistenciaContexto~, EstadoConsistencia) int
+            +toResponse(PoliticaArancelariaConsistencia) PoliticaArancelariaPreferenciaResponse
+            +contar(List~PoliticaArancelariaConsistencia~, PoliticaArancelariaEstadoConsistencia) int
             +toResponse(PoliticaArancelariaDetallePage) PoliticaArancelariaDetallePageResponse
         }
 
@@ -493,7 +564,7 @@ classDiagram
         class PoliticaArancelariaPreferenciaResponse {
             +Long chequeraCuotaId
             +String cuotaKey
-            +EstadoConsistencia estado
+            +PoliticaArancelariaEstadoConsistencia estado
             +String preferenceId
             +String initPoint
             +BigDecimal importeAntes
@@ -566,12 +637,6 @@ classDiagram
             << projection >>
             +Integer getCuotaId()
         }
-
-        class ChequeraAltaResumenProjection {
-            << projection >>
-            +BigDecimal getPersonaId()
-            +Integer getDocumentoId()
-        }
     }
 
     PoliticaArancelariaMasivaController --> PoliticaArancelariaPersonaCompletaService : calls
@@ -580,34 +645,36 @@ classDiagram
     PoliticaArancelariaMasivaController ..> PoliticaArancelariaExceptionHandler : errors
 
     PoliticaArancelariaPersonaCompletaService --> AplicarPoliticaPersonaUseCase : calls
-    PoliticaArancelariaPersonaCompletaService --> VerificarConsistenciaCuotaUseCase : verifica preferencias
+    PoliticaArancelariaPersonaCompletaService --> PoliticaArancelariaPreferenciaGateway : verifica preferencias
     PoliticaArancelariaPersonaCompletaService --> PoliticaArancelariaPersonaProperties : reads
     PoliticaArancelariaPersonaCompletaService --> PoliticaArancelariaPersonaCompleta : builds
     PoliticaArancelariaMasivaDtoMapper --> PoliticaArancelariaPersonaCompleta : maps
     PoliticaArancelariaMasivaDtoMapper --> PoliticaArancelariaPreferenciaResponse : maps
-    PoliticaArancelariaPersonaService --> MercadoPagoContextRepository : marca contextos pendientes
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaProcesoGateway : documentos, bajas, borradores, pagos y MP
 
     PoliticaArancelariaPersonaService ..|> AplicarPoliticaPersonaUseCase : implements
     PoliticaArancelariaMasivaService ..|> PoliticaArancelariaMasivaUseCase : implements
 
     PoliticaArancelariaPersonaService --> PoliticaArancelariaCalculoService : uses
     PoliticaArancelariaPersonaService --> PoliticaArancelariaElegibilidad : uses
-    PoliticaArancelariaPersonaService --> ChequeraCuotaRepository : uses
-    PoliticaArancelariaPersonaService --> ChequeraPagoRepository : uses
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaSerieGateway : series
+    PoliticaArancelariaPersonaService --> PoliticaArancelariaCuotaGateway : cuotas y código de barras
     PoliticaArancelariaPersonaService --> PoliticaArancelariaDetalleRepository : persists
-    PoliticaArancelariaPersonaService --> UpdateBarrasUseCase : recalcula código de barras
-    PoliticaArancelariaCalculoService --> CuotaReferenciaService : uses
-    PoliticaArancelariaCalculoService --> ArancelPorcentajeService : uses
-    CuotaReferenciaService --> ChequeraCuotaService : uses
-    CuotaReferenciaService --> ChequeraSerieService : uses
-    CuotaReferenciaService --> LectivoCuotaService : uses
-    CuotaReferenciaService --> LectivoService : uses
-    CuotaReferenciaService --> ArancelPorcentajeService : uses
+    PoliticaArancelariaCalculoService --> PoliticaArancelariaCalculoGateway : porcentaje, lectivo, diseño y referencia
     PoliticaArancelariaMasivaService --> PoliticaArancelariaJobRepository : uses
     PoliticaArancelariaMasivaService --> PoliticaArancelariaDetalleRepository : uses
-    PoliticaArancelariaMasivaService --> ChequeraSerieAltaService : uses
-    PoliticaArancelariaMasivaService --> CuotaReferenciaService : invalidates
+    PoliticaArancelariaMasivaService --> PoliticaArancelariaSerieGateway : altas por lectivo
+    PoliticaArancelariaMasivaService --> PoliticaArancelariaCalculoGateway : invalida referencias y resuelve lectivo
     PoliticaArancelariaMasivaService --> PoliticaArancelariaMasivaProperties : reads
+    PoliticaArancelariaCuotaGatewayAdapter ..|> PoliticaArancelariaCuotaGateway : implements
+    PoliticaArancelariaSerieGatewayAdapter ..|> PoliticaArancelariaSerieGateway : implements
+    PoliticaArancelariaSerieGatewayAdapter --> PoliticaArancelariaAltaResumen : altas por lectivo
+    PoliticaArancelariaCalculoGatewayAdapter ..|> PoliticaArancelariaCalculoGateway : implements
+    PoliticaArancelariaProcesoGatewayAdapter ..|> PoliticaArancelariaProcesoGateway : implements
+    PoliticaArancelariaPreferenciaGatewayAdapter ..|> PoliticaArancelariaPreferenciaGateway : implements
+    note for PoliticaArancelariaPersonaService "Sin imports cross-slice: dominio local PoliticaArancelariaCuota/Serie/LectivoCuota/Referencia/Consistencia y gateways con adaptadores sobre puertos públicos."
+    note for PoliticaArancelariaCalculoGatewayAdapter "Compone FindByUniqueUseCase, CuotaReferenciaUseCase, FindLectivoCuota*UseCase, GetLectivoByFechaUseCase y GetLastLectivoUseCase."
+    note for PoliticaArancelariaProcesoGatewayAdapter "Compone GetPersonasByNumeroUseCase, FindCuotaKeysBySeriesUseCase, BajaConsultaUseCase, FindSeriesConBorradorAbiertoUseCase y ActualizarContextosMercadoPagoPoliticaUseCase."
 
     PoliticaArancelariaScheduler --> PoliticaArancelariaMasivaUseCase : calls
     PoliticaArancelariaJobWorker --> PoliticaArancelariaJobService : uses

@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.EjercicioActual;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.EjercicioActualPort;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
 import um.tesoreria.core.hexagonal.contable.ejercicio.domain.ports.in.GetEjercicioByFechaUseCase;
 
 import java.time.LocalDateTime;
@@ -27,12 +26,10 @@ public class JpaEjercicioActualAdapter implements EjercicioActualPort {
             return Optional.empty();
         }
         return getEjercicioByFechaUseCase.getEjercicioByFecha(fecha.toLocalDate())
-                .map(JpaEjercicioActualAdapter::ejercicioActual);
-    }
-
-    private static EjercicioActual ejercicioActual(Ejercicio ejercicio) {
-        Integer anio = ejercicio.getFechaInicio() == null ? null : ejercicio.getFechaInicio().getYear();
-        return new EjercicioActual(ejercicio.getEjercicioId(), anio);
+                .map(ejercicio -> {
+                    Integer anio = ejercicio.getFechaInicio() == null ? null : ejercicio.getFechaInicio().getYear();
+                    return new EjercicioActual(ejercicio.getEjercicioId(), anio);
+                });
     }
 
 }

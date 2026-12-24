@@ -1,10 +1,10 @@
 package um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.in;
 
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.AlumnoGuarani;
-import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.PersonalesResponse;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PreuniversitarioSolicitud;
 
 public interface CreatePreuniversitarioUseCase {
 
-    AlumnoGuarani createPreuniversitario(PersonalesResponse alumnoGuaraniFull);
+    AlumnoGuarani createPreuniversitario(PreuniversitarioSolicitud solicitud);
 
 }

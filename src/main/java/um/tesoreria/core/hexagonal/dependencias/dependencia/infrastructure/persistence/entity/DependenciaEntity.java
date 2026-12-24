@@ -2,10 +2,7 @@ package um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.pers
 
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
 import java.math.BigDecimal;
 
 @Getter
@@ -31,18 +28,6 @@ public class DependenciaEntity extends Auditable {
     private Integer geograficaId;
 
     private BigDecimal cuentaHonorariosPagar;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "facultadId", insertable = false, updatable = false)
-    private FacultadEntity facultad;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "geograficaId", insertable = false, updatable = false)
-    private GeograficaEntity geografica;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "cuentaHonorariosPagar", insertable = false, updatable = false)
-    private CuentaEntity cuenta;
 
     public String getSedeKey() {
         return this.facultadId.toString() + "." + this.geograficaId;

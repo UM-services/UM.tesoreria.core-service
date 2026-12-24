@@ -3,15 +3,8 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.exception.GeograficaException;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.exception.TipoChequeraException;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.guarani.guaraniPropuestaTipoChequera.application.service.GuaraniPropuestaTipoChequeraService;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.application.service.GuaraniUbicacionService;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.PreuniversitarioChequeraData;
-import um.tesoreria.core.hexagonal.build.domain.model.Build;
-import um.tesoreria.core.hexagonal.build.application.service.BuildService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.PreuniversitarioChequeraGateway;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -21,31 +14,26 @@ import java.util.Optional;
 @RequiredArgsConstructor
 class PreuniversitarioDataResolver {
 
-    private final LectivoService lectivoService;
-    private final BuildService buildService;
-    private final GuaraniPropuestaTipoChequeraService guaraniPropuestaTipoChequeraService;
-    private final FacultadService facultadService;
-    private final GuaraniUbicacionService guaraniUbicacionService;
+    private final PreuniversitarioChequeraGateway gateway;
 
     Optional<PreuniversitarioChequeraContext> resolve(PreuniversitarioChequeraData data) {
-        int lectivoId = lectivoService.findByFecha(OffsetDateTime.now()).getLectivoId();
-        Build build = buildService.findLast();
+        int lectivoId = gateway.findLectivoIdActual(OffsetDateTime.now())
+                .orElseThrow(() -> new IllegalStateException("No hay lectivo para la fecha actual"));
+        Long build = gateway.findLastBuildVersion();
 
         int tipoChequeraId;
         try {
-            tipoChequeraId = guaraniPropuestaTipoChequeraService
-                    .findByPropuestaAndLectivo(data.propuesta(), lectivoId)
-                    .getTipoChequeraId();
-        } catch (TipoChequeraException exception) {
+            tipoChequeraId = gateway.findTipoChequeraIdByPropuestaAndLectivo(data.propuesta(), lectivoId)
+                    .orElseThrow(() -> new IllegalStateException("tipo de chequera no encontrado"));
+        } catch (RuntimeException exception) {
             log.error("No se encontró el tipo de chequera: {}", exception.getMessage());
             return Optional.empty();
         }
 
         int facultadId;
         try {
-            facultadId = facultadService
-                    .findByGuaraniResponsableAcademica(data.responsableAcademica())
-                    .getFacultadId();
+            facultadId = gateway.findFacultadIdByGuaraniResponsableAcademica(data.responsableAcademica())
+                    .orElseThrow(() -> new IllegalStateException("facultad no encontrada"));
         } catch (RuntimeException exception) {
             log.error("No se encontró la facultad: {}", exception.getMessage());
             return Optional.empty();
@@ -53,10 +41,9 @@ class PreuniversitarioDataResolver {
 
         int geograficaId;
         try {
-            geograficaId = guaraniUbicacionService
-                    .findByUbicacion(data.ubicacion())
-                    .getGeograficaId();
-        } catch (GeograficaException exception) {
+            geograficaId = gateway.findGeograficaIdByUbicacion(data.ubicacion())
+                    .orElseThrow(() -> new IllegalStateException("geográfica no encontrada"));
+        } catch (RuntimeException exception) {
             log.error("No se encontró la geográfica: {}", exception.getMessage());
             return Optional.empty();
         }

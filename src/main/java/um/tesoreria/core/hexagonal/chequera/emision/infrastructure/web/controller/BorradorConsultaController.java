@@ -12,6 +12,7 @@ import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorConsultaService;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.ListarBorradoresSedeUseCase;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.ResumenBorradoresLectivoUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoItemResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoRequest;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorResponse;
@@ -44,7 +45,23 @@ public class BorradorConsultaController {
     @PostMapping("/listado")
     @RequierePermiso("chequeras.emision.individual")
     public ResponseEntity<BorradorListadoResponse> listado(@RequestBody BorradorListadoRequest request) {
-        return ResponseEntity.ok(borradorConsultaService.listar(request));
+        var pagina = borradorConsultaService.listar(request.lectivoId(), request.facultadId(),
+                request.geograficaId(), request.page(), request.size());
+        return ResponseEntity.ok(BorradorListadoResponse.builder()
+                .items(pagina.items().stream()
+                        .map(item -> new BorradorListadoItemResponse(
+                                item.borradorId(), item.estado(), item.personaId(), item.documentoId(),
+                                item.personaApellido(), item.personaNombre(), item.facultadId(),
+                                item.facultadNombre(), item.geograficaId(), item.geograficaNombre(),
+                                item.tipoChequeraId(), item.tipoChequeraNombre(), item.lectivoId(),
+                                item.lectivoNombre(), item.alternativaId(), item.arancelTipoId(),
+                                item.chequeraSerieId(), item.totalBorrador(), item.usuarioId(),
+                                item.usuarioNombre(), item.createdAt(), item.updatedAt()))
+                        .toList())
+                .total(pagina.total())
+                .page(pagina.page())
+                .size(pagina.size())
+                .build());
     }
 
     /**
@@ -62,7 +79,10 @@ public class BorradorConsultaController {
     @GetMapping("/resumen/lectivo/{lectivoId}")
     public ResponseEntity<List<FacultadSedeBorradorResponse>> resumenLectivo(
             @PathVariable Integer lectivoId) {
-        return ResponseEntity.ok(resumenBorradoresLectivoUseCase.resumenLectivo(lectivoId));
+        return ResponseEntity.ok(resumenBorradoresLectivoUseCase.resumenLectivo(lectivoId).stream()
+                .map(item -> new FacultadSedeBorradorResponse(item.facultadId(), item.facultadNombre(),
+                        item.geograficaId(), item.geograficaNombre(), item.cantidad()))
+                .toList());
     }
 
     @GetMapping("/sede/facultad/{facultadId}/lectivo/{lectivoId}/geografica/{geograficaId}")

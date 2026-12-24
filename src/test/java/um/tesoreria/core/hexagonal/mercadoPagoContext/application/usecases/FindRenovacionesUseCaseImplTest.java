@@ -5,8 +5,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.VencimientoMercadoPagoResolver;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoChequeraCuota;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
 
@@ -81,7 +81,7 @@ class FindRenovacionesUseCaseImplTest {
         assertThat(useCase.findRenovaciones(HOY, 3, false, null, null, 200).getFirst().requiereActualizacion()).isFalse();
     }
 
-    private MercadoPagoContext contexto(ChequeraCuota cuota) {
+    private MercadoPagoContext contexto(MercadoPagoChequeraCuota cuota) {
         return MercadoPagoContext.builder()
                 .mercadoPagoContextId(1L)
                 .chequeraCuotaId(cuota.getChequeraCuotaId())
@@ -93,8 +93,8 @@ class FindRenovacionesUseCaseImplTest {
                 .build();
     }
 
-    private ChequeraCuota cuota() {
-        return ChequeraCuota.builder()
+    private MercadoPagoChequeraCuota cuota() {
+        return MercadoPagoChequeraCuota.builder()
                 .chequeraCuotaId(7L)
                 .vencimiento1(V10)
                 .importe1(new BigDecimal("45000"))

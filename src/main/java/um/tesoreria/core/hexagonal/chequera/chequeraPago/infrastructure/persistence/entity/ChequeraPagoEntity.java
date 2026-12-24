@@ -3,9 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persist
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
-import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.persistence.entity.ProductoEntity;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.persistence.entity.TipoPagoEntity;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -100,18 +97,6 @@ public class ChequeraPagoEntity extends Auditable {
     private Integer tipoPagoId;
 
     private String idMercadoPago;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chp_tpa_id", insertable = false, updatable = false)
-    private TipoPagoEntity tipoPago;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chp_pro_id", insertable = false, updatable = false)
-    private ProductoEntity producto;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chequeraCuotaId", referencedColumnName = "chc_id", insertable = false, updatable = false)
-    private ChequeraCuotaEntity chequeraCuota;
 
     public String getCuotaKey() {
         return this.facultadId + "." + this.tipoChequeraId + "." + this.chequeraSerieId + "." + this.productoId + "."

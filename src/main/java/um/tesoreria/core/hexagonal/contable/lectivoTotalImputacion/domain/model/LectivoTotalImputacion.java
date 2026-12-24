@@ -1,11 +1,10 @@
 package um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model;
 
-import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 
@@ -22,9 +21,9 @@ public class LectivoTotalImputacion {
     private Integer productoId;
     private BigDecimal numeroCuenta;
 
-    private Facultad facultad;
-    private Lectivo lectivo;
-    private TipoChequera tipoChequera;
-    private Producto producto;
-    private Cuenta cuenta;
+    private FacultadImputacion facultad;
+    private LectivoImputacion lectivo;
+    private TipoChequeraImputacion tipoChequera;
+    private ProductoImputacion producto;
+    private CuentaImputacion cuenta;
 }

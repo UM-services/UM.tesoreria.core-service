@@ -270,7 +270,11 @@ public class SheetGatewayAdapter implements SheetGateway {
                                                       Long chequeraSerieId) {
         var serie = getChequeraSerieByUniqueUseCase.getByUnique(facultadId, tipoChequeraId,
                 chequeraSerieId).orElse(null);
-        var deuda = calculateDeudaUseCase.calculateDeuda(serie);
+        var deuda = calculateDeudaUseCase.calculateDeuda(serie == null ? null
+                : new CalculateDeudaUseCase.SerieDeuda(
+                serie.getPersonaId(), serie.getDocumentoId(), serie.getFacultadId(),
+                serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getLectivoId(),
+                serie.getAlternativaId(), serie.getChequeraId()));
         return new SheetData.DeudaChequeraData(deuda.getDeuda(), deuda.getCuotas(),
                 deuda.getVencimiento1(), deuda.getImporte1());
     }

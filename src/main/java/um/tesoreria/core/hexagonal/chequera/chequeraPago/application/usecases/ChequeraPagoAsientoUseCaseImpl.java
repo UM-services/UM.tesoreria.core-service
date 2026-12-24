@@ -47,4 +47,28 @@ public class ChequeraPagoAsientoUseCaseImpl implements ChequeraPagoAsientoUseCas
         repository.flush();
     }
 
+
+    @Override
+    public void saveAllLineas(List<Linea> lineas) {
+        if (lineas == null || lineas.isEmpty()) {
+            return;
+        }
+        repository.saveAll(lineas.stream().map(linea -> ChequeraPagoAsiento.builder()
+                .chequeraPagoId(linea.chequeraPagoId())
+                .chequeraPagoReemplazoId(linea.chequeraPagoReemplazoId())
+                .tipoPagoId(linea.tipoPagoId())
+                .fecha(linea.fecha())
+                .facultadId(linea.facultadId())
+                .tipoChequeraId(linea.tipoChequeraId())
+                .chequeraSerieId(linea.chequeraSerieId())
+                .productoId(linea.productoId())
+                .alternativaId(linea.alternativaId())
+                .cuotaId(linea.cuotaId())
+                .orden(linea.orden())
+                .item(linea.item())
+                .cuenta(linea.cuenta())
+                .debita(linea.debita())
+                .importe(linea.importe())
+                .build()).toList());
+    }
 }

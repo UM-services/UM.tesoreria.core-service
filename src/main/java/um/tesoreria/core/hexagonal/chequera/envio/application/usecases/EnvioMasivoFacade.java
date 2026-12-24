@@ -5,11 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
 import um.tesoreria.core.hexagonal.chequera.envio.application.service.EnvioJobService;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioAlcance;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobDetalle;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobEstado;
@@ -19,9 +17,9 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.FiltroEnvio;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioMasivoUseCase;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.ChequeraEnvioAltaReader;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioAlcanceGateway;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioJobRepository;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioUsuarioGateway;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -48,22 +46,22 @@ public class EnvioMasivoFacade implements EnvioMasivoUseCase {
     private final EnvioJobRepository repository;
     private final ChequeraEnvioAltaReader reader;
     private final EnvioJobService jobService;
-    private final UsuarioService usuarioService;
-    private final AlcanceLockService lockService;
+    private final EnvioUsuarioGateway usuarioGateway;
+    private final EnvioAlcanceGateway lockService;
     private final TransactionOperations transaction;
 
     @Override
     public EnvioJob iniciar(FiltroEnvio filtro, Long usuarioId) {
         validar(filtro);
-        AlcanceChequera alcance = alcance(filtro);
+        EnvioAlcance alcance = alcance(filtro);
         lockService.ocupado(alcance).ifPresent(lock -> {
             throw new EnvioException("ENVIO_ALCANCE_EN_CURSO",
                     "Ya hay un trabajo en curso para la unidad académica " + alcance.facultadId()
-                            + " y la sede " + alcance.geograficaId() + " (" + lock.getTipo() + ")");
+                            + " y la sede " + alcance.geograficaId() + " (" + lock.tipo() + ")");
         });
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
-                lockService.tomar(alcance, AlcanceLock.TIPO_ENVIO, null, login(usuarioId));
+                lockService.tomar(alcance, EnvioAlcanceGateway.TIPO_ENVIO, null, login(usuarioId));
                 return crear(filtro, usuarioId);
             }));
         } catch (DataIntegrityViolationException e) {
@@ -156,10 +154,10 @@ public class EnvioMasivoFacade implements EnvioMasivoUseCase {
         if (job.getEstado() == EnvioJobEstado.PENDIENTE || job.getEstado() == EnvioJobEstado.EN_PROCESO) {
             throw new EnvioException("ENVIO_JOB_ACTIVO", "El job " + jobId + " todavía está en curso");
         }
-        AlcanceChequera alcance = alcance(job);
+        EnvioAlcance alcance = alcance(job);
         lockService.ocupado(alcance).ifPresent(lock -> {
             throw new EnvioException("ENVIO_ALCANCE_EN_CURSO",
-                    "Ya hay un trabajo en curso para esa unidad académica y sede (" + lock.getTipo() + ")");
+                    "Ya hay un trabajo en curso para esa unidad académica y sede (" + lock.tipo() + ")");
         });
 
         int reactivadas = transaction.execute(status -> repository.reactivarTareas(jobId,
@@ -171,7 +169,7 @@ public class EnvioMasivoFacade implements EnvioMasivoUseCase {
         }
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
-                lockService.tomar(alcance, AlcanceLock.TIPO_ENVIO, null, job.getUsuarioLogin());
+                lockService.tomar(alcance, EnvioAlcanceGateway.TIPO_ENVIO, null, job.getUsuarioLogin());
                 job.setEstado(EnvioJobEstado.PENDIENTE);
                 job.setFinalizado(null);
                 job.setMensaje(null);
@@ -205,12 +203,12 @@ public class EnvioMasivoFacade implements EnvioMasivoUseCase {
         }
     }
 
-    private static AlcanceChequera alcance(FiltroEnvio filtro) {
-        return new AlcanceChequera(filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId());
+    private static EnvioAlcance alcance(FiltroEnvio filtro) {
+        return new EnvioAlcance(filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId());
     }
 
-    private static AlcanceChequera alcance(EnvioJob job) {
-        return new AlcanceChequera(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId());
+    private static EnvioAlcance alcance(EnvioJob job) {
+        return new EnvioAlcance(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId());
     }
 
     /** El catálogo guarda el login; el header transitorio sólo trae el id. */
@@ -219,7 +217,7 @@ public class EnvioMasivoFacade implements EnvioMasivoUseCase {
             return null;
         }
         try {
-            return usuarioService.findByUserId(usuarioId).map(Usuario::getLogin).orElse(null);
+            return usuarioGateway.findLoginByUserId(usuarioId);
         } catch (RuntimeException e) {
             return null;
         }

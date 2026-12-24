@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturacionElectronicaAutomatica (v16.0.2)
+title: Arquitectura Hexagonal - Módulo FacturacionElectronicaAutomatica (v16.0.2 · v16.0.6)
 ---
 
 classDiagram
@@ -505,9 +505,9 @@ classDiagram
             +addFacturacion(FacturacionElectronicaSolicitud) FacturacionElectronica
         }
 
-        class Jsonifier {
+        class ObjectMapper {
             << external >>
-            +build() String
+            +writeValueAsString(Object) String
         }
     }
 
@@ -549,7 +549,7 @@ classDiagram
     PagoFacturableAdapter --> FacturacionElectronicaPublicUseCase : datos fiscales, factura y numeración
 
     JsonFacturacionAdapter ..|> SerializadorFacturacionPort : implements
-    JsonFacturacionAdapter --> Jsonifier : serializa JSON
+    JsonFacturacionAdapter --> ObjectMapper : serializa JSON (inyectado)
 
     FacturacionElectronicaAutomaticaWorker --> DetectorFacturacionService : detecta y reconcilia
     FacturacionElectronicaAutomaticaWorker --> EmisionFacturacionService : lote y recuperación

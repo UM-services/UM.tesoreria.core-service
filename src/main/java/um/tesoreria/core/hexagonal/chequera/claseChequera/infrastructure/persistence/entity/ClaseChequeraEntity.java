@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.persis
 import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 @Entity
 @Table(name = "clase_chequera")
@@ -12,7 +11,7 @@ import um.tesoreria.core.util.Jsonifyable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ClaseChequeraEntity extends Auditable implements Jsonifyable {
+public class ClaseChequeraEntity extends Auditable {
 
     @Id
     @Column(name = "cch_id")

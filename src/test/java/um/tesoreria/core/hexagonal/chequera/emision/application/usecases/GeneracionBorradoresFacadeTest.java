@@ -8,8 +8,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorEmisionService;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.GeneracionBorradoresService;
@@ -23,12 +21,13 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobEs
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PaginaBorradores;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionAlcanceGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.GeneracionJobRepository;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -61,13 +60,11 @@ class GeneracionBorradoresFacadeTest {
     @Mock
     private BorradorEmisionService borradorEmisionService;
     @Mock
-    private PersonaKeyService personaKeyService;
+    private EmisionPersonaGateway personaGateway;
     @Mock
-    private TipoChequeraService tipoChequeraService;
+    private EmisionCatalogoGateway catalogoGateway;
     @Mock
-    private UsuarioService usuarioService;
-    @Mock
-    private AlcanceLockService lockService;
+    private EmisionAlcanceGateway alcanceGateway;
     @Mock
     private TransactionOperations transaction;
 
@@ -91,8 +88,8 @@ class GeneracionBorradoresFacadeTest {
 
     @Test
     void noPermiteDosJobsDeBorradoresALaVez() {
-        when(lockService.ocupado(any()))
-                .thenReturn(Optional.of(AlcanceLock.builder().tipo("GENERACION").build()));
+        when(alcanceGateway.ocupado(38, 5, 1))
+                .thenReturn(Optional.of(new EmisionAlcanceGateway.LockOcupado("GENERACION")));
 
         EmisionException exception = assertThrows(EmisionException.class,
                 () -> facade.iniciarBorradores(filtro(), 1L));
@@ -173,15 +170,15 @@ class GeneracionBorradoresFacadeTest {
 
     @Test
     void laEmisionDirectaArmaElPadronDeBorradoresDeLaSede() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(2).geograficaId(1).build(),
-                TipoChequera.builder().tipoChequeraId(3).geograficaId(2).build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(2).geograficaId(1).build(),
+                TipoChequeraEmision.builder().tipoChequeraId(3).geograficaId(2).build()));
         when(borradorRepository.findAllByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(
                 eq(38), eq(5), eq(List.of(2)), eq(EstadoBorrador.ABIERTO), anyInt(), anyInt()))
                 .thenReturn(new PaginaBorradores(List.of(BorradorChequera.builder()
                         .borradorId(55L).personaId(new BigDecimal("1234567")).documentoId(1)
                         .facultadId(5).tipoChequeraId(2).chequeraSerieId(10L).build()), 1));
-        when(personaKeyService.findAllByUnifiedIn(anyList(), anyList())).thenReturn(List.of());
+        when(personaGateway.personas(anyList())).thenReturn(java.util.Map.of());
         when(repository.create(any(), anyList())).thenAnswer(invocation -> {
             GeneracionJob job = invocation.getArgument(0);
             job.setJobId(44L);

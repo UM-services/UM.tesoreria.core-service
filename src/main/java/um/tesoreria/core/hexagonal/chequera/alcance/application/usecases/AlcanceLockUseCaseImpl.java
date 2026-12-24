@@ -31,6 +31,11 @@ public class AlcanceLockUseCaseImpl implements AlcanceLockUseCase {
     }
 
     @Override
+    public void liberarSiCorresponde(Alcance alcance) {
+        service.liberarSiCorresponde(toAlcance(alcance));
+    }
+
+    @Override
     public List<Lock> todos() {
         return service.todos().stream().map(this::toLock).toList();
     }

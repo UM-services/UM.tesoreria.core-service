@@ -15,6 +15,8 @@ public interface JpaIngresoAsientoRepository extends JpaRepository<IngresoAsient
     Optional<IngresoAsientoEntity> findByFechaContableAndTipoPagoId(OffsetDateTime fechaContable,
                                                                     Integer tipoPagoId);
 
+    Optional<IngresoAsientoEntity> findFirstByFechaContableOrderByOrdenContableDesc(OffsetDateTime fechaContable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<IngresoAsientoEntity> findFirstByFechaContableAndTipoPagoId(OffsetDateTime fechaContable,
                                                                          Integer tipoPagoId);

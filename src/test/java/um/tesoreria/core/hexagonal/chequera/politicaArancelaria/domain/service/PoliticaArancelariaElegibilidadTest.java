@@ -1,7 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,8 +13,8 @@ class PoliticaArancelariaElegibilidadTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 12, 7);
 
-    private ChequeraCuota.ChequeraCuotaBuilder cuota() {
-        return ChequeraCuota.builder()
+    private PoliticaArancelariaCuota.PoliticaArancelariaCuotaBuilder cuota() {
+        return PoliticaArancelariaCuota.builder()
                 .chequeraCuotaId(1L)
                 .facultadId(3)
                 .tipoChequeraId(2)

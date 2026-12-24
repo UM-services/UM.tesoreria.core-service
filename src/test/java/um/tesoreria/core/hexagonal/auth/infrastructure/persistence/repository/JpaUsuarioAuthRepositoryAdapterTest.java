@@ -9,7 +9,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
 import um.tesoreria.core.hexagonal.auth.infrastructure.persistence.mapper.UsuarioAuthMapper;
+import um.tesoreria.core.hexagonal.usuarios.usuario.application.usecases.UsuarioAuthUseCaseImpl;
+import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.adapter.JpaUsuarioRepositoryAdapter;
 import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.entity.UsuarioEntity;
+import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.mapper.UsuarioMapper;
 import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.repository.JpaUsuarioRepository;
 
 import java.time.OffsetDateTime;
@@ -29,6 +32,7 @@ import static org.assertj.core.api.Assertions.within;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaUsuarioAuthRepositoryAdapter.class, UsuarioAuthMapper.class,
+        UsuarioAuthUseCaseImpl.class, JpaUsuarioRepositoryAdapter.class, UsuarioMapper.class,
         JpaUsuarioAuthRepositoryAdapterTest.TestAuditingConfig.class})
 class JpaUsuarioAuthRepositoryAdapterTest {
 

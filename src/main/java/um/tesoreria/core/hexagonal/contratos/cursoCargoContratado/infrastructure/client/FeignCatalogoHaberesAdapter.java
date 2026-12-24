@@ -41,6 +41,16 @@ public class FeignCatalogoHaberesAdapter implements CatalogoHaberesPort {
     }
 
     @Override
+    public CargoTipo findByCargoTipoId(Integer cargoTipoId) {
+        return cargoTipoClient.findByCargoTipoId(cargoTipoId);
+    }
+
+    @Override
+    public CursoHaberes findByCursoId(Long cursoId) {
+        return cursoClient.findByCursoId(cursoId);
+    }
+
+    @Override
     public List<CursoHaberes> cursos(Integer facultadId, Integer geograficaId) {
         try {
             return cursoClient.findAllByFacultadIdAndGeograficaId(facultadId, geograficaId);

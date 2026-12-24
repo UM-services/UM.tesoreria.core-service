@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo AlumnoGuarani (v4.4.0)
+title: Arquitectura Hexagonal - Módulo AlumnoGuarani (v16.0.6)
 ---
 
 classDiagram
@@ -23,7 +23,6 @@ classDiagram
             +PersonaGuarani personaRel
             +PropuestaGuarani propuestaRel
             +UbicacionGuarani ubicacionRel
-            +jsonify() String
         }
 
         class PersonaGuarani {
@@ -69,34 +68,83 @@ classDiagram
         }
 
         class UbicacionGuarani {
-            +Integer ubicacionId
+            +Integer ubicacion
             +String nombre
-            +String ubicacionTipo
-            +String localidad
+            +Integer ubicacionTipo
+            +Integer localidad
             +String calle
             +String numero
             +String codigoPostal
-            +Double latitud
-            +Double longitud
+            +String telefono
+            +String email
+            +BigDecimal latitud
+            +BigDecimal longitud
         }
 
         class PropuestaGuarani {
-            +Integer propuestaId
+            +Integer propuesta
             +String nombre
+            +String nombreAbreviado
             +String codigo
-            +PropuestaTipoGuarani propuestaTipo
+            +PropuestaTipoGuarani propuestaTipoRel
+            +List~PropuestaResponsableAcademicaGuarani~ responsablesAcademicas
         }
 
         class PropuestaTipoGuarani {
-            +Integer propuestaTipoId
+            +Integer propuestaTipo
             +String descripcion
-            +Boolean otorgaTitulo
-            +Boolean reportaAraucano
+            +String otorgaTitulo
+            +String reportaAraucano
+        }
+
+        class PersonalesPersona {
+            +Long uniqueId
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +String numeroPrefijo
+            +String numeroPosfijo
+            +Long guaraniPersona
+        }
+
+        class PersonalesDomicilio {
+            +Long domicilioId
+            +BigDecimal personaId
+            +Integer documentoId
+            +OffsetDateTime fecha
+            +String emailPersonal
+            +String emailInstitucional
+            +String movil
+            +String telefono
+            +String laboral
+            +String observaciones
+        }
+
+        class PersonalesResultado {
+            +Boolean result
+            +PersonalesPersona persona
+            +PersonalesDomicilio domicilio
+        }
+
+        class PreuniversitarioSolicitud {
+            +AlumnoGuarani alumnoGuarani
+            +Integer responsableAcademica
+            +BigDecimal personaId
+            +Integer documentoId
+        }
+
+        class PreuniversitarioChequera {
+            +Boolean justCreated
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer alternativaId
         }
 
         class CreatePreuniversitarioUseCase {
             << interface >>
-            +createPreuniversitario(AlumnoGuarani) AlumnoGuarani
+            +createPreuniversitario(PreuniversitarioSolicitud) AlumnoGuarani
         }
 
         class CreatePersonalesUseCase {
@@ -104,10 +152,19 @@ classDiagram
             +createPersonales(AlumnoGuarani) PersonalesResultado
         }
 
-        class PersonalesResultado {
-            +Boolean result
-            +Persona persona
-            +Domicilio domicilio
+        class AlumnoGuaraniGateway {
+            << interface >>
+            +findDocumentoIdByGuaraniTipoDocumento(Integer) Integer
+            +findPersonaByUnique(BigDecimal, Integer) Optional~PersonalesPersona~
+            +savePersona(PersonalesPersona) PersonalesPersona
+            +findDomicilioByUnique(BigDecimal, Integer) Optional~PersonalesDomicilio~
+            +saveDomicilio(PersonalesDomicilio) PersonalesDomicilio
+        }
+
+        class PreuniversitarioGateway {
+            << interface >>
+            +crearChequera(Integer, Integer, Integer, BigDecimal, Integer) PreuniversitarioChequera
+            +enviarChequera(Integer, Integer, Long, Integer) String
         }
     }
 
@@ -115,76 +172,80 @@ classDiagram
         class AlumnoGuaraniService {
             -CreatePreuniversitarioUseCase createPreuniversitarioUseCase
             -CreatePersonalesUseCase createPersonalesUseCase
-            +createPreuniversitario(AlumnoGuarani) AlumnoGuarani
+            +createPreuniversitario(PreuniversitarioSolicitud) AlumnoGuarani
             +createPersonales(AlumnoGuarani) PersonalesResultado
         }
 
-    }
-    namespace application {
-
-        class PersonaService {
-            +findByUnique(BigDecimal, Integer) Persona
-            +create(Persona) Persona
+        class CreatePreuniversitarioUseCaseImpl {
+            -PreuniversitarioGateway gateway
+            +createPreuniversitario(PreuniversitarioSolicitud) AlumnoGuarani
         }
 
-        class DomicilioService {
-            +findByUnique(BigDecimal, Integer) Domicilio
-            +create(Domicilio) Domicilio
-        }
-
-        class DocumentoService {
-            +findFirstByGuaraniTipoDocumento(Integer) Documento
+        class CreatePersonalesUseCaseImpl {
+            -AlumnoGuaraniGateway gateway
+            +createPersonales(AlumnoGuarani) PersonalesResultado
         }
     }
-    namespace application_usecases {
-            class CreatePreuniversitarioUseCaseImpl {
-                -PreuniversitarioChequeraService preuniversitarioChequeraService
-                -MailChequeraService mailChequeraService
-                +createPreuniversitario(AlumnoGuarani) AlumnoGuarani
-            }
 
-            class CreatePersonalesUseCaseImpl {
-                -DocumentoService documentoService
-                -PersonaService personaService
-                -DomicilioService domicilioService
-                +createPersonales(AlumnoGuarani) PersonalesResultado
-            }
-    }
-    namespace application {
-
-        class PreuniversitarioChequeraService {
-            +create(AlumnoGuarani) ChequeraSerieEntity
+    namespace infrastructure {
+        class AlumnoGuaraniGatewayAdapter {
+            << adapter >>
+        }
+        class PreuniversitarioGatewayAdapter {
+            << adapter >>
         }
     }
 
     namespace infrastructure_web {
-            class AlumnoGuaraniController {
-                -AlumnoGuaraniService alumnoGuaraniService
-                +createPreuniversitario(AlumnoGuaraniRequest) AlumnoGuarani
-                +createPersonales(AlumnoGuaraniRequest) PersonalesResponse
-            }
+        class AlumnoGuaraniController {
+            -AlumnoGuaraniService alumnoGuaraniService
+            -AlumnoGuaraniDtoMapper dtoMapper
+            +createPreuniversitario(PersonalesResponse) AlumnoGuarani
+            +createPersonales(AlumnoGuaraniRequest) PersonalesResponse
+        }
 
-    }
-    namespace infrastructure_web_dto {
-                class AlumnoGuaraniRequest
-                class PersonalesResponse {
-                    +Boolean result
-                    +PersonaResponse persona
-                    +DomicilioResponse domicilio
-                    +AlumnoGuarani alumnoGuarani
-                }
-                class ChequeraContextFromGuaraniInternal {
-                    +Integer facultadId
-                    +Integer geograficaId
-                    +Integer tipoChequeraId
-                }
-    }
-    namespace infrastructure_web {
+        class AlumnoGuaraniDtoMapper {
+            +toDomain(AlumnoGuaraniRequest) AlumnoGuarani
+            +toPreuniversitarioSolicitud(PersonalesResponse) PreuniversitarioSolicitud
+            +toPersonalesResponse(PersonalesResultado, AlumnoGuarani) PersonalesResponse
+        }
 
-            class AlumnoGuaraniDtoMapper {
-                +toDomain(AlumnoGuaraniRequest) AlumnoGuarani
-                +toPersonalesResponse(PersonalesResultado, AlumnoGuarani) PersonalesResponse
-            }
+        class PersonalesResponse {
+            +Boolean result
+            +AlumnoGuarani alumnoGuarani
+            +PropuestaGuarani propuestaGuarani
+            +PersonalesPersonaResponse persona
+            +PersonalesDomicilioResponse domicilio
+        }
+
+        class PersonalesPersonaResponse
+        class PersonalesDomicilioResponse
+        class AlumnoGuaraniRequest
+        class ChequeraContextFromGuaraniInternal
+    }
+
+    namespace puertos_publicos {
+        class GetDocumentoByGuaraniTipoDocumentoUseCase {
+            << interface >>
+        }
+        class GetPersonaByUniqueUseCase {
+            << interface >>
+        }
+        class SavePersonaUseCase {
+            << interface >>
+        }
+        class GetDomicilioByUniqueUseCase {
+            << interface >>
+        }
+        class CreateDomicilioUseCase {
+            << interface >>
+        }
+        class CreatePreuniversitarioChequeraUseCase {
+            << interface >>
+        }
+        class MailChequeraUseCase {
+            << interface >>
+        }
     }
 
     AlumnoGuarani --> PersonaGuarani
@@ -194,20 +255,31 @@ classDiagram
     PersonaGuarani --> ContactoGuarani
     DocumentoPrincipalGuarani --> TipoDocumentoGuarani
     PropuestaGuarani --> PropuestaTipoGuarani
+    PersonalesResultado --> PersonalesPersona
+    PersonalesResultado --> PersonalesDomicilio
+    PreuniversitarioSolicitud --> AlumnoGuarani
 
     CreatePreuniversitarioUseCaseImpl ..|> CreatePreuniversitarioUseCase
     CreatePersonalesUseCaseImpl ..|> CreatePersonalesUseCase
-
     AlumnoGuaraniService --> CreatePreuniversitarioUseCase
     AlumnoGuaraniService --> CreatePersonalesUseCase
+    CreatePreuniversitarioUseCaseImpl --> PreuniversitarioGateway
+    CreatePersonalesUseCaseImpl --> AlumnoGuaraniGateway
 
-    CreatePreuniversitarioUseCaseImpl --> PreuniversitarioChequeraService
+    AlumnoGuaraniGatewayAdapter ..|> AlumnoGuaraniGateway
+    AlumnoGuaraniGatewayAdapter --> GetDocumentoByGuaraniTipoDocumentoUseCase
+    AlumnoGuaraniGatewayAdapter --> GetPersonaByUniqueUseCase
+    AlumnoGuaraniGatewayAdapter --> SavePersonaUseCase
+    AlumnoGuaraniGatewayAdapter --> GetDomicilioByUniqueUseCase
+    AlumnoGuaraniGatewayAdapter --> CreateDomicilioUseCase
 
-    CreatePersonalesUseCaseImpl --> DocumentoService
-    CreatePersonalesUseCaseImpl --> PersonaService
-    CreatePersonalesUseCaseImpl --> DomicilioService
+    PreuniversitarioGatewayAdapter ..|> PreuniversitarioGateway
+    PreuniversitarioGatewayAdapter --> CreatePreuniversitarioChequeraUseCase
+    PreuniversitarioGatewayAdapter --> MailChequeraUseCase
 
     AlumnoGuaraniController --> AlumnoGuaraniService
+    AlumnoGuaraniController --> AlumnoGuaraniDtoMapper
     AlumnoGuaraniDtoMapper ..> AlumnoGuaraniRequest : maps from
     AlumnoGuaraniDtoMapper ..> AlumnoGuarani : maps to
     AlumnoGuaraniDtoMapper ..> PersonalesResultado : maps from
+    AlumnoGuaraniDtoMapper ..> PreuniversitarioSolicitud : maps to

@@ -23,4 +23,9 @@ public record ChequeraCuotaCore(
         OffsetDateTime vencimiento3,
         BigDecimal importe3,
         Object raw) {
+
+    public String cuotaKey() {
+        return facultadId + "." + tipoChequeraId + "." + chequeraSerieId + "." + productoId + "."
+                + alternativaId + "." + cuotaId;
+    }
 }

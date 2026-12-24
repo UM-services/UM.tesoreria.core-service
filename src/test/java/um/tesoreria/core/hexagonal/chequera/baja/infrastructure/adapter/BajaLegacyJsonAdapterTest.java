@@ -8,13 +8,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.Baja;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.out.BajaRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieArancelTipo;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDomicilio;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieGeografica;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivoDatos;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByIdUseCase;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.GetTipoChequeraByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadByIdUseCase;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraGeografica;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.lectivo.domain.ports.in.GetLectivoByIdUseCase;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
@@ -67,9 +75,9 @@ class BajaLegacyJsonAdapterTest {
         when(bajaRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(1, 1, 236L))
                 .thenReturn(Optional.of(baja));
 
-        var geografica = new Geografica(1, "Mendoza", (byte) 0);
+        var geografica = new TipoChequeraGeografica(1, "Mendoza", (byte) 0);
         geografica.setAudit(LocalDateTime.of(2018, 5, 5, 6, 30, 6), LocalDateTime.of(2019, 8, 25, 22, 44, 44));
-        var clase = ClaseChequera.builder()
+        var clase = TipoChequeraClase.builder()
                 .claseChequeraId(1).nombre("PreUniversitario").preuniversitario((byte) 1).grado((byte) 0)
                 .posgrado((byte) 0).curso((byte) 0).secundario((byte) 0).titulo((byte) 0).tramite((byte) 0).build();
         clase.setAudit(LocalDateTime.of(2018, 5, 5, 6, 56, 18), LocalDateTime.of(2023, 4, 16, 10, 41, 38));
@@ -114,6 +122,63 @@ class BajaLegacyJsonAdapterTest {
                 .arancelTipoIdCompleto(null).habilitado((byte) 1)
                 .created(null).updated(LocalDateTime.of(2026, 3, 2, 17, 18, 33)).build();
 
+        var serieGeografica = ChequeraSerieGeografica.builder()
+                .geograficaId(geografica.getGeograficaId()).nombre(geografica.getNombre())
+                .sinChequera(geografica.getSinChequera()).build();
+        serieGeografica.setAudit(geografica.createdAudit(), geografica.updatedAudit());
+        var serieClase = ChequeraSerieClaseChequera.builder()
+                .claseChequeraId(clase.getClaseChequeraId()).nombre(clase.getNombre())
+                .preuniversitario(clase.getPreuniversitario()).grado(clase.getGrado())
+                .posgrado(clase.getPosgrado()).curso(clase.getCurso()).secundario(clase.getSecundario())
+                .titulo(clase.getTitulo()).tramite(clase.getTramite()).build();
+        serieClase.setAudit(clase.createdAudit(), clase.updatedAudit());
+        var serieTipoChequera = ChequeraSerieTipoChequera.builder()
+                .tipoChequeraId(tipoChequera.getTipoChequeraId()).nombre(tipoChequera.getNombre())
+                .prefijo(tipoChequera.getPrefijo()).geograficaId(tipoChequera.getGeograficaId())
+                .claseChequeraId(tipoChequera.getClaseChequeraId()).imprimir(tipoChequera.getImprimir())
+                .contado(tipoChequera.getContado()).multiple(tipoChequera.getMultiple())
+                .emailCopia(tipoChequera.getEmailCopia()).geografica(serieGeografica).claseChequera(serieClase)
+                .build();
+        serieTipoChequera.setAudit(tipoChequera.createdAudit(), tipoChequera.updatedAudit());
+        var serieFacultad = ChequeraSerieFacultad.builder()
+                .facultadId(facultad.getFacultadId()).nombre(facultad.getNombre())
+                .codigoempresa(facultad.getCodigoempresa()).server(facultad.getServer())
+                .dbadm(facultad.getDbadm()).dsn(facultad.getDsn()).cuentacontable(facultad.getCuentacontable())
+                .apiserver(facultad.getApiserver()).apiport(facultad.getApiport())
+                .guaraniResponsableAcademica(facultad.getGuaraniResponsableAcademica())
+                .fechaAuditoria(facultad.getFechaAuditoria()).usuarioAuditoria(facultad.getUsuarioAuditoria())
+                .build();
+        serieFacultad.setAudit(facultad.createdAudit(), facultad.updatedAudit());
+        var serieLectivo = ChequeraSerieLectivoDatos.builder()
+                .lectivoId(lectivo.getLectivoId()).nombre(lectivo.getNombre())
+                .fechaInicio(lectivo.getFechaInicio()).fechaFinal(lectivo.getFechaFinal()).build();
+        serieLectivo.setAudit(lectivo.createdAudit(), lectivo.updatedAudit());
+        var seriePersona = ChequeraSeriePersona.builder()
+                .uniqueId(persona.getUniqueId()).personaId(persona.getPersonaId())
+                .numeroPrefijo(persona.getNumeroPrefijo()).numeroPosfijo(persona.getNumeroPosfijo())
+                .documentoId(persona.getDocumentoId()).apellido(persona.getApellido())
+                .nombre(persona.getNombre()).sexo(persona.getSexo()).primero(persona.getPrimero())
+                .cuit(persona.getCuit()).cbu(persona.getCbu()).password(persona.getPassword())
+                .hpum(persona.getHpum()).guaraniPersona(persona.getGuaraniPersona()).build();
+        seriePersona.setAudit(persona.createdAudit(), persona.updatedAudit());
+        var serieDomicilio = ChequeraSerieDomicilio.builder()
+                .domicilioId(domicilio.getDomicilioId()).personaId(domicilio.getPersonaId())
+                .documentoId(domicilio.getDocumentoId()).fecha(domicilio.getFecha())
+                .calle(domicilio.getCalle()).puerta(domicilio.getPuerta()).piso(domicilio.getPiso())
+                .dpto(domicilio.getDpto()).telefono(domicilio.getTelefono()).movil(domicilio.getMovil())
+                .observaciones(domicilio.getObservaciones()).codigoPostal(domicilio.getCodigoPostal())
+                .facultadId(domicilio.getFacultadId()).provinciaId(domicilio.getProvinciaId())
+                .localidadId(domicilio.getLocalidadId()).emailPersonal(domicilio.getEmailPersonal())
+                .emailInstitucional(domicilio.getEmailInstitucional()).laboral(domicilio.getLaboral())
+                .emailPagador(domicilio.getEmailPagador()).build();
+        serieDomicilio.setAudit(domicilio.createdAudit(), domicilio.updatedAudit());
+        var serieArancelTipo = ChequeraSerieArancelTipo.builder()
+                .arancelTipoId(arancelTipo.getArancelTipoId()).descripcion(arancelTipo.getDescripcion())
+                .medioArancel(arancelTipo.getMedioArancel())
+                .arancelTipoIdCompleto(arancelTipo.getArancelTipoIdCompleto())
+                .habilitado(arancelTipo.getHabilitado()).created(arancelTipo.getCreated())
+                .updated(arancelTipo.getUpdated()).build();
+
         var chequeraSerie = ChequeraSerie.builder()
                 .chequeraId(131L).facultadId(1).tipoChequeraId(1).chequeraSerieId(236L)
                 .personaId(new BigDecimal("31432494")).documentoId(1).lectivoId(14).arancelTipoId(1)
@@ -122,8 +187,9 @@ class BajaLegacyJsonAdapterTest {
                 .alternativaId(1).algoPagado((byte) 0).tipoImpresionId(1).flagPayperTic((byte) 0)
                 .usuarioId(null).enviado((byte) 0).retenida((byte) 0).version(null).hpum((byte) 0)
                 .becaPorcentaje(new BigDecimal("0.0")).becaResolucion(null).becaFecha(null).becaUserId(null)
-                .facultad(facultad).tipoChequera(tipoChequera).persona(persona).domicilio(domicilio)
-                .lectivo(lectivo).arancelTipo(arancelTipo).geografica(geografica)
+                .facultad(serieFacultad).tipoChequera(serieTipoChequera).persona(seriePersona)
+                .domicilio(serieDomicilio).lectivo(serieLectivo).arancelTipo(serieArancelTipo)
+                .geografica(serieGeografica)
                 .ultimoEnvio(OffsetDateTime.parse("2020-01-01T00:00:00Z")).cuotasDeuda(5)
                 .importeDeuda(new BigDecimal("99.5")).build();
         chequeraSerie.setAudit(null, LocalDateTime.of(2018, 10, 30, 23, 4, 24));

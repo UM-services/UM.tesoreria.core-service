@@ -1,7 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.articulo.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import java.math.BigDecimal;
 
 @Getter
@@ -21,7 +20,7 @@ public class Articulo {
     private String tipo;
     private Byte directo;
     private Byte habilitado;
-    private Cuenta cuenta;
+    private ArticuloCuenta cuenta;
 
     /**
      * Estado resultante de aplicar una edición: cada campo nulo en {@code cambios} conserva el valor actual.

@@ -3,19 +3,15 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.use
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.exception.LectivoCuotaException;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.util.CodigoI2of5;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaLectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaSerie;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.RecalculateCuotaByUniqueIndexUseCase;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.SanitizeChequeraCuotaArancelUseCase;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCalculoGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaSerieGateway;
+import um.tesoreria.core.util.CodigoI2of5;
 import um.tesoreria.core.util.Tool;
 
 import java.math.BigDecimal;
@@ -27,32 +23,34 @@ import java.util.List;
 @Slf4j
 public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuotaByUniqueIndexUseCase {
 
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final LectivoCuotaService lectivoCuotaService;
-    private final LectivoService lectivoService;
-    private final ChequeraSerieService chequeraSerieService;
+    private final PoliticaArancelariaCuotaGateway cuotaGateway;
+    private final PoliticaArancelariaSerieGateway serieGateway;
+    private final PoliticaArancelariaCalculoGateway calculoGateway;
     private final SanitizeChequeraCuotaArancelUseCase sanitizeChequeraCuotaArancelUseCase;
-    private final UpdateBarrasUseCase updateBarrasUseCase;
 
     @Override
-    public ChequeraCuota recalculateCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId, Integer plazo) {
+    public PoliticaArancelariaCuota recalculateCuota(Integer facultadId, Integer tipoChequeraId,
+                                                     Long chequeraSerieId, Integer productoId,
+                                                     Integer alternativaId, Integer cuotaId, Integer plazo) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.recalculateCuota\n\n");
         var ahora = OffsetDateTime.now();
-        var cuotaEnRevision = findCuotaEnRevision(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId, ahora);
+        var cuotaEnRevision = findCuotaEnRevision(facultadId, tipoChequeraId, chequeraSerieId, productoId,
+                alternativaId, cuotaId, ahora);
         if (cuotaEnRevision.getVencimiento3().isAfter(ahora)) {
             return cuotaEnRevision;
         }
-        log.debug("Recalculate - Cuota En Revisión -> {}", cuotaEnRevision.jsonify());
-        var cuotaReferencia = resolveCuotaReferencia(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId, ahora);
-        log.debug("Recalculate - Cuota Referencia -> {}", cuotaReferencia.jsonify());
+        log.debug("Recalculate - Cuota En Revisión -> {}", cuotaEnRevision);
+        var cuotaReferencia = resolveCuotaReferencia(facultadId, tipoChequeraId, chequeraSerieId, productoId,
+                alternativaId, cuotaId, ahora);
+        log.debug("Recalculate - Cuota Referencia -> {}", cuotaReferencia);
 
-        // Saneamiento: normaliza los importes (importeN = importeNOriginal * porcentaje / 100) antes de recalcular.
-        // Debe alcanzar a la cuota de referencia porque resolveImporteReferencia usa referencia.importe1.
-        var chequeraSerie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        var chequeraSerie = serieGateway.findByUnique(facultadId, tipoChequeraId, chequeraSerieId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Cannot find ChequeraSerie " + facultadId + "/" + tipoChequeraId + "/" + chequeraSerieId));
         persistirSiCorregida(cuotaEnRevision, sanitize(cuotaEnRevision, chequeraSerie));
         persistirSiCorregida(cuotaReferencia, sanitize(cuotaReferencia, chequeraSerie));
-        log.debug("Recalculate - Cuota En Revisión saneada -> {}", cuotaEnRevision.jsonify());
-        log.debug("Recalculate - Cuota Referencia saneada -> {}", cuotaReferencia.jsonify());
+        log.debug("Recalculate - Cuota En Revisión saneada -> {}", cuotaEnRevision);
+        log.debug("Recalculate - Cuota Referencia saneada -> {}", cuotaReferencia);
 
         var importeReferencia = resolveImporteReferencia(cuotaEnRevision, cuotaReferencia);
         log.debug("\n\nImporte Referencia -> {}\n\n", importeReferencia);
@@ -60,31 +58,21 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         cuotaEnRevision.setImporte3(importeReferencia);
         cuotaEnRevision.setVencimiento3(fechaReferencia);
         recalcularCodigoBarras(cuotaEnRevision);
-        log.debug("Cuota nueva: {}", cuotaEnRevision.jsonify());
+        log.debug("Cuota nueva: {}", cuotaEnRevision);
 
-        // El resultado del recálculo (importe3/vencimiento3) NO se persiste acá: lo guarda el cliente/otro proceso.
         return cuotaEnRevision;
     }
 
-    /**
-     * El resultado del recálculo se devuelve al cliente para que lo guarde; el código de barras
-     * tiene que viajar ya consistente con el nuevo importe3/vencimiento3.
-     */
-    private void recalcularCodigoBarras(ChequeraCuota chequeraCuota) {
+    private void recalcularCodigoBarras(PoliticaArancelariaCuota chequeraCuota) {
         if (!tieneDatosParaCodigoBarras(chequeraCuota)) {
             return;
         }
-        String codigoBarras = updateBarrasUseCase.calculateCodigoBarras(chequeraCuota);
+        String codigoBarras = cuotaGateway.calcularCodigoBarras(chequeraCuota);
         chequeraCuota.setCodigoBarras(codigoBarras);
         chequeraCuota.setI2Of5(CodigoI2of5.codificar(codigoBarras));
     }
 
-    /**
-     * El código de barras incluye identificación completa de la cuota. Las cuotas sintéticas
-     * armadas desde {@code lectivo_cuota} pueden no tener todos esos datos; en ese caso se omite
-     * el cálculo en lugar de fallar con {@code DecimalFormat.format(null)}.
-     */
-    private boolean tieneDatosParaCodigoBarras(ChequeraCuota chequeraCuota) {
+    private boolean tieneDatosParaCodigoBarras(PoliticaArancelariaCuota chequeraCuota) {
         return chequeraCuota.getFacultadId() != null
                 && chequeraCuota.getTipoChequeraId() != null
                 && chequeraCuota.getChequeraSerieId() != null
@@ -101,20 +89,19 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
                 && chequeraCuota.getVencimiento3() != null;
     }
 
-    private boolean sanitize(ChequeraCuota chequeraCuota, ChequeraSerie chequeraSerie) {
+    private boolean sanitize(PoliticaArancelariaCuota chequeraCuota, PoliticaArancelariaSerie chequeraSerie) {
         return sanitizeChequeraCuotaArancelUseCase.sanitize(chequeraCuota, chequeraSerie.getArancelTipoId(),
                 chequeraSerie.getLectivoId(), chequeraSerie.getBecaPorcentaje());
     }
 
-    private void persistirSiCorregida(ChequeraCuota chequeraCuota, boolean corregida) {
+    private void persistirSiCorregida(PoliticaArancelariaCuota chequeraCuota, boolean corregida) {
         if (!corregida || !esPersistible(chequeraCuota)) {
             return;
         }
-        chequeraCuotaService.saveAll(List.of(chequeraCuota));
+        cuotaGateway.saveAll(List.of(chequeraCuota));
     }
 
-    private boolean esPersistible(ChequeraCuota chequeraCuota) {
-        // Sólo filas reales y no históricas (no pagadas, bajas, compensadas ni manuales).
+    private boolean esPersistible(PoliticaArancelariaCuota chequeraCuota) {
         return chequeraCuota.getChequeraCuotaId() != null
                 && !activo(chequeraCuota.getPagado())
                 && !activo(chequeraCuota.getBaja())
@@ -126,51 +113,68 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         return flag != null && flag != 0;
     }
 
-    private ChequeraCuota findCuotaEnRevision(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
+    private PoliticaArancelariaCuota findCuotaEnRevision(Integer facultadId, Integer tipoChequeraId,
+                                                         Long chequeraSerieId, Integer productoId,
+                                                         Integer alternativaId, Integer cuotaId,
+                                                         OffsetDateTime ahora) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.findCuotaEnRevision\n\n");
-        try {
-            var cuotaEnRevision = chequeraCuotaService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId);
-            log.debug("Cuota en revision: {}", cuotaEnRevision.jsonify());
+        var cuotaEnRevision = cuotaGateway.findByUnique(facultadId, tipoChequeraId, chequeraSerieId,
+                productoId, alternativaId, cuotaId).orElse(null);
+        if (cuotaEnRevision != null) {
+            log.debug("Cuota en revision: {}", cuotaEnRevision);
             return cuotaEnRevision;
-        } catch (ChequeraCuotaException e) {
-            log.error(e.getMessage());
-            return findCuotaEnRevisionFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, ahora);
         }
+        log.error("Cannot find ChequeraCuota {}/{}/{}/{}/{}/{}", facultadId, tipoChequeraId,
+                chequeraSerieId, productoId, alternativaId, cuotaId);
+        return findCuotaEnRevisionFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId,
+                alternativaId, cuotaId, ahora);
     }
 
-    private ChequeraCuota findCuotaEnRevisionFromLectivo(Long chequeraSerieId, Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
+    private PoliticaArancelariaCuota findCuotaEnRevisionFromLectivo(Long chequeraSerieId, Integer facultadId,
+                                                                    Integer tipoChequeraId, Integer productoId,
+                                                                    Integer alternativaId, Integer cuotaId,
+                                                                    OffsetDateTime ahora) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.findCuotaEnRevisionFromLectivo\n\n");
-        var lectivo = lectivoService.findByFecha(ahora);
-        var lectivoCuota = lectivoCuotaService.findCuotaByFecha(facultadId, lectivo.getLectivoId(), tipoChequeraId, productoId, alternativaId, ahora);
+        var lectivoId = calculoGateway.findLectivoIdByFecha(ahora);
+        var lectivoCuota = calculoGateway.findLectivoCuotaPorFecha(facultadId, lectivoId, tipoChequeraId,
+                productoId, alternativaId, ahora)
+                .orElseThrow(() -> new IllegalStateException("Cannot find LectivoCuota " + facultadId + "/"
+                        + lectivoId + "/" + tipoChequeraId + "/" + productoId + "/" + alternativaId));
         log.debug("LectivoCuota: {}", lectivoCuota);
-        return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
+        return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId,
+                alternativaId, cuotaId, lectivoCuota);
     }
 
-    private ChequeraCuota resolveCuotaReferencia(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId, Integer alternativaId, Integer cuotaId, OffsetDateTime ahora) {
+    private PoliticaArancelariaCuota resolveCuotaReferencia(Integer facultadId, Integer tipoChequeraId,
+                                                            Long chequeraSerieId, Integer productoId,
+                                                            Integer alternativaId, Integer cuotaId,
+                                                            OffsetDateTime ahora) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.resolveCuotaReferencia\n\n");
-        try {
-            var cuotaReferencia = chequeraCuotaService.getCuotaActual(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, ahora);
-            log.debug("Cuota referencia: {}", cuotaReferencia.jsonify());
+        var cuotaReferencia = cuotaGateway.findCuotaActual(facultadId, tipoChequeraId, chequeraSerieId,
+                productoId, alternativaId, ahora).orElse(null);
+        if (cuotaReferencia != null) {
+            log.debug("Cuota referencia: {}", cuotaReferencia);
             return cuotaReferencia;
-        } catch (ChequeraCuotaException e) {
-            var lectivo = lectivoService.findByFecha(ahora);
-            LectivoCuota lectivoCuota;
-            try {
-                lectivoCuota = lectivoCuotaService.findCuotaByFecha(facultadId, lectivo.getLectivoId(), tipoChequeraId, productoId, alternativaId, ahora);
-                log.debug("LectivoCuota: {}", lectivoCuota);
-            } catch (LectivoCuotaException ex) {
-                log.error("No hay LectivoCuota de referencia");
-                lectivoCuota = LectivoCuota.builder()
-                        .importe1(BigDecimal.ZERO)
-                        .importe2(BigDecimal.ZERO)
-                        .importe3(BigDecimal.ZERO)
-                        .build();
-            }
-            return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId, alternativaId, cuotaId, lectivoCuota);
         }
+        var lectivoId = calculoGateway.findLectivoIdByFecha(ahora);
+        var lectivoCuota = calculoGateway.findLectivoCuotaPorFecha(facultadId, lectivoId, tipoChequeraId,
+                productoId, alternativaId, ahora).orElse(null);
+        if (lectivoCuota == null) {
+            log.error("No hay LectivoCuota de referencia");
+            lectivoCuota = PoliticaArancelariaLectivoCuota.builder()
+                    .importe1(BigDecimal.ZERO)
+                    .importe2(BigDecimal.ZERO)
+                    .importe3(BigDecimal.ZERO)
+                    .build();
+        } else {
+            log.debug("LectivoCuota: {}", lectivoCuota);
+        }
+        return buildChequeraCuotaFromLectivo(chequeraSerieId, facultadId, tipoChequeraId, productoId,
+                alternativaId, cuotaId, lectivoCuota);
     }
 
-    private BigDecimal resolveImporteReferencia(ChequeraCuota cuotaEnRevision, ChequeraCuota cuotaReferencia) {
+    private BigDecimal resolveImporteReferencia(PoliticaArancelariaCuota cuotaEnRevision,
+                                                PoliticaArancelariaCuota cuotaReferencia) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.resolveImporteReferencia\n\n");
         var importeBase = cuotaReferencia.getImporte1();
         if (cuotaEnRevision.getImporte3().compareTo(importeBase) > 0) {
@@ -179,9 +183,12 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
         return importeBase;
     }
 
-    private ChequeraCuota buildChequeraCuotaFromLectivo(Long chequeraSerieId, Integer facultadId, Integer tipoChequeraId, Integer productoId, Integer alternativaId, Integer cuotaId, LectivoCuota lectivoCuota) {
+    private PoliticaArancelariaCuota buildChequeraCuotaFromLectivo(Long chequeraSerieId, Integer facultadId,
+                                                                   Integer tipoChequeraId, Integer productoId,
+                                                                   Integer alternativaId, Integer cuotaId,
+                                                                   PoliticaArancelariaLectivoCuota lectivoCuota) {
         log.debug("\n\nProcessing RecalculateCuotaByUniqueIndexUseCaseImpl.buildChequeraCuotaFromLectivo\n\n");
-        var cuotaGenerada = ChequeraCuota.builder()
+        var cuotaGenerada = PoliticaArancelariaCuota.builder()
                 .chequeraSerieId(chequeraSerieId)
                 .facultadId(facultadId)
                 .tipoChequeraId(tipoChequeraId)
@@ -201,7 +208,7 @@ public class RecalculateCuotaByUniqueIndexUseCaseImpl implements RecalculateCuot
                 .importe3Original(lectivoCuota.getImporte3())
                 .vencimiento3(lectivoCuota.getVencimiento3())
                 .build();
-        log.debug("CuotaGenerada: {}", cuotaGenerada.jsonify());
+        log.debug("CuotaGenerada: {}", cuotaGenerada);
         return cuotaGenerada;
     }
 

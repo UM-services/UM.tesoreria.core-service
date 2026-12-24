@@ -7,9 +7,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import um.tesoreria.core.hexagonal.compras.proveedor.application.exception.ProveedorConflictoException;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
+import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.mapper.ProveedorMapper;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.repository.JpaProveedorRepository;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.repository.JpaProveedorSearchRepository;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentasByNumeroCuentaInUseCase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,9 +32,11 @@ class JpaProveedorRepositoryAdapterTest {
     private JpaProveedorSearchRepository searchRepository;
     @Mock
     private ProveedorMapper mapper;
+    @Mock
+    private GetCuentasByNumeroCuentaInUseCase getCuentas;
 
     private JpaProveedorRepositoryAdapter adapter() {
-        return new JpaProveedorRepositoryAdapter(jpaRepository, searchRepository, mapper);
+        return new JpaProveedorRepositoryAdapter(jpaRepository, searchRepository, mapper, getCuentas);
     }
 
     @Test
@@ -61,6 +67,25 @@ class JpaProveedorRepositoryAdapterTest {
         assertThat(adapter().deleteById(5)).isFalse();
 
         verify(jpaRepository, never()).deleteById(5);
+    }
+
+    @Test
+    void enriqueceLaCuentaLocalEnLasLecturas() {
+        when(jpaRepository.findByProveedorId(5)).thenReturn(java.util.Optional.of(
+                ProveedorEntity.builder().proveedorId(5).numeroCuenta(new java.math.BigDecimal("20101090099"))
+                        .razonSocial("ACME").build()));
+        when(mapper.toDomainModel(org.mockito.ArgumentMatchers.any(ProveedorEntity.class))).thenReturn(
+                Proveedor.builder().proveedorId(5).numeroCuenta(new java.math.BigDecimal("20101090099"))
+                        .razonSocial("ACME").build());
+        when(getCuentas.findAllByNumeroCuentaIn(java.util.List.of(new java.math.BigDecimal("20101090099"))))
+                .thenReturn(java.util.List.of(Cuenta.builder()
+                        .numeroCuenta(new java.math.BigDecimal("20101090099"))
+                        .nombre("Obligaciones").build()));
+
+        Proveedor proveedor = adapter().findByProveedorId(5).orElseThrow();
+
+        assertThat(proveedor.getCuenta()).isNotNull();
+        assertThat(proveedor.getCuenta().getNombre()).isEqualTo("Obligaciones");
     }
 
     @Test

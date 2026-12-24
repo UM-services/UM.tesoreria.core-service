@@ -9,7 +9,7 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.Cuenta
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.SumaCuenta;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.*;
-import um.tesoreria.core.hexagonal.pagos.entrega.application.service.EntregaService;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.out.CuentaMovimientoEntregaGateway;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimientoAsiento;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.out.CuentaMovimientoAsientoRepository;
 
@@ -38,7 +38,7 @@ public class CuentaMovimientoService {
     private final DeleteByCuentaMovimientoIdUseCase deleteByCuentaMovimientoIdUseCase;
     private final DeleteAllByCuentaMovimientoIdInUseCase deleteAllByCuentaMovimientoIdInUseCase;
     private final DeleteAsientoUseCase deleteAsientoUseCase;
-    private final EntregaService entregaService;
+    private final CuentaMovimientoEntregaGateway entregaGateway;
     private final CuentaMovimientoAsientoRepository cuentaMovimientoAsientoRepository;
 
     public CuentaMovimiento createCuentaMovimiento(CuentaMovimiento cuentaMovimiento) {
@@ -127,16 +127,16 @@ public class CuentaMovimientoService {
 
     public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoId(Long proveedorMovimientoId) throws tools.jackson.core.JacksonException {
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
-        List<String> asientos = entregaService.findAllDetalleByProveedorMovimientoId(proveedorMovimientoId, false).stream()
-                .map(e -> dateTimeFormatter.format(e.getFechaContable()) + "." + e.getOrdenContable())
+        List<String> asientos = entregaGateway.findAllDetalleByProveedorMovimientoId(proveedorMovimientoId, false).stream()
+                .map(e -> dateTimeFormatter.format(e.fechaContable()) + "." + e.ordenContable())
                 .collect(Collectors.toList());
         return getCuentaMovimientoAsientos(asientos);
     }
 
     public List<CuentaMovimientoAsiento> findAllEntregaDetalleByProveedorMovimientoIds(List<Long> proveedorMovimientoIds) throws tools.jackson.core.JacksonException {
         DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
-        List<String> asientos = entregaService.findAllDetalleByProveedorMovimientoIds(proveedorMovimientoIds, false).stream()
-                .map(e -> dateTimeFormatter.format(e.getFechaContable()) + "." + e.getOrdenContable())
+        List<String> asientos = entregaGateway.findAllDetalleByProveedorMovimientoIds(proveedorMovimientoIds, false).stream()
+                .map(e -> dateTimeFormatter.format(e.fechaContable()) + "." + e.ordenContable())
                 .collect(Collectors.toList());
         return getCuentaMovimientoAsientos(asientos);
     }

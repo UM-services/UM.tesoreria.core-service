@@ -1,6 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in;
 
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.FacultadSedeBorradorResponse;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResumenBorradoresSede;
 
 import java.util.List;
 
@@ -9,5 +9,5 @@ import java.util.List;
  */
 public interface ResumenBorradoresLectivoUseCase {
 
-    List<FacultadSedeBorradorResponse> resumenLectivo(Integer lectivoId);
+    List<ResumenBorradoresSede> resumenLectivo(Integer lectivoId);
 }

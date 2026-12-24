@@ -113,10 +113,11 @@ class EstadoChequeraGatewayAdapterTest {
                         .facultadId(1).tipoChequeraId(2).chequeraSerieId(3L)
                         .personaId(new BigDecimal("10")).documentoId(1).lectivoId(5).arancelTipoId(6)
                         .tipoImpresionId(7).hpum((byte) 1).becaPorcentaje(new BigDecimal("0.1")).build()));
-        var deuda = new um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto();
-        deuda.setDeuda(new BigDecimal("99.50"));
+        var deuda = um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera.builder()
+                .deuda(new BigDecimal("99.50"))
+                .build();
         when(calculateDeudaUseCase.calculateDeudaExtended(
-                org.mockito.ArgumentMatchers.any(um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie.class)))
+                org.mockito.ArgumentMatchers.any(CalculateDeudaUseCase.SerieDeuda.class)))
                 .thenReturn(deuda);
 
         ChequeraSerieEstado serie = adapter().findSerie(1, 2, 3L).orElseThrow();

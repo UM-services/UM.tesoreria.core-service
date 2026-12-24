@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.entity.EntregaEntity;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,8 @@ public interface JpaEntregaRepository extends JpaRepository<EntregaEntity, Long>
 
     List<EntregaEntity> findAllByEntregaIdInAndAnuladaOrderByFechaContableAscOrdenContableAsc(
             List<Long> entregaIds, Byte anulada);
+
+    Optional<EntregaEntity> findFirstByFechaContableOrderByOrdenContableDesc(OffsetDateTime fechaContable);
 
     void deleteByEntregaId(Long entregaId);
 }

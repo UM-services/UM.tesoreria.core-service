@@ -10,25 +10,26 @@ Distributed context — who it talks to:
 
 | Counterpart | Channel | Detail |
 |---|---|---|
-| Faculty services (multi-tenant) | REST via `*FacultadConsumer` (`core/extern/consumer/`, 13 classes + variants under `view/`) | Dynamic base URL per `facultad.apiserver`+`facultad.apiport` (default 80) using `extern/resolver/FacultadUrlResolver` |
-| `tesoreria-mercadopago-service` | Feign (`core/client/tesoreria/mercadopago/`) | `PreferenceClient`/`PreferenceVacanteClient` create payment preferences |
+| Faculty services (multi-tenant) | REST via consumers de los slices (`hexagonal/extern/facultad/*/infrastructure/client`, `tesoreriaEstado` y los clientes de `dependencias/provincia`/`localidad`) | Dynamic base URL per `facultad.apiserver`+`facultad.apiport` (default 80) resolved by `GetFacultadUrlUseCase` (`dependencias/facultad`) |
+| `tesoreria-mercadopago-service` | Feign (`core/client/tesoreria/mercadopago/`) | `PreferenceClient`/`PreferenceVacanteClient` create payment preferences; used only by `MercadoPagoPreferenceGatewayAdapter` (`mercadoPagoContext`), never directly by `application/` |
 | Mercado Pago → core | Kafka | Consumes topic `payment-processed` (group `tesoreria-core-group`) → `PaymentEventListener` → `MercadoPagoContextService.processPaymentEvent`. Type mapping: `um.tesoreria.mercadopago.service.domain.event.PaymentProcessedEvent` → `um.tesoreria.core.event.PaymentProcessedEvent` |
-| Core → correo | Kafka | `CorreoEventPublisher` (`hexagonal/chequera/chequera/application/service/CorreoEventPublisher`) is the only publisher: `send-correo` (envelope `CorreoEvent` + `CorreoPayload`), `send-chequera` (`SendChequeraEvent`, JSON without `__TypeId__`) and `send-cuota` (`SendCuotaEvent` with only `chequeraCuotaId`). `MailChequeraService` (slice `chequera/chequera`) and the legacy `NotificacionService` answer `202 Accepted` and do not open SMTP |
+| Core → correo | Kafka | `CorreoEventPublisher` (`hexagonal/chequera/chequera/application/service/CorreoEventPublisher`) is the only publisher: `send-correo` (envelope `CorreoEvent` + `CorreoPayload`), `send-chequera` (`SendChequeraEvent`, JSON without `__TypeId__`) and `send-cuota` (`SendCuotaEvent` with only `chequeraCuotaId`). `MailChequeraService` (slice `chequera/chequera`) and `NotificacionService` (slice `notificacion`) answer `202 Accepted` and do not open SMTP |
 | `haberes-core-service` | Feign (`core/client/haberes/`) | `CargoTipoClient`, `CursoClient`; both declare `configuration = HaberesServiceTokenFeignConfig.class`, which adds `Authorization: Bearer ${HABERES_SERVICE_TOKEN}` when the variable is set (blank ⇒ no header, and an existing `Authorization` is never overwritten) |
 | `tesoreria-sender-service` | Kafka | core publishes `send-correo`/`send-chequera`/`send-cuota`; the sender publishes `notificacion-resultado`, which is what marks `persona_suspendido.notificado = 1`. No Feign client any more (11.0.0 removed `ChequeraClient`) |
 | `report-service` | HTTP (consumer) | Served the JSON of the `chequera/estadoChequera` slice (field by field: the contract names are NOT changed without breaking the reader) |
 
-- **No Spring Security** (not in `pom.xml`): authentication lives in the `auth` slice + legacy LDAP (`core/service/UsuarioLdapService`). The service trusts the network/gateway; do not add security on your own. See §11 (permissions: catalog, assignment and gating).
+- **JWT (Spring Security OAuth2 JOSE)**: `spring-security-oauth2-jose` provides RS256 JWT (`JwtConfiguration`, `JwtTokenService`, `JwtDecoder`, `JwtIdentityRequestFilter` under `configuration/security`); `auth` issues tokens and `JwksController` publishes `/api/tesoreria/core/auth/jwks`. There is no full `spring-boot-starter-security` web chain; legacy endpoints stay unauthenticated and the service trusts the network/gateway — do not add security on your own. See §11 (permissions: catalog, assignment and gating).
 - Registers in **Consul** (discovery; application name `tesoreria-core-service`, tags `tesoreria,core`).
 - Database: MySQL `tesium` with schema managed **outside** the app (`ddl-auto: none`); almost all tables already exist — a column change requires external manual DDL.
 
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
 - Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5)
-- Artifact version = service version: **16.0.4** (SemVer; bumped on release, §7)
+- Artifact version = service version: **16.0.6** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
 - Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
-- Docs/exports: Apache POI + `openpdf` (reports), `modelmapper` (legacy only), Guava, Caffeine (`starter-cache`)
+- Security: `spring-security-oauth2-jose` (RS256 JWT signing/validation, JWKS) — no full Spring Security web chain
+- Docs/exports: Apache POI + `openpdf` (reports), Guava, Caffeine (`starter-cache`)
 - `spring-boot-starter-kafka`, `jakarta.mail-api`, `starter-actuator` + `micrometer-registry-prometheus`, `json-path`; Jackson 3 (`tools.jackson`, con jsr310 integrado). Sin fuentes ni dependencias Kotlin (migración completa a Java el 2026-12-19).
 - Quality: JaCoCo (report at `target/site/jacoco/jacoco.xml`) → **SonarCloud** (org `um-services`, projectKey `UM-services_UM.tesoreria.core-service`)
 - The README §"Versiones de Dependencias" may be outdated vs `pom.xml` (e.g. connector/springdoc): when in doubt, `pom.xml`.
@@ -42,49 +43,44 @@ mvn -q -DskipTests compile                 # quick compile check (what most agen
 mvn test                                   # unit suites + slice tests (in-memory H2, no network/DB/Kafka)
 mvn -Dtest=GetEstadoChequeraUseCaseImplTest test     # a single test
 mvn -B verify                              # everything + JaCoCo (what CI runs)
-mvn -Pit verify                            # + 4 ITs against REAL MySQL (see .env below; needs network to the DB)
+mvn -Pit verify                            # + ITs (14 archivos *IT.java) against REAL MySQL (see .env below; needs network to the DB)
 mvn spring-boot:run                        # local: starts on :8092 (APP_PORT); needs reachable MySQL; Consul/Kafka may fail → see overrides §8
 ```
 
 - Integration tests (`it` profile, in-memory: `mvn -Pit verify`): create `.env` at the root (ignored by Git) with `IT_DB_HOST/IT_DB_PORT/IT_DB_NAME/IT_DB_USER/IT_DB_PASSWORD` (read-only account; `application-it.yml` disables Consul, Kafka and mail, uses `ddl-auto: none` and a read-only pool). Maven does not load `.env` by itself: `set -a; . ./.env; set +a`. If the expected data is missing (e.g. faculty assignments with chequeras), the ITs fail with an explicit message. Exception: `EscrituraHistorialDevDbIT` (#404) uses its own connection with writes **only on `TEMPORARY` tables** of the session and a `StatementInspector` that blocks any write to real tables; it also needs the `CREATE TEMPORARY TABLES` privilege (skipped without `IT_DB_HOST`).
 - Swagger UI: `/swagger-ui/index.html` · spec: `/v3/api-docs` · actuator/prometheus exposed (`management.endpoints.web.exposure.include: "*"`).
-- Docker (multi-stage `maven:3-eclipse-temurin-25-alpine` → `temurin:25-jre-alpine`, non-root user): `docker build -t tesoreria-core .` — the JAR is named `um.tesoreria.core-service.jar` (`finalName`).
+- Docker (imagen runtime-only `temurin:25-jre-alpine`, non-root user; el JAR se compila fuera de Docker y `.dockerignore` lo habilita desde `target/`): `mvn -DskipTests package && docker build -t um-tesoreria-core-service .` — the JAR is named `um.tesoreria.core-service.jar` (`finalName`). En CI el job de verificación sube el JAR como artefacto y el job de imagen lo descarga (no se corren los tests dentro de Docker).
 
 ## 4. Code map (`src/main/java/um/tesoreria/core/`)
 
-Three layers coexist. **Working rule: new development goes to the hexagonal layer; legacy is maintained and migrated module by module, no features are added to it.**
+**Estado actual: los slices hexagonales son el código de producción;** no quedan `controller/`, `service/` ni `repository/` raíz, ni fuentes Kotlin ni paquetes `legacy/`. El desarrollo nuevo va a `hexagonal/`; los residuos raíz (§6) no reciben funcionalidad nueva.
 
 ```
 TesoreriaCoreApplication.java        # single @SpringBootApplication, no extra profiles
-hexagonal/        (51 slices, ~1186 files) → §5
-                  Modelos y repositorios legacy migrados desde Kotlin en
-                  <slice>/legacy/{model,repository} (transitorio hasta el refactor)
-controller/       67 legacy controllers (+ facade/, dto/, view/) — endpoints still active
-service/          106 legacy services (+ facade/, dto/, transactional/, view/)
-repository/       85 legacy repos · model/ 74 legacy JPA entities (base Auditable)
-exception/        64 legacy exceptions — there is NO global @ControllerAdvice: each controller
-                  handles errors inline (try/catch → ResponseStatusException 404/400)
-extern/           REST consumers to faculty services + FacultadUrlResolver
-client/           Feign: haberes/core, tesoreria/mercadopago
-listener/ event/  PaymentEventListener + PaymentProcessedEvent and NotificacionResultadoListener (consume) · CorreoEvent/SendChequeraEvent/SendCuotaEvent (produce)
-configuration/    KafkaConsumerConfig, KafkaProducerConfig, RestClientConfig, TesoreriaConfiguration
-util/             Tool, Jsonifyable, etc.
-resources/        bootstrap.yml (main config), config/tesoreria.properties (path.files=/tmp/), banner.txt
+hexagonal/        # 152 slices con capas hexagonales, agrupados por subdominio (chequera/, personas/, compras/, contable/, contratos/, dependencias/, guarani/, pagos/, usuarios/, umhub/, ...)
+audit/            # auditoría transversal (listeners JPA, outbox, sender, guards)
+configuration/    # security/JWT, Kafka, RestClient, properties, web config
+client/           # contratos Feign: haberes/core, tesoreria/facturador, guarani, mercadopago
+event/ listener/  # eventos Kafka y listeners (PaymentEventListener, NotificacionResultadoListener)
+model/            # sólo Auditable (base JPA activa)
+util/             # Tool y utilidades compartidas (sin Jsonifier/Jsonifyable)
+resources/        # bootstrap.yml (main config), permisos.yaml, roles.yaml, config/tesoreria.properties, banner.txt
 ```
 
 ## 5. Hexagonal layers: rules and real state
 
 **Formal guide: global `hexagonal-arch` skill** (`/home/daniel/.agents/skills/hexagonal-arch`). Per-slice structure: `domain/{model,ports/in,ports/out}` → `application/{service,usecases,exception}` → `infrastructure/{persistence/{entity,mapper,repository,adapter},web/{controller,dto,mapper}}`. Names: `Find{X}ByIdUseCase`, `Jpa{X}RepositoryAdapter`, `{X}Request/Response`, `{X}DtoMapper`. Hard rules: `domain/` 100% pure (only `java.*`+Lombok); `application/` imports only `domain/`; controllers speak DTOs, never `{X}Entity`; `@Builder.Default` → omit from the builder when the source is null in the mappers; cross-slice need → **stop and ask the user** (do not improvise).
 
-Real state to keep in mind:
+**Hard rule — JPA with closed session (`open-in-view: false`):** repository methods must not return JPA entities to be mapped after the repository transaction closes when the mapper reads associations. New queries must return scalar projections/read models (`CriteriaBuilder` + `multiselect(Tuple)` or interface projection) or map inside `@Transactional(readOnly = true)`. Do **not** use `@EntityGraph` to compensate for a mapper: it is a fetch graph, so associations not listed in `attributePaths` become `LAZY` even when the entity declares `@OneToOne` (EAGER by default). `@EntityGraph` is prohibited in new code and guarded by `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph`. See `docs/persistencia-jpa-sin-sesion.md` and `docs/plan-eliminar-entitygraph.md`.
 
-- **Strict slices (role models):** `chequera/estadoChequera`, `usuarios/usuario`, `auth` — `domain/` with no import outside `java.*`/Lombok (or `java.*` in record models).
-- **Tolerated deviations (do not copy without reason):** `personas/persona` — `domain/model/Persona` implements the legacy `core.util.Jsonifyable` and its `in` ports return types from `infrastructure.web.dto` (`DeudaPersonaDto`, `InscripcionFullDto`). If you touch that slice, reduce that dependency instead of increasing it.
-- **Migration debt (allowlist shrink-only `cross-slice-baseline.txt` con 264 entradas; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías; archivos bajo `hexagonal/` que aún importan legacy u otros slices):** notable cases `chequera/chequeraCuota`, `chequera/chequeraSerie` (domain imports models from other slices and `core.util.Jsonifyable`). They are refactor targets when touched, **not** a template for new code: never add legacy imports to a slice when creating/editing.
-- **Existing composition ("application service composition" pattern):** `estadoChequera` composes its own use cases with `EstadoChequeraGateway`/`RecalcularPagadoGateway` over public ports; `personas/persona` exposes `GET /persona/deudaExamen/...` using `TesoreriaEstadoFacultadService`. If you need something analogous and new, ask first.
-- **Spec tests in old packages:** `src/test/.../hexagonal/persona/` vs `personas/persona`, `hexagonal/lectivoTotalImputacion` vs `contable/...` — leftovers from package renames; the test's real `package` imports what it tests. Do not assume the test directory reflects the main package.
+**Estado real (verificado en código, 2026-12-24):**
 
-### Slice → REST base route table (47 expose endpoints; short + long alias coexist)
+- **Guard de capas y allowlists en cero:** `CrossSliceArchitectureGuardTest` exige que todo archivo bajo `hexagonal/` viva en `domain/`, `application/` o `infrastructure/`, que `domain/` sólo importe `java.*`/Lombok, que `application/` sólo use su dominio/puertos propios (sin `client/`, `configuration/` ni otros slices) y que `infrastructure/` sólo importe de otros slices sus `domain.ports.in`. Las allowlists shrink-only `cross-slice-baseline.txt`, `controller-entity-baseline.txt` y `query-annotation-baseline.txt` están en **0/0/0** entradas (`2/1/1` líneas de cabecera; no agregar).
+- **Sin deuda legacy en slices:** no quedan paquetes `legacy/` ni fuentes `.kt`; 152 slices con capas están agrupados por subdominio. Los residuos globales están en §6 (`core/model` sólo `Auditable` y `core/util` compartido) y no deben recibir imports nuevos desde slices.
+- **Composición entre slices:** cuando un slice necesita datos de otro usa gateways outbound + puertos públicos del slice dueño; ejemplos: `chequera/estadoChequera` (`EstadoChequeraGateway`/`RecalcularPagadoGateway`), `cobranza/importacionPago` (`ImportacionChequeraGateway`/`JpaImportacionChequeraGatewayAdapter`) y `chequera/envio` (`EnvioSedeAccessGateway`, `EnvioChequeraGateway`). Si hace falta una composición nueva, **preguntar antes** (no crear dependencia directa entre slices).
+- **Tests alineados a los slices:** el árbol de tests refleja el paquete de producción; se movieron los tests de `core/controller` y `hexagonal/persona` a sus slices (`contable/bancaria`, `contratos/cursoCargoContratado`, `contable/ejercicio`, `academico/plan` y `personas/persona`).
+
+### Slice → REST base route table (reference; verify against controllers/`@RequestMapping`; short + long alias coexist)
 
 | Group | Slice (package under `hexagonal/`) | REST base |
 |---|---|---|
@@ -122,7 +118,7 @@ Real state to keep in mind:
 | `chequera/` | `pagarFile` | `/pagarfile` + alias `/api/tesoreria/core/pagarfile` (generación del ZIP PAGAR; `PagarFileUseCase` sobre `ChequeraCuotaDeudaQueryUseCase`) |
 | `chequera/` | `plantillaArancel` | `/plantillaarancel` + alias (GET `/plantilla/{facultadId}/{lectivoId}/{tipochequeraId}/{aranceltipoId}`; `PlantillaArancelUseCase`, gateway sobre `lectivoCuota` y `arancelPorcentaje`) |
 | `chequera/` | `tipoChequera` | `/tipoChequera` + alias y vistas `/tipochequerasede` + alias (6 GET), `/tipochequeralectivosede` + alias (GET `/disenho/{facultadId}/{lectivoId}/{geograficaId}`); búsqueda y diseños por sede |
-| `cobranza/` | `importacionPago` | `/api/tesoreria/core/cobranza/importacion` (long only): `GET /canal`, `POST /{canal}/preview` y `POST /{canal}` (multipart; PMC, PAGAR, Rapipago, Click de Pagos, Débito Directo, Débito VISA y PayPerTIC por período), `POST /pay-per-tic/archivo` (subida del XLSX), `POST /{canal}/{id}/reacreditar` (Rapipago), `POST /buscar`, `GET /{id}`, `GET /{id}/no-registrados`, `GET /{id}/rechazos`, `DELETE /{id}`. Sin cambios de esquema; compone los application services de `chequera/*` (patrón `estadoChequera`). Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` en el root del workspace |
+| `cobranza/` | `importacionPago` | `/api/tesoreria/core/cobranza/importacion` (long only): `GET /canal`, `POST /{canal}/preview` y `POST /{canal}` (multipart; PMC, PAGAR, Rapipago, Click de Pagos, Débito Directo, Débito VISA y PayPerTIC por período), `POST /pay-per-tic/archivo` (subida del XLSX), `POST /{canal}/{id}/reacreditar` (Rapipago), `POST /buscar`, `GET /{id}`, `GET /{id}/no-registrados`, `GET /{id}/rechazos`, `DELETE /{id}`. Usa `ImportacionChequeraGateway`/`JpaImportacionChequeraGatewayAdapter` sobre puertos públicos de `chequeraSerie`/`chequeraCuota`/`chequeraPago` y `ChequeraDebitoUseCase`; sin cambios de esquema. Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` en el root del workspace |
 | `cobranza/` | `generacionArchivo` | `/api/tesoreria/core/cobranza/generacion` (long only): `GET /canal`, `POST /{canal}/preview`, `POST /{canal}`, `POST /debito-directo/anulacion`, `POST /debito-visa/anulacion`, `POST /debito-directo/reprogramacion`. Layouts de PMC, Click de Pagos, Débito Directo y VISA en memoria; PAGAR/PayPerTIC delegados a los generadores existentes. Sin cambios de esquema. Handoff: `HANDOFF_PAGOS_CHEQUERAS.md` |
 | `cobranza/` | `payPerTic` | `/paypertic` + alias (GET `/periodo/{desde}/{hasta}`, PUT `/{payperticId}`) y `/payperticfile` + alias (GET `/generate/{filename_return}/{desde}/{hasta}`, POST `/upload`); persistencia `paypertic`/`vw_cuota_deuda_ppt`, `PayPerTicFileGateway` sobre puertos públicos y consumidores de importación/generación adaptados |
 | `compras/` | `articulo` | `/articulo` + alias |
@@ -167,12 +163,18 @@ Rules about routes:
 - `personas/persona` also exposes exam debt: `GET /persona/deudaExamen/facultad/{facultadId}/persona/{personaId}/{documentoId}/fecha/{fechaExamen}` (with a temporary `manual == 1` patch marked in the code — see CHANGELOG 5.0.1).
 - The public route is a contract: removing segments or fields → major SemVer + documented consumer migration (`report-service`, frontends, other services).
 
-## 6. Legacy layer (what there is, what not to do)
+## 6. Residual legacy (what remains, what not to do)
 
-The ~67 legacy controllers still serve areas without an equivalent slice: `chequera` (creations/deletions/replacements/printing), `pago`, `debito`, `compra`, `costo`, `carrera/plan/materia/curso/cargoMateria`, `bancaria`/`bancoMovimiento`/`valorMovimiento`, `proveedor*` (articles/payments/values/track), `contrato*` legacy residuales (sólo slices ya migrados), `reciboMessageCheck`/`chequeraMessageCheck` (message verification, issues 101/105), `tool` (`/tool/mailvalidate`), LDAP (`InfoLdapService`/`UsuarioLdapService`) — `sincronize` ya vive en `chequera/sincronizacion`. Legacy JPA models in `model/` (extend `Auditable`), mapping with ModelMapper, DTOs suffixed `Dto`.
+**The legacy layer was migrated:** root `controller/`, `service/`, `repository/`, `extern/` and `exception/` directories and all Kotlin sources are gone; no `legacy/` packages remain under `hexagonal/`. Production endpoints live in slice controllers with DTOs/mappers and local exceptions. Residual root packages:
 
-- Legacy **may** import hexagonal application services (current pattern: `FacturacionElectronicaController`, `SheetService`). A slice **must not** import legacy (§5).
-- Do not migrate "just to migrate": migrating a legacy module to a slice is explicitly requested and documented in CHANGELOG + diagram.
+- `core/model/` — only `Auditable` remains an active JPA base; the legacy model DTOs/classes (`CursoFusionContratado`, `DomicilioHistorico`, `PageRequest`, `PaginatedResponse`, `model/dto`) were removed.
+- `core/util/` (`Tool`, `Periodo`, `CodigoI2of5`, `CuitTool`, `SantanderContratosLayout`, `FileInfo`) — shared utilities may be used where already established. `Jsonifier`/`Jsonifyable` were removed; JSON serialization belongs to infrastructure with the Spring-injected `ObjectMapper` (see `JsonFacturacionAdapter`), and logs use SLF4J parameterized arguments/`toString`, never manual JSON utilities.
+- `ModelMapper` bean and dependency were removed; new code uses explicit DTO/domain/persistence mappers. `ChequeraGatewayAdapter` maps ports to local `*Data` explicitly without Jackson; `AsientoIngresoJobMapper` uses the injected Spring `ObjectMapper`; `KafkaConsumerConfig` shares one `kafkaJsonMapper()` helper; `JacksonEscrituraValorSerializer` keeps its own mapper for the immutable historial format.
+
+Rules:
+- A slice must not add dependencies on root residual packages (`model` non-`Auditable`); prefer local read models, DTOs, exceptions and ports. The guard keeps `core.extern`, `core.exception` and non-`Auditable` `core.model` prefixes forbidden.
+- Controllers speak DTOs/web models, never JPA entities; cross-slice calls go through outbound gateways and public `domain.ports.in` interfaces (§5).
+- If removing or migrating a residual root package, do it slice by slice with explicit request and documented in `CHANGELOG.md` + the affected diagram.
 
 ## 7. Workflow and release (Git + docs)
 
@@ -181,24 +183,25 @@ The ~67 legacy controllers still serve areas without an equivalent slice: `chequ
 - **SemVer (release decision, not arbitrary):** `pom.xml` = service version. Breaking in the public API (URL, contract, exposed schema) → **major** (criterion used in 5.0.0/6.0.0); additive feature → minor; fixes → patch.
 - **Release (`release-documentation` skill):** update together `pom.xml`, `CHANGELOG.md` (Keep a Changelog: `## [X.Y.Z] - date` + `### Added/Changed/Fixed/Removed` sections **with a `> Based on git diff …` quote block** verifying each claim against the real code), `README.md` (new `## Novedades X.Y.Z (verificado en código)` section on top of all, and "Versión actual" in the header), `docs/README.md` (version header + line for the touched slice) and the `docs/hexagonal-*.mmd` that changed structure. Date = the environment's current day.
 - **Mermaid diagrams (`docs/*.mmd`):** the `generate-docs.yml` workflow validates them with `@mermaid-js/mermaid-cli` (chrome-headless-shell) and publishes to GitHub Pages (`https://um-services.github.io/UM.tesoreria.core-service/`). Mandatory rules (from `docs/README.md`): no empty `namespace`; generics with `~T~`; stereotypes with spaces `<< interface >>` (the compact form breaks the viewer); clean files (do not trust `docs/script.js` runtime sanitize). Local viewer: `docs/index.html`. Use the `mermaid-diagram-generator` skill.
-- **README has old sections:** §"Estructura del Proyecto" shows flat slices (today they are grouped by subdomain: `chequera/`, `personas/`, `compras/`…) and §"API Endpoints Principales" cites routes without the current alias (e.g. `/legajo/facultad/{facultadId}` only exists as `/api/tesoreria/core/legajo/facultad/{facultadId}`). Always verify against real `@RequestMapping`; the truth of routes is the §5 table.
+- **README historical sections:** `README.md` retains historical `Novedades` entries (they describe the state at each release); the current overview of structure, routes, exceptions and JPA rules lives in this file, `AGENTS.md` §5 and the diagrams. Always verify against real `@RequestMapping`; the truth of routes is the §5 table.
 
 ## 8. Runtime and config (`src/main/resources/bootstrap.yml`)
 
 - Port `${APP_PORT:8092}`; app `tesoreria-core-service` registered in Consul `consul-service:8500` (tags `tesoreria,core`) con `spring.cloud.consul.discovery.query-passing: true` (Feign/LoadBalancer sólo ven instancias con los checks en `passing`; 11.2.1).
 - Datasource: `jdbc:mysql://${app.server}/${app.database}` — hardcoded development defaults (`192.168.201.132:3306`, `tesium`, `root/root`): override with `APP_SERVER`, `APP_DATABASE`, `APP_USER`, `APP_PASSWORD`. Hikari: pool 100, leak-detection 60s.
 - JPA: `ddl-auto: none`, `open-in-view: false`, MySQLDialect. Kafka: `${SPRING_KAFKA_BOOTSTRAP_SERVERS:kafka:9092}`; `KafkaTopicsConfiguration` declara `send-chequera`/`send-cuota`/`send-correo` y los dos DLT (`payment-processed.DLT`, `notificacion-resultado.DLT`, retención 14 días) y los crea el `KafkaAdmin` auto-configurado de `spring-boot-starter-kafka`, con `spring.kafka.admin.fail-fast: true` y `modify-topic-configs: true` (sin broker o sin permisos de topics el servicio no arranca; 11.6.1). Both consumers (`payment-processed` and `notificacion-resultado`) build their own `ConsumerFactory` in `KafkaConsumerConfig` — that factory also carries `auto.offset.reset` from `spring.kafka.consumer.auto-offset-reset`, because the yml value does not reach a hand-built factory by itself — and deserialize to the target type with `useHeadersIfPresent = false` (they ignore `__TypeId__`, so the producer's Java class name is irrelevant); the generic `spring.kafka.consumer.value-deserializer`/`spring.json.*` keys no longer exist in `bootstrap.yml` (11.0.0) and `key-deserializer` was removed in 11.6.1 (the factories pass the `StringDeserializer` instance). Mail: the core does **not** open SMTP any more (11.0.0): it publishes `send-correo`/`send-chequera`/`send-cuota` through `CorreoEventPublisher`, `spring.mail`/`app.mail` were removed and `jakarta.mail-api` is only there for `ToolService.mailValidate`; the old `app.testing` redirect has no readers. Logging: level `${app.logging}` (debug by default → in prod it is set via env).
-- Unit tests (`src/test/resources/application.yml`): in-memory H2 `tesium_test` + `ddl-auto: create-drop` + `allow-circular-references: true` (there are legacy cycles: **do not** add more), Kafka listener `auto-startup: false` and `KafkaAutoConfiguration` excluded (no broker → no topic creation nor admin timeout). `it` profile: `application-it.yml` with `IT_DB_*` and the same exclusion.
-- **`MERCADO_PAGO_ACCESS_TOKEN` (mentioned by the README §Variables de Entorno) is not read in this code.** The Mercado Pago token lives in `tesoreria-mercadopago-service`; core integrates with it only via Feign (create preferences) + Kafka events. In legacy, Mercado Pago is `tipoPagoId = 18` (`TIPO_PAGO_MERCADO_PAGO` in `PagoService`/`TipoPagoFechaService`).
+- Unit tests (`src/test/resources/application.yml`): in-memory H2 `tesium_test` + `ddl-auto: create-drop` + `allow-circular-references: true` (there are legacy cycles: **do not** add more), Kafka listener `auto-startup: false` and `KafkaAutoConfiguration` excluded (no broker → no topic creation nor admin timeout). `it` profile: `application-it.yml` with `IT_DB_*` and the same exclusion. **Note:** the test profile uses `spring.jpa.open-in-view: false`, same as production; run persistence-related suites with `-Dspring.jpa.open-in-view=false` and follow `docs/persistencia-jpa-sin-sesion.md`.
+- **`MERCADO_PAGO_ACCESS_TOKEN` (mentioned by the README §Variables de Entorno) is not read in this code.** The Mercado Pago token lives in `tesoreria-mercadopago-service`; core integrates with it only via Feign (through `MercadoPagoPreferenceGatewayAdapter`) + Kafka events. In slices `pagos/pago` and `pagos/tipoPagoFecha`, Mercado Pago is `tipoPagoId = 18` (`TIPO_PAGO_MERCADO_PAGO`).
 
 ## 9. Sources of truth (order)
 
 1. **The code** (`src/main/java`) and `pom.xml` — always when in conflict with docs.
 2. Global **`hexagonal-arch`** skill — slice rules (structure, naming, purity, cross-slice "ask").
 3. `docs/hexagonal-<slice>.mmd` + index `docs/README.md` — structure and endpoints per module (kept release by release; if a slice changes and its diagram does not, fixing it is part of the change).
-4. `CHANGELOG.md` — what changed and **why** (each release cites the diff and the SemVer criterion).
-5. `README.md` — human onboarding; recent "Novedades" on top; beware of old sections (§7).
-6. Skills: `java-expert`, `spring-boot-expert`, `github-actions(-expert)`, `mermaid-diagrams`, `report` (opencode issues). There is no agent configuration in the repo (no `opencode.json` and no `.claude/commands`); `.claude/settings.local.json` only has local Bash/Read permissions.
+4. `docs/persistencia-jpa-sin-sesion.md` + `docs/plan-eliminar-entitygraph.md` — mandatory JPA/session rules, projections vs entity mapping and the `@EntityGraph` removal plan/history.
+5. `CHANGELOG.md` — what changed and **why** (each release cites the diff and the SemVer criterion).
+6. `README.md` — human onboarding; recent "Novedades" on top; beware of old sections (§7).
+7. Skills: `java-expert`, `spring-boot-expert`, `github-actions(-expert)`, `mermaid-diagrams`, `report` (opencode issues). There is no agent configuration in the repo (no `opencode.json` and no `.claude/commands`); `.claude/settings.local.json` only has local Bash/Read permissions.
 
 ## 10. Checklist when touching code (real anti-patterns of this repo)
 
@@ -208,6 +211,8 @@ The ~67 legacy controllers still serve areas without an equivalent slice: `chequ
 - [ ] Adding a feature that requires a permission? Key `modulo.accion` in the catalog + wiring in the **new** code; **never** security on existing/legacy endpoints (§11).
 - [ ] Touching legacy and a new feature is needed? Evaluate a slice; do not inflate legacy.
 - [ ] Pre-existing violation inside the slice you touch? Clean it in the same change (skill rule).
+- [ ] Persistence: repository returns a projection/read model (no entity mapped outside transaction)? No `@EntityGraph` added? Associations are not read from an entity after the repository returns? See `docs/persistencia-jpa-sin-sesion.md`.
+- [ ] Persistence tests: run the affected suites with `-Dspring.jpa.open-in-view=false` and validate nulos, orden, filtros y contrato JSON.
 - [ ] Test: unit test mirroring the slice structure; `@WebMvcTest` + `@Import(XDtoMapper.class)` + `@MockitoBean` + `MockMvcTester` for controllers; manual Mockito for use cases (see `GetEstadoChequeraUseCaseImplTest`). Sonar measures coverage via JaCoCo.
 - [ ] Docs: `mvn -q -DskipTests compile` + `mvn -Dtest=... test` before considering it done; diagrams validated by CI in the PR.
 - [ ] Release: full §7 checklist (pom + CHANGELOG + README + docs/README + .mmd) with `> Based on git diff …` blocks.
@@ -218,10 +223,10 @@ The permission system lives in the `hexagonal/usuarios/` subdomain (slices `perm
 
 Current state (verified in code):
 - **Assignment: complete.** Catalog with CRUD (`POST/PUT/DELETE /api/tesoreria/core/permiso`), roles, role×permission matrix (`rolPermiso`), overrides (`usuarioPermiso`), and effective bundle (`GET /api/tesoreria/core/permisoEfectivo/usuario/{userId}`).
-- **Backend gating: implemented and opt-in.** `@RequierePermiso("<clave>")` annotation + `RequierePermisoInterceptor` under `configuration/security`, registered by `PermissionWebConfig`. **Disabled by default** (`app.permissions.enforce`, env `APP_PERMISSIONS_ENFORCE`): it only acts on annotated endpoints, so legacy stays intact. Until real identity exists (JWT, M3), identity is resolved transitionally via the `X-User-Id` header (spoofable): it is PEP plumbing, not definitive security.
+- **Backend gating: implemented and opt-in.** `@RequierePermiso("<clave>")` annotation + `RequierePermisoInterceptor` under `configuration/security`, registered by `PermissionWebConfig`. **Disabled by default** (`app.permissions.enforce`, env `APP_PERMISSIONS_ENFORCE`): it only acts on annotated endpoints, so legacy stays intact. `JwtIdentityRequestFilter` validates a Bearer JWT and overwrites `X-User-Id`/`X-Usuario-Id` with the numeric `sub`; without a Bearer token the transitional `X-User-Id` header is still accepted for legacy compatibility (spoofable), so this is PEP plumbing, not definitive perimeter security.
 - **Access requests (bandeja):** slice `solicitudAcceso` (also under `usuarios/`) stores "Solicitar acceso" requests from the frontend in `solicitud_acceso` (`docs/sql/V419__solicitud_acceso.sql`, external DDL). `POST /api/tesoreria/core/solicitudAcceso/` is open to any user; `GET /pendiente` and `PUT /{id}/resolver` are annotated `@RequierePermiso("permisos.administrar")`. **Approving does not grant the key**: the administrator still assigns it in the Usuarios screen, so there is a single write path into the permission engine. A 403 must never be translated into a logout on the client.
 - **Inventory as code (source of truth):** `src/main/resources/permisos.yaml` declares every key (`version: 1` + list of `aplicacion`, `clave`, `modulo`, `descripcion`, `activo`). `PermisoManifestSyncRunner` reconciles the `permiso` table on startup (`app.permissions.manifest-sync.enabled`, default true; `dry-run` flag) and `POST /api/tesoreria/core/permiso/sync` does the same on demand (`{ "dryRun": true }` shows the diff). Semantics: missing in DB → insert; present in both → update metadata; present in DB but absent from the file → **`activo = 0`** (never hard delete, to preserve `rol_permiso`/`usuario_permiso`). An empty manifest is rejected. The first deploy with a partial manifest would retire everything else, so keep the file complete; `PermisoManifestLoaderTest` validates the real file in CI. Note: the legacy bridge (`addLegacy`) still grants `administrador.panel`/`chequeras.*` from user flags regardless of `activo`.
-- **Role seed as code:** `src/main/resources/roles.yaml` declares the seed roles and their matrix (`ADMIN_TESORERIA`, `OPERADOR_CHEQUERAS`, `OPERADOR_COMPRAS_PAGOS`, `CONSULTA_EXTERNO`). `RolesManifestSyncRunner` (`@Order(2)`, after the permission sync) creates missing roles, updates `descripcion`/`activo` and **reconciles `rol_permiso`** for the declared roles only; roles created from the UI are untouched, and per-user exceptions stay in `usuario_permiso`. `permisos` accepts exact keys and wildcards (`*`, `modulo.*`). Empty manifest is rejected; an exact key that does not exist aborts startup; a wildcard with no matches only logs a warning. Offline recovery after a DB restore: `docs/sql/V424__roles_semilla.sql` (same matrix, idempotent, creates the RBAC tables if missing).
+- **Role seed as code:** `src/main/resources/roles.yaml` declares the seed roles and their matrix (`ADMIN_TESORERIA`, `OPERADOR_CHEQUERAS`, `OPERADOR_COMPRAS_PAGOS`, `OPERADOR_SEDE`, `OPERADOR_CONTRATOS`, `CONSULTA_EXTERNO`, `ADMIN_GUARANI`, `OPERADOR_GUARANI`, `OPERADOR_PREUNIVERSITARIO`, `CONSULTA_GUARANI`). `RolesManifestSyncRunner` (`@Order(2)`, after the permission sync) creates missing roles, updates `descripcion`/`activo` and **reconciles `rol_permiso`** for the declared roles only; roles created from the UI are untouched, and per-user exceptions stay in `usuario_permiso`. `permisos` accepts exact keys and wildcards (`*`, `modulo.*`). Empty manifest is rejected; an exact key that does not exist aborts startup; a wildcard with no matches only logs a warning. Offline recovery after a DB restore: `docs/sql/V424__roles_semilla.sql` (same matrix, idempotent, creates the RBAC tables if missing).
 
 ### Golden rule — LEGACY (do not break)
 **Never add or change security (neither `@RequierePermiso`, nor filters, nor token validation) on existing endpoints** consumed by the legacy system (VB6, old frontends, other services) **nor on the legacy layer**. The legacy system sends no token or permissions: any enforcement there **breaks it**. Gating applies **only to new features**. When in doubt, **stop and ask** (§1 rule: "do not add security on your own").

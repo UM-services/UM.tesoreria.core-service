@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo EmisionChequera (v14.1.0)
+title: Arquitectura Hexagonal - Módulo EmisionChequera (v16.0.6 — sin deuda cross-slice)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -9,6 +9,8 @@ flowchart TD
         DS["ReglasEmision<br/>arancel y beca<br/>(dominio puro)"]
         IN["EmisionChequeraUseCase<br/>IncompletasChequerasUseCase<br/>GeneracionBorradoresUseCase<br/>ObtenerBorradorImpresionUseCase<br/>ResumenBorradoresLectivoUseCase<br/>ListarBorradoresSedeUseCase<br/>(Puertos de Entrada)"]
         OUT["BorradorChequeraRepository<br/>IncompletasJobRepository<br/>GeneracionJobRepository<br/>NumeradorChequeraPort<br/>(Puertos de Salida)"]
+        GW["EmisionCatalogoGateway<br/>EmisionPersonaGateway<br/>EmisionSerieGateway<br/>EmisionCuotaGateway<br/>EmisionBajaGateway<br/>EmisionProcesoGateway<br/>EmisionAlcanceGateway<br/>(Puertos de Salida)"]
+        Local["Modelos locales puros:<br/>SerieEmision · CuotaEmision · LectivoCuotaEmision<br/>TipoChequeraEmision · PlantillaArancelEmision · BajaEmision<br/>SerieAltaEmision · SerieIncompletaEmision · ResumenBorradoresSede<br/>BorradorListadoItem/Pagina · DatosConstruccion<br/>PersonaEmision · DomicilioEmision · DeudaEmision"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -56,13 +58,11 @@ flowchart TD
         Exec["chequerasIncompletasJobExecutor<br/>1 hilo, cola 1"]
         ExecGen["chequerasGeneracionJobExecutor<br/>1 hilo, cola 1"]
         Job["BorradorRetentionJob<br/>cron 03:30, retención 30 días"]
+        AdpGW["EmisionCatalogoGatewayAdapter · EmisionPersonaGatewayAdapter<br/>EmisionSerieGatewayAdapter · EmisionCuotaGatewayAdapter<br/>EmisionBajaGatewayAdapter · EmisionProcesoGatewayAdapter<br/>EmisionAlcanceGatewayAdapter"]
     end
 
-    subgraph Reuso ["Slices y legacy reutilizados"]
-        Slices["ChequeraSerie / ChequeraCuota / ChequeraPago<br/>ChequeraTotal / TipoChequera / ArancelTipo<br/>ArancelPorcentaje / Baja / Persona / Domicilio<br/>Facultad / Lectivo / Geografica / Setup / PermisoEfectivo"]
-        Legacy["ChequeraSerieControlRepository @Lock<br/>ChequeraAlternativa / Debito<br/>LectivoTotal / PlantillaArancel<br/>ChequeraIncompletaService (vw_chequera_incompleta)<br/>PersonaSuspendido / LectivoCuota"]
-        Arancel["ArancelTipoService<br/>findAllHabilitados / findByArancelTipoId"]
-        Util["CodigoI2of5<br/>(core.util, compartido con chequeraCuota)"]
+    subgraph Reuso ["Puertos públicos de otros slices"]
+        Slices["chequeraSerie: GetByPersona/GetByUnique/GetById/Altas/Incompletas<br/>+ EmisionChequeraSerieUseCase (nueva)<br/>chequeraCuota: FindAllByChequera/FindAllByChequeraAlternativa<br/>SaveAllEmision (nueva) · CalcularCodigoBarras<br/>chequeraPago: IsPagado · MarcarPago · FindPagosByCuota<br/>tipoChequera / claseChequera / arancelTipo / arancelPorcentaje<br/>lectivoCuota / lectivoAlternativa / plantillaArancel / baja<br/>chequeraTotal / chequeraAlternativa / debito / chequera<br/>lectivoTotal · alcance · lectivo · facultad · geografica<br/>persona / domicilio / setup / usuario / permisoEfectivo"]
     end
 
     Ctrl --> Facade
@@ -88,29 +88,31 @@ flowchart TD
     FacadeGen --> IN
     FacadeGen --> GenService
     FacadeGen --> GenJobSvc
-    FacadeGen --> OUT
+    FacadeGen --> GW
     GenService --> Borrador
     GenService --> Emision
-    GenService --> Legacy
+    GenService --> GW
     GenJobSvc --> OUT
+    GenJobSvc --> GW
     Impresion --> Borrador
+    Impresion --> GW
     Consulta --> Borrador
     Consulta --> OUT
-    Consulta --> Slices
+    Consulta --> GW
     Borrador --> Factory
     Borrador --> Politica
+    Borrador --> GW
     Politica --> RefCuota
-    RefCuota --> TipoRef
-    RefCuota --> DS
-    RefCuota --> Slices
-    TipoRef --> Slices
+    Politica --> GW
     Politica --> DS
-    Politica --> Slices
+    RefCuota --> DS
+    RefCuota --> GW
     Borrador --> DS
     Emision --> DS
+    Emision --> GW
     Completar --> Borrador
     Completar --> Emision
-    Completar --> Legacy
+    Completar --> GW
     Borrador --> OUT
     Emision --> OUT
     FacadeInc --> OUT
@@ -119,6 +121,8 @@ flowchart TD
     AdpInc --> OUT
     AdpGen --> OUT
     Num --> OUT
+    AdpGW --> GW
+    AdpGW --> Slices
     Adp --> Repo
     AdpInc --> RepoInc
     AdpGen --> RepoGen
@@ -135,14 +139,8 @@ flowchart TD
     WorkerGen --> GenService
     WorkerGen --> ExecGen
     Job --> OUT
-    Borrador --> Slices
-    Borrador --> Arancel
-    Emision --> Arancel
-    Emision --> Slices
-    Emision --> Legacy
-    Emision -->|codifica i2of5| Util
-    Num --> Legacy
-
+    Num --> Slices
+    GW --> Local
     style M fill:#e1f5fe
     style MI fill:#e1f5fe
     style MG fill:#e1f5fe
@@ -187,6 +185,9 @@ flowchart TD
     style Exec fill:#fff3e0
     style ExecGen fill:#fff3e0
     style Job fill:#fff3e0
+    style AdpGW fill:#fff3e0
+    style GW fill:#f3e5f5
+    style Local fill:#e1f5fe
     style Slices fill:#f5f5f5
     style Legacy fill:#f5f5f5
     style Arancel fill:#f5f5f5

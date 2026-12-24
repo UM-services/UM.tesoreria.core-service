@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.persistence.entity.ChequeraSerieReemplazoEntity;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,4 +17,6 @@ public interface JpaChequeraSerieReemplazoRepository extends JpaRepository<Chequ
             BigDecimal personaId, Integer documentoId, Integer lectivoId);
     void deleteByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
             Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+    List<ChequeraSerieReemplazoEntity> findAllByFacultadIdInAndTipoChequeraIdInAndChequeraSerieIdIn(
+            Collection<Integer> facultadIds, Collection<Integer> tipoChequeraIds, Collection<Long> chequeraSerieIds);
 }

@@ -6,7 +6,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifier;
 
 @Getter
 @Setter
@@ -24,9 +23,5 @@ public class ProductoEntity extends Auditable {
     @Builder.Default
     @Column(name = "pro_nombre")
     private String nombre = "";
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 
 }

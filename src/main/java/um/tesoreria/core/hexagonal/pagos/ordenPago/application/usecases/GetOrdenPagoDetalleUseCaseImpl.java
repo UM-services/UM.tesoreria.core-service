@@ -2,21 +2,10 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.pagos.entrega.application.service.EntregaService;
-import um.tesoreria.core.hexagonal.pagos.entrega.domain.model.EntregaAsignacion;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.*;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.GetOrdenPagoDetalleUseCase;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.application.service.ProveedorPagoService;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPago;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.application.service.ProveedorValorService;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -27,25 +16,20 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class GetOrdenPagoDetalleUseCaseImpl implements GetOrdenPagoDetalleUseCase {
 
-    private final ProveedorMovimientoService proveedorMovimientoService;
-    private final ProveedorPagoService proveedorPagoService;
-    private final ProveedorValorService proveedorValorService;
-    private final ValorMovimientoService valorMovimientoService;
-    private final ValorService valorService;
-    private final EntregaService entregaService;
-    private final CuentaMovimientoService cuentaMovimientoService;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
+    private final OrdenPagoContableGateway contableGateway;
 
     @Override
     public OrdenPagoDetalle getDetalle(Long proveedorMovimientoId) {
-        ProveedorMovimiento ordenPago = proveedorMovimientoService.findByProveedorMovimientoId(proveedorMovimientoId);
-        List<ProveedorPago> pagos = proveedorPagoService.findAllByProveedorMovimientoIdPago(proveedorMovimientoId);
+        OrdenPagoMovimiento ordenPago = referenciaGateway.getMovimientoById(proveedorMovimientoId);
+        List<OrdenPagoPago> pagos = referenciaGateway.findPagosByPagoId(proveedorMovimientoId);
 
         List<OrdenPagoDetalleFactura> facturas = new ArrayList<>();
         List<Long> facturaIds = new ArrayList<>();
         Set<String> asientos = new LinkedHashSet<>();
-        for (ProveedorPago pago : pagos) {
-            ProveedorMovimiento factura = proveedorMovimientoService
-                    .findByProveedorMovimientoId(pago.proveedorMovimientoIdFactura());
+        for (OrdenPagoPago pago : pagos) {
+            OrdenPagoMovimiento factura = referenciaGateway
+                    .getMovimientoById(pago.proveedorMovimientoIdFactura());
             facturaIds.add(factura.getProveedorMovimientoId());
             facturas.add(new OrdenPagoDetalleFactura(
                     factura.getProveedorMovimientoId(),
@@ -64,46 +48,49 @@ public class GetOrdenPagoDetalleUseCaseImpl implements GetOrdenPagoDetalleUseCas
             }
         }
 
-        List<EntregaAsignacion> asignaciones = facturaIds.isEmpty()
+        List<OrdenPagoEntregaAsignacion> asignaciones = facturaIds.isEmpty()
                 ? List.of()
-                : entregaService.findAsignacionesByProveedorMovimientoId(facturaIds);
-        for (EntregaAsignacion asignacion : asignaciones) {
+                : referenciaGateway.findAsignacionesByProveedorMovimientoIds(facturaIds);
+        for (OrdenPagoEntregaAsignacion asignacion : asignaciones) {
             var entrega = asignacion.entrega();
             if (entrega.fechaContable() != null && entrega.ordenContable() != null && entrega.ordenContable() > 0) {
                 asientos.add(clave(entrega.fechaContable(), entrega.ordenContable()));
             }
         }
 
-        List<ProveedorValor> proveedorValores = proveedorValorService.findAllByProveedorMovimientoId(proveedorMovimientoId);
+        List<OrdenPagoProveedorValor> proveedorValores =
+                referenciaGateway.findProveedorValoresByMovimientoId(proveedorMovimientoId);
         List<Long> valorMovimientoIds = proveedorValores.stream()
-                .map(ProveedorValor::valorMovimientoId)
+                .map(OrdenPagoProveedorValor::valorMovimientoId)
                 .filter(Objects::nonNull)
                 .toList();
-        Map<Long, ValorMovimiento> valoresById = valorMovimientoService.findAllByIdIn(valorMovimientoIds).stream()
-                .collect(Collectors.toMap(ValorMovimiento::valorMovimientoId, Function.identity(), (a, b) -> a));
+        Map<Long, OrdenPagoValorMovimiento> valoresById = referenciaGateway
+                .findValorMovimientosByIds(valorMovimientoIds).stream()
+                .collect(Collectors.toMap(OrdenPagoValorMovimiento::getValorMovimientoId, Function.identity(),
+                        (a, b) -> a));
 
         List<OrdenPagoDetalleValor> valores = new ArrayList<>();
-        for (ProveedorValor proveedorValor : proveedorValores) {
-            ValorMovimiento valorMovimiento = valoresById.get(proveedorValor.valorMovimientoId());
+        for (OrdenPagoProveedorValor proveedorValor : proveedorValores) {
+            OrdenPagoValorMovimiento valorMovimiento = valoresById.get(proveedorValor.valorMovimientoId());
             if (valorMovimiento == null) {
                 continue;
             }
-            String concepto = valorService.findValorById(valorMovimiento.valorId())
-                    .map(valor -> valor.concepto())
+            String concepto = referenciaGateway.findValorById(valorMovimiento.getValorId())
+                    .map(OrdenPagoTipoValor::concepto)
                     .orElse(null);
             valores.add(new OrdenPagoDetalleValor(
-                    valorMovimiento.valorMovimientoId(),
-                    valorMovimiento.valorId(),
+                    valorMovimiento.getValorMovimientoId(),
+                    valorMovimiento.getValorId(),
                     concepto,
-                    valorMovimiento.numero(),
-                    valorMovimiento.fechaEmision(),
-                    valorMovimiento.importe(),
-                    valorMovimiento.estado(),
-                    valorMovimiento.fechaContable(),
-                    valorMovimiento.ordenContable()));
-            if (valorMovimiento.fechaContable() != null && valorMovimiento.ordenContable() != null
-                    && valorMovimiento.ordenContable() > 0) {
-                asientos.add(clave(valorMovimiento.fechaContable(), valorMovimiento.ordenContable()));
+                    valorMovimiento.getNumero(),
+                    valorMovimiento.getFechaEmision(),
+                    valorMovimiento.getImporte(),
+                    valorMovimiento.getEstado(),
+                    valorMovimiento.getFechaContable(),
+                    valorMovimiento.getOrdenContable()));
+            if (valorMovimiento.getFechaContable() != null && valorMovimiento.getOrdenContable() != null
+                    && valorMovimiento.getOrdenContable() > 0) {
+                asientos.add(clave(valorMovimiento.getFechaContable(), valorMovimiento.getOrdenContable()));
             }
         }
 
@@ -112,7 +99,7 @@ public class GetOrdenPagoDetalleUseCaseImpl implements GetOrdenPagoDetalleUseCas
             String[] partes = asiento.split("\\|");
             OffsetDateTime fecha = OffsetDateTime.parse(partes[0]);
             Integer orden = Integer.valueOf(partes[1]);
-            for (CuentaMovimiento cuentaMovimiento : cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2)) {
+            for (OrdenPagoCuentaMovimiento cuentaMovimiento : contableGateway.findLineasAsiento(fecha, orden)) {
                 traza.add(new OrdenPagoDetalleLinea(
                         cuentaMovimiento.getFechaContable(),
                         cuentaMovimiento.getOrdenContable(),

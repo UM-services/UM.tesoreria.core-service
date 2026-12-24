@@ -1,5 +1,11 @@
 package um.tesoreria.core.e2e;
 
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.GetProveedorByIdUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoByIdUseCase;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
+import um.tesoreria.core.hexagonal.track.domain.ports.in.GetTrackByIdUseCase;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -48,7 +54,7 @@ import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.control
 import um.tesoreria.core.hexagonal.contable.contabilidad.application.exception.EjercicioBloqueadoException;
 import um.tesoreria.core.hexagonal.contable.contabilidad.domain.model.EjercicioContable;
 import um.tesoreria.core.hexagonal.contable.contabilidad.domain.ports.out.ContabilidadGateway;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asiento.domain.model.Asiento;
 import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
 import um.tesoreria.core.hexagonal.contable.asiento.application.usecases.ExistsAsientoByFechaBetweenUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.adapter.JpaAsientoRepositoryAdapter;
@@ -159,7 +165,13 @@ class EjercicioDevE2E {
     @Autowired EntityManager entityManager;
     @Autowired EjercicioService ejercicioService;
     @Autowired JpaAsientoRepository asientosJpa;
+    @Autowired JpaAsientoRepositoryAdapter asientoRepositoryAdapter;
     @Autowired Clock clock;
+    @MockitoBean GetCuentaByNumeroCuentaUseCase getCuentaByNumeroCuentaUseCase;
+    @MockitoBean GetProveedorByIdUseCase getProveedorByIdUseCase;
+    @MockitoBean GetComprobanteByIdUseCase getComprobanteByIdUseCase;
+    @MockitoBean GetProveedorMovimientoByIdUseCase getProveedorMovimientoByIdUseCase;
+    @MockitoBean GetTrackByIdUseCase getTrackByIdUseCase;
 
     MockMvc http;
 
@@ -504,7 +516,7 @@ class EjercicioDevE2E {
         alta();
         // Real: el flag leído de MySQL por EjercicioService y AsientoService con su repositorio JPA.
         // Simulado: el resto de los colaboradores del gateway de contabilidad.
-        var asientoService = new AsientoService(asientosJpa);
+        var asientoService = new AsientoService(asientoRepositoryAdapter);
         var gateway = mock(ContabilidadGateway.class);
         when(gateway.findEjercicioByFecha(any())).thenAnswer(invocation -> {
             LocalDate fecha = invocation.getArgument(0);
@@ -513,8 +525,11 @@ class EjercicioDevE2E {
                     .fechaFinal(e.getFechaFinal()).bloqueado(e.getBloqueado()).build());
         });
         doAnswer(invocation -> {
-            asientoService.add(new AsientoEntity(null, invocation.getArgument(0), invocation.getArgument(1),
-                    invocation.getArgument(2), null, null, null, null));
+            asientoService.add(Asiento.builder()
+                    .fecha(invocation.getArgument(0))
+                    .orden(invocation.getArgument(1))
+                    .vinculo(invocation.getArgument(2))
+                    .build());
             return null;
         }).when(gateway).createAsiento(any(), any(), any(), any());
         doAnswer(invocation -> {

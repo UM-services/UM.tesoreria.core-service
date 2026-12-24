@@ -1,12 +1,11 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.util.Jsonifyable;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,7 +16,8 @@ import java.time.OffsetDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ChequeraCuota implements Jsonifyable {
+@ToString
+public class ChequeraCuota {
 
     private Long chequeraCuotaId;
     private Long chequeraId;
@@ -31,17 +31,14 @@ public class ChequeraCuota implements Jsonifyable {
     private Integer anho;
     private Integer arancelTipoId;
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
     private OffsetDateTime vencimiento1;
 
     private BigDecimal importe1;
     private BigDecimal importe1Original;
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
     private OffsetDateTime vencimiento2;
 
     private BigDecimal importe2;
     private BigDecimal importe2Original;
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
     private OffsetDateTime vencimiento3;
 
     private BigDecimal importe3;
@@ -54,10 +51,10 @@ public class ChequeraCuota implements Jsonifyable {
     private Byte compensada;
     private Integer tramoId;
 
-    private Facultad facultad;
-    private TipoChequera tipoChequera;
-    private Producto producto;
-    private ChequeraSerie chequeraSerie;
+    private ChequeraCuotaFacultad facultad;
+    private ChequeraCuotaTipoChequera tipoChequera;
+    private ChequeraCuotaProducto producto;
+    private ChequeraCuotaChequeraSerie chequeraSerie;
 
     public String cuotaKey() {
         return this.facultadId + "." + this.tipoChequeraId + "." + this.chequeraSerieId + "." + this.productoId + "."

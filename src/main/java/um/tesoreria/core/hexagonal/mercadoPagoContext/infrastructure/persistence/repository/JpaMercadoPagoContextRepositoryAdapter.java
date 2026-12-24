@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PreferenciaPatch;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextoReferenciaGateway;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.persistence.entity.MercadoPagoContextEntity;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.persistence.mapper.MercadoPagoContextMapper;
 
@@ -20,12 +21,32 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
 
     private final JpaMercadoPagoContextRepository repository;
     private final MercadoPagoContextMapper mapper;
+    private final MercadoPagoContextoReferenciaGateway referenciaGateway;
+
+    private MercadoPagoContext map(MercadoPagoContextEntity entity) {
+        return enrich(mapper.toDomainModel(entity));
+    }
+
+    private MercadoPagoContext enrich(MercadoPagoContext domain) {
+        if (domain == null) {
+            return null;
+        }
+        if (domain.getChequeraCuotaId() != null) {
+            referenciaGateway.findChequeraCuota(domain.getChequeraCuotaId())
+                    .ifPresent(domain::setChequeraCuota);
+        }
+        if (domain.getReservaVacanteId() != null) {
+            referenciaGateway.findReservaVacante(domain.getReservaVacanteId())
+                    .ifPresent(domain::setReservaVacante);
+        }
+        return domain;
+    }
 
     @Override
     public List<MercadoPagoContext> findAllByChequeraCuotaIdAndActivo(Long chequeraCuotaId, Byte activo) {
         return repository.findAllByChequeraCuotaIdAndActivo(chequeraCuotaId, activo)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -33,7 +54,7 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
     public List<MercadoPagoContext> findAllByChequeraCuotaIdInAndActivo(List<Long> chequeraCuotaIds, Byte activo) {
         return repository.findAllByChequeraCuotaIdInAndActivo(chequeraCuotaIds, activo)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -41,7 +62,7 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
     public List<MercadoPagoContext> findAllByActivoAndFechaVencimientoBetween(Byte activo, OffsetDateTime desde, OffsetDateTime hasta) {
         return repository.findAllByActivoAndFechaVencimientoBetween(activo, desde, hasta)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -49,7 +70,7 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
     public List<MercadoPagoContext> findRenovaciones(OffsetDateTime desde, OffsetDateTime hastaExclusivo, boolean reintentos, OffsetDateTime afterFecha, Long afterId, int size) {
         return repository.findRenovaciones(desde, hastaExclusivo, reintentos, afterFecha, afterId, size)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -62,7 +83,7 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
     public List<MercadoPagoContext> findPendientesCambio(Long afterId, int size) {
         return repository.findPendientesCambio(afterId, size)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 
@@ -96,33 +117,33 @@ public class JpaMercadoPagoContextRepositoryAdapter implements MercadoPagoContex
                     if (datos.lastVencimientoUpdated() != null) {
                         entity.setLastVencimientoUpdated(datos.lastVencimientoUpdated());
                     }
-                    return mapper.toDomainModel(repository.save(entity));
+                    return map(repository.save(entity));
                 });
     }
 
     @Override
     public Optional<MercadoPagoContext> findByMercadoPagoContextId(Long mercadoPagoContextId) {
         return repository.findByMercadoPagoContextId(mercadoPagoContextId)
-                .map(mapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public Optional<MercadoPagoContext> findByChequeraCuotaIdAndActivo(Long chequeraCuotaId, Byte activo) {
         return repository.findByChequeraCuotaIdAndActivo(chequeraCuotaId, activo)
-                .map(mapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public Optional<MercadoPagoContext> findByReservaVacanteIdAndActivo(UUID reservaVacanteId, Byte activo) {
         return repository.findByReservaVacanteId(reservaVacanteId)
-                .map(mapper::toDomainModel);
+                .map(this::map);
     }
 
     @Override
     public List<MercadoPagoContext> findAllByStatusAndChequeraPagoIdIsNull(String status) {
         return repository.findAllByStatusAndChequeraPagoIdIsNull(status)
                 .stream()
-                .map(mapper::toDomainModel)
+                .map(this::map)
                 .collect(Collectors.toList());
     }
 

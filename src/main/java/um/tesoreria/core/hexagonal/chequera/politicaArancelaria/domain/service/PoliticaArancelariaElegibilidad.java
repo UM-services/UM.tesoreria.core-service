@@ -1,6 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service;
 
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
 
 import java.time.LocalDate;
 
@@ -17,7 +17,7 @@ public final class PoliticaArancelariaElegibilidad {
     }
 
     /** Cuota que el proceso automático puede tomar. */
-    public static boolean esCandidata(ChequeraCuota cuota, LocalDate hoy) {
+    public static boolean esCandidata(PoliticaArancelariaCuota cuota, LocalDate hoy) {
         return cuota != null
                 && !activo(cuota.getPagado())
                 && !activo(cuota.getBaja())
@@ -29,7 +29,7 @@ public final class PoliticaArancelariaElegibilidad {
     }
 
     /** Las fechas no las toca la P.A.; si están desordenadas, el código de barras las movería. */
-    public static boolean fechasOrdenadas(ChequeraCuota cuota) {
+    public static boolean fechasOrdenadas(PoliticaArancelariaCuota cuota) {
         if (cuota.getVencimiento1() == null || cuota.getVencimiento2() == null
                 || cuota.getVencimiento3() == null) {
             return false;
@@ -41,7 +41,7 @@ public final class PoliticaArancelariaElegibilidad {
     }
 
     /** Base 1/2: la P.A. no la modifica; si está desordenada no se puede calcular el código. */
-    public static boolean importesBaseOrdenados(ChequeraCuota cuota) {
+    public static boolean importesBaseOrdenados(PoliticaArancelariaCuota cuota) {
         if (cuota.getImporte1() == null || cuota.getImporte2() == null) {
             return false;
         }

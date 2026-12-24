@@ -7,12 +7,12 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.application.exce
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedido;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoCriteria;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoEstado;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoItemDatos;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.in.*;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.application.service.CompraCotizacionTramoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoHistorial.application.service.CompraPedidoHistorialService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.application.service.CompraPedidoItemService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.domain.model.CompraPedidoItem;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoSecuencia.application.service.CompraPedidoSecuenciaService;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoCotizacionTramoGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoHistorialGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoItemGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoSecuenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,7 +29,7 @@ import java.util.Optional;
  */
 @Service
 @RequiredArgsConstructor
-public class CompraPedidoService {
+public class CompraPedidoService implements CompraPedidoTransicionUseCase {
 
     private final CreateCompraPedidoUseCase createCompraPedidoUseCase;
     private final UpdateCompraPedidoUseCase updateCompraPedidoUseCase;
@@ -50,25 +50,28 @@ public class CompraPedidoService {
     private final GetCompraPedidoByNumeroUseCase getCompraPedidoByNumeroUseCase;
     private final ListCompraPedidosUseCase listCompraPedidosUseCase;
 
-    // Excepción cross-slice autorizada: composición de slices del subdominio "pedidos".
-    private final CompraPedidoItemService compraPedidoItemService;
-    private final CompraPedidoSecuenciaService compraPedidoSecuenciaService;
-    private final CompraPedidoHistorialService compraPedidoHistorialService;
-    private final CompraCotizacionTramoService compraCotizacionTramoService;
+    private final CompraPedidoItemGateway compraPedidoItemGateway;
+    private final CompraPedidoSecuenciaGateway compraPedidoSecuenciaGateway;
+    private final CompraPedidoHistorialGateway compraPedidoHistorialGateway;
+    private final CompraPedidoCotizacionTramoGateway compraPedidoCotizacionTramoGateway;
 
     @Transactional
-    public CompraPedido crear(CompraPedido pedido, List<CompraPedidoItem> items) {
+    public CompraPedido crear(CompraPedido pedido, List<CompraPedidoItemDatos> items) {
         CompraPedido creado = createCompraPedidoUseCase.crear(pedido);
-        compraPedidoItemService.reemplazarItems(creado.getCompraPedidoId(), items);
+        compraPedidoItemGateway.reemplazarItems(creado.getCompraPedidoId(), items);
         registrarHistorial(creado, creado.getSolicitanteId(), null);
         return creado;
     }
 
     @Transactional
-    public CompraPedido actualizar(Integer compraPedidoId, CompraPedido datos, List<CompraPedidoItem> items) {
+    public CompraPedido actualizar(Integer compraPedidoId, CompraPedido datos, List<CompraPedidoItemDatos> items) {
         CompraPedido actualizado = updateCompraPedidoUseCase.actualizar(compraPedidoId, datos);
-        compraPedidoItemService.reemplazarItems(compraPedidoId, items);
+        compraPedidoItemGateway.reemplazarItems(compraPedidoId, items);
         return actualizado;
+    }
+
+    public List<CompraPedidoItemDatos> getItems(Integer compraPedidoId) {
+        return compraPedidoItemGateway.getByPedido(compraPedidoId);
     }
 
     /**
@@ -83,7 +86,7 @@ public class CompraPedidoService {
         String numero = pedido.getNumero();
         if (numero == null) {
             int anio = (pedido.getFecha() != null ? pedido.getFecha() : LocalDateTime.now()).getYear();
-            int correlativo = compraPedidoSecuenciaService.reservarNumero(pedido.getEjercicioId(), anio);
+            int correlativo = compraPedidoSecuenciaGateway.reservarNumero(pedido.getEjercicioId(), anio);
             numero = formatearNumero(anio, correlativo);
         }
         CompraPedido enviado = enviarCompraPedidoUseCase.enviar(compraPedidoId, numero);
@@ -125,7 +128,7 @@ public class CompraPedidoService {
     public CompraPedido estimar(Integer compraPedidoId, BigDecimal monto, String fuente, Integer usuarioId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
                 .orElseThrow(() -> new CompraPedidoException(compraPedidoId));
-        Integer cantidadMinima = compraCotizacionTramoService
+        Integer cantidadMinima = compraPedidoCotizacionTramoGateway
                 .resolverMinimo(pedido.getEjercicioId(), monto)
                 .orElse(null);
         CompraPedido estimado = estimarCompraPedidoUseCase.estimar(compraPedidoId, monto, fuente, cantidadMinima);
@@ -146,7 +149,8 @@ public class CompraPedidoService {
         if (pedido.getMontoEstimado() == null) {
             return null;
         }
-        return compraCotizacionTramoService.resolverMinimo(pedido.getEjercicioId(), pedido.getMontoEstimado())
+        return compraPedidoCotizacionTramoGateway
+                .resolverMinimo(pedido.getEjercicioId(), pedido.getMontoEstimado())
                 .orElse(null);
     }
 
@@ -172,6 +176,7 @@ public class CompraPedidoService {
      * Pasa el pedido a {@code EN_COTIZACION} (todos sus ítems ya integran un proceso enviado).
      * Idempotente: si ya está en ese estado no hace nada.
      */
+    @Override
     @Transactional
     public CompraPedido marcarEnCotizacion(Integer compraPedidoId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -187,6 +192,7 @@ public class CompraPedidoService {
     /**
      * Pasa el pedido a {@code PENDIENTE_ADJUDICACION} (procesos recomendados). Idempotente.
      */
+    @Override
     @Transactional
     public CompraPedido marcarPendienteAdjudicacion(Integer compraPedidoId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -207,6 +213,7 @@ public class CompraPedidoService {
      * Pasa el pedido a {@code ADJUDICADO} (la autoridad adjudicó la cotización recomendada).
      * Idempotente; sólo avanza desde {@code PENDIENTE_ADJUDICACION}.
      */
+    @Override
     @Transactional
     public CompraPedido marcarAdjudicado(Integer compraPedidoId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -227,6 +234,7 @@ public class CompraPedidoService {
      * Pasa el pedido a {@code FORMALIZADO} (se emitió la Orden de Compra). Idempotente; sólo avanza
      * desde {@code ADJUDICADO}.
      */
+    @Override
     @Transactional
     public CompraPedido marcarFormalizado(Integer compraPedidoId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -247,6 +255,7 @@ public class CompraPedidoService {
      * Pasa el pedido a {@code RECEPCION_PARCIAL} (se registró una entrega y queda saldo). Idempotente;
      * sólo avanza desde {@code FORMALIZADO} (nunca retrocede un pedido ya recepcionado).
      */
+    @Override
     @Transactional
     public CompraPedido marcarRecepcionParcial(Integer compraPedidoId) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -263,6 +272,7 @@ public class CompraPedidoService {
      * Pasa el pedido a {@code RECEPCIONADO} (contratado cubierto o cierre manual con motivo).
      * Idempotente; sólo avanza desde {@code FORMALIZADO} o {@code RECEPCION_PARCIAL}.
      */
+    @Override
     @Transactional
     public CompraPedido marcarRecepcionado(Integer compraPedidoId, Integer usuarioId, String observacion) {
         CompraPedido pedido = getCompraPedidoByIdUseCase.getById(compraPedidoId)
@@ -295,7 +305,7 @@ public class CompraPedidoService {
         if (pedido.getEstado() == null) {
             return;
         }
-        compraPedidoHistorialService.registrar(pedido.getCompraPedidoId(), pedido.getEstado().name(),
+        compraPedidoHistorialGateway.registrar(pedido.getCompraPedidoId(), pedido.getEstado().name(),
                 usuarioId, observacion);
     }
 

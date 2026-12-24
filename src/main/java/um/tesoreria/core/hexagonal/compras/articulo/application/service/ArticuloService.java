@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloSearch;
-import um.tesoreria.core.model.PaginatedResponse;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.PaginaArticulos;
 
 
 /**
@@ -78,7 +78,7 @@ public class ArticuloService {
         return searchArticulosUseCase.searchArticulos(conditions);
     }
 
-    public PaginatedResponse<Articulo> getPaginatedArticulosByTipo(String tipo, int page, int size) {
+    public PaginaArticulos getPaginatedArticulosByTipo(String tipo, int page, int size) {
         return getPaginatedArticulosUseCase.getPaginatedArticulosByTipo(tipo, page, size);
     }
 

@@ -1,7 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -11,7 +10,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class PropuestaGuarani implements Jsonifyable {
+public class PropuestaGuarani {
 
     private Integer propuesta;
     private String nombre;

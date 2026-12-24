@@ -2,12 +2,10 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoEntrega;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoFactura;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoCuentaMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
@@ -23,8 +21,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class FacturaAsientoValidator {
 
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
+    private final OrdenPagoContableGateway contableGateway;
 
     /**
      * Una factura ya contabilizada debe tener cabecera y, entre sus líneas, la contrapartida de
@@ -35,7 +32,7 @@ public class FacturaAsientoValidator {
         if (factura.ordenContable() == null || factura.ordenContable() <= 0) {
             return true;
         }
-        List<CuentaMovimiento> lineas = lineasDeAsiento(factura.fechaContable(), factura.ordenContable());
+        List<OrdenPagoCuentaMovimiento> lineas = lineasDeAsiento(factura.fechaContable(), factura.ordenContable());
         if (lineas.isEmpty() || factura.numeroCuentaProveedor() == null || factura.importe() == null) {
             return false;
         }
@@ -58,7 +55,7 @@ public class FacturaAsientoValidator {
         if (entrega.ordenContable() == null || entrega.ordenContable() <= 0) {
             return true;
         }
-        List<CuentaMovimiento> lineas = lineasDeAsiento(entrega.fechaContable(), entrega.ordenContable());
+        List<OrdenPagoCuentaMovimiento> lineas = lineasDeAsiento(entrega.fechaContable(), entrega.ordenContable());
         if (lineas.isEmpty() || entrega.detalles() == null || entrega.detalles().isEmpty()) {
             return false;
         }
@@ -82,7 +79,7 @@ public class FacturaAsientoValidator {
         if (totalDebe.compareTo(totalDetalles) != 0 || totalHaber.compareTo(totalDetalles) != 0) {
             return false;
         }
-        List<CuentaMovimiento> restantes = new java.util.ArrayList<>(lineas);
+        List<OrdenPagoCuentaMovimiento> restantes = new java.util.ArrayList<>(lineas);
         byte debita = entrega.debita() == null ? 0 : entrega.debita();
         for (var detalle : entrega.detalles()) {
             BigDecimal importe = valorAbsoluto(detalle.cantidad());
@@ -94,13 +91,14 @@ public class FacturaAsientoValidator {
         return restantes.isEmpty();
     }
 
-    private boolean consumir(List<CuentaMovimiento> lineas, BigDecimal cuenta, byte debita, BigDecimal importe) {
+    private boolean consumir(List<OrdenPagoCuentaMovimiento> lineas, BigDecimal cuenta, byte debita,
+                             BigDecimal importe) {
         if (cuenta == null || cuenta.signum() == 0) {
             return lineas.stream().anyMatch(linea -> Objects.equals(linea.getDebita(), debita)
                     && mismoImporte(linea.getImporte(), importe));
         }
         for (int i = 0; i < lineas.size(); i++) {
-            CuentaMovimiento linea = lineas.get(i);
+            OrdenPagoCuentaMovimiento linea = lineas.get(i);
             if (mismaCuenta(linea.getNumeroCuenta(), cuenta)
                     && Objects.equals(linea.getDebita(), debita)
                     && mismoImporte(linea.getImporte(), importe)) {
@@ -111,20 +109,15 @@ public class FacturaAsientoValidator {
         return false;
     }
 
-    private List<CuentaMovimiento> lineasDeAsiento(java.time.OffsetDateTime fecha, Integer orden) {
-        if (fecha == null) {
+    private List<OrdenPagoCuentaMovimiento> lineasDeAsiento(java.time.OffsetDateTime fecha, Integer orden) {
+        if (fecha == null || !contableGateway.existeAsiento(fecha, orden)) {
             return List.of();
         }
-        try {
-            asientoService.findByAsiento(fecha, orden);
-        } catch (AsientoException e) {
-            return List.of();
-        }
-        List<CuentaMovimiento> lineas = cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2);
+        List<OrdenPagoCuentaMovimiento> lineas = contableGateway.findLineasAsiento(fecha, orden);
         return lineas == null ? List.of() : lineas;
     }
 
-    private boolean esAsignacion(CuentaMovimiento linea) {
+    private boolean esAsignacion(OrdenPagoCuentaMovimiento linea) {
         String concepto = linea.getConcepto();
         if (concepto == null) {
             return false;

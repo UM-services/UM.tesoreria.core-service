@@ -4,21 +4,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoDetalle;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoPagosGateway;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPago;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdUseCase;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorByIdUseCase;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -35,22 +30,12 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Mock
     private ProveedorMovimientoRepository repository;
     @Mock
-    private GetProveedorPagosByProveedorMovimientoIdFacturaUseCase getProveedorPagosByFactura;
-    @Mock
-    private GetProveedorValoresByProveedorMovimientoIdUseCase getProveedorValores;
-    @Mock
-    private GetValorMovimientosByIdInUseCase getValorMovimientosByIdIn;
-    @Mock
-    private GetValorByIdUseCase getValorById;
-    @Mock
-    private GetBancariaByIdUseCase getBancariaById;
+    private ProveedorMovimientoPagosGateway pagosGateway;
     @Mock
     private CostosAsignadosRepository costosAsignadosRepository;
 
     private GetProveedorMovimientoDetalleUseCaseImpl useCase() {
-        return new GetProveedorMovimientoDetalleUseCaseImpl(repository, getProveedorPagosByFactura,
-                getProveedorValores, getValorMovimientosByIdIn, getValorById, getBancariaById,
-                costosAsignadosRepository);
+        return new GetProveedorMovimientoDetalleUseCaseImpl(repository, pagosGateway, costosAsignadosRepository);
     }
 
     private static ProveedorMovimiento movimiento(Byte ordenPago, OffsetDateTime fechaAnulacion) {
@@ -64,7 +49,7 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
                 .importe(new BigDecimal("100"))
                 .cancelado(new BigDecimal("40"))
                 .fechaAnulacion(fechaAnulacion)
-                .comprobante(Comprobante.builder()
+                .comprobante(MovimientoComprobante.builder()
                         .comprobanteId(1)
                         .descripcion(ordenPago != null && ordenPago != 0 ? "Orden de Pago" : "Factura A")
                         .ordenPago(ordenPago)
@@ -75,8 +60,14 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Test
     void unaFacturaDevuelveLosPagosAplicados() {
         when(repository.findById(1L)).thenReturn(Optional.of(movimiento((byte) 0, null)));
-        when(getProveedorPagosByFactura.getProveedorPagosByFactura(1L))
-                .thenReturn(List.of(new ProveedorPago(5L, 10L, 1L, new BigDecimal("40"), null, (byte) 0)));
+        when(pagosGateway.findPagosByFactura(1L))
+                .thenReturn(List.of(PagoAplicado.builder()
+                        .proveedorPagoId(5L)
+                        .proveedorMovimientoIdPago(10L)
+                        .proveedorMovimientoIdFactura(1L)
+                        .importeAplicado(new BigDecimal("40"))
+                        .trazaContable((byte) 0)
+                        .build()));
         when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(false);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
@@ -94,11 +85,14 @@ class GetProveedorMovimientoDetalleUseCaseImplTest {
     @Test
     void unaOrdenDePagoDevuelveSusValores() {
         when(repository.findById(1L)).thenReturn(Optional.of(movimiento((byte) 1, null)));
-        when(getProveedorValores.getProveedorValores(1L))
-                .thenReturn(List.of(new ProveedorValor(1L, 1L, 1, 9L)));
-        when(getValorMovimientosByIdIn.getValorMovimientos(List.of(9L)))
-                .thenReturn(List.of(new ValorMovimiento(9L, 1, null, 1L, null, null,
-                        new BigDecimal("100"), "Emitido", "", "", 0L, null, null, "")));
+        when(pagosGateway.findValoresByProveedorMovimientoId(1L))
+                .thenReturn(List.of(ValorAplicado.builder()
+                        .valorMovimientoId(9L)
+                        .valorId(1)
+                        .numero(1L)
+                        .importe(new BigDecimal("100"))
+                        .estado("Emitido")
+                        .build()));
         when(costosAsignadosRepository.existsByProveedorMovimientoId(1L)).thenReturn(false);
 
         ProveedorMovimientoDetalle detalle = useCase().getProveedorMovimientoDetalle(1L);
