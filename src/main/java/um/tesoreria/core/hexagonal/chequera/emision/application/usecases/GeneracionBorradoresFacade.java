@@ -4,9 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorEmisionService;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.GeneracionBorradoresService;
@@ -22,23 +19,21 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTa
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionPadronItem;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PaginaBorradores;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.GeneracionBorradoresUseCase;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionAlcanceGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.GeneracionJobRepository;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Component
@@ -57,10 +52,9 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
     private final GeneracionJobService jobService;
     private final BorradorChequeraRepository borradorRepository;
     private final BorradorEmisionService borradorEmisionService;
-    private final PersonaKeyService personaKeyService;
-    private final TipoChequeraService tipoChequeraService;
-    private final UsuarioService usuarioService;
-    private final AlcanceLockService lockService;
+    private final EmisionPersonaGateway personaGateway;
+    private final EmisionCatalogoGateway catalogoGateway;
+    private final EmisionAlcanceGateway alcanceGateway;
     private final TransactionOperations transaction;
 
     @Override
@@ -72,7 +66,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
     @Override
     public GeneracionJob iniciarBorradores(FiltroGeneracion filtro, Long usuarioId) {
         validarPadron(filtro);
-        AlcanceChequera alcance = alcance(filtro);
+        Alcance alcance = alcance(filtro);
         verificarLibre(alcance);
 
         List<GeneracionJobTarea> tareas = orquestador.seleccionar(filtro).stream()
@@ -103,7 +97,8 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .build();
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
-                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                alcanceGateway.tomarGeneracion(alcance.lectivoId(), alcance.facultadId(),
+                        alcance.geograficaId(), login(usuarioId));
                 return repository.create(job, tareas);
             }));
         } catch (DataIntegrityViolationException e) {
@@ -128,8 +123,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         }
         validarOverride(forzarDeuda, motivoOverride);
         validarPermisoForzar(forzarDeuda, usuarioId);
-        AlcanceChequera alcance = new AlcanceChequera(origen.getLectivoId(), origen.getFacultadId(),
-                origen.getGeograficaId());
+        Alcance alcance = new Alcance(origen.getLectivoId(), origen.getFacultadId(), origen.getGeograficaId());
         verificarLibre(alcance);
 
         Set<Long> seleccionados = borradorIds == null || borradorIds.isEmpty() ? null
@@ -175,7 +169,8 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                 .build();
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
-                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                alcanceGateway.tomarGeneracion(alcance.lectivoId(), alcance.facultadId(),
+                        alcance.geograficaId(), login(usuarioId));
                 return repository.create(job, tareas);
             }));
         } catch (DataIntegrityViolationException e) {
@@ -188,11 +183,12 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         validarPadron(filtro);
         validarOverride(filtro.isForzarDeuda(), filtro.getMotivoOverride());
         validarPermisoForzar(filtro.isForzarDeuda(), usuarioId);
-        AlcanceChequera alcance = alcance(filtro);
+        Alcance alcance = alcance(filtro);
         verificarLibre(alcance);
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
-                lockService.tomar(alcance, AlcanceLock.TIPO_GENERACION, null, login(usuarioId));
+                alcanceGateway.tomarGeneracion(alcance.lectivoId(), alcance.facultadId(),
+                        alcance.geograficaId(), login(usuarioId));
                 return crearEmisionDirecta(filtro, usuarioId);
             }));
         } catch (DataIntegrityViolationException e) {
@@ -226,10 +222,12 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
                     "No hay borradores abiertos para los filtros seleccionados");
         }
 
-        Map<String, PersonaKey> personas = personas(borradores);
+        Map<String, PersonaEmision> personas = personas(borradores);
         List<GeneracionJobTarea> tareas = borradores.stream().map(borrador -> {
-            PersonaKey persona = personas.get(clavePersona(borrador.getPersonaId(), borrador.getDocumentoId()));
-            String nombre = persona == null ? null : (persona.getApellido() + ", " + persona.getNombre()).trim();
+            PersonaEmision persona = personas.get(clavePersona(borrador.getPersonaId(), borrador.getDocumentoId()));
+            String nombre = persona == null ? null
+                    : ((persona.getApellido() == null ? "" : persona.getApellido()) + ", "
+                            + (persona.getNombre() == null ? "" : persona.getNombre())).trim();
             return GeneracionJobTarea.builder()
                     .chequeraId(borrador.getChequeraId())
                     .personaId(borrador.getPersonaId())
@@ -297,15 +295,15 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         return repository.findPendientes();
     }
 
-    private static AlcanceChequera alcance(FiltroGeneracion filtro) {
-        return new AlcanceChequera(filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId());
+    private static Alcance alcance(FiltroGeneracion filtro) {
+        return new Alcance(filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId());
     }
 
-    private void verificarLibre(AlcanceChequera alcance) {
-        lockService.ocupado(alcance).ifPresent(lock -> {
+    private void verificarLibre(Alcance alcance) {
+        alcanceGateway.ocupado(alcance.lectivoId(), alcance.facultadId(), alcance.geograficaId()).ifPresent(lock -> {
             throw new EmisionException(ReglasEmision.GENERACION_ALCANCE_EN_CURSO,
                     "Ya hay un trabajo en curso para la unidad académica " + alcance.facultadId()
-                            + " y la sede " + alcance.geograficaId() + " (" + lock.getTipo() + ")");
+                            + " y la sede " + alcance.geograficaId() + " (" + lock.tipo() + ")");
         });
     }
 
@@ -330,7 +328,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
 
     private Map<Integer, Integer> clasePorTipo() {
         Map<Integer, Integer> clasePorTipo = new LinkedHashMap<>();
-        for (TipoChequera tipo : tipoChequeraService.findAll()) {
+        for (TipoChequeraEmision tipo : catalogoGateway.tiposChequera()) {
             if (tipo.getTipoChequeraId() != null) {
                 clasePorTipo.putIfAbsent(tipo.getTipoChequeraId(), tipo.getClaseChequeraId());
             }
@@ -338,7 +336,8 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         return clasePorTipo;
     }
 
-    private static void validarPadron(FiltroGeneracion filtro) {        if (filtro == null || filtro.getLectivoId() == null || filtro.getFacultadId() == null
+    private static void validarPadron(FiltroGeneracion filtro) {
+        if (filtro == null || filtro.getLectivoId() == null || filtro.getFacultadId() == null
                 || filtro.getGeograficaId() == null) {
             throw new EmisionException(ReglasEmision.GENERACION_FILTRO_INCOMPLETO,
                     "Debe indicar lectivo, facultad y sede");
@@ -352,7 +351,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         }
     }
 
-    /** El forzado de deuda exige `chequeras.emision.forzar`, igual que la emisión individual. */
+    /** El forzado de deuda exige {@code chequeras.emision.forzar}, igual que la emisión individual. */
     private void validarPermisoForzar(boolean forzarDeuda, Long usuarioId) {
         if (!forzarDeuda || usuarioId == null) {
             return;
@@ -363,7 +362,7 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         }
     }
 
-    private Map<String, PersonaKey> personas(List<BorradorChequera> borradores) {
+    private Map<String, PersonaEmision> personas(List<BorradorChequera> borradores) {
         List<String> claves = borradores.stream()
                 .map(borrador -> clavePersona(borrador.getPersonaId(), borrador.getDocumentoId()))
                 .distinct()
@@ -371,13 +370,12 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
         if (claves.isEmpty()) {
             return Map.of();
         }
-        return personaKeyService.findAllByUnifiedIn(claves, List.of("apellido", "nombre")).stream()
-                .collect(Collectors.toMap(PersonaKey::getUnified, Function.identity(), (primera, segunda) -> primera));
+        return personaGateway.personas(claves);
     }
 
     private Map<Integer, Integer> sedePorTipo() {
         Map<Integer, Integer> sedePorTipo = new LinkedHashMap<>();
-        for (TipoChequera tipo : tipoChequeraService.findAll()) {
+        for (TipoChequeraEmision tipo : catalogoGateway.tiposChequera()) {
             if (tipo.getTipoChequeraId() != null && tipo.getGeograficaId() != null) {
                 sedePorTipo.putIfAbsent(tipo.getTipoChequeraId(), tipo.getGeograficaId());
             }
@@ -398,17 +396,13 @@ public class GeneracionBorradoresFacade implements GeneracionBorradoresUseCase {
 
     /** chequera_serie.usuario_id es un login con FK a usuario.login: se resuelve desde el id. */
     private String login(Long usuarioId) {
-        if (usuarioId == null) {
-            return null;
-        }
-        try {
-            return usuarioService.findByUserId(usuarioId).map(Usuario::getLogin).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return personaGateway.loginByUserId(usuarioId);
     }
 
     private static String recortar(String texto, int largo) {
         return texto == null || texto.length() <= largo ? texto : texto.substring(0, largo);
+    }
+
+    private record Alcance(Integer lectivoId, Integer facultadId, Integer geograficaId) {
     }
 }

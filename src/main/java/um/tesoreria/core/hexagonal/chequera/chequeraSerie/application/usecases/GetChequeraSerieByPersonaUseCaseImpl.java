@@ -1,34 +1,31 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.usecases;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieOrden;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByPersonaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionCabeceraService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Objects;
 
 @Component
 @RequiredArgsConstructor
 public class GetChequeraSerieByPersonaUseCaseImpl implements GetChequeraSerieByPersonaUseCase {
 
     private final ChequeraSerieRepository repository;
-    private final CalculateDeudaUseCase calculateDeudaUseCase;
-    private final ChequeraImpresionCabeceraService chequeraImpresionCabeceraService;
+    private final ChequeraSerieGateway gateway;
 
     @Override
     public List<ChequeraSerie> getAllByPersona(BigDecimal personaId, Integer documentoId) {
-        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, Sort.by("lectivoId").descending());
+        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, ChequeraSerieOrden.LECTIVO_DESC);
     }
 
     @Override
     public List<ChequeraSerie> getAllByPersonaExtended(BigDecimal personaId, Integer documentoId) {
-        List<ChequeraSerie> chequeras = repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, Sort.by("lectivoId").descending());
+        List<ChequeraSerie> chequeras = repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, ChequeraSerieOrden.LECTIVO_DESC);
         for (ChequeraSerie chequera : chequeras) {
             setDeuda(chequera);
         }
@@ -55,24 +52,27 @@ public class GetChequeraSerieByPersonaUseCaseImpl implements GetChequeraSerieByP
     }
 
     @Override
-    public List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, Sort sort) {
-        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, sort);
+    public List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId, ChequeraSerieOrden orden) {
+        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, orden);
+    }
+
+    @Override
+    public List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId) {
+        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, ChequeraSerieOrden.LECTIVO_DESC);
     }
 
     private void setDeuda(ChequeraSerie chequera) {
-        var deuda = calculateDeudaUseCase.calculateDeuda(chequera);
-        chequera.setCuotasDeuda(deuda.getCuotas());
-        chequera.setImporteDeuda(deuda.getDeuda());
+        var deuda = gateway.calcularDeuda(chequera);
+        chequera.setCuotasDeuda(deuda.cuotas());
+        chequera.setImporteDeuda(deuda.deuda());
     }
 
     private void setUltimoEnvio(ChequeraSerie chequera) {
-        var ultimoEnvio = chequeraImpresionCabeceraService.findLastByUnique(
+        var ultimoEnvio = gateway.findUltimoEnvio(
                 chequera.getFacultadId(),
                 chequera.getTipoChequeraId(),
                 chequera.getChequeraSerieId()
-        )
-        .map(cabecera -> Objects.requireNonNull(cabecera.getFecha()).plusHours(-3))
-        .orElse(null);
+        ).orElse(null);
 
         chequera.setUltimoEnvio(ultimoEnvio);
     }

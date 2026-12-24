@@ -2,26 +2,21 @@ package um.tesoreria.core.hexagonal.pagos.ordenPago.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
-import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.model.OrdenPagoDirectaPreparado;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoGasto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoValor;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoComprobante;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaContexto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaGasto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaSolicitud;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoEjercicio;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoTipoValor;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoValor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.Valor;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -41,12 +36,8 @@ public class OrdenPagoDirectaPreparador {
     /** Cuenta de la obligación que contrapesa los gastos de una orden de pago directa. */
     private static final BigDecimal CUENTA_OBLIGACION = new BigDecimal("20101090099");
 
-    private final ComprobanteService comprobanteService;
-    private final ProveedorMovimientoService proveedorMovimientoService;
-    private final EjercicioService ejercicioService;
-    private final ValorService valorService;
-    private final GetBancariaByIdUseCase getBancariaByIdUseCase;
-    private final um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService valorMovimientoService;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
+    private final OrdenPagoContableGateway contableGateway;
 
     public OrdenPagoDirectaPreparado preparar(OrdenPagoDirectaSolicitud solicitud) {
         if (solicitud == null) {
@@ -56,13 +47,13 @@ public class OrdenPagoDirectaPreparador {
             throw new OrdenPagoValidacionException(List.of("ERROR: Fecha NO Válida"));
         }
         OffsetDateTime fecha = normalizar(solicitud.fechaComprobante());
-        Ejercicio ejercicio = ejercicioService.findByFecha(fecha.toLocalDate())
+        OrdenPagoEjercicio ejercicio = referenciaGateway.findEjercicioByFecha(fecha.toLocalDate())
                 .orElseThrow(() -> new OrdenPagoValidacionException(
                         List.of("ERROR: No hay Ejercicio para la Fecha " + fecha.toLocalDate())));
-        if (ejercicio.getBloqueado() != null && ejercicio.getBloqueado() == 1) {
+        if (ejercicio.bloqueado() != null && ejercicio.bloqueado() == 1) {
             throw new OrdenPagoValidacionException(List.of("ERROR: Ejercicio BLOQUEADO"));
         }
-        Comprobante comprobante = comprobanteService.findByComprobanteId(COMPROBANTE_ORDEN_PAGO);
+        OrdenPagoComprobante comprobante = referenciaGateway.getComprobanteById(COMPROBANTE_ORDEN_PAGO);
 
         List<String> errores = new ArrayList<>();
         List<ContextoGasto> gastos = contextoGastos(solicitud.gastos(), errores);
@@ -72,13 +63,13 @@ public class OrdenPagoDirectaPreparador {
         if (totalGastos.compareTo(totalValores) != 0) {
             errores.add("ERROR: Diferencia entre VALORES y TOTAL");
         }
-        Long numeroComprobante = numeroComprobante(solicitud.numeroManual(), ejercicio.getEjercicioId(), errores);
+        Long numeroComprobante = numeroComprobante(solicitud.numeroManual(), ejercicio.ejercicioId(), errores);
 
         OrdenPagoDirectaContexto contexto = new OrdenPagoDirectaContexto(comprobante.getComprobanteId(),
-                comprobante.getDebita(), ejercicio.getEjercicioId(), numeroComprobante, fecha, null, 0, null,
+                comprobante.getDebita(), ejercicio.ejercicioId(), numeroComprobante, fecha, null, 0, null,
                 CUENTA_OBLIGACION, totalGastos, gastos, valores);
         return new OrdenPagoDirectaPreparado(comprobante, ejercicio, contexto, totalGastos, totalValores,
-                ejercicio.getEjercicioId(), numeroComprobante, errores);
+                ejercicio.ejercicioId(), numeroComprobante, errores);
     }
 
     private List<ContextoGasto> contextoGastos(List<OrdenPagoDirectaGasto> gastos, List<String> errores) {
@@ -121,17 +112,17 @@ public class OrdenPagoDirectaPreparador {
                     && valorSolicitud.numero() != null && valorSolicitud.numero() > 0) {
                 String clave = valorSolicitud.valorId() + "/" + valorSolicitud.numero() + "/"
                         + valorSolicitud.bancariaIdOrigen();
-                if (!valoresVistos.add(clave) || valorMovimientoService.existsByBanco(
+                if (!valoresVistos.add(clave) || contableGateway.existeValorMovimientoPorBanco(
                         valorSolicitud.valorId(), valorSolicitud.numero(), valorSolicitud.bancariaIdOrigen())) {
                     errores.add("ERROR: Valor YA Emitido (" + valorSolicitud.numero() + ")");
                 }
             }
-            Valor valor = valorService.getValorById(valorSolicitud.valorId());
+            OrdenPagoTipoValor valor = referenciaGateway.getValorById(valorSolicitud.valorId());
             BigDecimal contrapartida = valor.numeroCuenta();
             if (valorSolicitud.bancariaIdOrigen() != null) {
-                Bancaria bancaria = getBancariaByIdUseCase.getBancariaById(valorSolicitud.bancariaIdOrigen());
-                if (bancaria.getNumeroCuenta() != null && bancaria.getNumeroCuenta().signum() > 0) {
-                    contrapartida = bancaria.getNumeroCuenta();
+                var bancaria = referenciaGateway.getBancariaById(valorSolicitud.bancariaIdOrigen());
+                if (bancaria.numeroCuenta() != null && bancaria.numeroCuenta().signum() > 0) {
+                    contrapartida = bancaria.numeroCuenta();
                 }
             }
             if (contrapartida == null || contrapartida.signum() == 0) {
@@ -146,7 +137,7 @@ public class OrdenPagoDirectaPreparador {
 
     private Long numeroComprobante(Long numeroManual, Integer prefijo, List<String> errores) {
         if (numeroManual != null && numeroManual > 0) {
-            if (proveedorMovimientoService.existsByOrdenPago(prefijo, numeroManual)) {
+            if (referenciaGateway.existsOrdenPago(prefijo, numeroManual)) {
                 errores.add("ERROR: OP Existente");
             }
             return numeroManual;
@@ -154,7 +145,7 @@ public class OrdenPagoDirectaPreparador {
         if (numeroManual != null) {
             errores.add("ERROR: Número NO Válido");
         }
-        return proveedorMovimientoService.findLastOrdenPagoOptional(prefijo)
+        return referenciaGateway.findLastOrdenPago(prefijo)
                 .map(ultima -> ultima.getNumeroComprobante() == null ? 1L : ultima.getNumeroComprobante() + 1)
                 .orElse(1L);
     }

@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos (v13.10.0)
+title: Arquitectura Hexagonal - Cobranzas / Generacion de archivos (v16.0.6)
 ---
 
 classDiagram
@@ -141,6 +141,29 @@ classDiagram
             +OffsetDateTime fechaBaja
             +Byte rechazado
         }
+        class GeneracionCuota {
+            +Long chequeraCuotaId
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+            +String codigoBarras
+            +Byte baja
+            +GeneracionFacultad facultad
+            +GeneracionTipoChequera tipoChequera
+            +GeneracionProducto producto
+            +GeneracionSerie chequeraSerie
+        }
+        class GeneracionSerie {
+            +Long chequeraId
+            +BigDecimal personaId
+            +Integer documentoId
+            +GeneracionTipoChequera tipoChequera
+            +GeneracionPersona persona
+        }
+        class GeneracionInconsistenciaCuota {
+            +Long chequeraCuotaId
+            +BigDecimal importe1Original
+            +String codigoBarras
+        }
         class CanalGeneracion {
             << enum >>
             PMC
@@ -168,6 +191,7 @@ classDiagram
         class DebitoGeneracionRepository { << interface >> }
         class PagarFileGenerator { << interface >> }
         class PayPerTicFileGenerator { << interface >> }
+        class GeneracionArchivoGateway { << interface >> }
     }
 
     namespace application_layout {
@@ -212,6 +236,7 @@ classDiagram
     namespace infrastructure_persistence {
         class JpaCuotaDeudaRepositoryAdapter
         class JpaDebitoGeneracionRepositoryAdapter
+        class GeneracionArchivoGatewayAdapter
     }
 
     namespace infrastructure_web {
@@ -241,6 +266,11 @@ classDiagram
     GeneracionArchivoService --> DebitoVisaLayout : arma lineas
     GeneracionArchivoService --> FacturacionLayout : arma lineas
     GeneracionArchivoService --> FacturacionBarcodeValidator : valida codigo de barras
+    GeneracionArchivoService --> GeneracionArchivoGateway : consulta cuotas/series y pagos
+    GeneracionArchivoGatewayAdapter ..|> GeneracionArchivoGateway : implements
+    JpaDebitoGeneracionRepositoryAdapter --> GeneracionDebitoUseCase : table debito
+    JpaCuotaDeudaRepositoryAdapter --> ChequeraCuotaDeudaQueryUseCase : vista deuda
+    JpaCuotaDeudaRepositoryAdapter --> CuotaDeudaPayPerTicUseCase : vista ppt
 
     PreviewGeneracionUseCaseImpl ..|> PreviewGeneracionUseCase : implements
     GenerarArchivoUseCaseImpl ..|> GenerarArchivoUseCase : implements

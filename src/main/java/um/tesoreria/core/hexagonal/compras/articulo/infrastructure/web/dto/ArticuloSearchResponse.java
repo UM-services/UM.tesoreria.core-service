@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
 import java.time.OffsetDateTime;
 
 @Data
@@ -21,7 +21,7 @@ public class ArticuloSearchResponse {
     private Byte inventariable;
     private Long stockMinimo;
     private BigDecimal numeroCuenta;
-    private Cuenta cuenta;
+    private ArticuloCuenta cuenta;
     private String tipo;
     private Byte directo;
     private Byte habilitado;

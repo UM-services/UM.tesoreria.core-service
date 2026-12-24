@@ -1,5 +1,5 @@
 ---
-title: Orden de Pago Directa (OP libre) — slice hexagonal pagos/ordenPago
+title: Orden de Pago Directa (OP libre) — slice hexagonal pagos/ordenPago (v16.0.6)
 ---
 
 flowchart TD
@@ -10,6 +10,7 @@ flowchart TD
         V["ContextoValor<br/>valor, importe, fechaEmisión,<br/>contrapartida, posicion"]
         B["AsientoPropuestoBuilder.buildDirecta<br/>encabezado + un asiento por valor"]
         P["PreviewOrdenPagoDirectaUseCase<br/>CreateOrdenPagoDirectaUseCase"]
+        OUT["OrdenPagoReferenciaGateway<br/>OrdenPagoContableGateway"]
     end
 
     subgraph Aplicacion
@@ -24,19 +25,13 @@ flowchart TD
         MP["OrdenPagoDtoMapper"]
         D1["OrdenPagoDirectaRequest"]
         D2["OrdenPagoPreviewResponse / OrdenPagoResponse"]
+        RA["OrdenPagoReferenciaGatewayAdapter"]
+        CA["OrdenPagoContableGatewayAdapter"]
     end
 
-    subgraph "Slices de apoyo"
-        CO["ComprobanteService<br/>(comprobante 6)"]
-        PM["ProveedorMovimientoService"]
-        EJ["EjercicioService"]
-        VA["ValorService / GetBancariaByIdUseCase"]
-        AS["AsientoService"]
-        CM["CuentaMovimientoService"]
-        RK["ReservarOrdenContableUseCase"]
-        VM["ValorMovimientoService"]
-        PVS["ProveedorValorService"]
-        BM["BancoMovimientoService"]
+    subgraph "Puertos públicos de otros slices"
+        CO["comprobante, ejercicio, valorMovimiento,<br/>bancaria, proveedorMovimiento"]
+        P2["asiento, cuentaMovimiento, proveedorPago,<br/>proveedorValor, bancoMovimiento"]
     end
 
     S --> PP
@@ -53,15 +48,9 @@ flowchart TD
     MP --> D1
     D1 --> SV
     SV --> D2
-    PP --> CO
-    PP --> PM
-    PP --> EJ
-    PP --> VA
-    PP --> VM
-    CR --> PM
-    CR --> AS
-    CR --> CM
-    CR --> RK
-    CR --> VM
-    CR --> PVS
-    CR --> BM
+    PP --> OUT
+    CR --> OUT
+    RA -->|implementa| OUT
+    CA -->|implementa| OUT
+    RA --> CO
+    CA --> P2

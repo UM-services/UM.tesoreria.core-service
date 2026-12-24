@@ -20,4 +20,5 @@ public interface UsuarioRepository {
     Optional<Usuario> findByGoogleMailAndActivo(String googleMail, Byte activo);
     Usuario save(Usuario usuario);
     void updateLastLog(Long userId, OffsetDateTime lastLog);
+    void updateCredentials(Long userId, String password, String nombre);
 }

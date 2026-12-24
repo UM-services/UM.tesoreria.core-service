@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.pagos.entrega.domain.model.Entrega;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,4 +21,7 @@ public interface EntregaRepository {
     Entrega save(Entrega entrega);
 
     void deleteByEntregaId(Long entregaId);
+
+    Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable);
+
 }

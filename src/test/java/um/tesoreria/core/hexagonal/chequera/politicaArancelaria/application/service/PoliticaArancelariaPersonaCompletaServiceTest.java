@@ -9,9 +9,9 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.Pol
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.AplicarPoliticaPersonaUseCase;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.VerificarConsistenciaCuotaUseCase;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaConsistencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaEstadoConsistencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaPreferenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,13 +38,13 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
     private AplicarPoliticaPersonaUseCase personaUseCase;
 
     @Mock
-    private VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase;
+    private PoliticaArancelariaPreferenciaGateway preferenciaGateway;
 
     private final PoliticaArancelariaPersonaProperties properties = new PoliticaArancelariaPersonaProperties();
 
     private PoliticaArancelariaPersonaCompletaService service() {
         return new PoliticaArancelariaPersonaCompletaService(
-                personaUseCase, verificarConsistenciaCuotaUseCase, properties);
+                personaUseCase, preferenciaGateway, properties);
     }
 
     @Test
@@ -55,18 +55,18 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
                 detalle(2L, PoliticaArancelariaTareaEstado.OK),
                 detalle(3L, PoliticaArancelariaTareaEstado.OMITIDA));
         when(personaUseCase.procesar(eq(PERSONA_ID), eq(DOCUMENTO_ID), any())).thenReturn(resultado);
-        when(verificarConsistenciaCuotaUseCase.verificar(anyLong(), eq(false)))
-                .thenReturn(consistencia(1L, EstadoConsistencia.ACTUALIZADO),
-                        consistencia(2L, EstadoConsistencia.CONSISTENTE));
+        when(preferenciaGateway.verificar(anyLong(), eq(false)))
+                .thenReturn(consistencia(1L, PoliticaArancelariaEstadoConsistencia.ACTUALIZADO),
+                        consistencia(2L, PoliticaArancelariaEstadoConsistencia.CONSISTENTE));
 
         var completa = service().procesar(PERSONA_ID, DOCUMENTO_ID, contexto(false));
 
         assertThat(completa.resultado()).isSameAs(resultado);
         assertThat(completa.preferencias()).hasSize(2);
         assertThat(completa.preferenciasOmitidasPorTiempo()).isZero();
-        verify(verificarConsistenciaCuotaUseCase).verificar(1L, false);
-        verify(verificarConsistenciaCuotaUseCase).verificar(2L, false);
-        verify(verificarConsistenciaCuotaUseCase, never()).verificar(3L, false);
+        verify(preferenciaGateway).verificar(1L, false);
+        verify(preferenciaGateway).verificar(2L, false);
+        verify(preferenciaGateway, never()).verificar(3L, false);
     }
 
     @Test
@@ -77,7 +77,7 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
         var completa = service().procesar(PERSONA_ID, DOCUMENTO_ID, contexto(true));
 
         assertThat(completa.preferencias()).isEmpty();
-        verifyNoInteractions(verificarConsistenciaCuotaUseCase);
+        verifyNoInteractions(preferenciaGateway);
     }
 
     @Test
@@ -88,7 +88,7 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
         var completa = service().procesar(PERSONA_ID, DOCUMENTO_ID, contexto(false));
 
         assertThat(completa.preferencias()).isEmpty();
-        verifyNoInteractions(verificarConsistenciaCuotaUseCase);
+        verifyNoInteractions(preferenciaGateway);
     }
 
     @Test
@@ -97,17 +97,17 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
                 detalle(1L, PoliticaArancelariaTareaEstado.OK),
                 detalle(2L, PoliticaArancelariaTareaEstado.OK));
         when(personaUseCase.procesar(eq(PERSONA_ID), eq(DOCUMENTO_ID), any())).thenReturn(resultado);
-        when(verificarConsistenciaCuotaUseCase.verificar(1L, false))
+        when(preferenciaGateway.verificar(1L, false))
                 .thenThrow(new IllegalStateException("MP caido"));
-        when(verificarConsistenciaCuotaUseCase.verificar(2L, false))
-                .thenReturn(consistencia(2L, EstadoConsistencia.ACTUALIZADO));
+        when(preferenciaGateway.verificar(2L, false))
+                .thenReturn(consistencia(2L, PoliticaArancelariaEstadoConsistencia.ACTUALIZADO));
 
         var completa = service().procesar(PERSONA_ID, DOCUMENTO_ID, contexto(false));
 
         assertThat(completa.preferencias()).hasSize(2);
-        assertThat(completa.preferencias().get(0).getEstado()).isEqualTo(EstadoConsistencia.ERROR);
+        assertThat(completa.preferencias().get(0).getEstado()).isEqualTo(PoliticaArancelariaEstadoConsistencia.ERROR);
         assertThat(completa.preferencias().get(0).getError()).contains("MP caido");
-        assertThat(completa.preferencias().get(1).getEstado()).isEqualTo(EstadoConsistencia.ACTUALIZADO);
+        assertThat(completa.preferencias().get(1).getEstado()).isEqualTo(PoliticaArancelariaEstadoConsistencia.ACTUALIZADO);
     }
 
     @Test
@@ -117,16 +117,16 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
                 detalle(1L, PoliticaArancelariaTareaEstado.OK),
                 detalle(2L, PoliticaArancelariaTareaEstado.OK));
         when(personaUseCase.procesar(eq(PERSONA_ID), eq(DOCUMENTO_ID), any())).thenReturn(resultado);
-        when(verificarConsistenciaCuotaUseCase.verificar(1L, false)).thenAnswer(invocation -> {
+        when(preferenciaGateway.verificar(1L, false)).thenAnswer(invocation -> {
             Thread.sleep(10);
-            return consistencia(1L, EstadoConsistencia.ACTUALIZADO);
+            return consistencia(1L, PoliticaArancelariaEstadoConsistencia.ACTUALIZADO);
         });
 
         var completa = service().procesar(PERSONA_ID, DOCUMENTO_ID, contexto(false));
 
         assertThat(completa.preferencias()).hasSize(1);
         assertThat(completa.preferenciasOmitidasPorTiempo()).isEqualTo(1);
-        verify(verificarConsistenciaCuotaUseCase, never()).verificar(2L, false);
+        verify(preferenciaGateway, never()).verificar(2L, false);
     }
 
     private PoliticaArancelariaContexto contexto(boolean dryRun) {
@@ -148,8 +148,8 @@ class PoliticaArancelariaPersonaCompletaServiceTest {
                 .build();
     }
 
-    private ConsistenciaContexto consistencia(Long chequeraCuotaId, EstadoConsistencia estado) {
-        return ConsistenciaContexto.builder()
+    private PoliticaArancelariaConsistencia consistencia(Long chequeraCuotaId, PoliticaArancelariaEstadoConsistencia estado) {
+        return PoliticaArancelariaConsistencia.builder()
                 .chequeraCuotaId(chequeraCuotaId)
                 .estado(estado)
                 .build();

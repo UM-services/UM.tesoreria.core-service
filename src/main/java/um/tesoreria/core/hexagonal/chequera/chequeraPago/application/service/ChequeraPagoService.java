@@ -3,15 +3,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.exception.ChequeraPagoException;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.*;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.exception.ChequeraTotalException;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.application.service.ChequeraTotalService;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoReferenciaGateway;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -40,8 +36,7 @@ public class ChequeraPagoService {
     private final UpdateChequeraPagoUseCase updateChequeraPagoUseCase;
     private final DeleteChequeraPagoUseCase deleteChequeraPagoUseCase;
     private final ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraTotalService chequeraTotalService;
+    private final ChequeraPagoReferenciaGateway chequeraPagoReferenciaGateway;
 
     public ChequeraPago create(ChequeraPago chequeraPago) {
         return createChequeraPagoUseCase.createChequeraPago(chequeraPago);
@@ -62,10 +57,8 @@ public class ChequeraPagoService {
     public void marcarPago(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                            Integer productoId, Integer alternativaId, Integer cuotaId) {
         boolean pagado = isPagado(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId);
-        ChequeraCuota cuota = chequeraCuotaService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId,
-                productoId, alternativaId, cuotaId);
-        cuota.setPagado((byte) (pagado ? 1 : 0));
-        chequeraCuotaService.update(cuota, cuota.getChequeraCuotaId());
+        chequeraPagoReferenciaGateway.actualizarCuotaPagada(facultadId, tipoChequeraId, chequeraSerieId,
+                productoId, alternativaId, cuotaId, pagado);
         recalcularTotal(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId);
     }
 
@@ -148,15 +141,8 @@ public class ChequeraPagoService {
 
     private void recalcularTotal(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                  Integer productoId, Integer alternativaId) {
-        try {
-            ChequeraTotal total = chequeraTotalService.findByUnique(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId);
-            total.setTotal(chequeraCuotaService.calculateTotalCuotasActivas(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId, alternativaId));
-            total.setPagado(chequeraCuotaService.calculateTotalCuotasPagadas(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId, alternativaId));
-            chequeraTotalService.update(total, total.getChequeraTotalId());
-        } catch (ChequeraTotalException e) {
+        if (!chequeraPagoReferenciaGateway.actualizarTotal(facultadId, tipoChequeraId, chequeraSerieId,
+                productoId, alternativaId)) {
             log.warn("No existe chequera_total para {}.{}.{}.{}; se omite el recálculo",
                     facultadId, tipoChequeraId, chequeraSerieId, productoId);
         }

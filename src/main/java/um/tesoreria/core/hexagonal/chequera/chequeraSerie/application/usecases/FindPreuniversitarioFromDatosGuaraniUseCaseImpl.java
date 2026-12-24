@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.FindPreuniversitarioFromDatosGuaraniUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieSpecialQueriesUseCase;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadByGuaraniResponsableAcademicaUseCase;
-import um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.domain.ports.in.GetGuaraniUbicacionByUbicacionUseCase;
-import um.tesoreria.core.hexagonal.personas.documento.domain.ports.in.GetDocumentoByGuaraniTipoDocumentoUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.PreuniversitarioChequeraGateway;
 
 @Component
 @RequiredArgsConstructor
@@ -20,9 +18,7 @@ import um.tesoreria.core.hexagonal.personas.documento.domain.ports.in.GetDocumen
 public class FindPreuniversitarioFromDatosGuaraniUseCaseImpl
         implements FindPreuniversitarioFromDatosGuaraniUseCase {
 
-    private final GetDocumentoByGuaraniTipoDocumentoUseCase getDocumentoUseCase;
-    private final GetGuaraniUbicacionByUbicacionUseCase getUbicacionUseCase;
-    private final GetFacultadByGuaraniResponsableAcademicaUseCase getFacultadUseCase;
+    private final PreuniversitarioChequeraGateway gateway;
     private final GetChequeraSerieSpecialQueriesUseCase getChequeraSerieUseCase;
 
     @Override
@@ -34,44 +30,39 @@ public class FindPreuniversitarioFromDatosGuaraniUseCaseImpl
 
         try {
             log.debug("Buscando documento para tipoDocumento={}", tipoDocumento);
-            var documentoOptional = getDocumentoUseCase.getDocumentoByGuaraniTipoDocumento(tipoDocumento);
-            if (documentoOptional.isEmpty()) {
+            var documentoId = gateway.findDocumentoIdByGuaraniTipoDocumento(tipoDocumento);
+            if (documentoId.isEmpty()) {
                 log.warn("No se encontró documento para tipoDocumento={}", tipoDocumento);
                 return Optional.empty();
             }
-            var documento = documentoOptional.get();
-            log.debug("Documento encontrado documentoId={}", documento.getDocumentoId());
+            log.debug("Documento encontrado documentoId={}", documentoId.get());
 
             log.debug("Buscando ubicación para ubicacion={}", ubicacion);
-            var ubicacionOptional = getUbicacionUseCase.getByUbicacion(ubicacion);
-            if (ubicacionOptional.isEmpty()) {
+            var geograficaId = gateway.findGeograficaIdByUbicacion(ubicacion);
+            if (geograficaId.isEmpty()) {
                 log.warn("No se encontró ubicación para ubicacion={}", ubicacion);
                 return Optional.empty();
             }
-            var guaraniUbicacion = ubicacionOptional.get();
-            log.debug("Ubicación encontrada ubicacion={}, geograficaId={}", ubicacion,
-                    guaraniUbicacion.getGeograficaId());
+            log.debug("Ubicación encontrada ubicacion={}, geograficaId={}", ubicacion, geograficaId.get());
 
             log.debug("Buscando facultad para responsableAcademica={}", responsableAcademica);
-            var facultadOptional = getFacultadUseCase.getByGuaraniResponsableAcademica(responsableAcademica);
-            if (facultadOptional.isEmpty()) {
+            var facultadId = gateway.findFacultadIdByGuaraniResponsableAcademica(responsableAcademica);
+            if (facultadId.isEmpty()) {
                 log.warn("No se encontró facultad para responsableAcademica={}", responsableAcademica);
                 return Optional.empty();
             }
-            var facultad = facultadOptional.get();
-            log.debug("Facultad encontrada facultadId={}", facultad.getFacultadId());
+            log.debug("Facultad encontrada facultadId={}", facultadId.get());
 
             log.debug("Buscando chequera preuniversitaria con nroDocumento={}, documentoId={}, facultadId={}, "
                             + "lectivoId={}, geograficaId={}",
-                    nroDocumento, documento.getDocumentoId(), facultad.getFacultadId(), lectivoId,
-                    guaraniUbicacion.getGeograficaId());
+                    nroDocumento, documentoId.get(), facultadId.get(), lectivoId, geograficaId.get());
             var resultado = getChequeraSerieUseCase
                     .findPreuniversitarioByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(
                             nroDocumento,
-                            documento.getDocumentoId(),
-                            facultad.getFacultadId(),
+                            documentoId.get(),
+                            facultadId.get(),
                             lectivoId,
-                            guaraniUbicacion.getGeograficaId());
+                            geograficaId.get());
 
             if (resultado.isPresent()) {
                 log.debug("Chequera preuniversitaria encontrada");

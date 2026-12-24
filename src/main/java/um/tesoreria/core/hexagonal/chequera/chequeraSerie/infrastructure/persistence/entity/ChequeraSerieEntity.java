@@ -3,16 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persis
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,7 +15,7 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ChequeraSerieEntity extends Auditable implements Jsonifyable {
+public class ChequeraSerieEntity extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -118,40 +109,6 @@ public class ChequeraSerieEntity extends Auditable implements Jsonifyable {
     @Transient
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ssXX", timezone = "UTC")
     private OffsetDateTime ultimoEnvio;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chs_fac_id", insertable = false, updatable = false)
-    private FacultadEntity facultad;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chs_tch_id", insertable = false, updatable = false)
-    private TipoChequeraEntity tipoChequera;
-
-    @OneToOne(optional = true)
-    @JoinColumns({
-            @JoinColumn(name = "chs_per_id", referencedColumnName = "per_id", insertable = false, updatable = false),
-            @JoinColumn(name = "chs_doc_id", referencedColumnName = "per_doc_id", insertable = false, updatable = false)
-    })
-    private PersonaEntity persona;
-
-    @OneToOne(optional = true)
-    @JoinColumns({
-            @JoinColumn(name = "chs_per_id", referencedColumnName = "dom_per_id", insertable = false, updatable = false),
-            @JoinColumn(name = "chs_doc_id", referencedColumnName = "dom_doc_id", insertable = false, updatable = false)
-    })
-    private DomicilioEntity domicilio;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chs_lec_id", insertable = false, updatable = false)
-    private LectivoEntity lectivo;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chs_art_id", insertable = false, updatable = false)
-    private ArancelTipoEntity arancelTipo;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chs_geo_id", insertable = false, updatable = false)
-    private GeograficaEntity geografica;
 
     public String getPersonaKey() {
         return this.personaId.toString() + "." + this.documentoId;

@@ -87,14 +87,14 @@ public class CursoCargoContratadoController {
     @PostMapping("/")
     public ResponseEntity<CursoCargoContratadoRegistroResponse> add(@RequestBody CursoCargoContratadoRequest cursocargocontratado) {
         return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
-                service.add(cursoCargoContratadoDtoMapper.toEntity(cursocargocontratado))));
+                service.add(cursoCargoContratadoDtoMapper.toDomain(cursocargocontratado))));
     }
 
     @PutMapping("/{cursoCargoContratadoId}")
     public ResponseEntity<CursoCargoContratadoRegistroResponse> update(@RequestBody CursoCargoContratadoRequest cursoCargoContratadoRequest,
                                                                        @PathVariable Long cursoCargoContratadoId) {
         return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
-                service.update(cursoCargoContratadoDtoMapper.toEntity(cursoCargoContratadoRequest),
+                service.update(cursoCargoContratadoDtoMapper.toDomain(cursoCargoContratadoRequest),
                         cursoCargoContratadoId)));
     }
 

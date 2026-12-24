@@ -3,14 +3,14 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.AlternativaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -33,9 +33,9 @@ import java.util.Objects;
 @Slf4j
 public class BorradorFactory {
 
-    private final ArancelPorcentajeService arancelPorcentajeService;
+    private final EmisionCatalogoGateway catalogoGateway;
 
-    public List<BorradorCuota> construir(List<ChequeraCuota> persistidas, DatosConstruccion datos) {
+    public List<BorradorCuota> construir(List<CuotaEmision> persistidas, DatosConstruccion datos) {
         List<BorradorCuota> base = new ArrayList<>();
         if (persistidas != null) {
             persistidas.forEach(cuota -> base.add(fromChequeraCuota(cuota)));
@@ -61,7 +61,7 @@ public class BorradorFactory {
         OffsetDateTime hoy = OffsetDateTime.now();
 
         if (datos.getDiseno() != null) {
-            for (LectivoCuota diseno : datos.getDiseno()) {
+            for (LectivoCuotaEmision diseno : datos.getDiseno()) {
                 String key = diseno.getProductoId() + "." + diseno.getAlternativaId() + "." + diseno.getCuotaId();
                 BorradorCuota cuota = cuotas.get(key);
                 int puntosDescuento = descuentoPagoTermino(datos.getAlternativas(), diseno.getAlternativaId());
@@ -192,7 +192,7 @@ public class BorradorFactory {
         }
     }
 
-    private BorradorCuota nuevaDesdeDiseno(LectivoCuota diseno, int arancelTipoId, boolean enTerminoAnterior,
+    private BorradorCuota nuevaDesdeDiseno(LectivoCuotaEmision diseno, int arancelTipoId, boolean enTerminoAnterior,
                                            int puntosDescuento, BigDecimal multiplicador) {
         BigDecimal importe1Borrador = ReglasEmision.redondear2(diseno.getImporte1());
         return BorradorCuota.builder()
@@ -222,7 +222,7 @@ public class BorradorFactory {
                 .build();
     }
 
-    private void refrescarDesdeDiseno(BorradorCuota cuota, LectivoCuota diseno, boolean enTerminoAnterior,
+    private void refrescarDesdeDiseno(BorradorCuota cuota, LectivoCuotaEmision diseno, boolean enTerminoAnterior,
                                       OffsetDateTime hoy, int puntosDescuento, BigDecimal multiplicador,
                                       boolean refrescarImportes) {
         // Las cuotas pagadas, de baja o compensadas no se tocan; las editadas a mano tampoco.
@@ -308,7 +308,8 @@ public class BorradorFactory {
         }
         BigDecimal porcentaje;
         try {
-            porcentaje = arancelPorcentajeService.findByUnique(arancelTipoId, productoId).getPorcentaje();
+            BigDecimal consultado = catalogoGateway.porcentajeArancel(arancelTipoId, productoId);
+            porcentaje = consultado == null ? BigDecimal.valueOf(100) : consultado;
         } catch (RuntimeException e) {
             log.warn("Sin arancel_porcentaje para {}.{}; se usa 100", arancelTipoId, productoId);
             porcentaje = BigDecimal.valueOf(100);
@@ -317,7 +318,7 @@ public class BorradorFactory {
         return porcentaje;
     }
 
-    private BorradorCuota fromChequeraCuota(ChequeraCuota cuota) {
+    private BorradorCuota fromChequeraCuota(CuotaEmision cuota) {
         return BorradorCuota.builder()
                 .chequeraCuotaId(cuota.getChequeraCuotaId())
                 .productoId(cuota.getProductoId())

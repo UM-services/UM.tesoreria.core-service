@@ -1,0 +1,27 @@
+# Contexto mínimo para la imagen runtime.
+# El JAR se compila/verifica fuera de Docker (CI o `mvn -DskipTests package` en local)
+# y se copia desde target/ (ver excepción más abajo).
+.git
+.gitignore
+.gitattributes
+.github
+.claude
+.opencode
+.idea
+.vscode
+.settings
+.project
+.classpath
+.factorypath
+docs
+graphify-out
+src
+pom.xml
+sql
+*.md
+*.log
+nohup.out
+.env
+.env.*
+target/*
+!target/um.tesoreria.core-service.jar

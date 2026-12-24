@@ -9,13 +9,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.hexagonal.chequera.emision.application.service.BorradorConsultaService;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorListadoItem;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorListadoPagina;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResumenBorradoresSede;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.ListarBorradoresSedeUseCase;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.ResumenBorradoresLectivoUseCase;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoItemResponse;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoRequest;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoResponse;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.FacultadSedeBorradorResponse;
 import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.mapper.EmisionDtoMapper;
 
 import java.math.BigDecimal;
@@ -41,7 +40,7 @@ class BorradorConsultaControllerTest {
     @Test
     void resumenDevuelveFacultadSedeYCantidad() {
         when(resumen.resumenLectivo(38)).thenReturn(List.of(
-                new FacultadSedeBorradorResponse(14, "Facultad de Ciencias Médicas", 1, "Mendoza", 2L)));
+                new ResumenBorradoresSede(14, "Facultad de Ciencias Médicas", 1, "Mendoza", 2L)));
 
         var respuesta = mvc.get().uri("/api/tesoreria/core/emision/chequera/borradores/resumen/lectivo/38")
                 .assertThat().hasStatus(HttpStatus.OK).bodyJson();
@@ -85,25 +84,11 @@ class BorradorConsultaControllerTest {
 
     @Test
     void listadoDevuelveLaPaginaLivianaDeBorradores() {
-        when(consulta.listar(any(BorradorListadoRequest.class))).thenReturn(BorradorListadoResponse.builder()
-                .items(List.of(BorradorListadoItemResponse.builder()
-                        .borradorId(9L)
-                        .estado("ABIERTO")
-                        .personaApellido("Gómez")
-                        .personaNombre("Luis")
-                        .facultadId(14)
-                        .facultadNombre("Facultad de Ciencias Médicas")
-                        .geograficaId(1)
-                        .geograficaNombre("Mendoza")
-                        .totalBorrador(new BigDecimal("2100.00"))
-                        .usuarioId("42")
-                        .usuarioNombre("Pérez, Ana")
-                        .updatedAt(OffsetDateTime.parse("2026-11-18T10:00:00Z"))
-                        .build()))
-                .total(1)
-                .page(0)
-                .size(20)
-                .build());
+        when(consulta.listar(any(), any(), any(), any(), any())).thenReturn(new BorradorListadoPagina(
+                List.of(new BorradorListadoItem(9L, "ABIERTO", null, null, "Gómez", "Luis", 14,
+                        "Facultad de Ciencias Médicas", 1, "Mendoza", null, null, null, null, null, null,
+                        null, new BigDecimal("2100.00"), "42", "Pérez, Ana", null,
+                        OffsetDateTime.parse("2026-11-18T10:00:00Z"))), 1, 0, 20));
 
         var respuesta = mvc.post().uri("/api/tesoreria/core/emision/chequera/borradores/listado")
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)

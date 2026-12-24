@@ -8,21 +8,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ArchivoBanco;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ArchivoImportado;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.CanalImportacion;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.CuotaImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.DebitoCobranza;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.PagoImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ResultadoImportacion;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.SerieImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.SolicitudImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ArchivoBancoRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ArchivoImportadoRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.DebitoCobranzaRepository;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ImportacionChequeraGateway;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ParserArchivoPago;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.PayPerTicRendicionRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ReemplazoRepository;
@@ -60,11 +58,7 @@ class ImportacionPagoServiceDebitoTest {
     @Mock
     private DebitoCobranzaRepository debitoCobranzaRepository;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
-    @Mock
-    private ChequeraCuotaService chequeraCuotaService;
-    @Mock
-    private ChequeraPagoService chequeraPagoService;
+    private ImportacionChequeraGateway chequeraGateway;
 
     private ImportacionPagoService service;
     private final List<ArchivoBanco> filasGuardadas = new ArrayList<>();
@@ -73,8 +67,7 @@ class ImportacionPagoServiceDebitoTest {
     void setUp() {
         List<ParserArchivoPago> parsers = List.of(new DebitoDirectoFileParser(), new DebitoVisaFileParser());
         service = new ImportacionPagoService(parsers, archivoImportadoRepository, archivoBancoRepository,
-                reemplazoRepository, payPerTicRendicionRepository, debitoCobranzaRepository,
-                chequeraSerieService, chequeraCuotaService, chequeraPagoService);
+                reemplazoRepository, payPerTicRendicionRepository, debitoCobranzaRepository, chequeraGateway);
 
         when(archivoImportadoRepository.existsByNombre(any())).thenReturn(false);
         when(archivoImportadoRepository.save(any())).thenAnswer(invocation -> {
@@ -91,35 +84,16 @@ class ImportacionPagoServiceDebitoTest {
             filasGuardadas.add(fila);
             return fila;
         });
-        when(chequeraSerieService.findByUnique(any(), any(), any())).thenReturn(ChequeraSerie.builder()
-                .chequeraId(1L)
-                .facultadId(6)
-                .tipoChequeraId(2)
-                .chequeraSerieId(123L)
-                .alternativaId(1)
-                .build());
-        when(chequeraCuotaService.findByUnique(any(), any(), any(), any(), any(), any()))
-                .thenAnswer(invocation -> ChequeraCuota.builder()
-                        .chequeraCuotaId(99L)
-                        .facultadId(6)
-                        .tipoChequeraId(2)
-                        .chequeraSerieId(123L)
-                        .productoId(1)
-                        .alternativaId(1)
-                        .cuotaId(invocation.getArgument(5))
-                        .mes(3)
-                        .anho(2026)
-                        .vencimiento1(OffsetDateTime.parse("2026-03-15T00:00:00Z"))
-                        .importe1(new BigDecimal("123.45"))
-                        .build());
-        when(chequeraPagoService.nextOrden(any(), any(), any(), any(), any(), any())).thenReturn(0);
-        when(chequeraPagoService.create(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(chequeraPagoService.isPagado(any(), any(), any(), any(), any(), any())).thenReturn(true);
-        when(chequeraCuotaService.update(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(chequeraCuotaService.calculateTotalCuotasActivas(any(), any(), any(), any(), any()))
-                .thenReturn(BigDecimal.ZERO);
-        when(chequeraCuotaService.calculateTotalCuotasPagadas(any(), any(), any(), any(), any()))
-                .thenReturn(BigDecimal.ZERO);
+        when(chequeraGateway.findSerieByUnique(any(), any(), any()))
+                .thenReturn(Optional.of(new SerieImportacion(1, null, null, null, null)));
+        when(chequeraGateway.findCuotaByUnique(any(), any(), any(), any(), any(), any()))
+                .thenAnswer(invocation -> Optional.of(new CuotaImportacion(
+                        99L, 6, 2, 123L, 1, 1, invocation.getArgument(5), 3, 2026,
+                        OffsetDateTime.parse("2026-03-15T00:00:00Z"),
+                        new BigDecimal("123.45"), null, null, null)));
+        when(chequeraGateway.findPagosByCuota(any(), any(), any(), any(), any(), any()))
+                .thenReturn(List.of());
+        when(chequeraGateway.nextOrden(any(), any(), any(), any(), any(), any())).thenReturn(0);
     }
 
     @Test
@@ -138,8 +112,8 @@ class ImportacionPagoServiceDebitoTest {
         assertThat(resultado.getRechazados()).isEqualTo(1);
         assertThat(resultado.getTotal()).isEqualByComparingTo(new BigDecimal("123.45"));
 
-        ArgumentCaptor<ChequeraPago> pago = ArgumentCaptor.forClass(ChequeraPago.class);
-        verify(chequeraPagoService).create(pago.capture());
+        ArgumentCaptor<PagoImportacion> pago = ArgumentCaptor.forClass(PagoImportacion.class);
+        verify(chequeraGateway).createPago(pago.capture());
         assertThat(pago.getValue().getImporte()).isEqualByComparingTo(new BigDecimal("123.45"));
         assertThat(pago.getValue().getTipoPagoId()).isEqualTo(5);
 
@@ -163,9 +137,7 @@ class ImportacionPagoServiceDebitoTest {
         assertThat(resultado.getImportados()).isEqualTo(1);
         assertThat(resultado.getTotal()).isEqualByComparingTo(new BigDecimal("100.00"));
 
-        verify(chequeraCuotaService, org.mockito.Mockito.atLeastOnce()).update(
-                org.mockito.ArgumentMatchers.argThat(
-                        cuota -> cuota.getImporte1().compareTo(new BigDecimal("100.00")) == 0), any());
+        verify(chequeraGateway).actualizarImporte1Cuota(99L, new BigDecimal("100.00"));
         verify(debitoCobranzaRepository).marcarArchivoBanco(eq(55L), any());
         assertThat(filasGuardadas.get(0).getImporte()).isEqualByComparingTo(new BigDecimal("123.45"));
     }
@@ -181,7 +153,7 @@ class ImportacionPagoServiceDebitoTest {
 
         assertThat(resultado.getImportados()).isZero();
         assertThat(resultado.getRechazados()).isEqualTo(1);
-        verify(chequeraPagoService, org.mockito.Mockito.never()).create(any());
+        verify(chequeraGateway, org.mockito.Mockito.never()).createPago(any());
         verify(debitoCobranzaRepository).marcarRechazado(eq(55L), eq("TARJETA VENCIDA"), any());
     }
 

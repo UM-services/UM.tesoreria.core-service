@@ -50,6 +50,7 @@ public class BajaService implements BajaConsultaUseCase {
 				.orElseThrow(() -> new BajaException(facultadId, tipoChequeraId, chequeraSerieId));
 	}
 
+	@Override
 	public Optional<DatosBaja> findDatosByUnique(Integer facultadId, Integer tipoChequeraId,
 												   Long chequeraSerieId) {
 		return repository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,

@@ -2,31 +2,31 @@ package um.tesoreria.core.hexagonal.auth.infrastructure.persistence.mapper;
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
-import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.entity.UsuarioEntity;
+import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuthDatos;
 
 @Component
 public class UsuarioAuthMapper {
 
-    public UsuarioAuth toDomainModel(UsuarioEntity entity) {
-        if (entity == null) return null;
+    public UsuarioAuth toDomainModel(UsuarioAuthDatos datos) {
+        if (datos == null) return null;
         return UsuarioAuth.builder()
-                .userId(entity.getUserId())
-                .login(entity.getLogin())
-                .password(entity.getPassword())
-                .nombre(entity.getNombre())
-                .dependenciaId(entity.getDependenciaId())
-                .geograficaId(entity.getGeograficaId())
-                .imprimeChequera(entity.getImprimeChequera())
-                .numeroOpManual(entity.getNumeroOpManual())
-                .habilitaOpEliminacion(entity.getHabilitaOpEliminacion())
-                .eliminaChequera(entity.getEliminaChequera())
-                .modificaChequera(entity.getModificaChequera())
-                .lastLog(entity.getLastLog())
-                .googleMail(entity.getGoogleMail())
-                .activo(entity.getActivo())
-                .administrador(entity.getAdministrador())
-                .usuarioExterno(entity.getUsuarioExterno())
-                .debeCambiarClave(entity.getDebeCambiarClave())
+                .userId(datos.userId())
+                .login(datos.login())
+                .password(datos.password())
+                .nombre(datos.nombre())
+                .dependenciaId(datos.dependenciaId())
+                .geograficaId(datos.geograficaId())
+                .imprimeChequera(datos.imprimeChequera())
+                .numeroOpManual(datos.numeroOpManual())
+                .habilitaOpEliminacion(datos.habilitaOpEliminacion())
+                .eliminaChequera(datos.eliminaChequera())
+                .modificaChequera(datos.modificaChequera())
+                .lastLog(datos.lastLog())
+                .googleMail(datos.googleMail())
+                .activo(datos.activo())
+                .administrador(datos.administrador())
+                .usuarioExterno(datos.usuarioExterno())
+                .debeCambiarClave(datos.debeCambiarClave())
                 .build();
     }
 }

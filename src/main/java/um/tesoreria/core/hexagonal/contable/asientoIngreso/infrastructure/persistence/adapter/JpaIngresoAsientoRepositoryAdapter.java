@@ -23,4 +23,10 @@ public class JpaIngresoAsientoRepositoryAdapter implements IngresoAsientoReposit
         return jpaRepository.findByFechaContableAndTipoPagoId(fechaContable, tipoPagoId).map(mapper::toDomain);
     }
 
+
+    @Override
+    public Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
+    }
 }

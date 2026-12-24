@@ -5,14 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.application.service.CompraFormalizacionService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacion;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacionCriteria;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacionItem;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.application.service.CompraPedidoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedido;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoEstado;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.application.exception.CompraRecepcionException;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraFormalizacionDatos;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraFormalizacionItemDatos;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcion;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcionCriteria;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcionItem;
@@ -22,6 +17,8 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.CreateCompraRecepcionUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.GetCompraRecepcionByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.ListCompraRecepcionesUseCase;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionFormalizacionGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionPedidoGateway;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionPedidoPort;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionSecuenciaPort;
@@ -52,8 +49,8 @@ class CompraRecepcionServiceTest {
     @Mock private CompraRecepcionRepository compraRecepcionRepository;
     @Mock private CompraRecepcionSecuenciaPort compraRecepcionSecuenciaPort;
     @Mock private CompraRecepcionPedidoPort compraRecepcionPedidoPort;
-    @Mock private CompraFormalizacionService compraFormalizacionService;
-    @Mock private CompraPedidoService compraPedidoService;
+    @Mock private CompraRecepcionFormalizacionGateway compraRecepcionFormalizacionGateway;
+    @Mock private CompraRecepcionPedidoGateway compraRecepcionPedidoGateway;
 
     private CompraRecepcionService service;
 
@@ -61,13 +58,13 @@ class CompraRecepcionServiceTest {
     void setUp() {
         service = new CompraRecepcionService(createCompraRecepcionUseCase, getCompraRecepcionByIdUseCase,
                 listCompraRecepcionesUseCase, compraRecepcionRepository, compraRecepcionSecuenciaPort,
-                compraRecepcionPedidoPort, compraFormalizacionService, compraPedidoService);
+                compraRecepcionPedidoPort, compraRecepcionFormalizacionGateway, compraRecepcionPedidoGateway);
     }
 
     // ---- Fixtures ----
 
-    private CompraFormalizacion oc() {
-        return CompraFormalizacion.builder()
+    private CompraFormalizacionDatos oc() {
+        return CompraFormalizacionDatos.builder()
                 .compraFormalizacionId(FORMALIZACION_ID)
                 .numero("OC-2026-000003")
                 .ejercicioId(15)
@@ -76,10 +73,10 @@ class CompraRecepcionServiceTest {
                 .monto(new BigDecimal("28000.00"))
                 .moneda("ARS")
                 .items(List.of(
-                        CompraFormalizacionItem.builder().compraFormalizacionItemId(100L)
+                        CompraFormalizacionItemDatos.builder().compraFormalizacionItemId(100L)
                                 .compraPedidoItemId(1000).orden(1).cantidad(new BigDecimal("3.00"))
                                 .unidad("Unidad").descripcion("Notebook").build(),
-                        CompraFormalizacionItem.builder().compraFormalizacionItemId(101L)
+                        CompraFormalizacionItemDatos.builder().compraFormalizacionItemId(101L)
                                 .compraPedidoItemId(1001).orden(2).cantidad(new BigDecimal("2.00"))
                                 .unidad("Unidad").descripcion("Mouse").build()))
                 .build();
@@ -109,7 +106,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarValidaReservaElNumeroYDerivaElResultado() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
         when(compraRecepcionSecuenciaPort.reservarNumero(15, 2026)).thenReturn(4);
         when(createCompraRecepcionUseCase.crear(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -128,14 +125,14 @@ class CompraRecepcionServiceTest {
         assertThat(creada.getResultado()).isEqualTo(CompraRecepcionResultado.CON_OBSERVACIONES);
         assertThat(creada.getItems()).extracting(CompraRecepcionItem::getOrden).containsExactly(1, 2);
         assertThat(creada.getItems().get(0).getResultado()).isEqualTo(CompraRecepcionResultado.CONFORME);
-        verify(compraPedidoService).marcarRecepcionParcial(2);
-        verify(compraPedidoService, never()).marcarRecepcionado(any(), any(), any());
+        verify(compraRecepcionPedidoGateway).marcarRecepcionParcial(2);
+        verify(compraRecepcionPedidoGateway, never()).marcarRecepcionado(any(), any(), any());
     }
 
     @Test
     void registrarRespetaLaFechaYElPatrimonioInformados() {
         LocalDateTime fecha = LocalDateTime.of(2026, 10, 13, 8, 30);
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
         when(compraRecepcionSecuenciaPort.reservarNumero(15, 2026)).thenReturn(1);
         when(createCompraRecepcionUseCase.crear(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -153,7 +150,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarCompletoAvanzaElPedidoARecepcionado() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID))
                 .thenReturn(List.of())
                 .thenReturn(List.of(recepcionRegistrada(item(100L, "3.00", CompraRecepcionResultado.CONFORME),
@@ -165,13 +162,13 @@ class CompraRecepcionServiceTest {
 
         service.registrar(FORMALIZACION_ID, datos(item(100L, "3.00", null), item(101L, "2.00", null)), 38);
 
-        verify(compraPedidoService).marcarRecepcionado(2, 38, null);
-        verify(compraPedidoService, never()).marcarRecepcionParcial(any());
+        verify(compraRecepcionPedidoGateway).marcarRecepcionado(2, 38, null);
+        verify(compraRecepcionPedidoGateway, never()).marcarRecepcionParcial(any());
     }
 
     @Test
     void loNoConformeNoCubreElSaldoYDejaElPedidoParcial() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID))
                 .thenReturn(List.of())
                 .thenReturn(List.of(recepcionRegistrada(item(100L, "3.00", CompraRecepcionResultado.NO_CONFORME),
@@ -184,13 +181,13 @@ class CompraRecepcionServiceTest {
         service.registrar(FORMALIZACION_ID, datos(item(100L, "3.00", CompraRecepcionResultado.NO_CONFORME),
                 item(101L, "2.00", null)), 38);
 
-        verify(compraPedidoService).marcarRecepcionParcial(2);
-        verify(compraPedidoService, never()).marcarRecepcionado(any(), any(), any());
+        verify(compraRecepcionPedidoGateway).marcarRecepcionParcial(2);
+        verify(compraRecepcionPedidoGateway, never()).marcarRecepcionado(any(), any(), any());
     }
 
     @Test
     void registrarNoAvanzaPedidosSiNoHayTrazabilidad() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
         when(compraRecepcionSecuenciaPort.reservarNumero(15, 2026)).thenReturn(7);
         when(createCompraRecepcionUseCase.crear(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -198,12 +195,12 @@ class CompraRecepcionServiceTest {
 
         service.registrar(FORMALIZACION_ID, datos(item(100L, "1.00", null)), 38);
 
-        verifyNoInteractions(compraPedidoService);
+        verifyNoInteractions(compraRecepcionPedidoGateway);
     }
 
     @Test
     void registrarFallaSiNoExisteLaOrdenDeCompra() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.empty());
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID, datos(item(100L, "1.00", null)), 38))
                 .isInstanceOf(CompraRecepcionException.class)
@@ -212,7 +209,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSinItems() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID, CompraRecepcion.builder().build(), 38))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -221,7 +218,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSiElItemNoPerteneceALaOrdenDeCompra() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID, datos(item(999L, "1.00", null)), 38))
@@ -231,7 +228,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSiElItemEstaRepetido() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID,
@@ -242,7 +239,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSiLaCantidadEsNegativa() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID, datos(item(100L, "-1.00", null)), 38))
@@ -252,7 +249,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSiLaCantidadSuperaElSaldo() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID))
                 .thenReturn(List.of(recepcionRegistrada(item(100L, "2.00", CompraRecepcionResultado.CONFORME))));
 
@@ -263,7 +260,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void registrarFallaSinCantidadesMayoresACero() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.registrar(FORMALIZACION_ID,
@@ -276,15 +273,15 @@ class CompraRecepcionServiceTest {
 
     @Test
     void cerrarRegistraElMotivoEnElHistorialDeLosPedidos() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(FORMALIZACION_ID))
                 .thenReturn(Map.of(100L, 2, 101L, 3));
 
         service.cerrar(FORMALIZACION_ID, "El proveedor no completará el resto", 38);
 
-        verify(compraPedidoService).marcarRecepcionado(2, 38,
+        verify(compraRecepcionPedidoGateway).marcarRecepcionado(2, 38,
                 "Cierre manual de recepción: El proveedor no completará el resto");
-        verify(compraPedidoService).marcarRecepcionado(3, 38,
+        verify(compraRecepcionPedidoGateway).marcarRecepcionado(3, 38,
                 "Cierre manual de recepción: El proveedor no completará el resto");
     }
 
@@ -293,12 +290,12 @@ class CompraRecepcionServiceTest {
         assertThatThrownBy(() -> service.cerrar(FORMALIZACION_ID, "  ", 38))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("requiere un motivo");
-        verifyNoInteractions(compraFormalizacionService);
+        verifyNoInteractions(compraRecepcionFormalizacionGateway);
     }
 
     @Test
     void cerrarFallaSiNoExisteLaOrdenDeCompra() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.empty());
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.cerrar(FORMALIZACION_ID, "motivo", 38))
                 .isInstanceOf(CompraRecepcionException.class);
@@ -306,7 +303,7 @@ class CompraRecepcionServiceTest {
 
     @Test
     void cerrarFallaSiLaOrdenDeCompraNoTienePedidos() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(FORMALIZACION_ID)).thenReturn(Map.of());
 
         assertThatThrownBy(() -> service.cerrar(FORMALIZACION_ID, "motivo", 38))
@@ -318,13 +315,12 @@ class CompraRecepcionServiceTest {
 
     @Test
     void pendientesListaLasOrdenesConSaldoYSuRecepcion() {
-        when(compraFormalizacionService.listar(any(CompraFormalizacionCriteria.class))).thenReturn(List.of(oc()));
+        when(compraRecepcionFormalizacionGateway.listarPorEjercicio(15)).thenReturn(List.of(oc()));
         when(compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(FORMALIZACION_ID))
                 .thenReturn(Map.of(100L, 2, 101L, 2));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID))
                 .thenReturn(List.of(recepcionRegistrada(item(100L, "1.00", CompraRecepcionResultado.CONFORME))));
-        when(compraPedidoService.getById(2)).thenReturn(Optional.of(CompraPedido.builder()
-                .compraPedidoId(2).estado(CompraPedidoEstado.RECEPCION_PARCIAL).build()));
+        when(compraRecepcionPedidoGateway.estaRecepcionado(2)).thenReturn(false);
 
         List<CompraRecepcionPendiente> pendientes = service.pendientes(15);
 
@@ -341,18 +337,17 @@ class CompraRecepcionServiceTest {
 
     @Test
     void pendientesExcluyeLasOrdenesYaRecepcionadas() {
-        when(compraFormalizacionService.listar(any(CompraFormalizacionCriteria.class))).thenReturn(List.of(oc()));
+        when(compraRecepcionFormalizacionGateway.listarPorEjercicio(15)).thenReturn(List.of(oc()));
         when(compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(FORMALIZACION_ID))
                 .thenReturn(Map.of(100L, 2, 101L, 2));
-        when(compraPedidoService.getById(2)).thenReturn(Optional.of(CompraPedido.builder()
-                .compraPedidoId(2).estado(CompraPedidoEstado.RECEPCIONADO).build()));
+        when(compraRecepcionPedidoGateway.estaRecepcionado(2)).thenReturn(true);
 
         assertThat(service.pendientes(15)).isEmpty();
     }
 
     @Test
     void pendientesListaLaOcSinPedidosTrazables() {
-        when(compraFormalizacionService.listar(any(CompraFormalizacionCriteria.class))).thenReturn(List.of(oc()));
+        when(compraRecepcionFormalizacionGateway.listarPorEjercicio(15)).thenReturn(List.of(oc()));
         when(compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(FORMALIZACION_ID)).thenReturn(Map.of());
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
 
@@ -361,9 +356,9 @@ class CompraRecepcionServiceTest {
 
     @Test
     void porFormalizacionDevuelveSaldosOVacioSiNoExiste() {
-        when(compraFormalizacionService.getById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
+        when(compraRecepcionFormalizacionGateway.findById(FORMALIZACION_ID)).thenReturn(Optional.of(oc()));
         when(compraRecepcionRepository.findByCompraFormalizacionId(FORMALIZACION_ID)).thenReturn(List.of());
-        when(compraFormalizacionService.getById(99L)).thenReturn(Optional.empty());
+        when(compraRecepcionFormalizacionGateway.findById(99L)).thenReturn(Optional.empty());
 
         assertThat(service.porFormalizacion(FORMALIZACION_ID)).isPresent();
         assertThat(service.porFormalizacion(FORMALIZACION_ID).orElseThrow().items()).hasSize(2);

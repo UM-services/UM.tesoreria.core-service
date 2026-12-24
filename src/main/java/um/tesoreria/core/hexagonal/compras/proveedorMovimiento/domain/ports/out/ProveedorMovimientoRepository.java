@@ -66,4 +66,7 @@ public interface ProveedorMovimientoRepository {
     List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta);
 
     List<ProveedorMovimiento> findAllByIdsSortedByFechaComprobanteDesc(List<Long> proveedorMovimientoIds);
+
+    Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable);
+
 }

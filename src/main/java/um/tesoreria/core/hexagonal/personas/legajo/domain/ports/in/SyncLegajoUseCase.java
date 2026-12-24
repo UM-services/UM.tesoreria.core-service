@@ -1,5 +1,7 @@
 package um.tesoreria.core.hexagonal.personas.legajo.domain.ports.in;
 
+import um.tesoreria.core.hexagonal.personas.legajo.domain.model.Legajo;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -17,4 +19,7 @@ public interface SyncLegajoUseCase {
 
     void ensureSpoterLegajo(Integer facultadId, BigDecimal personaId, Integer documentoId, Integer lectivoId,
                             Integer planId, Integer carreraId, Integer geograficaId);
+
+    Legajo ensurePreuniversitarioLegajo(Integer facultadId, BigDecimal personaId, Integer documentoId,
+                                        Integer lectivoId, Integer geograficaId);
 }

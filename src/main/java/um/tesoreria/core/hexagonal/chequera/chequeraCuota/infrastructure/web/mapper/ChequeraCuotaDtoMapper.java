@@ -3,9 +3,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.ma
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.CuotaPeriodoResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.DeudaChequeraResponse;
 
 @Component
 public class ChequeraCuotaDtoMapper {
@@ -78,6 +80,27 @@ public class ChequeraCuotaDtoMapper {
                 .producto(domain.getProducto())
                 .chequeraSerie(domain.getChequeraSerie())
                 .build();
+    }
+
+    public DeudaChequeraResponse toResponse(DeudaChequera domain) {
+        if (domain == null) return null;
+        return new DeudaChequeraResponse(
+                domain.getPersonaId(),
+                domain.getDocumentoId(),
+                domain.getFacultadId(),
+                domain.getFacultad(),
+                domain.getTipochequeraId(),
+                domain.getTipochequera(),
+                domain.getChequeraserieId(),
+                domain.getLectivoId(),
+                domain.getLectivo(),
+                domain.getAlternativaId(),
+                domain.getTotal(),
+                domain.getDeuda(),
+                domain.getCuotas(),
+                domain.getChequeraId(),
+                domain.getVencimiento1(),
+                domain.getImporte1());
     }
 
     public CuotaPeriodoResponse toPeriodoResponse(CuotaPeriodo domain) {

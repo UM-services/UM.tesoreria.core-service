@@ -36,7 +36,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraKey;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieResumenService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequerasPorUsuarioService;
@@ -49,7 +48,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.Ch
 public class ChequeraSerieController {
 
     private final ChequeraSerieService service;
-    private final ChequeraCuotaService chequeraCuotaService;
     private final ChequeraSerieDtoMapper chequeraSerieDtoMapper;
     private final ChequerasPorUsuarioService chequerasPorUsuarioService;
     private final ChequerasPorUsuarioAsignadasService chequerasPorUsuarioAsignadasService;

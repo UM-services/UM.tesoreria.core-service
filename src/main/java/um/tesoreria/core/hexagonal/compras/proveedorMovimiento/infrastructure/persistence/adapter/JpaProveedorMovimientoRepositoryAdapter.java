@@ -1,19 +1,28 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.adapter;
 
 import lombok.RequiredArgsConstructor;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.GetProveedorByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorArticulosByProveedorMovimientoIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.FacturaPendienteMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoArticulo;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoCuenta;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoGeografica;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoProveedor;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.GetClavesMovimientoContableUseCase;
-import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.in.GetEntregasAjusteCostoUseCase;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
-import org.springframework.data.domain.Sort;
-import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.mapper.ProveedorMovimientoMapper;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.repository.JpaProveedorMovimientoRepository;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.GetClavesMovimientoContableUseCase;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.in.GetEntregasAjusteCostoUseCase;
+import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -40,18 +49,27 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     private final GetEntregasAjusteCostoUseCase getEntregasAjusteCostoUseCase;
     private final GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase getProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
     private final GetClavesMovimientoContableUseCase getClavesMovimientoContableUseCase;
+    private final GetComprobanteByIdUseCase getComprobanteByIdUseCase;
+    private final GetProveedorByIdUseCase getProveedorByIdUseCase;
+    private final GetGeograficaByIdUseCase getGeograficaByIdUseCase;
+    private final GetProveedorArticulosByProveedorMovimientoIdUseCase getProveedorArticulosByProveedorMovimientoIdUseCase;
 
     private ProveedorMovimiento map(ProveedorMovimientoEntity entity) {
         ProveedorMovimiento domain = proveedorMovimientoMapper.toDomainModel(entity);
         if (domain == null || domain.getProveedorMovimientoId() == null) {
             return domain;
         }
+        enrichment(domain);
         java.util.List<PagoAplicado> pagos = new java.util.ArrayList<>();
         for (var pago : getProveedorPagosByFactura
                 .getProveedorPagosByFactura(domain.getProveedorMovimientoId())) {
             ProveedorMovimiento orden = pago.proveedorMovimientoIdPago() == null ? null
                     : jpaProveedorMovimientoRepository.findByProveedorMovimientoId(pago.proveedorMovimientoIdPago())
-                            .map(proveedorMovimientoMapper::toDomainModel).orElse(null);
+                            .map(ordenEntity -> {
+                                ProveedorMovimiento referencia = proveedorMovimientoMapper.toDomainModel(ordenEntity);
+                                enrichComprobante(referencia);
+                                return referencia;
+                            }).orElse(null);
             PagoAplicado.OrdenPagoResumen resumen = orden == null ? null
                     : new PagoAplicado.OrdenPagoResumen(
                             orden.getProveedorMovimientoId(),
@@ -79,6 +97,96 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
         }
         domain.setOrdenPagos(pagos);
         return domain;
+    }
+
+    private void enrichComprobante(ProveedorMovimiento domain) {
+        if (domain == null || domain.getComprobanteId() == null) {
+            return;
+        }
+        getComprobanteByIdUseCase.getComprobanteById(domain.getComprobanteId())
+                .ifPresent(c -> domain.setComprobante(MovimientoComprobante.builder()
+                        .comprobanteId(c.getComprobanteId())
+                        .descripcion(c.getDescripcion())
+                        .tipoTransaccionId(c.getTipoTransaccionId())
+                        .ordenPago(c.getOrdenPago())
+                        .aplicaPendiente(c.getAplicaPendiente())
+                        .cuentaCorriente(c.getCuentaCorriente())
+                        .debita(c.getDebita())
+                        .diasVigencia(c.getDiasVigencia())
+                        .facturacionElectronica(c.getFacturacionElectronica())
+                        .comprobanteAfipId(c.getComprobanteAfipId())
+                        .puntoVenta(c.getPuntoVenta())
+                        .letraComprobante(c.getLetraComprobante())
+                        .build()));
+    }
+
+    private void enrichment(ProveedorMovimiento domain) {
+        enrichComprobante(domain);
+        if (domain.getProveedorId() != null) {
+            getProveedorByIdUseCase.getProveedorById(domain.getProveedorId())
+                    .ifPresent(p -> {
+                        MovimientoCuenta cuenta = null;
+                        var c = p.getCuenta();
+                        if (c != null) {
+                            cuenta = MovimientoCuenta.builder()
+                                    .numeroCuenta(c.getNumeroCuenta())
+                                    .nombre(c.getNombre())
+                                    .integradora(c.getIntegradora())
+                                    .grado(c.getGrado())
+                                    .grado1(c.getGrado1())
+                                    .grado2(c.getGrado2())
+                                    .grado3(c.getGrado3())
+                                    .grado4(c.getGrado4())
+                                    .geograficaId(c.getGeograficaId())
+                                    .fechaBloqueo(c.getFechaBloqueo())
+                                    .visible(c.getVisible())
+                                    .cuentaContableId(c.getCuentaContableId())
+                                    .created(c.getCreated())
+                                    .updated(c.getUpdated())
+                                    .build();
+                        }
+                        domain.setProveedor(MovimientoProveedor.builder()
+                                .proveedorId(p.getProveedorId())
+                                .cuit(p.getCuit())
+                                .nombreFantasia(p.getNombreFantasia())
+                                .razonSocial(p.getRazonSocial())
+                                .ordenCheque(p.getOrdenCheque())
+                                .domicilio(p.getDomicilio())
+                                .telefono(p.getTelefono())
+                                .fax(p.getFax())
+                                .celular(p.getCelular())
+                                .email(p.getEmail())
+                                .emailInterno(p.getEmailInterno())
+                                .numeroCuenta(p.getNumeroCuenta())
+                                .habilitado(p.getHabilitado())
+                                .cbu(p.getCbu())
+                                .cuenta(cuenta)
+                                .build());
+                    });
+        }
+        if (domain.getGeograficaId() != null) {
+            getGeograficaByIdUseCase.getGeograficaById(domain.getGeograficaId())
+                    .ifPresent(g -> domain.setGeografica(MovimientoGeografica.builder()
+                            .geograficaId(g.getGeograficaId())
+                            .nombre(g.getNombre())
+                            .sinChequera(g.getSinChequera())
+                            .build()));
+        }
+        domain.setProveedorArticulos(getProveedorArticulosByProveedorMovimientoIdUseCase
+                .getProveedorArticulosByProveedorMovimientoId(domain.getProveedorMovimientoId(), false).stream()
+                .map(a -> MovimientoArticulo.builder()
+                        .proveedorArticuloId(a.getProveedorArticuloId())
+                        .proveedorMovimientoId(a.getProveedorMovimientoId())
+                        .orden(a.getOrden())
+                        .articuloId(a.getArticuloId())
+                        .cantidad(a.getCantidad())
+                        .concepto(a.getConcepto())
+                        .precioUnitario(a.getPrecioUnitario())
+                        .precioFinal(a.getPrecioFinal())
+                        .entregado(a.getEntregado())
+                        .asignado(a.getAsignado())
+                        .build())
+                .toList());
     }
 
     @Override
@@ -294,4 +402,11 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     public List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
         return jpaProveedorMovimientoRepository.findForFacturaPendiente(fechaDesde, fechaHasta);
     }
+
+    @Override
+    public Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaProveedorMovimientoRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
+    }
+
 }

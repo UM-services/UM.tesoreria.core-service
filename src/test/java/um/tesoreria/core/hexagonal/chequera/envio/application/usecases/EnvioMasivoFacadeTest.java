@@ -7,19 +7,19 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
 import um.tesoreria.core.hexagonal.chequera.envio.application.service.EnvioJobService;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ChequeraEnvioAlta;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioAlcanceLock;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioOperacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.FiltroEnvio;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.ChequeraEnvioAltaReader;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioAlcanceGateway;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioJobRepository;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioUsuarioGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,9 +44,9 @@ class EnvioMasivoFacadeTest {
     @Mock
     private EnvioJobService jobService;
     @Mock
-    private UsuarioService usuarioService;
+    private EnvioUsuarioGateway usuarioService;
     @Mock
-    private AlcanceLockService lockService;
+    private EnvioAlcanceGateway lockService;
 
     private EnvioMasivoFacade facade;
 
@@ -108,8 +108,7 @@ class EnvioMasivoFacadeTest {
 
     @Test
     void fallaSiYaHayUnJobEnCurso() {
-        when(lockService.ocupado(any())).thenReturn(Optional.of(AlcanceLock.builder()
-                .tipo("ENVIO").build()));
+        when(lockService.ocupado(any())).thenReturn(Optional.of(new EnvioAlcanceLock("ENVIO")));
 
         assertThatThrownBy(() -> facade.iniciar(filtro(false), null))
                 .isInstanceOf(EnvioException.class)

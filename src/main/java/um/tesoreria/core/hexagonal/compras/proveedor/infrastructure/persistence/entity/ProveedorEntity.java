@@ -1,6 +1,3 @@
-/**
- * 
- */
 package um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity;
 
 import java.io.Serial;
@@ -12,13 +9,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
 
 /**
  * @author daniel
@@ -92,9 +86,5 @@ public class ProveedorEntity extends Auditable implements Serializable {
 
     @Builder.Default
 	private String cbu = "";
-	
-	@OneToOne(optional = true)
-	@JoinColumn(name = "prv_cuenta", insertable = false, updatable = false)
-	private CuentaEntity cuenta;
 
 }

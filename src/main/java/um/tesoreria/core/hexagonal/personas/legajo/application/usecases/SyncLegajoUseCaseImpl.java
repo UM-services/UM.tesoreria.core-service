@@ -44,4 +44,15 @@ public class SyncLegajoUseCaseImpl implements SyncLegajoUseCase {
                 .carreraId(carreraId).tieneCarrera((byte) 1).geograficaId(geograficaId).contrasenha("")
                 .intercambio((byte) 0).build());
     }
+
+    @Override
+    public Legajo ensurePreuniversitarioLegajo(Integer facultadId, BigDecimal personaId, Integer documentoId,
+                                               Integer lectivoId, Integer geograficaId) {
+        return repository.findByFacultadIdAndPersonaIdAndDocumentoId(facultadId, personaId, documentoId)
+                .orElseGet(() -> repository.save(Legajo.builder()
+                        .personaId(personaId).documentoId(documentoId).facultadId(facultadId)
+                        .numeroLegajo(0L).fecha(Tool.dateAbsoluteArgentina()).lectivoId(lectivoId)
+                        .tieneCarrera((byte) 1).geograficaId(geograficaId).contrasenha("")
+                        .intercambio((byte) 0).build()));
+    }
 }

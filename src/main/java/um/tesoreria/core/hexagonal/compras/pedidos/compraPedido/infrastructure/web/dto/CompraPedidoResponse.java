@@ -1,7 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.dto;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.web.dto.CompraPedidoItemResponse;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

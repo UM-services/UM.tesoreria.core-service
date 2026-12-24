@@ -4,8 +4,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.time.OffsetDateTime;
 
@@ -16,7 +14,7 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LectivoEntity extends Auditable implements Jsonifyable {
+public class LectivoEntity extends Auditable {
 
     @Id
     @Column(name = "lec_id")

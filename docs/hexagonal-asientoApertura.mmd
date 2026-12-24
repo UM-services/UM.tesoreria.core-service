@@ -1,11 +1,12 @@
 ---
-title: Asiento de Apertura — slice hexagonal contable/asientoApertura (v12.10.0)
+title: Asiento de Apertura — slice hexagonal contable/asientoApertura (v16.0.5)
 ---
 
 flowchart TD
     subgraph Dominio
         PI["AsientoAperturaUseCase<br/>preview(ejercicioId, referencia)<br/>registrar(ejercicioId, concepto, lineas)"]
-        L["AsientoContableLinea<br/>AsientoContableResultado<br/>(contable/asiento)"]
+        L["AsientoAperturaLinea<br/>AsientoAperturaResultado<br/>EjercicioApertura<br/>MovimientoApertura<br/>CuentaApertura"]
+        GO["AsientoAperturaGateway<br/>(puerto de salida)"]
     end
 
     subgraph Aplicacion
@@ -15,17 +16,19 @@ flowchart TD
 
     subgraph Infraestructura
         C["AsientoAperturaController<br/>POST /api/tesoreria/core/asientoApertura/{ejercicioId}/preview<br/>POST /api/tesoreria/core/asientoApertura/{ejercicioId}<br/>comprobanteId = 1"]
-        M["AsientoContableDtoMapper"]
+        M["AsientoAperturaDtoMapper"]
         D1["AperturaPreviewRequest<br/>referencia"]
-        D2["AperturaRequest<br/>concepto, lineas"]
+        D2["AperturaRequest<br/>concepto, lineas (AperturaLineaRequest)"]
+        D3["AperturaResponse<br/>fecha, orden, vinculo, totalDebe,<br/>totalHaber, cuadra, lineas"]
+        GA["AsientoAperturaGatewayAdapter<br/>compone puertos públicos"]
     end
 
-    subgraph "Slices de apoyo"
-        AS["AsientoService.add<br/>cabecera del asiento"]
-        CM["CuentaMovimientoService<br/>findAllByAsiento / createCuentaMovimiento"]
-        CU["CuentaService<br/>findAllByNumeroCuentaIn"]
+    subgraph "Puertos públicos de apoyo"
+        AS["AsientoHeaderUseCase<br/>create"]
+        CM["FindAllByAsientoUseCase<br/>CreateCuentaMovimientoUseCase"]
+        CU["GetCuentasByNumeroCuentaInUseCase"]
         RK["ReservarOrdenContableUseCase<br/>reservar(fecha)"]
-        EJ["EjercicioRepository<br/>findByEjercicioId"]
+        EJ["GetEjercicioByIdUseCase"]
     end
 
     C --> M
@@ -35,9 +38,13 @@ flowchart TD
     D2 --> S
     S --> PI
     PI --> L
-    S --> EJ
-    S --> CM
-    S --> CU
-    S --> RK
-    S --> AS
+    S --> GO
+    GO --> L
+    S --> D3
     S --> E
+    GA --> GO
+    GA --> AS
+    GA --> CM
+    GA --> CU
+    GA --> RK
+    GA --> EJ

@@ -4,8 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
 
 @Data
 @Builder
@@ -22,7 +20,7 @@ public class CursoHaberes {
     private Integer facultadId;
     private Integer geograficaId;
     private Integer nivelId;
-    private FacultadEntity facultad;
-    private GeograficaEntity geografica;
+    private CursoHaberesFacultad facultad;
+    private CursoHaberesGeografica geografica;
 
 }

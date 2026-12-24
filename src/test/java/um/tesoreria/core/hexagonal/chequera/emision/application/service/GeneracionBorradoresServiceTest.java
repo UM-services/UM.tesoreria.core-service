@@ -5,45 +5,39 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.domain.model.Baja;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.application.service.ClaseChequeraService;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ArancelTipoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ClaseChequeraEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FiltroGeneracion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJob;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionTareaEstado;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoGeneracionFila;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieAltaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieAlta;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieAltaService;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionBajaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,21 +46,13 @@ import static org.mockito.Mockito.when;
 class GeneracionBorradoresServiceTest {
 
     @Mock
-    private ChequeraSerieAltaService chequeraSerieAltaService;
+    private EmisionSerieGateway serieGateway;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
+    private EmisionCuotaGateway cuotaGateway;
     @Mock
-    private ChequeraCuotaService chequeraCuotaService;
+    private EmisionBajaGateway bajaGateway;
     @Mock
-    private BajaService bajaService;
-    @Mock
-    private LectivoCuotaService lectivoCuotaService;
-    @Mock
-    private TipoChequeraService tipoChequeraService;
-    @Mock
-    private ClaseChequeraService claseChequeraService;
-    @Mock
-    private ArancelTipoService arancelTipoService;
+    private EmisionCatalogoGateway catalogoGateway;
     @Mock
     private BorradorEmisionService borradorEmisionService;
     @Mock
@@ -79,12 +65,12 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void seleccionarFiltraEnviadasClaseYSeleccionExplicita() {
-        when(chequeraSerieAltaService.findAllByLectivoIdAndFacultadIdAndGeograficaId(38, 5, 1))
+        when(serieGateway.altas(38, 5, 1))
                 .thenReturn(List.of(alta(1L, 2, (byte) 0), alta(2L, 2, (byte) 1), alta(3L, 3, (byte) 0)));
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(2).claseChequeraId(1).nombre("Grado").build(),
-                TipoChequera.builder().tipoChequeraId(3).claseChequeraId(2).nombre("Posgrado").build()));
-        when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of());
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(2).claseChequeraId(1).nombre("Grado").build(),
+                TipoChequeraEmision.builder().tipoChequeraId(3).claseChequeraId(2).nombre("Posgrado").build()));
+        when(bajaGateway.chequeraIdsConBaja(any())).thenReturn(Set.of());
 
         List<GeneracionJobTarea> tareas = service.seleccionar(FiltroGeneracion.builder()
                 .lectivoId(38).facultadId(5).geograficaId(1).claseChequeraId(1).soloNoEnviadas(true).build());
@@ -100,12 +86,11 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void omiteLasSeriesDadasDeBaja() {
-        when(chequeraSerieAltaService.findAllByLectivoIdAndFacultadIdAndGeograficaId(38, 5, 1))
+        when(serieGateway.altas(38, 5, 1))
                 .thenReturn(List.of(alta(1L, 2, (byte) 0), alta(2L, 2, (byte) 0)));
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(2).claseChequeraId(1).build()));
-        when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of(
-                Baja.builder().chequeraId(2L).build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(2).claseChequeraId(1).build()));
+        when(bajaGateway.chequeraIdsConBaja(any())).thenReturn(Set.of(2L));
 
         List<GeneracionJobTarea> tareas = service.seleccionar(filtro());
 
@@ -115,13 +100,12 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void prepararBorradorCreaConLosDatosDeLaSerie() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of(ChequeraCuota.builder().pagado((byte) 0).build()));
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2))
-                .thenReturn(List.of(LectivoCuota.builder().build()));
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1))
+                .thenReturn(List.of(CuotaEmision.builder().pagado((byte) 0).build()));
+        when(catalogoGateway.diseno(5, 38, 2))
+                .thenReturn(List.of(LectivoCuotaEmision.builder().build()));
         when(borradorRepository.findAbiertoBySerie(5, 2, 10L)).thenReturn(Optional.empty());
         when(borradorEmisionService.crearBorrador(any(), eq("tester")))
                 .thenReturn(BorradorChequera.builder().borradorId(55L).build());
@@ -134,13 +118,12 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void prepararBorradorReutilizaElAbierto() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of(ChequeraCuota.builder().pagado((byte) 0).build()));
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2))
-                .thenReturn(List.of(LectivoCuota.builder().build()));
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1))
+                .thenReturn(List.of(CuotaEmision.builder().pagado((byte) 0).build()));
+        when(catalogoGateway.diseno(5, 38, 2))
+                .thenReturn(List.of(LectivoCuotaEmision.builder().build()));
         when(borradorRepository.findAbiertoBySerie(5, 2, 10L))
                 .thenReturn(Optional.of(BorradorChequera.builder().borradorId(77L).build()));
         when(borradorEmisionService.completarBorrador(77L, FuenteCompletado.DISENO))
@@ -156,11 +139,10 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void omiteSeriesTotalmentePagadas() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of(ChequeraCuota.builder().pagado((byte) 1).build()));
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1))
+                .thenReturn(List.of(CuotaEmision.builder().pagado((byte) 1).build()));
 
         ResultadoGeneracionFila resultado = service.prepararBorrador(tarea(100L), "tester");
 
@@ -171,12 +153,10 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void omiteSeriesSinDisenoDeCuotas() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of());
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(5, 38, 2)).thenReturn(List.of());
 
         ResultadoGeneracionFila resultado = service.prepararBorrador(tarea(100L), "tester");
 
@@ -223,16 +203,15 @@ class GeneracionBorradoresServiceTest {
 
     @Test
     void previewIndicaElBorradorAbiertoYLosNombres() {
-        ChequeraSerieAlta alta = alta(1L, 2, (byte) 0);
-        when(chequeraSerieAltaService.findAllByLectivoIdAndFacultadIdAndGeograficaId(38, 5, 1))
-                .thenReturn(List.of(alta));
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(2).claseChequeraId(1).nombre("Grado").build()));
-        when(claseChequeraService.findAll()).thenReturn(List.of(
-                ClaseChequera.builder().claseChequeraId(1).nombre("Grado").build()));
-        when(arancelTipoService.findAll()).thenReturn(List.of(
-                ArancelTipo.builder().arancelTipoId(1).descripcion("Base").build()));
-        when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of());
+        SerieAltaEmision alta = alta(1L, 2, (byte) 0);
+        when(serieGateway.altas(38, 5, 1)).thenReturn(List.of(alta));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(2).claseChequeraId(1).nombre("Grado").build()));
+        when(catalogoGateway.clasesChequera()).thenReturn(List.of(
+                new ClaseChequeraEmision(1, "Grado")));
+        when(catalogoGateway.aranceles(false)).thenReturn(List.of(
+                ArancelTipoEmision.builder().arancelTipoId(1).nombre("Base").build()));
+        when(bajaGateway.chequeraIdsConBaja(any())).thenReturn(Set.of());
         when(borradorRepository.findAllByFacultadIdAndChequeraSerieIdInAndEstado(eq(5), any(),
                 eq(EstadoBorrador.ABIERTO)))
                 .thenReturn(List.of(BorradorChequera.builder().borradorId(88L).tipoChequeraId(2)
@@ -262,8 +241,8 @@ class GeneracionBorradoresServiceTest {
         return GeneracionJob.builder().jobId(1L).usuarioLogin("tester").build();
     }
 
-    private static ChequeraSerie serie() {
-        return ChequeraSerie.builder()
+    private static SerieEmision serie() {
+        return SerieEmision.builder()
                 .chequeraId(100L)
                 .facultadId(5)
                 .tipoChequeraId(2)
@@ -277,12 +256,8 @@ class GeneracionBorradoresServiceTest {
                 .build();
     }
 
-    private static ChequeraSerieAlta alta(Long chequeraId, Integer tipoChequeraId, Byte enviado) {
-        return ChequeraSerieAlta.builder()
-                .chequeraId(chequeraId).facultadId(5).tipoChequeraId(tipoChequeraId).chequeraSerieId(10L)
-                .personaId(new BigDecimal("1234567")).documentoId(1).lectivoId(38).arancelTipoId(1).cursoId(2)
-                .asentado(0).geograficaId(1).fecha(null).cuotasPagadas(0).observaciones(null)
-                .alternativaId(1).algoPagado((byte) 0).tipoImpresionId(2).flagPayperTic((byte) 0)
-                .usuarioId(null).enviado(enviado).build();
+    private static SerieAltaEmision alta(Long chequeraId, Integer tipoChequeraId, Byte enviado) {
+        return new SerieAltaEmision(chequeraId, 5, tipoChequeraId, 10L, new BigDecimal("1234567"),
+                1, 38, 1, 2, 1, enviado, "Pérez", "Ana");
     }
 }

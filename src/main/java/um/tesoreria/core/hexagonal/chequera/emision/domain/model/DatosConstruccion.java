@@ -4,8 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -34,6 +32,6 @@ public class DatosConstruccion {
      * Lo usa la fuente "plantilla": su objetivo es actualizar los importes si el diseño cambió.
      */
     private boolean refrescarImportes;
-    private List<LectivoCuota> diseno;
+    private List<LectivoCuotaEmision> diseno;
     private List<AlternativaEmision> alternativas;
 }

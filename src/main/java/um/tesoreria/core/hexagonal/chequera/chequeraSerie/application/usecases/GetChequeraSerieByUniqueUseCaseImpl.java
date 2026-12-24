@@ -2,13 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.hexagonal.chequera.impresion.application.service.ChequeraImpresionCabeceraService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 
-import java.util.Objects;
 import java.util.Optional;
 
 @Component
@@ -16,8 +14,7 @@ import java.util.Optional;
 public class GetChequeraSerieByUniqueUseCaseImpl implements GetChequeraSerieByUniqueUseCase {
 
     private final ChequeraSerieRepository repository;
-    private final CalculateDeudaUseCase calculateDeudaUseCase;
-    private final ChequeraImpresionCabeceraService chequeraImpresionCabeceraService;
+    private final ChequeraSerieGateway gateway;
 
     @Override
     public Optional<ChequeraSerie> getByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
@@ -38,19 +35,17 @@ public class GetChequeraSerieByUniqueUseCaseImpl implements GetChequeraSerieByUn
     }
 
     private void setDeuda(ChequeraSerie chequera) {
-        var deuda = calculateDeudaUseCase.calculateDeuda(chequera);
-        chequera.setCuotasDeuda(deuda.getCuotas());
-        chequera.setImporteDeuda(deuda.getDeuda());
+        var deuda = gateway.calcularDeuda(chequera);
+        chequera.setCuotasDeuda(deuda.cuotas());
+        chequera.setImporteDeuda(deuda.deuda());
     }
 
     private void setUltimoEnvio(ChequeraSerie chequera) {
-        var ultimoEnvio = chequeraImpresionCabeceraService.findLastByUnique(
+        var ultimoEnvio = gateway.findUltimoEnvio(
                 chequera.getFacultadId(),
                 chequera.getTipoChequeraId(),
                 chequera.getChequeraSerieId()
-        )
-        .map(cabecera -> Objects.requireNonNull(cabecera.getFecha()).plusHours(-3))
-        .orElse(null);
+        ).orElse(null);
 
         chequera.setUltimoEnvio(ultimoEnvio);
     }

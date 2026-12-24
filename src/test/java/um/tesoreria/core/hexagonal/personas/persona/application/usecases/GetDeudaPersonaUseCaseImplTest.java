@@ -1,23 +1,22 @@
 package um.tesoreria.core.hexagonal.personas.persona.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeudaPersona;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.FindCuotasDeudaPersonaUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoCoreService;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.application.service.MercadoPagoProperties;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaChequeraSerie;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaCuotaDeudaPersona;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaDeuda;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaDeudaChequera;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaPreferenciaMercadoPago;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaChequeraGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaDeudaGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaMercadoPagoGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -32,19 +31,15 @@ class GetDeudaPersonaUseCaseImplTest {
     private static final Long CHEQUERA_SERIE_ID = 500L;
     private static final Integer ALTERNATIVA_ID = 1;
 
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final CalculateDeudaUseCase calculateDeudaUseCase = mock(CalculateDeudaUseCase.class);
-    private final FindCuotasDeudaPersonaUseCase findCuotasDeudaPersonaUseCase =
-            mock(FindCuotasDeudaPersonaUseCase.class);
-    private final MercadoPagoProperties mercadoPagoProperties = new MercadoPagoProperties();
-    private final MercadoPagoCoreService mercadoPagoCoreService = mock(MercadoPagoCoreService.class);
+    private final PersonaChequeraGateway chequeraGateway = mock(PersonaChequeraGateway.class);
+    private final PersonaDeudaGateway deudaGateway = mock(PersonaDeudaGateway.class);
+    private final PersonaMercadoPagoGateway mercadoPagoGateway = mock(PersonaMercadoPagoGateway.class);
 
     private final GetDeudaPersonaUseCaseImpl useCase = new GetDeudaPersonaUseCaseImpl(
-            chequeraSerieService, calculateDeudaUseCase, findCuotasDeudaPersonaUseCase,
-            mercadoPagoProperties, mercadoPagoCoreService);
+            chequeraGateway, deudaGateway, mercadoPagoGateway);
 
-    private ChequeraSerie serie() {
-        return ChequeraSerie.builder()
+    private PersonaChequeraSerie serie() {
+        return PersonaChequeraSerie.builder()
                 .chequeraId(900L)
                 .facultadId(FACULTAD_ID)
                 .tipoChequeraId(TIPO_CHEQUERA_ID)
@@ -56,18 +51,18 @@ class GetDeudaPersonaUseCaseImplTest {
                 .build();
     }
 
-    private DeudaChequeraDto deuda() {
-        DeudaChequeraDto deuda = new DeudaChequeraDto();
-        deuda.setCuotas(1);
-        deuda.setDeuda(new BigDecimal("100.00"));
-        return deuda;
+    private PersonaDeudaChequera deuda() {
+        return PersonaDeudaChequera.builder()
+                .cuotas(1)
+                .deuda(new BigDecimal("100.00"))
+                .build();
     }
 
-    private ChequeraCuotaDeudaPersona cuota(Long chequeraCuotaId, Integer alternativaId,
+    private PersonaCuotaDeudaPersona cuota(Long chequeraCuotaId, Integer alternativaId,
                                            Byte pagado, Byte baja, Byte compensada, BigDecimal importe1,
                                            Integer productoId, Integer cuotaId, String productoNombre,
                                            OffsetDateTime vencimiento1) {
-        return ChequeraCuotaDeudaPersona.builder()
+        return PersonaCuotaDeudaPersona.builder()
                 .chequeraCuotaId(chequeraCuotaId)
                 .facultadId(FACULTAD_ID)
                 .tipoChequeraId(TIPO_CHEQUERA_ID)
@@ -88,14 +83,14 @@ class GetDeudaPersonaUseCaseImplTest {
 
     @Test
     void deudaExtendedUsaProyeccionLigeraYArmaVencimientos() {
-        mercadoPagoProperties.setPreferenceOnDeuda(false);
-        ChequeraSerie serie = serie();
-        when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID, null))
+        when(mercadoPagoGateway.isPreferenceOnDeuda()).thenReturn(false);
+        PersonaChequeraSerie serie = serie();
+        when(chequeraGateway.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID))
                 .thenReturn(List.of(serie));
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie)).thenReturn(deuda());
+        when(deudaGateway.calcularDeuda(any(PersonaChequeraSerie.class), eq(true))).thenReturn(deuda());
 
         OffsetDateTime vencimiento = OffsetDateTime.parse("2026-03-15T03:00:00Z");
-        when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
+        when(deudaGateway.findCuotasDeuda(
                 FACULTAD_ID, TIPO_CHEQUERA_ID, List.of(CHEQUERA_SERIE_ID)))
                 .thenReturn(List.of(
                         cuota(11L, ALTERNATIVA_ID, (byte) 0, (byte) 0, (byte) 0,
@@ -106,17 +101,15 @@ class GetDeudaPersonaUseCaseImplTest {
                         // Cuota pagada: no debe generar vencimiento ni consultar Mercado Pago.
                         cuota(13L, ALTERNATIVA_ID, (byte) 1, (byte) 0, (byte) 0,
                                 new BigDecimal("100.00"), 3, 3, "Arancel", vencimiento)));
-        when(mercadoPagoCoreService.makeContextCuota(11L))
-                .thenReturn(UMPreferenceMPDto.builder()
-                        .mercadoPagoContext(MercadoPagoContext.builder()
-                                .mercadoPagoContextId(7L)
-                                .fechaVencimiento(OffsetDateTime.parse("2026-03-15T03:00:00Z"))
-                                .importe(new BigDecimal("100.00"))
-                                .initPoint("https://mercadopago/checkout")
-                                .build())
+        when(mercadoPagoGateway.makeContextCuota(11L))
+                .thenReturn(PersonaPreferenciaMercadoPago.builder()
+                        .mercadoPagoContextId(7L)
+                        .fechaVencimiento(OffsetDateTime.parse("2026-03-15T03:00:00Z"))
+                        .importe(new BigDecimal("100.00"))
+                        .initPoint("https://mercadopago/checkout")
                         .build());
 
-        DeudaPersonaDto result = useCase.deudaByPersonaExtended(PERSONA_ID, DOCUMENTO_ID);
+        PersonaDeuda result = useCase.deudaByPersonaExtended(PERSONA_ID, DOCUMENTO_ID);
 
         assertThat(result.getCuotas()).isEqualTo(1);
         assertThat(result.getDeuda()).isEqualByComparingTo("100.00");
@@ -130,17 +123,17 @@ class GetDeudaPersonaUseCaseImplTest {
             assertThat(v.getImporte()).isEqualByComparingTo("100.00");
             assertThat(v.getInitPoint()).isEqualTo("https://mercadopago/checkout");
         });
-        verify(findCuotasDeudaPersonaUseCase)
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
-                        FACULTAD_ID, TIPO_CHEQUERA_ID, List.of(CHEQUERA_SERIE_ID));
-        verify(mercadoPagoCoreService).makeContextCuota(11L);
-        verifyNoMoreInteractions(mercadoPagoCoreService);
+        verify(deudaGateway)
+                .findCuotasDeuda(FACULTAD_ID, TIPO_CHEQUERA_ID, List.of(CHEQUERA_SERIE_ID));
+        verify(mercadoPagoGateway).isPreferenceOnDeuda();
+        verify(mercadoPagoGateway).makeContextCuota(11L);
+        verifyNoMoreInteractions(mercadoPagoGateway);
     }
 
     @Test
     void deudaExtendedAgrupaSeriesPorFacultadYTipo() {
-        ChequeraSerie serie1 = serie();
-        ChequeraSerie serie2 = ChequeraSerie.builder()
+        PersonaChequeraSerie serie1 = serie();
+        PersonaChequeraSerie serie2 = PersonaChequeraSerie.builder()
                 .chequeraId(901L)
                 .facultadId(3)
                 .tipoChequeraId(2)
@@ -150,23 +143,19 @@ class GetDeudaPersonaUseCaseImplTest {
                 .lectivoId(37)
                 .alternativaId(1)
                 .build();
-        DeudaChequeraDto sinDeuda = new DeudaChequeraDto();
-        sinDeuda.setCuotas(0);
-        sinDeuda.setDeuda(BigDecimal.ZERO);
-        when(chequeraSerieService.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID, null))
+        PersonaDeudaChequera sinDeuda = PersonaDeudaChequera.builder()
+                .cuotas(0)
+                .deuda(BigDecimal.ZERO)
+                .build();
+        when(chequeraGateway.findAllByPersonaIdAndDocumentoId(PERSONA_ID, DOCUMENTO_ID))
                 .thenReturn(List.of(serie1, serie2));
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie1)).thenReturn(sinDeuda);
-        when(calculateDeudaUseCase.calculateDeudaExtended(serie2)).thenReturn(sinDeuda);
-        when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
-                2, 2, List.of(500L))).thenReturn(List.of());
-        when(findCuotasDeudaPersonaUseCase.findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(
-                3, 2, List.of(501L))).thenReturn(List.of());
+        when(deudaGateway.calcularDeuda(any(PersonaChequeraSerie.class), eq(true))).thenReturn(sinDeuda);
+        when(deudaGateway.findCuotasDeuda(2, 2, List.of(500L))).thenReturn(List.of());
+        when(deudaGateway.findCuotasDeuda(3, 2, List.of(501L))).thenReturn(List.of());
 
         useCase.deudaByPersonaExtended(PERSONA_ID, DOCUMENTO_ID);
 
-        verify(findCuotasDeudaPersonaUseCase)
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(2, 2, List.of(500L));
-        verify(findCuotasDeudaPersonaUseCase)
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIds(3, 2, List.of(501L));
+        verify(deudaGateway).findCuotasDeuda(2, 2, List.of(500L));
+        verify(deudaGateway).findCuotasDeuda(3, 2, List.of(501L));
     }
 }

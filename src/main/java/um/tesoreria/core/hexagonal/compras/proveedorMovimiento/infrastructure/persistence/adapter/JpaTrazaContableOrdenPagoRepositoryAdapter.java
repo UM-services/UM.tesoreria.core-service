@@ -15,8 +15,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.pe
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.TrazaContableDdirectaEntity;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.TrazaContableDvalormovEntity;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.TrazaContableRamaEntity;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepository;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentasByNumeroCuentaInUseCase;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -51,7 +50,7 @@ public class JpaTrazaContableOrdenPagoRepositoryAdapter implements TrazaContable
             TrazaContableDcontraasientoEntity.class);
 
     private final EntityManager entityManager;
-    private final JpaCuentaRepository cuentaRepository;
+    private final GetCuentasByNumeroCuentaInUseCase getCuentasByNumeroCuentaInUseCase;
 
     @Override
     public List<TrazaLinea> findConsolidadaByOrdenPagoId(Long proveedorMovimientoId) {
@@ -114,8 +113,10 @@ public class JpaTrazaContableOrdenPagoRepositoryAdapter implements TrazaContable
     }
 
     private Map<BigDecimal, String> nombres(java.util.Set<BigDecimal> cuentas) {
-        return cuentaRepository.findAllById(new LinkedHashSet<>(cuentas)).stream()
-                .collect(Collectors.toMap(CuentaEntity::getNumeroCuenta, CuentaEntity::getNombre, (a, b) -> a));
+        return getCuentasByNumeroCuentaInUseCase.findAllByNumeroCuentaIn(new ArrayList<>(new LinkedHashSet<>(cuentas)))
+                .stream()
+                .collect(Collectors.toMap(cuenta -> cuenta.getNumeroCuenta(), cuenta -> cuenta.getNombre(),
+                        (a, b) -> a));
     }
 
     private static TrazaLinea linea(BigDecimal cuenta, BigDecimal neto, String nombreCuenta) {

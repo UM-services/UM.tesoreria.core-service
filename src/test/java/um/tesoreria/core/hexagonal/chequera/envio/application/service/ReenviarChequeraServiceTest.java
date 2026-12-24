@@ -5,15 +5,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.configuration.security.SedeAccessValidator;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudCreacion;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSedeAccessGateway;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -35,26 +33,22 @@ class ReenviarChequeraServiceTest {
     private static final Long USER_ID = 64L;
 
     @Mock
-    private ChequeraSerieService chequeraSerieService;
-    @Mock
     private EnvioSolicitudService envioSolicitudService;
-    @Mock
-    private UpdateBarrasUseCase updateBarrasUseCase;
     @Mock
     private EnvioChequeraGateway gateway;
     @Mock
-    private SedeAccessValidator sedeAccessValidator;
+    private EnvioSedeAccessGateway sedeAccessGateway;
 
     @InjectMocks
     private ReenviarChequeraService service;
 
     @Test
     void reactivaLaSolicitudCuandoLaChequeraYaFueEnviada() {
-        ChequeraSerie serie = serie();
+        EnvioChequeraSerie serie = serie();
         EnvioSolicitud enviada = solicitud(EnvioSolicitudEstado.ENVIADO);
         EnvioSolicitud reactivada = solicitud(EnvioSolicitudEstado.PENDIENTE);
-        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
-        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L)).thenReturn(usuario());
+        when(gateway.findSerieByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessGateway.validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L)).thenReturn("vtorre");
         when(envioSolicitudService.crear(serie, null, "MANUAL", "vtorre"))
                 .thenReturn(new EnvioSolicitudCreacion(enviada, false));
         when(envioSolicitudService.reactivar(SOLICITUD_ID, "vtorre")).thenReturn(reactivada);
@@ -64,17 +58,17 @@ class ReenviarChequeraServiceTest {
 
         assertThat(resultado).isSameAs(reactivada);
         verify(envioSolicitudService).reactivar(SOLICITUD_ID, "vtorre");
-        verify(updateBarrasUseCase).updateBarras(15, 400, 1567L);
+        verify(gateway).actualizarBarras(15, 400, 1567L);
         verify(gateway).enviarChequeraIndividual(15, 400, 1567L, 1, true, true);
-        verify(sedeAccessValidator).validarChequera(USER_ID, 15, 400, 1567L);
+        verify(sedeAccessGateway).validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L);
     }
 
     @Test
     void noReactivaCuandoEsElPrimerEnvio() {
-        ChequeraSerie serie = serie();
+        EnvioChequeraSerie serie = serie();
         EnvioSolicitud pendiente = solicitud(EnvioSolicitudEstado.PENDIENTE);
-        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
-        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L)).thenReturn(usuario());
+        when(gateway.findSerieByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessGateway.validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L)).thenReturn("vtorre");
         when(envioSolicitudService.crear(serie, null, "MANUAL", "vtorre"))
                 .thenReturn(new EnvioSolicitudCreacion(pendiente, true));
         when(envioSolicitudService.consultar(SOLICITUD_ID)).thenReturn(pendiente);
@@ -84,30 +78,30 @@ class ReenviarChequeraServiceTest {
         assertThat(resultado).isSameAs(pendiente);
         verify(envioSolicitudService, never()).reactivar(any(), any());
         verify(gateway).enviarChequeraIndividual(15, 400, 1567L, 1, false, false);
-        verify(updateBarrasUseCase, never()).updateBarras(any(), any(), any());
+        verify(gateway, never()).actualizarBarras(any(), any(), any());
     }
 
     @Test
     void noActualizaBarrasSiNoSePideImprimirConCodigoDeBarras() {
-        ChequeraSerie serie = serie();
+        EnvioChequeraSerie serie = serie();
         EnvioSolicitud pendiente = solicitud(EnvioSolicitudEstado.PENDIENTE);
-        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
-        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L)).thenReturn(usuario());
+        when(gateway.findSerieByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessGateway.validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L)).thenReturn("vtorre");
         when(envioSolicitudService.crear(serie, null, "MANUAL", "vtorre"))
                 .thenReturn(new EnvioSolicitudCreacion(pendiente, true));
         when(envioSolicitudService.consultar(SOLICITUD_ID)).thenReturn(pendiente);
 
         service.reenviar(CHEQUERA_ID, Boolean.TRUE, Boolean.FALSE, USER_ID);
 
-        verify(updateBarrasUseCase, never()).updateBarras(any(), any(), any());
+        verify(gateway, never()).actualizarBarras(any(), any(), any());
         verify(gateway).enviarChequeraIndividual(15, 400, 1567L, 1, true, false);
     }
 
     @Test
     void cortaCuandoElEnvioEstaEnCurso() {
-        ChequeraSerie serie = serie();
-        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
-        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L)).thenReturn(usuario());
+        EnvioChequeraSerie serie = serie();
+        when(gateway.findSerieByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessGateway.validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L)).thenReturn("vtorre");
         when(envioSolicitudService.crear(serie, null, "MANUAL", "vtorre"))
                 .thenReturn(new EnvioSolicitudCreacion(solicitud(EnvioSolicitudEstado.ENVIANDO), false));
         when(envioSolicitudService.reactivar(SOLICITUD_ID, "vtorre"))
@@ -117,7 +111,9 @@ class ReenviarChequeraServiceTest {
                 .isInstanceOf(EnvioException.class)
                 .hasMessageContaining("en curso");
 
-        verifyNoInteractions(gateway, updateBarrasUseCase);
+        verify(gateway, never()).enviarChequeraIndividual(any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(gateway, never()).actualizarBarras(any(), any(), any());
     }
 
     @Test
@@ -126,31 +122,28 @@ class ReenviarChequeraServiceTest {
                 .isInstanceOf(EnvioException.class)
                 .hasMessageContaining("chequera");
 
-        verifyNoInteractions(chequeraSerieService, gateway);
+        verify(gateway, never()).findSerieByChequeraId(any());
     }
 
     @Test
     void validaLaSedeAntesDePublicar() {
-        ChequeraSerie serie = serie();
-        when(chequeraSerieService.findByChequeraId(CHEQUERA_ID)).thenReturn(serie);
-        when(sedeAccessValidator.validarChequera(USER_ID, 15, 400, 1567L))
+        EnvioChequeraSerie serie = serie();
+        when(gateway.findSerieByChequeraId(CHEQUERA_ID)).thenReturn(serie);
+        when(sedeAccessGateway.validarChequeraYObtenerLogin(USER_ID, 15, 400, 1567L))
                 .thenThrow(new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.FORBIDDEN, "La chequera pertenece a otra sede"));
 
         assertThatThrownBy(() -> service.reenviar(CHEQUERA_ID, null, null, USER_ID))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
 
-        verifyNoInteractions(envioSolicitudService, gateway, updateBarrasUseCase);
+        verifyNoInteractions(envioSolicitudService);
+        verify(gateway, never()).enviarChequeraIndividual(any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(gateway, never()).actualizarBarras(any(), any(), any());
     }
 
-    private static um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario usuario() {
-        return um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario.builder()
-                .login("vtorre")
-                .build();
-    }
-
-    private static ChequeraSerie serie() {
-        return ChequeraSerie.builder()
+    private static EnvioChequeraSerie serie() {
+        return EnvioChequeraSerie.builder()
                 .chequeraId(CHEQUERA_ID)
                 .facultadId(15)
                 .tipoChequeraId(400)

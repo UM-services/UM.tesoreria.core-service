@@ -62,7 +62,12 @@ public class AuditoriaEnvioController {
                 request == null ? null : request.chequeraId());
         var solicitud = reenviarUseCase.reenviar(request == null ? null : request.chequeraId(),
                 request == null ? null : request.copiaInformes(), false, userId);
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(mapper.toResponse(solicitud));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(mapper.toResponse(
+                solicitud.getSolicitudId(),
+                solicitud.getChequeraId(),
+                solicitud.getEstado() == null ? null : solicitud.getEstado().name(),
+                solicitud.getIntentos(),
+                solicitud.getEnviadoAt()));
     }
 
 }

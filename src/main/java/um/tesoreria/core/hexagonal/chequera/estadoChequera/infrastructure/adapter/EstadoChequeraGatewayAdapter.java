@@ -69,7 +69,10 @@ public class EstadoChequeraGatewayAdapter implements EstadoChequeraGateway {
     public BigDecimal calcularDeuda(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
         return getChequeraSerieByUniqueUseCase.getByUnique(facultadId, tipoChequeraId, chequeraSerieId)
                 .map(serie -> {
-                    var deuda = calculateDeudaUseCase.calculateDeudaExtended(serie);
+                    var deuda = calculateDeudaUseCase.calculateDeudaExtended(new CalculateDeudaUseCase.SerieDeuda(
+                            serie.getPersonaId(), serie.getDocumentoId(), serie.getFacultadId(),
+                            serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getLectivoId(),
+                            serie.getAlternativaId(), serie.getChequeraId()));
                     return deuda == null || deuda.getDeuda() == null ? BigDecimal.ZERO : deuda.getDeuda();
                 })
                 .orElse(BigDecimal.ZERO);

@@ -2,19 +2,15 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionReferencia;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraLectivoSede;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.TipoChequeraLectivoSedeUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -32,18 +28,12 @@ class CuotaReferenciaServiceTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 12, 11);
 
-    private final ChequeraCuotaService chequeraCuotaService = mock(ChequeraCuotaService.class);
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final LectivoCuotaService lectivoCuotaService = mock(LectivoCuotaService.class);
-    private final LectivoService lectivoService = mock(LectivoService.class);
-    private final ArancelPorcentajeService arancelPorcentajeService =
-            mock(ArancelPorcentajeService.class);
-    private final TipoChequeraLectivoSedeUseCase tipoChequeraLectivoSedeService =
-            mock(TipoChequeraLectivoSedeUseCase.class);
+    private final EmisionCuotaGateway cuotaGateway = mock(EmisionCuotaGateway.class);
+    private final EmisionSerieGateway serieGateway = mock(EmisionSerieGateway.class);
+    private final EmisionCatalogoGateway catalogoGateway = mock(EmisionCatalogoGateway.class);
 
     private final CuotaReferenciaService service = new CuotaReferenciaService(
-            chequeraCuotaService, chequeraSerieService, lectivoCuotaService, lectivoService,
-            arancelPorcentajeService, tipoChequeraLectivoSedeService);
+            cuotaGateway, serieGateway, catalogoGateway);
 
     @BeforeEach
     void limpiarCache() {
@@ -55,8 +45,8 @@ class CuotaReferenciaServiceTest {
                 productoId, cuotaId, 2, 2, BigDecimal.ZERO);
     }
 
-    private ChequeraSerie serie() {
-        return ChequeraSerie.builder()
+    private SerieEmision serie() {
+        return SerieEmision.builder()
                 .facultadId(2)
                 .tipoChequeraId(2)
                 .chequeraSerieId(30871L)
@@ -69,9 +59,9 @@ class CuotaReferenciaServiceTest {
                 .build();
     }
 
-    private ChequeraCuota cuota(int productoId, int cuotaId, String vencimiento1,
-                                String vencimiento2, String importe1Original) {
-        return ChequeraCuota.builder()
+    private CuotaEmision cuota(int productoId, int cuotaId, String vencimiento1,
+                               String vencimiento2, String importe1Original) {
+        return CuotaEmision.builder()
                 .chequeraCuotaId(10L + cuotaId)
                 .facultadId(2)
                 .tipoChequeraId(2)
@@ -88,18 +78,16 @@ class CuotaReferenciaServiceTest {
     }
 
     private void porcentajeArancelCincuenta() {
-        when(arancelPorcentajeService.findByUnique(anyInt(), anyInt()))
-                .thenReturn(ArancelPorcentaje.builder().porcentaje(new BigDecimal("50")).build());
+        when(catalogoGateway.porcentajeArancel(anyInt(), anyInt())).thenReturn(new BigDecimal("50"));
     }
 
     @Test
     void usaLaCuotaRealDeLaMismaSerie() {
         porcentajeArancelCincuenta();
-        when(chequeraSerieService.findByUnique(2, 2, 30871L)).thenReturn(serie());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                2, 2, 30871L, 1)).thenReturn(List.of(
+        when(serieGateway.serieByUnique(2, 2, 30871L)).thenReturn(serie());
+        when(cuotaGateway.cuotasBySerieAlternativa(2, 2, 30871L, 1)).thenReturn(List.of(
                 cuota(3, 8, "2026-12-10T00:00:00Z", "2026-12-31T00:00:00Z", "352000")));
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 2)).thenReturn(List.of());
+        when(catalogoGateway.diseno(2, 37, 2)).thenReturn(List.of());
 
         ReferenciaCuota referencia = service.resolver(seleccion(3, 7), HOY, 37);
 
@@ -112,11 +100,10 @@ class CuotaReferenciaServiceTest {
     @Test
     void usaElDisenoCuandoNoHayCuotaRealEnLaMismaSerie() {
         porcentajeArancelCincuenta();
-        when(chequeraSerieService.findByUnique(2, 2, 30871L)).thenReturn(serie());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                2, 2, 30871L, 1)).thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 2)).thenReturn(List.of(
-                LectivoCuota.builder()
+        when(serieGateway.serieByUnique(2, 2, 30871L)).thenReturn(serie());
+        when(cuotaGateway.cuotasBySerieAlternativa(2, 2, 30871L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(2, 37, 2)).thenReturn(List.of(
+                LectivoCuotaEmision.builder()
                         .facultadId(2).lectivoId(37).tipoChequeraId(2).productoId(3)
                         .alternativaId(1).cuotaId(10)
                         .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
@@ -135,11 +122,10 @@ class CuotaReferenciaServiceTest {
     @Test
     void cacheaLaCargaPorSeleccionEInvalida() {
         porcentajeArancelCincuenta();
-        when(chequeraSerieService.findByUnique(2, 2, 30871L)).thenReturn(serie());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                2, 2, 30871L, 1)).thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 2)).thenReturn(List.of(
-                LectivoCuota.builder()
+        when(serieGateway.serieByUnique(2, 2, 30871L)).thenReturn(serie());
+        when(cuotaGateway.cuotasBySerieAlternativa(2, 2, 30871L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(2, 37, 2)).thenReturn(List.of(
+                LectivoCuotaEmision.builder()
                         .facultadId(2).lectivoId(37).tipoChequeraId(2).productoId(3)
                         .alternativaId(1).cuotaId(10)
                         .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
@@ -150,23 +136,22 @@ class CuotaReferenciaServiceTest {
         service.resolver(seleccion(3, 7), HOY, 37);
         service.resolver(seleccion(3, 7), HOY, 37);
 
-        verify(chequeraSerieService, times(1)).findByUnique(2, 2, 30871L);
-        verify(arancelPorcentajeService, times(1)).findByUnique(anyInt(), anyInt());
+        verify(serieGateway, times(1)).serieByUnique(2, 2, 30871L);
+        verify(catalogoGateway, times(1)).porcentajeArancel(anyInt(), anyInt());
 
         service.invalidar();
         service.resolver(seleccion(3, 7), HOY, 37);
-        verify(chequeraSerieService, times(2)).findByUnique(2, 2, 30871L);
-        verify(arancelPorcentajeService, times(2)).findByUnique(anyInt(), anyInt());
+        verify(serieGateway, times(2)).serieByUnique(2, 2, 30871L);
+        verify(catalogoGateway, times(2)).porcentajeArancel(anyInt(), anyInt());
     }
 
     @Test
     void usaElDisenoDelTipoManual() {
         porcentajeArancelCincuenta();
-        when(chequeraSerieService.findByUnique(2, 2, 30871L)).thenReturn(serie());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                2, 2, 30871L, 1)).thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 519)).thenReturn(List.of(
-                LectivoCuota.builder()
+        when(serieGateway.serieByUnique(2, 2, 30871L)).thenReturn(serie());
+        when(cuotaGateway.cuotasBySerieAlternativa(2, 2, 30871L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(2, 37, 519)).thenReturn(List.of(
+                LectivoCuotaEmision.builder()
                         .facultadId(2).lectivoId(37).tipoChequeraId(519).productoId(3)
                         .alternativaId(1).cuotaId(10)
                         .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
@@ -185,17 +170,17 @@ class CuotaReferenciaServiceTest {
     @Test
     void devuelveCandidatosDeLaMismaFacultadYSede() {
         porcentajeArancelCincuenta();
-        when(tipoChequeraLectivoSedeService.findAllByDisenho(2, 37, 1))
+        when(catalogoGateway.tiposReferencia(2, 37, 1))
                 .thenReturn(List.of(tipo(519, "Tipo 519"), tipo(520, "Tipo 520")));
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 519)).thenReturn(List.of(
-                LectivoCuota.builder()
+        when(catalogoGateway.diseno(2, 37, 519)).thenReturn(List.of(
+                LectivoCuotaEmision.builder()
                         .facultadId(2).lectivoId(37).tipoChequeraId(519).productoId(3)
                         .alternativaId(1).cuotaId(10)
                         .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
                         .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
                         .importe1(new BigDecimal("423000"))
                         .build()));
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(2, 37, 520)).thenReturn(List.of());
+        when(catalogoGateway.diseno(2, 37, 520)).thenReturn(List.of());
 
         var candidatos = service.candidatos(seleccion(3, 7), 1, HOY, 37);
 
@@ -208,14 +193,12 @@ class CuotaReferenciaServiceTest {
         assertThat(candidatos.get(1).valor()).isEqualByComparingTo("0");
     }
 
-    private TipoChequeraLectivoSede tipo(int tipoChequeraId, String nombre) {
-        TipoChequeraLectivoSede tipo = new TipoChequeraLectivoSede();
-        tipo.setTipoChequeraId(tipoChequeraId);
-        tipo.setNombre(nombre);
-        tipo.setSede("Mendoza");
-        tipo.setGeograficaId(1);
-        tipo.setFacultadId(2);
-        tipo.setLectivoId(37);
-        return tipo;
+    private TipoChequeraEmision tipo(int tipoChequeraId, String nombre) {
+        return TipoChequeraEmision.builder()
+                .tipoChequeraId(tipoChequeraId)
+                .nombre(nombre)
+                .sede("Mendoza")
+                .geograficaId(1)
+                .build();
     }
 }

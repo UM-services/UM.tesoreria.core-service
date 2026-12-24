@@ -1,11 +1,11 @@
 package um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persistence.mapper;
 
-import tools.jackson.databind.DeserializationFeature;
-
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJob;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoJobTarea;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.CuentaFaltante;
@@ -15,17 +15,18 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persis
 import java.util.List;
 
 /**
- * Mapea job/tareas y serializa las faltantes. El {@code ObjectMapper} se construye acá: el core no
- * publica un bean de Jackson (varios contextos de test no lo cargan) y no hace falta configuración
- * especial para una lista de records.
+ * Mapea job/tareas y serializa las faltantes. Usa el {@code ObjectMapper} de Spring inyectado
+ * (misma configuración que el resto del servicio) y conserva el formato de {@code faltantes_json}.
  */
 @Component
+@Slf4j
+@RequiredArgsConstructor
 public class AsientoIngresoJobMapper {
+
+    private final ObjectMapper objectMapper;
 
     private static final TypeReference<List<CuentaFaltante>> FALTANTES = new TypeReference<>() {
     };
-
-    private static final ObjectMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build();
 
     public AsientoIngresoJobEntity toEntity(AsientoIngresoJob domain) {
         if (domain == null) {
@@ -122,8 +123,9 @@ public class AsientoIngresoJobMapper {
             return null;
         }
         try {
-            return JSON.writeValueAsString(faltantes);
-        } catch (Exception e) {
+            return objectMapper.writeValueAsString(faltantes);
+        } catch (JacksonException e) {
+            log.warn("No se pudieron serializar las faltantes del asiento de ingreso", e);
             return null;
         }
     }
@@ -133,8 +135,9 @@ public class AsientoIngresoJobMapper {
             return List.of();
         }
         try {
-            return JSON.readValue(json, FALTANTES);
-        } catch (Exception e) {
+            return objectMapper.readValue(json, FALTANTES);
+        } catch (JacksonException e) {
+            log.warn("No se pudieron deserializar las faltantes del asiento de ingreso", e);
             return List.of();
         }
     }

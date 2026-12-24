@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.GetTipoChequeraByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
@@ -44,7 +44,7 @@ class ArancelCalculoGatewayAdapterTest {
                         .geograficaId(1).build()));
         when(getTipoChequeraByIdUseCase.getTipoChequeraById(101))
                 .thenReturn(Optional.of(TipoChequera.builder().tipoChequeraId(101)
-                        .claseChequera(ClaseChequera.builder().grado((byte) 1).build()).build()));
+                        .claseChequera(TipoChequeraClase.builder().grado((byte) 1).build()).build()));
         when(getFacultadByIdUseCase.getById(5)).thenReturn(Optional.of(Facultad.builder().facultadId(5)
                 .guaraniResponsableAcademica(8).build()));
         when(getLectivoByIdUseCase.getLectivoById(2027)).thenReturn(Optional.of(Lectivo.builder()

@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.reemplazo.domain.ports.out;
 import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.model.*;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -48,4 +49,7 @@ public interface ChequeraReemplazoRepository {
     List<ChequeraAlternativaReemplazo> findAlternativasByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
     ChequeraAlternativaReemplazo saveAlternativa(ChequeraAlternativaReemplazo alternativa);
     void deleteAlternativasByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+    List<ChequeraSerieReemplazo> findSeriesByClaves(Collection<Integer> facultadIds,
+                                                    Collection<Integer> tipoChequeraIds,
+                                                    Collection<Long> chequeraSerieIds);
 }

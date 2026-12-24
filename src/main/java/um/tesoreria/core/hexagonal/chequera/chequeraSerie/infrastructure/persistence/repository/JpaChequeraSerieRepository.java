@@ -4,13 +4,13 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.repository;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.persistence.entity.ChequeraSerieEntity;
 
@@ -33,22 +33,8 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
 
 	List<ChequeraSerieEntity> findAllByLectivoIdAndFacultadId(Integer lectivoId, Integer facultadId);
 
-	@EntityGraph(attributePaths = {"facultad", "persona", "tipoChequera"})
-	Page<ChequeraSerieEntity> findAllByLectivoIdAndFacultadIdIn(Integer lectivoId, List<Integer> facultadIds, Pageable pageable);
-
-	@EntityGraph(attributePaths = {"facultad", "persona", "tipoChequera"})
-	Page<ChequeraSerieEntity> findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
-			Integer lectivoId, List<Integer> facultadIds, BigDecimal personaId, Integer documentoId, Pageable pageable);
-
-	@EntityGraph(attributePaths = {"facultad", "persona", "tipoChequera"})
-	Page<ChequeraSerieEntity> findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
-			Integer lectivoId, List<Integer> facultadIds, List<Integer> geograficaIds,
-			List<Integer> tipoChequeraIds, Pageable pageable);
-
-	@EntityGraph(attributePaths = {"facultad", "persona", "tipoChequera"})
-	Page<ChequeraSerieEntity> findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
-			Integer lectivoId, List<Integer> facultadIds, List<Integer> geograficaIds,
-			List<Integer> tipoChequeraIds, BigDecimal personaId, Integer documentoId, Pageable pageable);
+	boolean existsByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndPersonaIdIsNotNullAndDocumentoIdIsNotNull(
+			Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 
     List<ChequeraSerieEntity> findAllByFacultadIdAndLectivoIdAndGeograficaId(Integer facultadId, Integer lectivoId, Integer geograficaId);
 
@@ -111,6 +97,8 @@ public interface JpaChequeraSerieRepository extends JpaRepository<ChequeraSerieE
 			BigDecimal personaId, Integer documentoId, Integer facultadId, List<Integer> tipoChequeraIds, Sort sort);
 
 	void deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer facultadId, Integer tipoChequeraId,
-			Long chequeraSerieId);
+	                                                              Long chequeraSerieId);
 
+    List<ChequeraSerieLectivoProjection> findAllByFacultadIdInAndTipoChequeraIdInAndChequeraSerieIdIn(
+            Collection<Integer> facultadIds, Collection<Integer> tipoChequeraIds, Collection<Long> chequeraSerieIds);
 }

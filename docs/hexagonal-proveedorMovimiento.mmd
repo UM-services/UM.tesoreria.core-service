@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - ProveedorMovimiento (v12.2.0)
+title: Arquitectura Hexagonal - ProveedorMovimiento (v16.0.6)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -7,10 +7,16 @@ flowchart TD
         PMR[ProveedorMovimientoResumen<br/>Modelo de Dominio]
         PMD[ProveedorMovimientoDetalle<br/>Modelo de Dominio]
         ANU[AnulacionComprobante<br/>Modelo de Dominio]
+        MCOMP[MovimientoComprobante<br/>Read Model local]
+        MPROV[MovimientoProveedor<br/>Read Model local]
+        MCUENTA[MovimientoCuenta<br/>Read Model local]
+        MGEO[MovimientoGeografica<br/>Read Model local]
+        MART[MovimientoArticulo<br/>Read Model local]
+        MAS[MovimientoAsientoCuenta<br/>Read Model local]
         PR[ProveedorMovimientoRepository<br/>Puerto de Salida]
-        C[Comprobante<br/>Modelo de Dominio]
-        P[Proveedor<br/>Modelo de Dominio]
-        G[Geografica<br/>Modelo de Dominio]
+        PAGOS[ProveedorMovimientoPagosGateway<br/>Puerto de Salida]
+        ASIENTO[ProveedorMovimientoAsientoGateway<br/>Puerto de Salida]
+        COMPG[ProveedorMovimientoComprobanteGateway<br/>Puerto de Salida]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -30,29 +36,41 @@ flowchart TD
         UC13[GetProveedorMovimientoIdsForCostAdjustmentUseCase]
         UC14[GetProveedorMovimientosByProveedor<br/>AndFechaRangeUseCase]
         UC15[GetProveedorMovimientoDetalleUseCase]
+        UC16[GetOrdenPagoImpresionUseCase]
+        UC17[GetCompraImpresionUseCase]
         FMT[ComprobanteFormato<br/>Formato compartido]
+    end
+
+    subgraph Adaptadores ["Adaptadores outbound"]
+        CHEQG[ProveedorMovimientoComprobanteGatewayAdapter]
+        PAGOSA[ProveedorMovimientoPagosGatewayAdapter]
+        ASIENTOA[ProveedorMovimientoAsientoGatewayAdapter]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         PC[ProveedorMovimientoController<br/>Adaptador Web]
-        JPA[JpaProveedorMovimientoRepositoryAdapter<br/>Adaptador JPA]
-        PMMapper[ProveedorMovimientoMapper<br/>Mapeador Dominio]
-        DM[ProveedorMovimientoDtoMapper<br/>Mapeador DTO]
+        JPA[JpaProveedorMovimientoRepositoryAdapter<br/>Adaptador JPA + enriquecimiento]
+        PMMapper[ProveedorMovimientoMapper<br/>Mapeador escalar]
+        DM[ProveedorMovimientoDtoMapper<br/>Mapeador DTO local]
         Req[ProveedorMovimientoRequest<br/>DTO Entrada]
         Resp[ProveedorMovimientoResponse<br/>DTO Salida]
         RespResumen[ProveedorMovimientoResumenResponse<br/>DTO Salida]
         RespDetalle[ProveedorMovimientoDetalleResponse<br/>DTO Salida]
-        ENT[ProveedorMovimientoEntity<br/>Entidad JPA]
+        ENT[ProveedorMovimientoEntity<br/>Entidad JPA escalar]
+        TRAZA[JpaTrazaContableOrdenPagoRepositoryAdapter<br/>Traza consolidada]
     end
 
-    subgraph Externo ["Externo (External)"]
-        JPAR[JpaRepository<br/>Spring Data]
-        ENTREGA[EntregaDetalleService<br/>Legacy: costos asignados]
-        PPAGO[ProveedorPagoService<br/>Legacy: pagos aplicados]
-        PVALOR[ProveedorValorService<br/>Legacy: valores de la OP]
+    subgraph PuertosPublicos ["Puertos públicos de otros slices"]
+        P1[GetComprobanteByIdUseCase / GetAllComprobantes*]
+        P2[GetProveedorByIdUseCase]
+        P3[GetGeograficaByIdUseCase]
+        P4[GetProveedorArticulosByProveedorMovimientoIdUseCase]
+        P5[GetCuentasByNumeroCuentaInUseCase]
+        P6[FindAllByProveedorMovimientoIdUseCase / FindAllByAsientoUseCase]
+        P7[GetProveedorPagosByProveedorMovimientoIdFacturaUseCase]
+        P8[GetProveedorValoresByProveedorMovimientoIdUseCase / GetValorMovimientosByIdInUseCase / GetValorByIdUseCase / GetBancariaByIdUseCase]
     end
 
-    %% Flujo de Dependencias
     PC -->|usa| Svc
     PC -->|recibe| Req
     PC -->|envía| Resp
@@ -74,27 +92,55 @@ flowchart TD
     Svc -->|ejecuta| UC13
     Svc -->|ejecuta| UC14
     Svc -->|ejecuta| UC15
+    Svc -->|ejecuta| UC16
+    Svc -->|ejecuta| UC17
 
     UC14 -->|usa| FMT
     UC15 -->|usa| FMT
+    UC16 -->|usa| FMT
+    UC17 -->|usa| FMT
     UC14 -->|consulta| PR
     UC15 -->|consulta| PR
-    UC14 -->|verifica costos| ENTREGA
-    UC15 -->|verifica costos| ENTREGA
-    UC15 -->|lee pagos| PPAGO
-    UC15 -->|lee valores| PVALOR
+    UC16 -->|consulta| PR
+    UC17 -->|consulta| PR
+    UC5 -->|comprobantes| COMPG
+    UC6 -->|comprobantes| COMPG
+    UC11 -->|comprobantes| COMPG
+    UC15 -->|pagos/valores| PAGOS
+    UC16 -->|valores| PAGOS
+    UC17 -->|asiento| ASIENTO
     UC14 -->|produce| PMR
     UC15 -->|produce| PMD
     UC15 -->|produce| ANU
+    UC16 -->|produce| PMD
+    UC17 -->|produce| PMD
+
+    PM --> MCOMP
+    PM --> MPROV
+    MPROV --> MCUENTA
+    PM --> MGEO
+    PM --> MART
+    UC17 --> MAS
 
     JPA -->|implementa| PR
-    JPA -->|persiste| JPAR
-    JPA -->|gestiona| ENT
+    JPA -->|persiste| ENT
     JPA -->|usa| PMMapper
+    JPA -->|enriquece| P1
+    JPA -->|enriquece| P2
+    JPA -->|enriquece| P3
+    JPA -->|enriquece| P4
+    TRAZA -->|nombres de cuenta| P5
+
+    CHEQG -->|implementa| COMPG
+    CHEQG --> P1
+    PAGOSA -->|implementa| PAGOS
+    PAGOSA --> P7
+    PAGOSA --> P8
+    ASIENTOA -->|implementa| ASIENTO
+    ASIENTOA --> P6
 
     PMMapper -->|convierte| PM
     PMMapper -->|convierte| ENT
-
     DM -->|convierte| Req
     DM -->|convierte| Resp
     DM -->|convierte| RespResumen
@@ -105,16 +151,23 @@ flowchart TD
     style PMR fill:#e1f5fe
     style PMD fill:#e1f5fe
     style ANU fill:#e1f5fe
-    style C fill:#e1f5fe
-    style P fill:#e1f5fe
-    style G fill:#e1f5fe
+    style MCOMP fill:#e1f5fe
+    style MPROV fill:#e1f5fe
+    style MCUENTA fill:#e1f5fe
+    style MGEO fill:#e1f5fe
+    style MART fill:#e1f5fe
+    style MAS fill:#e1f5fe
     style PR fill:#f3e5f5
+    style PAGOS fill:#f3e5f5
+    style ASIENTO fill:#f3e5f5
+    style COMPG fill:#f3e5f5
     style Svc fill:#fff3e0
     style PC fill:#e8f5e8
     style JPA fill:#e8f5e8
     style PMMapper fill:#e8f5e8
     style DM fill:#e8f5e8
     style ENT fill:#e8f5e8
-    Q["Punto 2: sin SQL nativo; ajuste de costo compuesto con GetEntregasAjusteCostoUseCase,<br/>GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase, GetClavesMovimientoContableUseCase<br/>y proyeccion Criteria de fechas de movprov"]
-    JPA -.->|compone| Q
-    style Q fill:#fff8e1
+    style TRAZA fill:#e8f5e8
+    style CHEQG fill:#e8f5e8
+    style PAGOSA fill:#e8f5e8
+    style ASIENTOA fill:#e8f5e8

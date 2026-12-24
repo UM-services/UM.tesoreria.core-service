@@ -13,7 +13,6 @@ import jakarta.persistence.UniqueConstraint;
 
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 @Getter
 @Setter
@@ -23,7 +22,7 @@ import um.tesoreria.core.util.Jsonifyable;
 @EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
 @AllArgsConstructor
-public class PersonaEntity extends Auditable implements Jsonifyable {
+public class PersonaEntity extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

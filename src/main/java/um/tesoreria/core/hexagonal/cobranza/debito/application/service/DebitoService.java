@@ -107,10 +107,37 @@ public class DebitoService implements ChequeraDebitoUseCase {
                 null, (byte) 0, "", null, null, null));
     }
 
+    @Override
+    public void actualizarVencimientos(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
+                                       List<CambioVencimiento> cambios) {
+        if (cambios == null || cambios.isEmpty()) {
+            return;
+        }
+        List<Debito> debitos = repository.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(
+                facultadId, tipoChequeraId, chequeraSerieId);
+        List<Debito> aGuardar = new java.util.ArrayList<>();
+        for (Debito debito : debitos) {
+            cambios.stream()
+                    .filter(cambio -> java.util.Objects.equals(cambio.productoId(), debito.getProductoId())
+                            && java.util.Objects.equals(cambio.alternativaId(), debito.getAlternativaId())
+                            && java.util.Objects.equals(cambio.cuotaId(), debito.getCuotaId()))
+                    .findFirst()
+                    .ifPresent(cambio -> {
+                        debito.setFechaVencimiento(cambio.fechaVencimiento());
+                        aGuardar.add(debito);
+                    });
+        }
+        if (!aGuardar.isEmpty()) {
+            repository.saveAll(aGuardar);
+        }
+    }
+
+    @Override
     public List<Debito> findAllByCbu(String cbu, Integer debitoTipoId) {
         return repository.findAllByCbuAndDebitoTipoId(cbu, debitoTipoId);
     }
 
+    @Override
     public List<Debito> findAllByVisa(String numeroTarjeta, Integer debitoTipoId) {
         return repository.findAllByNumeroTarjetaAndDebitoTipoId(numeroTarjeta, debitoTipoId);
     }
@@ -150,10 +177,12 @@ public class DebitoService implements ChequeraDebitoUseCase {
         return repository.findByDebitoId(debitoId).orElseThrow(() -> new DebitoException(debitoId));
     }
 
+    @Override
     public java.util.Optional<Debito> findOptionalByDebitoId(Long debitoId) {
         return repository.findByDebitoId(debitoId);
     }
 
+    @Override
     public java.util.Optional<Debito> findOptionalByCuota(Integer facultadId, Integer tipoChequeraId,
                                                            Long chequeraSerieId, Integer productoId,
                                                            Integer alternativaId, Integer cuotaId,
@@ -189,7 +218,26 @@ public class DebitoService implements ChequeraDebitoUseCase {
         return repository.saveAll(debitos);
     }
 
+    @Override
     public List<Debito> findAllByArchivoBancoIds(Collection<Long> archivoBancoIds) {
         return repository.findAllByArchivoBancoIdIn(archivoBancoIds);
+    }
+
+    @Override
+    public void marcarArchivoBanco(Long debitoId, Long archivoBancoId) {
+        Debito debito = repository.findByDebitoId(debitoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el débito " + debitoId));
+        debito.setArchivoBancoId(archivoBancoId);
+        repository.save(debito);
+    }
+
+    @Override
+    public void marcarRechazado(Long debitoId, String motivoRechazo, Long archivoBancoId) {
+        Debito debito = repository.findByDebitoId(debitoId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el débito " + debitoId));
+        debito.setRechazado((byte) 1);
+        debito.setMotivoRechazo(motivoRechazo);
+        debito.setArchivoBancoId(archivoBancoId);
+        repository.save(debito);
     }
 }

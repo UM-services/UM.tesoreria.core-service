@@ -5,14 +5,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePage;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePageRequest;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.DeudaCalculada;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.application.service.UsuarioChequeraFacultadService;
-import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.domain.model.UsuarioChequeraFacultad;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,38 +27,33 @@ import static org.mockito.Mockito.when;
 class ChequerasPorUsuarioServiceTest {
 
     @Mock
-    private UsuarioChequeraFacultadService facultadService;
+    private ChequeraSerieGateway gateway;
     @Mock
     private ChequeraSerieRepository chequeraRepository;
-    @Mock
-    private CalculateDeudaUseCase calculateDeudaUseCase;
     @InjectMocks
     private ChequerasPorUsuarioService service;
 
     @Test
     void withoutAssignedFacultiesReturnsEmptyWithoutReadingChequeras() {
-        when(facultadService.findAllByUserId(7L)).thenReturn(List.of());
+        when(gateway.findFacultadIdsByUserId(7L)).thenReturn(List.of());
 
         var result = service.findAll(7L, 2026, null, null, 0, 20);
 
         assertThat(result.getContent()).isEmpty();
         assertThat(result.getTotalElements()).isZero();
-        verify(chequeraRepository, never()).findAllByLectivoIdAndFacultadIdIn(any(), any(), any());
+        verify(chequeraRepository, never())
+                .findAllByLectivoIdAndFacultadIdIn(any(), any(), any(ChequeraSeriePageRequest.class));
     }
 
     @Test
     void readsOnlyAssignedFacultiesAndCalculatesDebtForReturnedPage() {
         var chequera = ChequeraSerie.builder().chequeraId(10L).facultadId(2).build();
-        var debt = new DeudaChequeraDto();
-        debt.setDeuda(new BigDecimal("120.50"));
-        debt.setCuotas(2);
-        when(facultadService.findAllByUserId(7L)).thenReturn(List.of(
-                UsuarioChequeraFacultad.builder().facultadId(2).build(),
-                UsuarioChequeraFacultad.builder().facultadId(2).build(),
-                UsuarioChequeraFacultad.builder().facultadId(3).build()));
-        when(chequeraRepository.findAllByLectivoIdAndFacultadIdIn(eq(2026), eq(List.of(2, 3)), any(Pageable.class)))
-                .thenAnswer(invocation -> new PageImpl<>(List.of(chequera), invocation.getArgument(2), 1));
-        when(calculateDeudaUseCase.calculateDeuda(chequera)).thenReturn(debt);
+        var debt = new DeudaCalculada(new BigDecimal("120.50"), 2);
+        when(gateway.findFacultadIdsByUserId(7L)).thenReturn(List.of(2, 2, 3));
+        when(chequeraRepository.findAllByLectivoIdAndFacultadIdIn(eq(2026), eq(List.of(2, 3)),
+                any(ChequeraSeriePageRequest.class)))
+                .thenReturn(new ChequeraSeriePage(List.of(chequera), 1, 0, 20, null));
+        when(gateway.calcularDeuda(chequera)).thenReturn(debt);
 
         var result = service.findAll(7L, 2026, null, null, 0, 20);
 
@@ -73,17 +66,16 @@ class ChequerasPorUsuarioServiceTest {
     @Test
     void studentFilterUsesBothPersonaAndDocumentoWithinAssignedFaculties() {
         var personaId = new BigDecimal("12345678");
-        when(facultadService.findAllByUserId(7L)).thenReturn(List.of(
-                UsuarioChequeraFacultad.builder().facultadId(2).build()));
+        when(gateway.findFacultadIdsByUserId(7L)).thenReturn(List.of(2));
         when(chequeraRepository.findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
-                eq(2026), eq(List.of(2)), eq(personaId), eq(4), any(Pageable.class)))
-                .thenReturn(org.springframework.data.domain.Page.empty());
+                eq(2026), eq(List.of(2)), eq(personaId), eq(4), any(ChequeraSeriePageRequest.class)))
+                .thenReturn(new ChequeraSeriePage(List.of(), 0, 0, 20, null));
 
         var result = service.findAll(7L, 2026, personaId, 4, 0, 20);
 
         assertThat(result.getContent()).isEmpty();
         verify(chequeraRepository).findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
-                eq(2026), eq(List.of(2)), eq(personaId), eq(4), any(Pageable.class));
+                eq(2026), eq(List.of(2)), eq(personaId), eq(4), any(ChequeraSeriePageRequest.class));
     }
 
     @Test
@@ -92,6 +84,6 @@ class ChequerasPorUsuarioServiceTest {
                 .isInstanceOf(ChequerasPorUsuarioService.InvalidQueryException.class);
         assertThatThrownBy(() -> service.findAll(7L, 2026, null, null, 0, 101))
                 .isInstanceOf(ChequerasPorUsuarioService.InvalidQueryException.class);
-        verify(facultadService, never()).findAllByUserId(any());
+        verify(gateway, never()).findFacultadIdsByUserId(any());
     }
 }

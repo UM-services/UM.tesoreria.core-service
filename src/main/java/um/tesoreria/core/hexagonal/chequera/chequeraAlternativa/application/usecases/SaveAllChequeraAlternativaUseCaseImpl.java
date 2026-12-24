@@ -16,4 +16,20 @@ public class SaveAllChequeraAlternativaUseCaseImpl implements SaveAllChequeraAlt
     public List<ChequeraAlternativa> saveAllChequeraAlternativa(List<ChequeraAlternativa> chequeraAlternativas) {
         return repository.saveAll(chequeraAlternativas);
     }
+
+    @Override
+    public List<ChequeraAlternativa> saveAllDatos(List<NuevaChequeraAlternativa> datos) {
+        if (datos == null || datos.isEmpty()) {
+            return List.of();
+        }
+        return repository.saveAll(datos.stream().map(dato -> ChequeraAlternativa.builder()
+                .facultadId(dato.facultadId())
+                .tipoChequeraId(dato.tipoChequeraId())
+                .chequeraSerieId(dato.chequeraSerieId())
+                .productoId(dato.productoId())
+                .alternativaId(dato.alternativaId())
+                .titulo(dato.titulo() == null ? "" : dato.titulo())
+                .cuotas(dato.cuotas())
+                .build()).toList());
+    }
 }

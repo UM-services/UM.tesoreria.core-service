@@ -10,6 +10,7 @@ import um.tesoreria.core.hexagonal.chequera.reemplazo.infrastructure.persistence
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -248,5 +249,14 @@ public class JpaChequeraReemplazoRepositoryAdapter implements ChequeraReemplazoR
     public void deleteAlternativasByChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
         alternativaRepository.deleteAllByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId,
                 chequeraSerieId);
+    }
+
+    @Override
+    public List<ChequeraSerieReemplazo> findSeriesByClaves(Collection<Integer> facultadIds,
+                                                           Collection<Integer> tipoChequeraIds,
+                                                           Collection<Long> chequeraSerieIds) {
+        return serieRepository.findAllByFacultadIdInAndTipoChequeraIdInAndChequeraSerieIdIn(
+                        facultadIds, tipoChequeraIds, chequeraSerieIds).stream()
+                .map(serieMapper::toDomain).toList();
     }
 }

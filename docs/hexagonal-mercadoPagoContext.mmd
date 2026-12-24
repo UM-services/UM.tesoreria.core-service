@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo MercadoPagoContext (v13.12.0)
+title: Arquitectura Hexagonal - Módulo MercadoPagoContext (v16.0.6)
 ---
 
 classDiagram
@@ -31,9 +31,64 @@ classDiagram
             +OffsetDateTime dateLastUpdated
             +BigDecimal importePagado
             +String payment
-            +ChequeraCuota chequeraCuota
-            +ReservaVacante reservaVacante
-            +jsonify() String
+            +MercadoPagoChequeraCuota chequeraCuota
+            +MercadoPagoReservaVacante reservaVacante
+        }
+
+        class MercadoPagoChequeraCuota {
+            +Long chequeraCuotaId
+            +Long chequeraId
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+            +OffsetDateTime vencimiento2
+            +BigDecimal importe2
+            +OffsetDateTime vencimiento3
+            +BigDecimal importe3
+        }
+
+        class MercadoPagoReservaVacante {
+            +UUID reservaVacanteId
+            +String estado
+            +BigDecimal importe
+            +OffsetDateTime vencimiento
+        }
+
+        class PagoProcesadoEvento {
+            +Long mercadoPagoContextId
+            +Long chequeraCuotaId
+            +UUID reservaVacanteId
+            +String paymentId
+            +String status
+            +OffsetDateTime dateApproved
+            +OffsetDateTime dateLastUpdated
+            +BigDecimal transactionAmount
+            +String paymentJson
+            +String source
+        }
+
+        class MercadoPagoContextoReferenciaGateway {
+            << interface >>
+            +findChequeraCuota(Long) Optional~MercadoPagoChequeraCuota~
+            +findReservaVacante(UUID) Optional~MercadoPagoReservaVacante~
+        }
+
+        class MercadoPagoPagoGateway {
+            << interface >>
+            +registrarPagoMercadoPago(Long) void
+            +marcarReservaComoPagada(UUID) void
+        }
+
+        class PreferenciaMercadoPago {
+            << record >>
+            +String preferenceId
+            +String initPoint
+            +String preference
+        }
+
+        class MercadoPagoPreferenceGateway {
+            << interface >>
+            +createPreference(UMPreferenceMPDto) PreferenciaMercadoPago
+            +createReservaVacantePreference(UMPreferenceMPDto) void
         }
 
         class PreferenciaPatch {
@@ -48,7 +103,7 @@ classDiagram
 
         class RenovacionMercadoPago {
             +MercadoPagoContext contexto
-            +ChequeraCuota chequeraCuota
+            +MercadoPagoChequeraCuota chequeraCuota
             +OffsetDateTime fechaVencimientoDestino
             +BigDecimal importeDestino
             +requiereActualizacion() boolean
@@ -159,7 +214,8 @@ classDiagram
         }
 
         class VencimientoMercadoPagoResolver {
-            +seleccionar(ChequeraCuota, OffsetDateTime) VencimientoMercadoPago
+            +seleccionar(ChequeraCuotaCore, OffsetDateTime) VencimientoMercadoPago
+            +seleccionar(MercadoPagoChequeraCuota, OffsetDateTime) VencimientoMercadoPago
         }
 
         class MercadoPagoContextException
@@ -207,11 +263,11 @@ classDiagram
         class UpdateMercadoPagoContextUseCaseImpl
         class UpdatePreferenciaContextUseCaseImpl
         class VerificarConsistenciaCuotaUseCaseImpl {
-            -ChequeraCuotaService chequeraCuotaService
+            -ChequeraCuotaCorePort chequeraCuotaCorePort
             -MercadoPagoContextRepository contextoRepository
             -VencimientoMercadoPagoResolver vencimientoResolver
             -ConsistenciaCuotaContextoPolicy policy
-            -PreferenceClient preferenceClient
+            -MercadoPagoPreferenceGateway preferenceGateway
             -CuotaLockRegistry cuotaLockRegistry
             -Clock clock
             +verificar(Long, boolean) ConsistenciaContexto
@@ -266,8 +322,6 @@ classDiagram
             +String preferenceId
             +String status
             +OffsetDateTime dateLastUpdated
-            +ChequeraCuotaEntity chequeraCuota
-            +ReservaVacanteEntity reservaVacante
         }
 
         class JpaMercadoPagoContextRepository {
@@ -300,6 +354,7 @@ classDiagram
         class JpaMercadoPagoContextRepositoryAdapter {
             -JpaMercadoPagoContextRepository repository
             -MercadoPagoContextMapper mapper
+            -MercadoPagoContextoReferenciaGateway referenciaGateway
             +findRenovaciones(OffsetDateTime, OffsetDateTime, boolean, OffsetDateTime, Long, int) List~MercadoPagoContext~
             +findChequeraCuotaIdsWithMultipleActiveContexts() List~Long~
             +findPendientesCambio(Long, int) List~MercadoPagoContext~
@@ -308,8 +363,6 @@ classDiagram
         }
 
         class MercadoPagoContextMapper {
-            -ChequeraCuotaMapper chequeraCuotaMapper
-            -ReservaVacanteMapper reservaVacanteMapper
             +toEntity(MercadoPagoContext) MercadoPagoContextEntity
             +toDomainModel(MercadoPagoContextEntity) MercadoPagoContext
         }
@@ -350,8 +403,8 @@ classDiagram
             +String status
             +BigDecimal importePagado
             +String payment
-            +ChequeraCuota chequeraCuota
-            +ReservaVacante reservaVacante
+            +MercadoPagoChequeraCuota chequeraCuota
+            +MercadoPagoReservaVacante reservaVacante
         }
 
         class MercadoPagoContextDtoMapper {
@@ -451,10 +504,10 @@ classDiagram
     UpdatePreferenciaContextUseCaseImpl --> MercadoPagoContextRepository : uses
     VerificarConsistenciaCuotaUseCaseImpl ..|> VerificarConsistenciaCuotaUseCase : implements
     VerificarConsistenciaCuotaUseCaseImpl --> MercadoPagoContextRepository : uses
-    VerificarConsistenciaCuotaUseCaseImpl --> ChequeraCuotaService : reads
+    VerificarConsistenciaCuotaUseCaseImpl --> ChequeraCuotaCorePort : reads scalar
     VerificarConsistenciaCuotaUseCaseImpl --> VencimientoMercadoPagoResolver : uses
     VerificarConsistenciaCuotaUseCaseImpl --> ConsistenciaCuotaContextoPolicy : uses
-    VerificarConsistenciaCuotaUseCaseImpl --> PreferenceClient : actualiza preferencia
+    VerificarConsistenciaCuotaUseCaseImpl --> MercadoPagoPreferenceGateway : actualiza preferencia
     VerificarConsistenciaCuotaUseCaseImpl ..> CuotaLockRegistry : serializa por cuota
     VerificarConsistenciaCuotaUseCaseImpl --> ConsistenciaContexto : builds
     ConsistenciaCuotaContextoPolicy --> VencimientoMercadoPago : compares
@@ -467,20 +520,25 @@ classDiagram
     PreferenciasPendientesConfiguration --> PreferenciasPendientesScheduler : executor
     ProcessPaymentEventUseCaseImpl --> UpdateMercadoPagoContextUseCase : uses
     ProcessPaymentEventUseCaseImpl --> FindByMercadoPagoContextIdUseCase : uses
-    ProcessPaymentEventUseCaseImpl --> PagoService : registra el pago de cuota
+    ProcessPaymentEventUseCaseImpl --> MercadoPagoPagoGateway : registra pago / marca reserva
 
     VencimientoMercadoPagoResolver --> VencimientoMercadoPago : builds
     FindRenovacionesUseCaseImpl --> RenovacionMercadoPago : builds
     SanitizeActiveContextsUseCaseImpl --> SanitizacionContexto : builds
     UpdatePreferenciaContextUseCaseImpl --> PreferenciaPatch : reads
     MercadoPagoContextRepository --> MercadoPagoContext : returns
+    MercadoPagoPreferenceGatewayAdapter ..|> MercadoPagoPreferenceGateway : implements
+    MercadoPagoPreferenceGatewayAdapter --> PreferenceClient : crea preferencia
+    MercadoPagoPreferenceGatewayAdapter --> PreferenceVacanteClient : crea preferencia de reserva
 
     JpaMercadoPagoContextRepositoryAdapter ..|> MercadoPagoContextRepository : implements
     JpaMercadoPagoContextRepositoryAdapter --> JpaMercadoPagoContextRepository : uses
     JpaMercadoPagoContextRepositoryAdapter --> MercadoPagoContextMapper : uses
+    JpaMercadoPagoContextRepositoryAdapter --> MercadoPagoContextoReferenciaGateway : enriches
     JpaMercadoPagoContextRepository --> JpaMercadoPagoContextRepositoryCustom : extends
     JpaMercadoPagoContextRepositoryCustomImpl ..|> JpaMercadoPagoContextRepositoryCustom : implements
     JpaMercadoPagoContextRepositoryCustomImpl --> MercadoPagoContextEntity : queries
+    JpaMercadoPagoContextRepositoryCustomImpl --> ChequeraCuotaCorePort : filters pending
 
     MercadoPagoContextMapper --> MercadoPagoContext : maps
     MercadoPagoContextMapper --> MercadoPagoContextEntity : maps
@@ -502,6 +560,7 @@ classDiagram
 
     MercadoPagoCoreService --> MercadoPagoContextService : uses
     MercadoPagoCoreService --> VencimientoMercadoPagoResolver : uses
+    MercadoPagoCoreService --> MercadoPagoPreferenceGateway : crea preferencias
     MercadoPagoCoreService ..> CuotaLockRegistry : serializa por cuota
     MercadoPagoCoreService ..> MercadoPagoProperties : lee preference-on-deuda
     MercadoPagoCoreController --> MercadoPagoCoreService : calls
@@ -525,7 +584,18 @@ classDiagram
 
     class PreferenceClient {
         << external >>
-        +createPreference(UMPreferenceMPDto) UMPreferenceMPDto
+        +createPreference(UMPreferenceMPDto) MercadoPagoContextDto
+    }
+
+    class PreferenceVacanteClient {
+        << external >>
+        +createPreference(UMPreferenceMPDto) MercadoPagoContextDto
+    }
+
+    class MercadoPagoPreferenceGatewayAdapter {
+        << adapter >>
+        +createPreference(UMPreferenceMPDto) PreferenciaMercadoPago
+        +createReservaVacantePreference(UMPreferenceMPDto) void
     }
 
     class ChequeraCuotaEntity {

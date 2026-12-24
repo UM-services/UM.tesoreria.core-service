@@ -9,18 +9,46 @@
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-black.svg)](https://kafka.apache.org/)
 [![JUnit](https://img.shields.io/badge/JUnit-6.0.3-green.svg)](https://junit.org/)
 [![Docker](https://img.shields.io/badge/Docker-blue.svg)](https://www.docker.com/)
+[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white)](https://github.com/UM-services/UM.tesoreria.core-service/actions)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-Hibernate-6DB33F?logo=spring&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.4-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.6-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.4**
+**Versión actual (SemVer): 16.0.6**
+
+## Novedades 16.0.6 (verificado en código)
+
+- **Estado final del refactor hexagonal (2026-12-24)**: todas las allowlists shrink-only quedaron en **0/0/0** entradas (`cross-slice-baseline.txt` 2 líneas de cabecera; `controller-entity-baseline.txt` y `query-annotation-baseline.txt` 1 línea cada una). No quedan fuentes `.kt`, paquetes `legacy/` ni `controller/`/`service/`/`repository/` raíz; **152 slices con capas** bajo `hexagonal/` y `Auditable` es la única clase de `model/`. `CrossSliceArchitectureGuardTest` valida capas reconocidas, dominio puro y prohíbe `client/`/`configuration/` en `application/` y `@EntityGraph`.
+- **Cierre de limpieza cross-slice (2026-12-22 a 2026-12-24)**: se retiraron las 165 entradas restantes de `cross-slice-baseline.txt` en `auth`, `contratos/*`, `cobranza/*`, `personas/*`, `chequera/*`, `compras/*`, `contable/*`, `dependencias/*`, `guarani/*`, `mercadoPagoContext`, `pagos/*`, `umhub/consulta` y `usuarios/*`; modelos/DTOs/mappers locales, gateways outbound y puertos públicos en los slices dueños, preservando rutas, permisos, transacciones, DDL y JSON; sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- **fix(contratos/cursoCargoContratado)**: `CursoCargoContratadoService` se movió de `application.service/` a `application/service/`, usa `CursoCargoContratadoRepository` y excepción local, y controller/mapper trabajan con dominio conservando `created`, `updated`, `periodo` y `contratadoPersona`.
+- **refactor(guard y gateways finales)**: `SecuenciaAnual`, `SecuenciaAnualRepository` y `ReservaCorrelativoAnual` quedaron en `domain`/`infrastructure` de `compras/correlativo`; se agregaron `MercadoPagoPreferenceGateway`/`Adapter` y `EnvioSedeAccessGateway`/`Adapter`; `CrossSliceArchitectureGuardTest` exige capas reconocidas en todo archivo bajo `hexagonal/`.
+- **refactor(legacy/json)**: eliminados los paquetes raíz muertos `core/extern/` (25 clases) y `core/exception/` (17 clases), los 5 modelos residuales no `Auditable` de `core/model/` y `Jsonifier`/`Jsonifyable` (0 métodos `jsonify()`); se quitó la dependencia y el bean `ModelMapper`. Mapeos explícitos en `ChequeraGatewayAdapter`, `ObjectMapper` de Spring inyectado en `AsientoIngresoJobMapper` y `JsonFacturacionAdapter`, y helper compartido en `KafkaConsumerConfig`.
+- **test/docs/build**: tests reubicados a los paquetes de sus slices y `src/test/resources/application.yml` con `spring.jpa.open-in-view: false`; `docs/index.html`/`docs/script.js` registran los 154 `.mmd` (137 hexagonales, 41 contenedores/entradas nuevas); Dockerfile runtime-only con `.dockerignore` y JAR como artefacto en los workflows (`surefire.forkCount=2` en CI).
+- **Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL**.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters. Verificación Mermaid local: 154/154 diagramas renderizados como SVG visible en Chrome headless sobre el visor HTTP local; 0 SVG de error; sin errores de consola ni promesas rechazadas (sólo 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24; sin commits): 773 archivos (400 modificados, 307 agregados, 50 eliminados y 16 renombrados); limpieza cross-slice completa hasta allowlists **0/0/0** (`2/1/1` líneas), guard de capas y gateways finales (`MercadoPagoPreferenceGateway`, `EnvioSedeAccessGateway`), `CursoCargoContratadoService` reubicado en `application/service/`; eliminados `core/extern/`, `core/exception/`, modelos muertos de `core/model/`, `ModelMapper`, `Jsonifier` y `Jsonifyable`; mapeos explícitos sin Jackson en `ChequeraGatewayAdapter`, `AsientoIngresoJobMapper` con `ObjectMapper` inyectado y `KafkaConsumerConfig` deduplicado; tests reubicados, perfil de tests con `open-in-view: false` y visor de documentación con los 154 diagramas; `pom.xml` fija `16.0.6`; sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.5` → `16.0.6`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## Novedades 16.0.5 (verificado en código)
+
+- **fix(persistencia JPA)**: se eliminaron las **10 consultas con `@EntityGraph`** de `src/main/java` (4 repositorios) y se reemplazaron por proyecciones Criteria/read models o fetch explícito con mapeo dentro de transacción (`JpaChequeraCuotaRepositoryCustomImpl`, `JpaChequeraCuotaDeudaRepositoryCustomImpl`, `JpaChequeraPagoRepositoryCustomImpl`, `JpaChequeraSerieRepositoryCustomImpl`, `JpaChequeraCuotaRepositoryAdapter`, `JpaChequeraCuotaDeudaRepositoryAdapter`, `JpaChequeraPagoRepositoryAdapter`). Evita `LazyInitializationException` con `spring.jpa.open-in-view: false`; `CrossSliceArchitectureGuardTest.noSeUsanAnotacionesEntityGraph` impide reintroducir la anotación. Nuevas guías `docs/persistencia-jpa-sin-sesion.md` y `docs/plan-eliminar-entitygraph.md`; `AGENTS.md` actualizado.
+- **refactor(chequera/chequeraCuota)** (20 entradas retiradas de la allowlist): dominio puro con read models locales (`ChequeraCuotaFacultad`, `ChequeraCuotaTipoChequera`, `ChequeraCuotaProducto`, `ChequeraCuotaChequeraSerie` y anidados, `DeudaChequera`, `DeudaData`, `ChequeraCuotaSerieClave`); `ChequeraCuotaEntity`/`ChequeraCuotaMapper` escalares; `ChequeraCuotaReferenciaGateway`/`Adapter` y enrichers `ChequeraCuotaSerieEnricher`/`ChequeraCuotaDeudaEnricher` (`ObjectProvider`); consultas Criteria/derivadas sobre claves de serie con el nuevo `GetChequeraSerieClavesUseCase`; `DeudaChequeraResponse` conserva el JSON y los alias legacy (`tipoChequeraId`, `chequeraSerieId`).
+- **refactor(chequera/chequeraSerie)** (23 entradas retiradas): `ChequeraSerieEntity` escalar y enriquecimiento por puertos públicos con `ChequeraSerieReferenciasResolver`; gateways `ChequeraSerieGateway`/`PreuniversitarioChequeraGateway` con adaptadores sobre puertos públicos; dominio sin imports de Spring en `ChequeraSerieOrden`/`ChequeraSeriePageRequest`/`ChequeraSeriePage`.
+- **refactor(compras/pedidos)** (23 entradas: `compraCotizacion` 6, `compraFormalizacion` 4, `compraPedido` 5, `compraPedidoSecuencia` 3, `compraRecepcion` 5): gateways outbound con read models locales (`CompraPedidoItemDatos`, `CotizacionProcesoDatos`, `CompraFormalizacionDatos`, etc.) y puertos públicos nuevos (`CompraPedidoTransicionUseCase`, `FindPedidosAutorizadosUseCase`, `SumMontoEstimadoByPedidoIdsUseCase`, `CompraPedidoItemDatosUseCase`, `CompraCotizacionProcesoUseCase`, `CompraFormalizacionProcesoUseCase`, `ResolverMinimoCotizacionesUseCase`, `ReservarCorrelativoAnualUseCase` en `compras/correlativo`); correlativos anuales con reserva atómica compartida; `CompraPedidoController` y DTOs con ítems locales conservando el JSON.
+- **refactor(contable)** (35 entradas retiradas): `asiento` (3), `cuentaMovimiento` (5), `asientoIngreso` (6), `asientoApertura` (4), `asientoCierre` (4), `asientoManual` (4), `movimientoConsulta` (3) y `lectivoTotalImputacion` (4) sin deuda cross-slice; modelos/DTOs/mappers locales, entidades/mappers escalares y gateways outbound (`AsientoAperturaGateway`, `AsientoCierreGateway`, `AsientoManualGateway`, `AsientoIngresoGateway`, `CuentaMovimientoEntregaGateway`, `MovimientoConsultaGateway`) sobre puertos públicos; `AsientoManualConflictoException` local conserva el `409 CONFLICTO`; `AperturaResponse`/`CierreResponse`/`AsientoManualResponse` y `LectivoTotalImputacionResponse` conservan el JSON.
+- **allowlists de arquitectura**: `cross-slice-baseline.txt` queda en **165 entradas** (`167` líneas; 99 retiradas respecto de `16.0.4`); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` vacías (0 entradas). `AGENTS.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados.
+- **fix(docs)**: `docs/hexagonal-movimientoConsulta.mmd` actualizado y registrado en `docs/script.js`/`docs/index.html` (contenedor `hexagonal-movimientoConsulta`); diagramas actualizados: `hexagonal-asiento.mmd`, `hexagonal-asientoApertura.mmd`, `hexagonal-asientoCierre.mmd`, `hexagonal-asientoIngreso.mmd`, `hexagonal-asientoManual.mmd`, `hexagonal-chequeraCuota.mmd`, `hexagonal-chequeraPago.mmd`, `hexagonal-chequeraSerie.mmd`, `hexagonal-compraCotizacion.mmd`, `hexagonal-compraCotizacionTramo.mmd`, `hexagonal-compraFormalizacion.mmd`, `hexagonal-compraPedido.mmd`, `hexagonal-compraPedidoItem.mmd`, `hexagonal-compraPedidoSecuencia.mmd`, `hexagonal-compraRecepcion.mmd`, `hexagonal-consultas.mmd`, `hexagonal-cuentaMovimiento.mmd` y `hexagonal-lectivoTotalImputacion.mmd`.
+- **Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL**; sin `@Query`, SQL escrito a mano, `@EntityGraph` ni `@RequestParam` nuevos.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-22): 434 archivos (+12569/−3759); eliminación de `@EntityGraph` en `src/main/java` y limpieza de deuda cross-slice en 11 slices (99 entradas retiradas de `cross-slice-baseline.txt`: 264 → 165), con proyecciones/read models, gateways outbound y DTOs locales que preservan rutas, permisos y JSON; `pom.xml` fija `16.0.5`; sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.4` → `16.0.5`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.4 (verificado en código)
 
@@ -2299,20 +2327,8 @@ Core solicita a B1 el año de `lectivo.fechaInicio`. No incluye cursadas de otro
 - SpringDoc OpenAPI: 3.3.0
 - Apache POI: 6.0.0
 - OpenPDF: 4.0.0
-- ModelMapper: 3.2.8
 - Guava: 33.8.0-jre
 - json-path: gestionado por el BOM de Spring Boot 4.2.0
-
-## Optimizaciones de Rendimiento (verificado en código)
-- **Computación paralela**: La función `calculateDeuda` utiliza `CompletableFuture` para ejecutar consultas en paralelo
-- **Validación temprana**: Verificación de parámetros nulos antes del procesamiento
-- **Optimización de memoria**: Uso de `Map<String, BigDecimal>` en lugar de objetos completos
-- **Manejo robusto de errores**: Logging detallado y manejo de excepciones en operaciones paralelas
-
-### Beneficios de Rendimiento
-- **Reducción de tiempo de respuesta**: Las consultas paralelas pueden reducir el tiempo total en un 30-50%
-- **Menor uso de memoria**: Eliminación de objetos innecesarios reduce el uso de memoria en ~30%
-- **Mejor escalabilidad**: El procesamiento paralelo mejora el rendimiento con múltiples solicitudes
 
 ## Novedades 1.1.0 (verificado en código)
 - Nuevo endpoint MercadoPago:
@@ -2545,65 +2561,21 @@ public class InscripcionFullDto {
 
 ## Desarrollo
 ### Estructura del Proyecto
+
 ```
-src/
-├── main/
-│   ├── java/
-│   │   └── um/tesoreria/core/
-│   │       ├── hexagonal/
-│   │       │   ├── articulo/                 # Módulo Artículo (v3.13.0)
-│   │       │   ├── asiento/                  # Módulo Asiento (v3.29.0)
-│   │       │   ├── auth/                     # Módulo Auth (v3.6.0)
-│   │       │   ├── baja/                     # Módulo Baja (v3.21.0)
-│   │       │   ├── chequera/                 # Módulos agrupados de chequera (v3.30.0)
-│   │       │   │   ├── arancelPorcentaje/    # Módulo ArancelPorcentaje (v3.29.0)
-│   │       │   │   ├── arancelTipo/          # Módulo ArancelTipo (v3.29.0)
-│   │       │   │   ├── chequeraCuota/        # Módulo ChequeraCuota (v3.2.0)
-│   │       │   │   ├── chequeraSerie/        # Módulo ChequeraSerie (v3.21.0)
-│   │       │   │   ├── claseChequera/        # Módulo ClaseChequera (v3.30.0)
-│   │       │   │   ├── producto/             # Módulo Producto (v3.30.0)
-│   │       │   │   └── tipoChequera/         # Módulo TipoChequera (v3.30.0)
-│   │       │   ├── contable/                 # Módulos contables (v3.30.0)
-│   │       │   │   └── cuenta/               # Módulo Cuenta (v3.8.0)
-│   │       │   ├── contrato/                 # Módulo Contrato (v3.19.0)
-│   │       │   ├── dependencia/              # Módulo Dependencia (v3.17.0)
-│   │       │   ├── documento/                # Módulo Documento (v3.33.0)
-│   │       │   ├── domicilio/                # Módulo Domicilio (v3.24.0)
-│   │       │   ├── facultad/                 # Módulo Facultad (v3.18.0)
-│   │       │   ├── facturaPendiente/         # Módulo FacturaPendiente (v3.15.0)
-│   │       │   ├── geografica/               # Módulo Geografica (v3.6.0)
-│   │       │   ├── guarani/alumnoGuarani/    # Módulo AlumnoGuarani (v3.29.0)
-│   │       │   ├── lectivo/                  # Módulo Lectivo (v3.30.0)
-│   │       │   ├── lectivoTotalImputacion/   # Módulo LectivoTotalImputacion (v3.31.0)
-│   │       │   ├── mercadoPagoContext/       # Módulo MercadoPagoContext (v3.24.0)
-│   │       │   ├── persona/                  # Módulo Persona (v3.24.0)
-│   │       │   ├── proveedor/                # Módulo Proveedor (v3.9.0)
-│   │       │   ├── ubicacion/                # Módulo Ubicacion (v3.14.0)
-│   │       │   ├── ubicacionArticulo/        # Módulo UbicacionArticulo (v3.14.0)
-│   │       │   ├── umhub/campanha/           # Módulo Campanha (v3.24.0)
-│   │       │   ├── umhub/reservaVacante/     # Módulo ReservaVacante (v3.24.0)
-│   │       │   ├── umhub/consulta/           # Módulo Consulta persona/deuda por número (v6.1.0)
-│   │       │   └── matriculacionContext/
-│   │       ├── audit/                  # Auditoría transversal: listeners JPA, outbox y sender (v11.5.0)
-│   │       ├── model/                 # Modelos legacy
-│   │       ├── service/               # Servicios legacy
-│   │       ├── controller/             # Controladores legacy
-│   │       └── repository/            # Repos legacy
-└── test/
+src/main/java/um/tesoreria/core/
+├── hexagonal/                  # slices por subdominio (chequera/, personas/, compras/, contable/, contratos/, dependencias/, guarani/, pagos/, usuarios/, umhub/, ...) con domain/application/infrastructure
+├── audit/                      # auditoría transversal (listeners JPA, outbox, sender, guards)
+├── configuration/              # seguridad JWT, Kafka, RestClient, properties y configuración web
+├── client/                     # contratos Feign (haberes, facturador, guaraní, Mercado Pago)
+├── event/ listener/            # eventos y listeners Kafka
+├── model/                      # sólo Auditable (base JPA activa)
+├── util/                       # Tool y utilidades compartidas (sin Jsonifier/Jsonifyable)
+└── resources/                  # bootstrap.yml, permisos.yaml, roles.yaml, config/
+src/test/java/                  # tests unitarios, de arquitectura y *IT
 ```
 
-> Sin fuentes Kotlin: los modelos y repositorios legacy migrados desde Kotlin viven en `hexagonal/<dominio>/<slice>/legacy/{model,repository}` (paquetes transitorios hasta el refactor hexagonal).
-
-### Optimizaciones Implementadas
-- **Computación paralela en `calculateDeuda`**: Utiliza `CompletableFuture` para ejecutar consultas de pagos, cuotas, cuota1 y totales en paralelo
-- **Validación temprana de parámetros**: Evita procesamiento innecesario con parámetros nulos
-- **Optimización de memoria**: Mapas de pagos usando solo `BigDecimal` en lugar de objetos completos
-- **Manejo robusto de errores**: Logging detallado y manejo de excepciones en operaciones paralelas
-
-### Beneficios de Rendimiento
-- **Reducción de tiempo de respuesta**: Las consultas paralelas pueden reducir el tiempo total en un 30-50%
-- **Menor uso de memoria**: Eliminación de objetos innecesarios reduce el uso de memoria en ~30%
-- **Mejor escalabilidad**: El procesamiento paralelo mejora el rendimiento con múltiples solicitudes
+No quedan fuentes Kotlin ni paquetes `legacy/`; las allowlists de arquitectura están en **0/0/0**. Los paquetes raíz `extern/` y `exception/`, los modelos muertos y `ModelMapper` fueron eliminados. Ver `AGENTS.md` y `docs/README.md` para capas, reglas, residuos y rutas.
 
 ## Contribución
 1. Fork el proyecto
@@ -2611,9 +2583,6 @@ src/
 3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
 4. Push a la rama (`git push origin feature/AmazingFeature`)
 5. Abre un Pull Request
-
-## Licencia
-Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para detalles.
 
 ## Contacto
 Daniel Quinteros - daniel.quinterospinto@gmail.com
@@ -2626,35 +2595,33 @@ Link del proyecto: [https://github.com/UM-services/um.tesoreria.core-service](ht
 
 
 ## Convenciones de Código
-- Los DTOs siguen la convención de nomenclatura con sufijo "Dto" (ej: ChequeraSerieDto)
-- Los repositorios no usan el prefijo "I" para interfaces
-- Se utiliza ModelMapper para mapeo entre entidades y DTOs
-- Se implementa manejo de nulls con Objects.requireNonNull()
+- El desarrollo nuevo vive en `hexagonal/`: dominio puro, puertos, casos de uso, gateways outbound y DTOs/mappers web propios.
+- Los controllers hablan DTOs/read models, nunca entidades JPA; `application/` no importa otros slices ni `client/`/`configuration/`.
+- Sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos; usar queries derivadas, Criteria API y `@PathVariable`/`@RequestBody`.
+- Los tests de persistencia se ejecutan con `-Dspring.jpa.open-in-view=false`; las reglas JPA están en `docs/persistencia-jpa-sin-sesion.md`.
 
 ## API Endpoints Principales
-- `/legajo/facultad/{facultadId}` - Obtener legajos por facultad
-- `/chequera/cuotas/pagos/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}` - Obtener cuotas y pagos de chequera
-- `/facturacion-electronica/pendientes` - Obtener los 3 registros pendientes de facturación electrónica
-- `/tool/mailvalidate` o `/api/tesoreria/core/tool/mailvalidate` - Validar formato de correo electrónico
+La fuente de verdad de rutas es la tabla §5 de `AGENTS.md` y los `@RequestMapping` reales de los controllers. Todos exponen el alias largo `/api/tesoreria/core/...` y, cuando aplica compatibilidad legacy, conservan la ruta corta. Ejemplos vigentes: `POST /api/tesoreria/core/auth/login`, `GET /api/tesoreria/core/legajo/facultad/{facultadId}`, `GET /api/tesoreria/core/chequera/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}` y `POST /api/tesoreria/core/tool/mailvalidate`.
 
 ## Configuración
 El servicio requiere las siguientes configuraciones:
-- Base de datos MySQL
-- Configuración de correo electrónico
-- Java 25
-- MySQL 8.0 o superior
-- Maven 3.8.8 o superior
+- Base de datos MySQL 8.0 o superior (`APP_SERVER`, `APP_DATABASE`, `APP_USER`, `APP_PASSWORD`)
+- Apache Kafka (`SPRING_KAFKA_BOOTSTRAP_SERVERS`) y descubrimiento Consul
+- Java 25 y Maven 3.8.8 o superior
+- El correo no se envía por SMTP: se publica por Kafka a través de `CorreoEventPublisher` (`send-correo`/`send-chequera`/`send-cuota`)
 
 ## Variables de Entorno
 ```properties
-SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/tesoreria
-SPRING_DATASOURCE_USERNAME=root
-SPRING_DATASOURCE_PASSWORD=root
-MERCADO_PAGO_ACCESS_TOKEN=your_access_token
+APP_SERVER=localhost
+APP_DATABASE=tesium
+APP_USER=root
+APP_PASSWORD=root
 HABERES_SERVICE_TOKEN=your_haberes_service_token
 ```
 
 `HABERES_SERVICE_TOKEN` (12.13.0) es opcional: si queda vacío, `CargoTipoClient` y `CursoClient` llaman a `haberes-core-service` sin `Authorization`, como antes.
+
+`MERCADO_PAGO_ACCESS_TOKEN` no se lee en este servicio: el token de Mercado Pago vive en `tesoreria-mercadopago-service`; el core integra preferencias por Feign a través de `MercadoPagoPreferenceGatewayAdapter` y eventos Kafka.
 
 Auditoría transversal (11.5.0): requiere `sql/001_audit_outbox.sql` en la base; sin esa tabla usar `TESORERIA_AUDIT_MODE=LOG` (o `OFF`). Lista completa: [guía de auditoría](docs/auditoria.md).
 ```properties
@@ -2676,16 +2643,8 @@ TESORERIA_CHEQUERA_CUOTA_BACKFILL_MAX_PAGES=20
 
 El job de generación masiva de chequeras se ajusta por propiedades con default en código (no requieren variable de entorno): `tesoreria.chequeras-generacion.job.delay-ms` (5000), `stale-minutes` (15), `recovery-delay-ms` (300000), `retention-days` (30) y `throttle-ms` (0).
 
-## Desarrollo
-Para contribuir al proyecto:
-1. Clonar el repositorio
-2. Instalar dependencias con Maven
-3. Configurar las variables de entorno necesarias
-4. Ejecutar las pruebas unitarias
-5. Enviar pull request con los cambios
-
 ## Licencia
-Este proyecto está bajo la licencia [LICENCIA].
+Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para detalles.
 
 ### Tarjetas de Crédito de Mercado Pago
 

@@ -1,12 +1,13 @@
 ---
-title: Asiento de Cierre — slice hexagonal contable/asientoCierre (v12.10.0)
+title: Asiento de Cierre — slice hexagonal contable/asientoCierre (v16.0.5)
 ---
 
 flowchart TD
     subgraph Dominio
         PI["AsientoCierreUseCase<br/>preview(ejercicioId, variante)<br/>registrar(ejercicioId, variante, concepto, lineas)"]
         V["VarianteCierre<br/>RESULTADO → 'Asiento Cierre Resultado'<br/>ACTIVO_PASIVO → 'Asiento Cierre Activo-Pasivo'"]
-        L["AsientoContableLinea<br/>AsientoContableResultado<br/>(contable/asiento)"]
+        L["AsientoCierreLinea<br/>AsientoCierreResultado<br/>EjercicioCierre<br/>CuentaCierre<br/>SaldoCuenta"]
+        GO["AsientoCierreGateway<br/>(puerto de salida)"]
     end
 
     subgraph Aplicacion
@@ -16,16 +17,18 @@ flowchart TD
 
     subgraph Infraestructura
         C["AsientoCierreController<br/>GET/POST /api/tesoreria/core/asientoCierre/{ejercicioId}/resultado[/preview]<br/>GET/POST /api/tesoreria/core/asientoCierre/{ejercicioId}/activo-pasivo[/preview]<br/>comprobanteId = 1"]
-        M["AsientoContableDtoMapper"]
-        D1["CierreRequest<br/>concepto, lineas"]
+        M["AsientoCierreDtoMapper"]
+        D1["CierreRequest<br/>concepto, lineas (CierreLineaRequest)"]
+        D2["CierreResponse<br/>fecha, orden, vinculo, totalDebe,<br/>totalHaber, cuadra, lineas"]
+        GA["AsientoCierreGatewayAdapter<br/>compone puertos públicos"]
     end
 
-    subgraph "Slices de apoyo"
-        AS["AsientoService.add<br/>cabecera del asiento"]
-        CM["CuentaMovimientoService<br/>sumarPorCuenta / createCuentaMovimiento"]
-        CU["CuentaService<br/>findAllByCierreResultado<br/>findAllByCierreActivoPasivo"]
+    subgraph "Puertos públicos de apoyo"
+        AS["AsientoHeaderUseCase<br/>create"]
+        CM["SumarPorCuentaUseCase<br/>CreateCuentaMovimientoUseCase"]
+        CU["GetCuentasImputablesUseCase<br/>rango 30.000.000.000-49.999.999.999<br/>rango 10.000.000.000-29.999.999.999"]
         RK["ReservarOrdenContableUseCase<br/>reservar(fecha de cierre)"]
-        EJ["EjercicioRepository<br/>findByEjercicioId"]
+        EJ["GetEjercicioByIdUseCase"]
     end
 
     C --> M
@@ -34,9 +37,13 @@ flowchart TD
     S --> PI
     PI --> V
     PI --> L
-    S --> EJ
-    S --> CU
-    S --> CM
-    S --> RK
-    S --> AS
+    S --> GO
+    GO --> L
+    S --> D2
     S --> E
+    GA --> GO
+    GA --> AS
+    GA --> CM
+    GA --> CU
+    GA --> RK
+    GA --> EJ

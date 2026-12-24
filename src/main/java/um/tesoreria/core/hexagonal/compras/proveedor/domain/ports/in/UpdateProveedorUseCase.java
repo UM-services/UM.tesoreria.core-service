@@ -7,4 +7,6 @@ public interface UpdateProveedorUseCase {
 
     Optional<Proveedor> updateProveedor(Integer proveedorId, Proveedor proveedor);
 
+    void updateEmails(Integer proveedorId, String email, String emailInterno);
+
 }

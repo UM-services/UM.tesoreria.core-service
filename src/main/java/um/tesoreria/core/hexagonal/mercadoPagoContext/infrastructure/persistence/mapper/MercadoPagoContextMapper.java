@@ -1,18 +1,11 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.persistence.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.mapper.ChequeraCuotaMapper;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.persistence.entity.MercadoPagoContextEntity;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.persistence.mapper.ReservaVacanteMapper;
 
 @Component
-@RequiredArgsConstructor
 public class MercadoPagoContextMapper {
-
-    private final ChequeraCuotaMapper chequeraCuotaMapper;
-    private final ReservaVacanteMapper reservaVacanteMapper;
 
     public MercadoPagoContextEntity toEntity(MercadoPagoContext domain) {
         if (domain == null) return null;
@@ -63,8 +56,6 @@ public class MercadoPagoContextMapper {
                 .dateLastUpdated(entity.getDateLastUpdated())
                 .importePagado(entity.getImportePagado())
                 .payment(entity.getPayment())
-                .chequeraCuota(chequeraCuotaMapper.toDomain(entity.getChequeraCuota()))
-                .reservaVacante(reservaVacanteMapper.toDomainModel(entity.getReservaVacante()))
                 .build();
     }
 }

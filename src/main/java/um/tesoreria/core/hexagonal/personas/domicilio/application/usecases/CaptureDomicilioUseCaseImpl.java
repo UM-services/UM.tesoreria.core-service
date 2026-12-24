@@ -3,15 +3,15 @@ package um.tesoreria.core.hexagonal.personas.domicilio.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.in.CaptureDomicilioUseCase;
+import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.DomicilioExternoGateway;
+import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.DomicilioFacultadGateway;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.DomicilioRepository;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.out.UbicacionDomicilioPort;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.extern.consumer.DomicilioFacultadConsumer;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -22,65 +22,51 @@ public class CaptureDomicilioUseCaseImpl implements CaptureDomicilioUseCase {
     private static final Integer DEFAULT_LOCALIDAD_ID = 1;
 
     private final DomicilioRepository repository;
-    private final FacultadService facultadService;
-    private final DomicilioFacultadConsumer domicilioFacultadConsumer;
+    private final DomicilioFacultadGateway facultadGateway;
+    private final DomicilioExternoGateway externoGateway;
     private final UbicacionDomicilioPort ubicacionDomicilioPort;
 
     @Override
     public Integer capture(BigDecimal personaId, Integer documentoId) {
         log.info("CAPTURE[usecase] -> inicio personaId={}, documentoId={}", personaId, documentoId);
-        for (Facultad facultad : facultadService.findFacultades()) {
-            log.info("CAPTURE[usecase] -> facultadId={}, apiserver={}", facultad.getFacultadId(), facultad.getApiserver());
-            if (facultad.getApiserver() == null || facultad.getApiserver().isEmpty()) {
-                log.warn("CAPTURE[usecase] -> facultadId={} sin apiserver, se omite", facultad.getFacultadId());
+        for (var facultad : facultadGateway.findFacultades()) {
+            log.info("CAPTURE[usecase] -> facultadId={}, apiserver={}", facultad.facultadId(), facultad.apiserver());
+            if (facultad.apiserver() == null || facultad.apiserver().isEmpty()) {
+                log.warn("CAPTURE[usecase] -> facultadId={} sin apiserver, se omite", facultad.facultadId());
                 continue;
             }
 
             Domicilio domicilio = null;
             try {
-                var entity = domicilioFacultadConsumer.findByUnique(
-                        facultad.getFacultadId(),
-                        personaId, documentoId);
+                Optional<Domicilio> entity = externoGateway.findByUnique(
+                        facultad.facultadId(), personaId, documentoId);
                 log.info("CAPTURE[usecase] -> dato EXTERNO leído (facultadId={}): {}",
-                        facultad.getFacultadId(),
-                        entity == null ? "NULL (body vacío)" : entity.jsonify());
-                domicilio = Domicilio.builder()
-                        .domicilioId(null)
-                        .personaId(entity.getPersonaId())
-                        .documentoId(entity.getDocumentoId())
-                        .fecha(entity.getFecha())
-                        .calle(entity.getCalle())
-                        .puerta(entity.getPuerta())
-                        .piso(entity.getPiso())
-                        .dpto(entity.getDpto())
-                        .telefono(entity.getTelefono())
-                        .movil(entity.getMovil())
-                        .observaciones(entity.getObservaciones())
-                        .codigoPostal(entity.getCodigoPostal())
-                        .facultadId(entity.getFacultadId())
-                        .provinciaId(entity.getProvinciaId())
-                        .localidadId(entity.getLocalidadId())
-                        .emailPersonal(entity.getEmailPersonal())
-                        .emailInstitucional(entity.getEmailInstitucional())
-                        .laboral(entity.getLaboral())
-                        .build();
-                log.info("CAPTURE[usecase] -> EXTERNO mapeado a dominio: {}", domicilio.jsonify());
+                        facultad.facultadId(),
+                        entity.isEmpty() ? "NULL (body vacío)" : entity.get());
+                domicilio = entity.orElse(null);
+                if (domicilio == null) {
+                    // El legacy fallaba al mapear un body vacío y continuaba con la siguiente facultad.
+                    log.warn("CAPTURE[usecase] -> facultadId={} devolvió body vacío, se continúa",
+                            facultad.facultadId());
+                    continue;
+                }
+                log.info("CAPTURE[usecase] -> EXTERNO mapeado a dominio: {}", domicilio);
             } catch (Exception e) {
                 log.error("CAPTURE[usecase] -> FALLO lectura externa facultadId={}, personaId={}, documentoId={}",
-                        facultad.getFacultadId(), personaId, documentoId, e);
+                        facultad.facultadId(), personaId, documentoId, e);
                 continue;
             }
 
             if (!esCapturable(domicilio)) {
                 log.warn("CAPTURE[usecase] -> facultadId={} devolvió datos sin correos (vacíos), se continúa con la siguiente facultad",
-                        facultad.getFacultadId());
+                        facultad.facultadId());
                 continue;
             }
 
             Domicilio finalDomicilio = domicilio;
             repository.findByUnique(personaId, documentoId).ifPresentOrElse(existing -> {
                 log.info("CAPTURE[usecase] -> LOCAL EXISTENTE (domicilioId={}) se actualizará con el dato externo: {}",
-                        existing.getDomicilioId(), existing.jsonify());
+                        existing.getDomicilioId(), existing);
                 finalDomicilio.setDomicilioId(existing.getDomicilioId());
                 finalDomicilio.setPersonaId(existing.getPersonaId());
                 finalDomicilio.setDocumentoId(existing.getDocumentoId());
@@ -97,15 +83,15 @@ public class CaptureDomicilioUseCaseImpl implements CaptureDomicilioUseCase {
                 domicilio.setLocalidadId(DEFAULT_LOCALIDAD_ID);
             }
 
-            domicilio.setFacultadId(facultad.getFacultadId());
+            domicilio.setFacultadId(facultad.facultadId());
             log.info("CAPTURE[usecase] -> a persistir ({}): {}",
                     domicilio.getDomicilioId() == null ? "INSERT" : "MERGE/UPDATE",
-                    domicilio.jsonify());
+                    domicilio);
             sincronizeProvinciaAndLocalidad(domicilio);
 
             repository.create(domicilio);
-            log.info("CAPTURE[usecase] -> capturado por facultadId={}", facultad.getFacultadId());
-            return facultad.getFacultadId();
+            log.info("CAPTURE[usecase] -> capturado por facultadId={}", facultad.facultadId());
+            return facultad.facultadId();
         }
         log.warn("CAPTURE[usecase] -> ninguna facultad devolvió datos capturables (con correos), retorno 0");
         return 0;
