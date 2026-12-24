@@ -15,13 +15,22 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.6-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.0.7-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.6**
+**Versión actual (SemVer): 16.0.7**
+
+## Novedades 16.0.7 (verificado en código)
+
+- **fix(docs)**: `docs/dependencies.mmd` entrecomilla la etiqueta `Spring Security OAuth2 JOSE (JWT RS256)` para que Mermaid CLI y el visor rendericen el diagrama sin error de sintaxis; `dependencies.mmd` ya estaba registrado en `docs/index.html`/`docs/script.js`.
+- **fix(test)**: `src/test/resources/application.yml` usa una base H2 en memoria única por contexto de Spring (`jdbc:h2:mem:tesium_test_${random.uuid}`) para que el `create-drop` de un `@DataJpaTest` no vacíe la base de otro contexto en la misma JVM. Sin cambios en `src/main/java`.
+- **Sin cambios de rutas, alias, contratos REST, permisos, dependencias, configuración de producción ni DDL**.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters. Verificación Mermaid: 154/154 `docs/*.mmd` validados con `mmdc 11.15.0` (workflow: `11.12.0`) y 154/154 diagramas renderizados como SVG visible en Chrome headless sobre el visor HTTP local (`http://127.0.0.1:8765/index.html`), 0 SVG de error, sin excepciones ni promesas rechazadas (sólo 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`). GitHub Pages aún sirve la publicación previa.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24; sin commits): 2 archivos (+4/−2); `docs/dependencies.mmd` con la etiqueta `Spring Security OAuth2 JOSE (JWT RS256)` entrecomillada y `src/test/resources/application.yml` con base H2 única por contexto (`${random.uuid}`); `pom.xml` fija `16.0.7`; corrección de documentación/visor y de aislamiento de tests, sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.6` → `16.0.7`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.6 (verificado en código)
 
