@@ -1,6 +1,6 @@
 # Plan de refactor hexagonal de slices restantes — Fases 0–5
 
-Fecha: 2026-12-19 · Actualizado: 2026-12-24 · Versión del servicio: `16.0.6`
+Fecha: 2026-12-19 · Actualizado: 2026-12-24 · Versión del servicio: `16.0.7`
 
 > **Nota histórica (2026-12-24):** las menciones de “pendiente”, “restante” o “queda por hacer” en las fases y cortes de abajo describen el estado de ese momento. Al 2026-12-24 el refactor y las limpiezas están cerrados: allowlists **0/0/0**, **2906 tests** en verde y contenedor Docker healthy.
 
