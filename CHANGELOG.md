@@ -2,6 +2,24 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.7] - 2026-12-24
+
+### Fixed
+
+- **fix(docs)**: `docs/dependencies.mmd` entrecomilla la etiqueta `Spring Security OAuth2 JOSE (JWT RS256)` (`K["..."]`) para que Mermaid CLI y el visor procesen el diagrama; los paréntesis sin comillas dentro de `K[...]` producían error de parseo en Mermaid. No se requieren cambios en `docs/index.html`/`docs/script.js`: `dependencies.mmd` ya estaba registrado como `dependencies-diagram` con contenedor propio.
+- **fix(test)**: `src/test/resources/application.yml` usa una base H2 en memoria única por contexto de Spring (`jdbc:h2:mem:tesium_test_${random.uuid}`) para evitar que el `create-drop` de un `@DataJpaTest` al cerrar vacíe la base de otro contexto en la misma JVM. No afecta a `src/main` ni a la configuración de producción.
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, dependencias, configuración obligatoria ni DDL; no hay cambios en `src/main/java`.
+- Verificación Mermaid: los **154** archivos `docs/*.mmd` se validaron con `mmdc` local (`@mermaid-js/mermaid-cli 11.15.0`; el workflow usa `11.12.0`), 154/154 SVG generados. Visor real servido por HTTP en `http://127.0.0.1:8765/index.html` y abierto con Chrome headless (`chrome-headless-shell 155.0.8059.39`): **154/154 diagramas** renderizados como SVG visible, 0 SVG con `Syntax error in text`, sin excepciones ni promesas rechazadas; únicos 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json` (artefactos de CI). `docs/index.html`/`docs/script.js` registran los 154 `.mmd` con 143 IDs únicos y contenedores correspondientes. La URL publicada en GitHub Pages corresponde a una publicación previa (sin estos cambios).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24, sin commits): 2 archivos modificados (+4/−2) — `docs/dependencies.mmd` (etiqueta con paréntesis entrecomillada) y `src/test/resources/application.yml` (base H2 única por contexto con `${random.uuid}`); `pom.xml` promueve `16.0.6` → `16.0.7`; corrección de documentación/visor y de aislamiento de tests, sin cambios de API pública ni capacidad nueva ⇒ **patch** (`16.0.6` → `16.0.7`). No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.0.6] - 2026-12-24
 
 ### Added
