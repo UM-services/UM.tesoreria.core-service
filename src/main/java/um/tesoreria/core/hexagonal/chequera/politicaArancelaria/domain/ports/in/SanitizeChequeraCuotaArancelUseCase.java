@@ -1,6 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in;
 
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
 
 import java.math.BigDecimal;
 
@@ -18,7 +18,7 @@ public interface SanitizeChequeraCuotaArancelUseCase {
      *                           El producto 2 (matrícula) nunca lleva beca.
      * @return {@code true} si algún importe fue corregido (el cálculo no correspondía); {@code false} si ya estaba bien
      */
-    boolean sanitize(ChequeraCuota chequeraCuota, Integer serieArancelTipoId, Integer lectivoId,
+    boolean sanitize(PoliticaArancelariaCuota chequeraCuota, Integer serieArancelTipoId, Integer lectivoId,
                      BigDecimal becaPorcentaje);
 
 }

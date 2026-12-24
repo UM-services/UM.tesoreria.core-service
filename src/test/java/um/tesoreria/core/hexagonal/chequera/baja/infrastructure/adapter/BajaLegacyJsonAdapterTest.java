@@ -17,12 +17,12 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraS
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByIdUseCase;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.GetTipoChequeraByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadByIdUseCase;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraGeografica;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.lectivo.domain.ports.in.GetLectivoByIdUseCase;
 import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
@@ -75,9 +75,9 @@ class BajaLegacyJsonAdapterTest {
         when(bajaRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(1, 1, 236L))
                 .thenReturn(Optional.of(baja));
 
-        var geografica = new Geografica(1, "Mendoza", (byte) 0);
+        var geografica = new TipoChequeraGeografica(1, "Mendoza", (byte) 0);
         geografica.setAudit(LocalDateTime.of(2018, 5, 5, 6, 30, 6), LocalDateTime.of(2019, 8, 25, 22, 44, 44));
-        var clase = ClaseChequera.builder()
+        var clase = TipoChequeraClase.builder()
                 .claseChequeraId(1).nombre("PreUniversitario").preuniversitario((byte) 1).grado((byte) 0)
                 .posgrado((byte) 0).curso((byte) 0).secundario((byte) 0).titulo((byte) 0).tramite((byte) 0).build();
         clase.setAudit(LocalDateTime.of(2018, 5, 5, 6, 56, 18), LocalDateTime.of(2023, 4, 16, 10, 41, 38));

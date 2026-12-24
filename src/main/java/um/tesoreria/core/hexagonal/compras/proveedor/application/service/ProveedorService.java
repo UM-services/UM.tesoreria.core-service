@@ -4,13 +4,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorPagina;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorSearch;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.*;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import um.tesoreria.core.model.PaginatedResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -44,7 +44,7 @@ public class ProveedorService {
         return getLastProveedorUseCase.getLastProveedor();
     }
 
-    public PaginatedResponse<Proveedor> getPaginated(int page, int size) {
+    public ProveedorPagina getPaginated(int page, int size) {
         return getPaginatedProveedoresUseCase.getPaginatedProveedores(page, size);
     }
 

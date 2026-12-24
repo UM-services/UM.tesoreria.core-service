@@ -10,12 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.application.service.AlumnoGuaraniService;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.AlumnoGuarani;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonalesResultado;
-import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.AlumnoDeteccionRequest;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PreuniversitarioSolicitud;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.AlumnoGuaraniRequest;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.PersonalesResponse;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.mapper.AlumnoGuaraniDtoMapper;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/tesoreria/core/guarani/alumno")
@@ -29,7 +27,8 @@ public class AlumnoGuaraniController {
     @PostMapping("/create/preuniversitario")
     public ResponseEntity<AlumnoGuarani> createPreuniversitario(@RequestBody PersonalesResponse request) {
         log.debug("\n\nProcessing AlumnoGuaraniController.createPreuniversitario\n\n");
-        AlumnoGuarani created = alumnoGuaraniService.createPreuniversitario(request);
+        PreuniversitarioSolicitud solicitud = dtoMapper.toPreuniversitarioSolicitud(request);
+        AlumnoGuarani created = alumnoGuaraniService.createPreuniversitario(solicitud);
         return ResponseEntity.ok(created);
     }
 

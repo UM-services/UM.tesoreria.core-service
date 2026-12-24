@@ -3,15 +3,15 @@ package um.tesoreria.core.hexagonal.umhub.consulta.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetDeudaPersonaUseCase;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.VencimientoDto;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeuda;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeudaChequera;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeudaTipo;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaVencimiento;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.TipoDocumentoConsulta;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.in.GetConsultaDeudaUseCase;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.in.GetConsultaPersonaUseCase;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.out.ConsultaDeudaGateway;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,7 +22,7 @@ import java.util.Optional;
 /**
  * Deuda agregada por numero de documento: recorre todos los tipos registrados bajo el
  * numero (mismo titular, resuelto por GetConsultaPersonaUseCase) y fusiona los
- * resultados del caso de uso existente de la slice personas sin modificar su firma.
+ * resultados del caso de uso existente de personas.
  */
 @Component
 @Slf4j
@@ -30,7 +30,7 @@ import java.util.Optional;
 public class GetConsultaDeudaUseCaseImpl implements GetConsultaDeudaUseCase {
 
     private final GetConsultaPersonaUseCase getConsultaPersonaUseCase;
-    private final GetDeudaPersonaUseCase getDeudaPersonaUseCase;
+    private final ConsultaDeudaGateway deudaGateway;
 
     @Override
     public Optional<ConsultaDeuda> findByNumeroDocumento(BigDecimal numeroDocumento, boolean extended) {
@@ -41,13 +41,14 @@ public class GetConsultaDeudaUseCaseImpl implements GetConsultaDeudaUseCase {
 
         int cuotas = 0;
         BigDecimal deudaTotal = BigDecimal.ZERO;
-        List<DeudaChequeraDto> deudas = new ArrayList<>();
-        List<VencimientoDto> vencimientos = new ArrayList<>();
+        List<ConsultaDeudaChequera> deudas = new ArrayList<>();
+        List<ConsultaVencimiento> vencimientos = new ArrayList<>();
 
         for (TipoDocumentoConsulta tipo : persona.get().getDocumentos()) {
-            DeudaPersonaDto deudaTipo = extended
-                    ? getDeudaPersonaUseCase.deudaByPersonaExtended(numeroDocumento, tipo.getDocumentoId())
-                    : getDeudaPersonaUseCase.deudaByPersona(numeroDocumento, tipo.getDocumentoId());
+            ConsultaDeudaTipo deudaTipo = deudaGateway.getDeuda(numeroDocumento, tipo.getDocumentoId(), extended);
+            if (deudaTipo == null) {
+                continue;
+            }
             if (deudaTipo.getCuotas() != null) {
                 cuotas += deudaTipo.getCuotas();
             }

@@ -1,7 +1,7 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.service;
 
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaConsistencia;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaPersonaResultado;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
 
 import java.util.List;
 
@@ -13,6 +13,6 @@ import java.util.List;
  * presupuesto de tiempo; no se incluyen en {@code preferencias}.</p>
  */
 public record PoliticaArancelariaPersonaCompleta(PoliticaArancelariaPersonaResultado resultado,
-                                                 List<ConsistenciaContexto> preferencias,
+                                                 List<PoliticaArancelariaConsistencia> preferencias,
                                                  int preferenciasOmitidasPorTiempo) {
 }

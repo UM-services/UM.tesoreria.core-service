@@ -3,16 +3,13 @@ package um.tesoreria.core.hexagonal.umhub.consulta.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.documento.application.service.DocumentoService;
-import um.tesoreria.core.hexagonal.personas.documento.domain.model.Documento;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDomicilio;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDomicilioDatos;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersonaDatos;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.TipoDocumentoConsulta;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.in.GetConsultaPersonaUseCase;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.out.ConsultaPersonaGateway;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.ports.out.UbicacionNombrePort;
 
 import java.math.BigDecimal;
@@ -31,20 +28,18 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase {
 
-    private final PersonaService personaService;
-    private final DomicilioService domicilioService;
-    private final DocumentoService documentoService;
+    private final ConsultaPersonaGateway consultaPersonaGateway;
     private final UbicacionNombrePort ubicacionNombrePort;
 
     @Override
     public Optional<ConsultaPersona> findByNumeroDocumento(BigDecimal numeroDocumento) {
-        List<Persona> filas = personaService.findAllByNumeroDocumento(numeroDocumento);
+        List<ConsultaPersonaDatos> filas = consultaPersonaGateway.findByNumeroDocumento(numeroDocumento);
         if (filas.isEmpty()) {
             return Optional.empty();
         }
 
-        Persona primaria = filas.getFirst();
-        List<Persona> mismoTitular = filas.stream()
+        ConsultaPersonaDatos primaria = filas.getFirst();
+        List<ConsultaPersonaDatos> mismoTitular = filas.stream()
                 .filter(fila -> mismaIdentidad(primaria, fila))
                 .toList();
         if (mismoTitular.size() < filas.size()) {
@@ -66,13 +61,13 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
                                 .nombre(resolverNombreDocumento(fila.getDocumentoId()))
                                 .build())
                         .toList())
-                .domicilio(domicilioService.findFirstByPersonaId(numeroDocumento)
+                .domicilio(consultaPersonaGateway.findDomicilioByPersonaId(numeroDocumento)
                         .map(this::toConsultaDomicilio)
                         .orElse(null))
                 .build());
     }
 
-    private boolean mismaIdentidad(Persona a, Persona b) {
+    private boolean mismaIdentidad(ConsultaPersonaDatos a, ConsultaPersonaDatos b) {
         return normalizado(a.getApellido()).equals(normalizado(b.getApellido()))
                 && normalizado(a.getNombre()).equals(normalizado(b.getNombre()));
     }
@@ -83,15 +78,14 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
 
     private String resolverNombreDocumento(Integer documentoId) {
         try {
-            Documento documento = documentoService.findByDocumentoId(documentoId);
-            return documento == null ? null : documento.getNombre();
+            return consultaPersonaGateway.findDocumentoNombre(documentoId);
         } catch (RuntimeException e) {
             log.debug("No se pudo resolver el nombre del tipo de documento {}", documentoId);
             return null;
         }
     }
 
-    private ConsultaDomicilio toConsultaDomicilio(Domicilio domicilio) {
+    private ConsultaDomicilio toConsultaDomicilio(ConsultaDomicilioDatos domicilio) {
         return ConsultaDomicilio.builder()
                 .calle(domicilio.getCalle())
                 .puerta(domicilio.getPuerta())
@@ -109,7 +103,7 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
                 .build();
     }
 
-    private String resolverNombreProvincia(Domicilio domicilio) {
+    private String resolverNombreProvincia(ConsultaDomicilioDatos domicilio) {
         if (domicilio.getFacultadId() == null || domicilio.getProvinciaId() == null) {
             return null;
         }
@@ -123,7 +117,7 @@ public class GetConsultaPersonaUseCaseImpl implements GetConsultaPersonaUseCase 
         }
     }
 
-    private String resolverNombreLocalidad(Domicilio domicilio) {
+    private String resolverNombreLocalidad(ConsultaDomicilioDatos domicilio) {
         if (domicilio.getFacultadId() == null || domicilio.getProvinciaId() == null
                 || domicilio.getLocalidadId() == null) {
             return null;

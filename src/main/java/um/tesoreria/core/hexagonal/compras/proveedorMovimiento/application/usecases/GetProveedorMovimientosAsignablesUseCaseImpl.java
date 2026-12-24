@@ -2,13 +2,12 @@ package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.usec
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientosAsignablesUseCase;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorArticuloCompraRepository;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoComprobanteGateway;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -18,7 +17,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class GetProveedorMovimientosAsignablesUseCaseImpl implements GetProveedorMovimientosAsignablesUseCase {
     private final ProveedorMovimientoRepository repository;
-    private final ComprobanteService comprobanteService;
+    private final ProveedorMovimientoComprobanteGateway comprobanteGateway;
     private final ProveedorArticuloCompraRepository proveedorArticuloCompraRepository;
 
     @Override
@@ -26,10 +25,7 @@ public class GetProveedorMovimientosAsignablesUseCaseImpl implements GetProveedo
             Integer proveedorId, OffsetDateTime desde, OffsetDateTime hasta,
             Integer geograficaId, Boolean todos) {
 
-        List<Comprobante> comprobantes = comprobanteService.findAllByTipoTransaccionId(3);
-        List<Integer> comprobanteIds = comprobantes.stream()
-                .map(Comprobante::getComprobanteId)
-                .collect(Collectors.toList());
+        List<Integer> comprobanteIds = comprobanteGateway.findComprobanteIdsByTipoTransaccion(3);
 
         List<Long> proveedorMovimientoIds;
         if (geograficaId == 0) {

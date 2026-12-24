@@ -3,10 +3,7 @@ package um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.persistenc
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.persistence.entity.ChequeraCuotaEntity;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.persistence.entity.ReservaVacanteEntity;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifier;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -67,17 +64,5 @@ public class MercadoPagoContextEntity extends Auditable {
     private BigDecimal importePagado = BigDecimal.ZERO;
 
     private String payment;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "chequeraCuotaId", referencedColumnName = "chc_id", insertable = false, updatable = false)
-    private ChequeraCuotaEntity chequeraCuota;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name  = "reservaVacanteId", insertable = false, updatable = false)
-    private ReservaVacanteEntity reservaVacante;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 
 }

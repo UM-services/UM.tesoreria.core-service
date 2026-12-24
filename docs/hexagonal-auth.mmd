@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Auth (v15.0.0)
+title: Arquitectura Hexagonal - Módulo Auth (v16.0.6)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -30,6 +30,8 @@ flowchart TD
 
     subgraph Externo ["Externo (External)"]
         JPAR["JpaRepository<br/>Spring Data"]
+        UAC["UsuarioAuthUseCase<br/>Puerto público Usuarios"]
+        GEO["GetGeograficaByIdUseCase<br/>Puerto público Geográfica"]
         HASH["Apache Commons Codec<br/>SHA-256 Hashing"]
         SEC["Spring Security OAuth2 JOSE<br/>Nimbus RS256"]
         ALC["Dependencia y Facultad<br/>Rol y UsuarioRol"]
@@ -53,8 +55,9 @@ flowchart TD
     CPI -->|valida| UA
 
     UAR -->|implementa| JPA
-    JPA -->|usa| MAP
-    JPA -->|persiste| JPAR
+    JPA -->|delega| UAC
+    JPA -->|mapea| MAP
+    UAC -->|persiste| JPAR
     JPA -->|gestiona| UA
 
     AC -->|recibe| DTO
@@ -64,6 +67,7 @@ flowchart TD
     AC -->|valida Bearer| SEC
     ADM -->|emite token| JTS
     ADM -->|construye| DTO
+    ADM -->|resuelve sede| GEO
     JTS -->|codifica con JwtEncoder| JC
     JTS -->|resuelve alcance| ALC
     JC -->|implementa| SEC
@@ -89,6 +93,8 @@ flowchart TD
     style JTS fill:#e8f5e8
     style JC fill:#e8f5e8
     style JIF fill:#e8f5e8
+    style UAC fill:#e8f5e8
+    style GEO fill:#e8f5e8
     style SEC fill:#eceff1
     style ALC fill:#eceff1
     style GW fill:#eceff1

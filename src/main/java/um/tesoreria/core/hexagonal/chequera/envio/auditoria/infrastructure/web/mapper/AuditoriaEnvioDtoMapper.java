@@ -10,9 +10,10 @@ import um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.d
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.dto.AuditoriaEnvioResponse;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.dto.AuditoriaEventoResponse;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.dto.ReenvioChequeraResponse;
-import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Component
 public class AuditoriaEnvioDtoMapper {
@@ -84,13 +85,9 @@ public class AuditoriaEnvioDtoMapper {
                 cuota.getImporte3());
     }
 
-    public ReenvioChequeraResponse toResponse(EnvioSolicitud solicitud) {
-        return new ReenvioChequeraResponse(
-                solicitud.getSolicitudId(),
-                solicitud.getChequeraId(),
-                solicitud.getEstado() == null ? null : solicitud.getEstado().name(),
-                solicitud.getIntentos(),
-                solicitud.getEnviadoAt());
+    public ReenvioChequeraResponse toResponse(UUID solicitudId, Long chequeraId, String estado,
+                                              int intentos, OffsetDateTime enviadoAt) {
+        return new ReenvioChequeraResponse(solicitudId, chequeraId, estado, intentos, enviadoAt);
     }
 
 }

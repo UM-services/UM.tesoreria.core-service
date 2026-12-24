@@ -2,6 +2,33 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.6] - 2026-12-24
+
+### Added
+
+- **refactor(hexagonal) — cierre total de la limpieza cross-slice (2026-12-22 a 2026-12-24)**: `cross-slice-baseline.txt` queda en **0 entradas** (`2` líneas de cabecera); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` en 0 (`1/1` líneas). Se retiraron las entradas restantes de `auth`, `contratos/*`, `cobranza/*`, `personas/*`, `chequera/*`, `compras/*`, `contable/*`, `dependencias/*`, `guarani/*`, `mercadoPagoContext`, `pagos/*`, `umhub/consulta` y `usuarios/*`, con dominio puro, read models/DTOs/mappers locales, gateways outbound y puertos públicos en los slices dueños, preservando rutas, permisos, transacciones, DDL y JSON. No quedan fuentes `.kt`, paquetes `legacy/` ni `controller/`/`service/`/`repository/` raíz; `hexagonal/` contiene **152 slices con capas** y `model/` conserva sólo `Auditable`. Sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- **fix(contratos/cursoCargoContratado)**: `CursoCargoContratadoService` se movió de `application.service/` a `application/service/`; usa `CursoCargoContratadoRepository` y excepción local, y controller/mapper trabajan con dominio conservando `created`, `updated`, `periodo` y `contratadoPersona`.
+- **refactor(guard y gateways finales)**: se agregaron `CrossSliceArchitectureGuardTest` con verificación de capas reconocidas y prohibición de `client`/`configuration` en `application/`; se sumaron `MercadoPagoPreferenceGateway`/`Adapter` y `EnvioSedeAccessGateway`/`Adapter`; `SecuenciaAnual`, `SecuenciaAnualRepository` y `ReservaCorrelativoAnual` quedaron en `domain`/`infrastructure` de `compras/correlativo`.
+- **refactor(legacy)**: eliminados los paquetes raíz `core/extern/` (25 clases) y `core/exception/` (17 clases), los 5 modelos residuales no `Auditable` de `core/model/` (`CursoFusionContratado`, `DomicilioHistorico`, `PageRequest`, `PaginatedResponse`, `model/dto/ProveedorArticuloAsignableDto`), `Jsonifier`, `Jsonifyable` y la dependencia/bean `ModelMapper`; el código usa mapeos explícitos y `ObjectMapper` de Spring en `AsientoIngresoJobMapper`/`JsonFacturacionAdapter`; `KafkaConsumerConfig` deduplica su mapper. Sin cambios de rutas, DTOs, permisos, DDL ni JSON.
+- **fix(docs)**: el visor de documentación registra los **154 diagramas** `.mmd` (137 hexagonales) en `docs/script.js` y `docs/index.html`, con 41 contenedores/entradas agregados; se actualizaron los diagramas de los slices limpiados y se retiraron referencias a `Jsonifier`/`Jsonifyable`/`ModelMapper` en `dependencias.mmd`, `hexagonal-facturacionElectronicaAutomatica.mmd`, `hexagonal-track.mmd`, `hexagonal-domicilio.mmd`, `hexagonal-persona.mmd`, `hexagonal-asiento.mmd` y `hexagonal-cuentaMovimiento.mmd`.
+
+### Changed
+
+- **chore(architecture)**: allowlists shrink-only en **0/0/0** entradas (`2/1/1` líneas); `AGENTS.md`, `README.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados a `16.0.6`.
+- **test**: tests reubicados desde `core/controller` y `hexagonal/persona` a los paquetes de sus slices y `src/test/resources/application.yml` con `spring.jpa.open-in-view: false`.
+- **build/ci**: Dockerfile runtime-only con `.dockerignore` (JAR compilado fuera de Docker), subida/descarga del JAR como artefacto en los workflows y `surefire.forkCount` configurable (CI usa 2).
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL; sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- Verificación Mermaid local: servido `docs/` por HTTP en `http://127.0.0.1:8765/index.html` y abierto en Chrome headless (`chrome-headless-shell 156.0.8078.4`): **154/154 diagramas** renderizados como SVG visible, 0 SVG de error, sin errores de consola ni promesas rechazadas; únicos 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json` (artefactos de CI).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24, sin commits): 773 archivos (400 modificados, 307 agregados, 50 eliminados y 16 renombrados); `pom.xml` fija `16.0.6`; cierre total de la limpieza cross-slice (allowlists 0/0/0), centralización/orden de gateways finales, eliminación de `core/extern/`, `core/exception/`, modelos muertos, `ModelMapper`, `Jsonifier`/`Jsonifyable`, mapeos explícitos y docs/visor con 154 diagramas; refactor interno + documentación ⇒ **patch** (`16.0.5` → `16.0.6`). No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.0.5] - 2026-12-22
 
 ### Added

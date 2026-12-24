@@ -15,8 +15,8 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.w
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaMasivaRequest;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaPersonaResponse;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaPreferenciaResponse;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaConsistencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaEstadoConsistencia;
 
 import java.util.List;
 
@@ -44,12 +44,12 @@ public class PoliticaArancelariaMasivaDtoMapper {
 
     public PoliticaArancelariaPersonaResponse toResponse(PoliticaArancelariaPersonaCompleta completa) {
         var resultado = completa.resultado();
-        List<ConsistenciaContexto> preferencias = completa.preferencias();
-        int actualizadas = contar(preferencias, EstadoConsistencia.ACTUALIZADO);
-        int consistentes = contar(preferencias, EstadoConsistencia.CONSISTENTE);
-        int errores = contar(preferencias, EstadoConsistencia.ERROR)
-                + contar(preferencias, EstadoConsistencia.PREFERENCIA_NO_ENCONTRADA)
-                + contar(preferencias, EstadoConsistencia.CUOTA_NO_ENCONTRADA);
+        List<PoliticaArancelariaConsistencia> preferencias = completa.preferencias();
+        int actualizadas = contar(preferencias, PoliticaArancelariaEstadoConsistencia.ACTUALIZADO);
+        int consistentes = contar(preferencias, PoliticaArancelariaEstadoConsistencia.CONSISTENTE);
+        int errores = contar(preferencias, PoliticaArancelariaEstadoConsistencia.ERROR)
+                + contar(preferencias, PoliticaArancelariaEstadoConsistencia.PREFERENCIA_NO_ENCONTRADA)
+                + contar(preferencias, PoliticaArancelariaEstadoConsistencia.CUOTA_NO_ENCONTRADA);
         int omitidas = preferencias.size() - actualizadas - consistentes - errores
                 + completa.preferenciasOmitidasPorTiempo();
         return PoliticaArancelariaPersonaResponse.builder()
@@ -72,7 +72,7 @@ public class PoliticaArancelariaMasivaDtoMapper {
                 .build();
     }
 
-    public PoliticaArancelariaPreferenciaResponse toResponse(ConsistenciaContexto item) {
+    public PoliticaArancelariaPreferenciaResponse toResponse(PoliticaArancelariaConsistencia item) {
         return PoliticaArancelariaPreferenciaResponse.builder()
                 .chequeraCuotaId(item.getChequeraCuotaId())
                 .cuotaKey(item.getCuotaKey())
@@ -87,7 +87,7 @@ public class PoliticaArancelariaMasivaDtoMapper {
                 .build();
     }
 
-    private int contar(List<ConsistenciaContexto> preferencias, EstadoConsistencia estado) {
+    private int contar(List<PoliticaArancelariaConsistencia> preferencias, PoliticaArancelariaEstadoConsistencia estado) {
         return (int) preferencias.stream().filter(item -> item.getEstado() == estado).count();
     }
 

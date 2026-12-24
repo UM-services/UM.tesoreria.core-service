@@ -19,8 +19,4 @@ public class TipoDocumentoGuarani {
     private String expRegularValidacion;
     private String expRegularMensaje;
 
-    public String jsonify() {
-        return um.tesoreria.core.util.Jsonifier.builder(this).build();
-    }
-
 }

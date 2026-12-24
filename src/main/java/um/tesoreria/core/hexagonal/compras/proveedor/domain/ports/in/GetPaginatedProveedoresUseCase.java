@@ -1,8 +1,7 @@
 package um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in;
 
-import um.tesoreria.core.model.PaginatedResponse;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorPagina;
 
 public interface GetPaginatedProveedoresUseCase {
-    PaginatedResponse<Proveedor> getPaginatedProveedores(int page, int size);
+    ProveedorPagina getPaginatedProveedores(int page, int size);
 }

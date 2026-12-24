@@ -13,14 +13,14 @@ import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructur
 import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.persistence.repository.JpaLectivoTotalImputacionRepository;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.ports.in.GetProductoByIdUseCase;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.GetTipoChequeraByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadByIdUseCase;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraGeografica;
 import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
 import um.tesoreria.core.hexagonal.lectivo.domain.ports.in.GetLectivoByIdUseCase;
 
@@ -222,8 +222,8 @@ class JpaLectivoTotalImputacionRepositoryAdapterTest {
         when(getTipoChequeraByIdUseCase.getTipoChequeraById(608)).thenReturn(Optional.of(TipoChequera.builder()
                 .tipoChequeraId(608).nombre("Matrícula").prefijo("$").geograficaId(1).claseChequeraId(2)
                 .imprimir((byte) 0).contado((byte) 0).multiple((byte) 0)
-                .geografica(new Geografica(1, "Mendoza", (byte) 0))
-                .claseChequera(ClaseChequera.builder().claseChequeraId(2).nombre("Grado")
+                .geografica(new TipoChequeraGeografica(1, "Mendoza", (byte) 0))
+                .claseChequera(TipoChequeraClase.builder().claseChequeraId(2).nombre("Grado")
                         .preuniversitario((byte) 0).grado((byte) 1).posgrado((byte) 0)
                         .curso((byte) 0).secundario((byte) 0).titulo((byte) 0).tramite((byte) 0).build())
                 .build()));

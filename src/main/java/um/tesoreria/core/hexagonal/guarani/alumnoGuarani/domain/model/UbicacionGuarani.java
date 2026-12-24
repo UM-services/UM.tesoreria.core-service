@@ -25,8 +25,4 @@ public class UbicacionGuarani {
     private BigDecimal latitud;
     private BigDecimal longitud;
 
-    public String jsonify() {
-        return um.tesoreria.core.util.Jsonifier.builder(this).build();
-    }
-
 }

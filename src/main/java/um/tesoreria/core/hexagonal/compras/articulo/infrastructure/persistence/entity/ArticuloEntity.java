@@ -2,7 +2,6 @@ package um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.
 
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -58,9 +57,5 @@ public class ArticuloEntity extends Auditable {
     @Builder.Default
     @Column(name = "art_habilitado")
     private Byte habilitado = 0;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "art_cuenta", insertable = false, updatable = false)
-    private CuentaEntity cuenta;
 
 }

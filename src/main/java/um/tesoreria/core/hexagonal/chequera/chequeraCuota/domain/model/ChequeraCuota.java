@@ -61,10 +61,6 @@ public class ChequeraCuota {
                 + this.alternativaId + "." + this.cuotaId;
     }
 
-    public String jsonify() {
-        return toString();
-    }
-
     /**
      * Producto 2 (matrícula) no admite beca. Misma regla que
      * {@code ReglasEmision.PRODUCTO_SIN_BECA_ID} de la emisión; mantenerlas sincronizadas.

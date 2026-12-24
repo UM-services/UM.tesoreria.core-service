@@ -4,13 +4,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJob;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeneracionTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoGeneracionFila;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionAlcanceGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.GeneracionJobRepository;
 
 import java.time.OffsetDateTime;
@@ -34,7 +33,7 @@ public class GeneracionJobService {
             GeneracionTareaEstado.EMITIDA);
 
     private final GeneracionJobRepository repository;
-    private final AlcanceLockService lockService;
+    private final EmisionAlcanceGateway alcanceGateway;
     private final TransactionOperations transaction;
 
     public Optional<GeneracionJob> reclamarSiguiente() {
@@ -152,8 +151,7 @@ public class GeneracionJobService {
 
     /** Libera el bloqueo del alcance si el job es el dueño (no si lo posee un proceso). */
     private void liberarAlcance(GeneracionJob job) {
-        lockService.liberarSiCorresponde(
-                new AlcanceChequera(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId()));
+        alcanceGateway.liberarSiCorresponde(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId());
     }
 
     private static String recortar(String texto, int largo) {

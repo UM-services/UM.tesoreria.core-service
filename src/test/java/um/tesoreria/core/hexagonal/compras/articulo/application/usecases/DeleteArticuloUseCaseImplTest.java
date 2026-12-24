@@ -7,11 +7,10 @@ import um.tesoreria.core.hexagonal.compras.articulo.application.exception.Articu
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloException;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ReferenciaArticulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloHistorialGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloRepository;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloUbicacionGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ReferenciasArticuloRepository;
-import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.in.RegistrarEscrituraHistorialUseCase;
-import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
-import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloUseCase;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,19 +29,19 @@ class DeleteArticuloUseCaseImplTest {
 
     private ArticuloRepository repository;
     private ReferenciasArticuloRepository referencias;
-    private DeleteUbicacionArticulosByArticuloUseCase vinculos;
-    private RegistrarEscrituraHistorialUseCase historial;
+    private ArticuloUbicacionGateway vinculos;
+    private ArticuloHistorialGateway historial;
     private DeleteArticuloUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         repository = mock(ArticuloRepository.class);
         referencias = mock(ReferenciasArticuloRepository.class);
-        vinculos = mock(DeleteUbicacionArticulosByArticuloUseCase.class);
-        historial = mock(RegistrarEscrituraHistorialUseCase.class);
+        vinculos = mock(ArticuloUbicacionGateway.class);
+        historial = mock(ArticuloHistorialGateway.class);
         useCase = new DeleteArticuloUseCaseImpl(repository, referencias, vinculos, historial);
         when(referencias.findReferencias(any())).thenReturn(List.of());
-        when(vinculos.deleteByArticuloId(any())).thenReturn(List.of());
+        when(vinculos.eliminarVinculos(any())).thenReturn(ArticuloUbicacionGateway.Resultado.ok());
     }
 
     @Test
@@ -54,7 +53,7 @@ class DeleteArticuloUseCaseImplTest {
         InOrder orden = inOrder(repository, referencias, vinculos, historial);
         orden.verify(repository).findByIdForUpdate(5L);
         orden.verify(referencias).findReferencias(5L);
-        orden.verify(vinculos).deleteByArticuloId(5L);
+        orden.verify(vinculos).eliminarVinculos(5L);
         orden.verify(repository).deleteById(5L);
         orden.verify(historial).registrarBaja("articulo", "5", ArticuloEstado.de(Articulo.builder().articuloId(5L).build()));
     }
@@ -86,9 +85,9 @@ class DeleteArticuloUseCaseImplTest {
     @Test
     void bloqueoAlBorrarVinculos_saleComoConflictoDelArticulo_conservandoSiSeReintenta() {
         when(repository.findByIdForUpdate(5L)).thenReturn(Optional.of(Articulo.builder().articuloId(5L).build()));
-        when(vinculos.deleteByArticuloId(5L))
-                .thenThrow(new UbicacionArticuloConflictException(true, "interbloqueo"))
-                .thenThrow(UbicacionArticuloConflictException.bloqueado("espera vencida"));
+        when(vinculos.eliminarVinculos(5L))
+                .thenReturn(ArticuloUbicacionGateway.Resultado.conflicto(true, false))
+                .thenReturn(ArticuloUbicacionGateway.Resultado.conflicto(false, true));
 
         assertThatThrownBy(() -> useCase.deleteArticulo(5L))
                 .isInstanceOfSatisfying(ArticuloConflictException.class, ex -> {
@@ -103,7 +102,7 @@ class DeleteArticuloUseCaseImplTest {
     @Test
     void conflictoQueNoEsBloqueo_saleComoConflictoYNoComoBloqueo() {
         when(repository.findByIdForUpdate(5L)).thenReturn(Optional.of(Articulo.builder().articuloId(5L).build()));
-        when(vinculos.deleteByArticuloId(5L)).thenThrow(new UbicacionArticuloConflictException(false, "otro choque"));
+        when(vinculos.eliminarVinculos(5L)).thenReturn(ArticuloUbicacionGateway.Resultado.conflicto(false, false));
 
         assertThatThrownBy(() -> useCase.deleteArticulo(5L))
                 .isInstanceOfSatisfying(ArticuloConflictException.class, ex -> {

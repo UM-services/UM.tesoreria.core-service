@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.usecases.GetMateriasInscriptasUseCaseImpl;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.usecases.LogCapture;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.EstadoMaterias;
@@ -73,7 +73,7 @@ class MateriasInscriptasEnsambladoTest {
                 .tipoChequeraId(2).chequeraSerieId(12345L).lectivoId(37).geograficaId(4)
                 .personaId(new BigDecimal("30123456")).documentoId(2).build()));
         when(getTipoChequeraByIdUseCase.getTipoChequeraById(2)).thenReturn(Optional.of(TipoChequera.builder().tipoChequeraId(2)
-                .claseChequera(ClaseChequera.builder().claseChequeraId(2).grado((byte) 1).build()).build()));
+                .claseChequera(TipoChequeraClase.builder().claseChequeraId(2).grado((byte) 1).build()).build()));
         when(getFacultadByIdUseCase.getById(1)).thenReturn(Optional.of(Facultad.builder().facultadId(1).build()));
         when(findInscripcionesGuaraniUseCase.findByDocumentoAndAnioAcademico(any(), any(), any())).thenReturn(List.of());
     }

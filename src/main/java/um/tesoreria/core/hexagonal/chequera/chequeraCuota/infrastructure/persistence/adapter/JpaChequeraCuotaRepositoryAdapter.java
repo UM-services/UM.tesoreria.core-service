@@ -197,6 +197,23 @@ public class JpaChequeraCuotaRepositoryAdapter implements ChequeraCuotaRepositor
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<ChequeraCuota> findByChequeraCuotaIdEscalar(Long chequeraCuotaId) {
+        return jpaChequeraCuotaRepository.findByChequeraCuotaId(chequeraCuotaId).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChequeraCuota> findAllByIdEscalar(List<Long> chequeraCuotaIds) {
+        if (chequeraCuotaIds == null || chequeraCuotaIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaChequeraCuotaRepository.findAllById(chequeraCuotaIds).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
     @Transactional
     public Optional<ChequeraCuota> findByChequeraCuotaIdForUpdate(Long chequeraCuotaId) {
         return jpaChequeraCuotaRepository.findWithLockByChequeraCuotaId(chequeraCuotaId).map(this::toDomain);

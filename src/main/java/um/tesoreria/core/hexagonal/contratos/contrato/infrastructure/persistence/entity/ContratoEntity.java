@@ -13,11 +13,7 @@ import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.util.Jsonifier;
 
 /**
  * @author daniel
@@ -113,24 +109,5 @@ public class ContratoEntity extends Auditable implements Serializable {
 	@Builder.Default
 	@Column(name = "con_ajuste")
 	private Byte ajuste = 0;
-
-    @OneToOne(optional = true)
-	@JoinColumn(name = "con_fac_id", insertable = false, updatable = false)
-	private FacultadEntity facultad;
-
-    @OneToOne(optional = true)
-	@JoinColumn(name = "con_geo_id", insertable = false, updatable = false)
-	private GeograficaEntity geografica;
-
-    @OneToOne(optional = true)
-    @JoinColumns({
-            @JoinColumn(name = "con_per_id", referencedColumnName = "per_id", insertable = false, updatable = false),
-            @JoinColumn(name = "con_doc_id", referencedColumnName = "per_doc_id", insertable = false, updatable = false)
-    })
-    private PersonaEntity persona;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 
 }

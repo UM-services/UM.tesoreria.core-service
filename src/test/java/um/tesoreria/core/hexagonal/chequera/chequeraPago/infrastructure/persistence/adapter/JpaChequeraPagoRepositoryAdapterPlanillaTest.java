@@ -1,8 +1,8 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.adapter;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoReferenciaGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.mapper.ChequeraPagoMapper;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.repository.JpaChequeraPagoRepository;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
@@ -21,11 +21,11 @@ class JpaChequeraPagoRepositoryAdapterPlanillaTest {
 
     private final JpaChequeraPagoRepository repository = mock(JpaChequeraPagoRepository.class);
     private final ChequeraPagoMapper mapper = mock(ChequeraPagoMapper.class);
-    private final ChequeraCuotaService chequeraCuotaService = mock(ChequeraCuotaService.class);
+    private final ChequeraPagoReferenciaGateway referenciaGateway = mock(ChequeraPagoReferenciaGateway.class);
     private final GetChequeraSerieByFacultadUseCase getChequeraSerieByFacultadUseCase =
             mock(GetChequeraSerieByFacultadUseCase.class);
     private final JpaChequeraPagoRepositoryAdapter adapter =
-            new JpaChequeraPagoRepositoryAdapter(repository, mapper, chequeraCuotaService,
+            new JpaChequeraPagoRepositoryAdapter(repository, mapper, referenciaGateway,
                     getChequeraSerieByFacultadUseCase);
 
     // protects=la planilla se delega a la consulta de proyección con la sede; fails_when=arma entidades

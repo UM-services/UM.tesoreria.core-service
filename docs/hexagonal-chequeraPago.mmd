@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo ChequeraPago (v13.10.0)
+title: Arquitectura Hexagonal - Módulo ChequeraPago (v16.0.6 — sin deuda cross-slice)
 ---
 
 classDiagram
@@ -29,10 +29,52 @@ classDiagram
             +Integer verificador
             +Integer tipoPagoId
             +String idMercadoPago
-            +TipoPago tipoPago
-            +Producto producto
-            +ChequeraCuota chequeraCuota
+            +ChequeraPagoTipoPago tipoPago
+            +ChequeraPagoProducto producto
+            +ChequeraPagoCuota chequeraCuota
             +getCuotaKey() String
+        }
+
+        class ChequeraPagoTipoPago {
+            +Integer tipoPagoId
+            +String nombre
+        }
+
+        class ChequeraPagoProducto {
+            +Integer productoId
+            +String nombre
+        }
+
+        class ChequeraPagoCuota {
+            +Long chequeraCuotaId
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +ChequeraPagoCuotaFacultad facultad
+            +ChequeraPagoCuotaTipoChequera tipoChequera
+            +ChequeraPagoCuotaProducto producto
+            +ChequeraPagoCuotaChequeraSerie chequeraSerie
+        }
+
+        class ChequeraPagoReferenciaGateway {
+            << interface >>
+            +findAllTiposPago() Map~Integer, ChequeraPagoTipoPago~
+            +findAllProductos() Map~Integer, ChequeraPagoProducto~
+            +findCuotaEscalarById(Long) Optional~ChequeraPagoCuota~
+            +findCuotasEscalaresByIds(List~Long~) Map~Long, ChequeraPagoCuota~
+            +findCuotaEnriquecidaById(Long) Optional~ChequeraPagoCuota~
+            +findCuotaByUnique(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPagoCuota~
+            +actualizarCuotaPagada(Integer, Integer, Long, Integer, Integer, Integer, boolean)
+            +actualizarTotal(Integer, Integer, Long, Integer, Integer) boolean
+        }
+
+        class ChequeraPagoFacturacionGateway {
+            << interface >>
+            +findChequeraPagoIdsFacturados(List~Long~) Set~Long~
         }
 
         class ChequeraPagoPlanilla {
@@ -102,8 +144,7 @@ classDiagram
             -UpdateChequeraPagoUseCase updateChequeraPagoUseCase
             -DeleteChequeraPagoUseCase deleteChequeraPagoUseCase
             -ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase
-            -ChequeraCuotaService chequeraCuotaService
-            -ChequeraTotalService chequeraTotalService
+            -ChequeraPagoReferenciaGateway chequeraPagoReferenciaGateway
             +create(ChequeraPago) ChequeraPago
             +update(ChequeraPago) ChequeraPago
             +delete(Long)
@@ -137,7 +178,7 @@ classDiagram
             class FindPagosByTipoPagoAndFechaAcreditacionUseCaseImpl
             class FindPagosByTipoPagoAndFechaPagoUseCaseImpl
             class FindPagosPendientesFacturaUseCaseImpl {
-                -FacturacionElectronicaService facturacionElectronicaService
+                -ChequeraPagoFacturacionGateway facturacionGateway
             }
             class GetChequeraPagoByIdMercadoPagoUseCaseImpl
             class GetChequeraPagoByIdUseCaseImpl
@@ -149,6 +190,7 @@ classDiagram
             class DeletePagosByArchivoUseCaseImpl
             class ExistsPagosByChequeraUseCaseImpl
             class CreateChequeraPagoManualUseCaseImpl
+            class CreateChequeraPagoImportacionUseCaseImpl
     }
     namespace application {
 
@@ -173,6 +215,10 @@ classDiagram
         class DeletePagosByArchivoUseCase { << interface >> }
         class ExistsPagosByChequeraUseCase { << interface >> }
         class CreateChequeraPagoManualUseCase {
+            << interface >>
+            +createChequeraPago(Request) Long
+        }
+        class CreateChequeraPagoImportacionUseCase {
             << interface >>
             +createChequeraPago(Request) Long
         }
@@ -213,8 +259,7 @@ classDiagram
                 +findAllByFechaGreaterThanEqualAndFechaLessThanAndTipoPagoIdGreaterThan(OffsetDateTime, OffsetDateTime, Integer) List~ChequeraPagoEntity~
                 +findAllByTipoPagoIdAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPagoEntity~
                 +findAllByTipoPagoIdAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPagoEntity~
-                +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoId(Integer, Integer, Integer) List~ChequeraPagoEntity~
-                +findAllByFacultadIdAndTipoChequeraIdAndChequeraCuotaChequeraSerieLectivoIdAndChequeraCuotaChequeraSerieGeograficaId(Integer, Integer, Integer, Integer) List~ChequeraPagoEntity~
+                +findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(Integer, Integer, List~Long~) List~ChequeraPagoCuotaKeyProjection~
                 +findByChequeraPagoId(Long) Optional~ChequeraPagoEntity~
                 +findByIdMercadoPago(String) Optional~ChequeraPagoEntity~
                 +findTopByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaIdOrderByOrdenDesc(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPagoEntity~
@@ -226,8 +271,9 @@ classDiagram
             class JpaChequeraPagoRepositoryAdapter {
                 -JpaChequeraPagoRepository repository
                 -ChequeraPagoMapper mapper
-                -ChequeraCuotaService chequeraCuotaService
-                -fillChequeraCuotaId(ChequeraPagoEntity)
+                -ChequeraPagoReferenciaGateway chequeraPagoReferenciaGateway
+                -GetChequeraSerieByFacultadUseCase getChequeraSerieByFacultadUseCase
+                -fillChequeraCuotaId(ChequeraPagoEntity) boolean
                 -isValidChequeraPago(ChequeraPagoEntity) boolean
                 +findAllByTipoPagoAndAcreditacion(Integer, OffsetDateTime) List~ChequeraPago~
                 +findAllByTipoPagoAndFechaGreaterThanEqualAndFechaLessThan(Integer, OffsetDateTime, OffsetDateTime) List~ChequeraPago~
@@ -250,10 +296,23 @@ classDiagram
             }
 
             class ChequeraPagoMapper {
-                -ProductoMapper productoMapper
-                -ChequeraCuotaMapper chequeraCuotaMapper
                 +toDomain(ChequeraPagoEntity) ChequeraPago
                 +toEntity(ChequeraPago) ChequeraPagoEntity
+            }
+
+            class ChequeraPagoReferenciaGatewayAdapter {
+                +findAllTiposPago() Map~Integer, ChequeraPagoTipoPago~
+                +findAllProductos() Map~Integer, ChequeraPagoProducto~
+                +findCuotaEscalarById(Long) Optional~ChequeraPagoCuota~
+                +findCuotasEscalaresByIds(List~Long~) Map~Long, ChequeraPagoCuota~
+                +findCuotaEnriquecidaById(Long) Optional~ChequeraPagoCuota~
+                +findCuotaByUnique(Integer, Integer, Long, Integer, Integer, Integer) Optional~ChequeraPagoCuota~
+                +actualizarCuotaPagada(Integer, Integer, Long, Integer, Integer, Integer, boolean)
+                +actualizarTotal(Integer, Integer, Long, Integer, Integer) boolean
+            }
+
+            class ChequeraPagoFacturacionGatewayAdapter {
+                +findChequeraPagoIdsFacturados(List~Long~) Set~Long~
             }
     }
     namespace infrastructure_web {
@@ -321,9 +380,9 @@ classDiagram
                 +Integer verificador
                 +Integer tipoPagoId
                 +String idMercadoPago
-                +TipoPago tipoPago
-                +Producto producto
-                +ChequeraCuota chequeraCuota
+                +ChequeraPagoTipoPago tipoPago
+                +ChequeraPagoProducto producto
+                +ChequeraPagoCuota chequeraCuota
             }
             class ChequeraPagoDtoMapper {
                 +toDomain(ChequeraPagoRequest) ChequeraPago
@@ -349,8 +408,7 @@ classDiagram
     ChequeraPagoService --> FindPagosByArchivoUseCase : uses
     ChequeraPagoService --> DeletePagosByArchivoUseCase : uses
     ChequeraPagoService --> ExistsPagosByChequeraUseCase : uses
-    ChequeraPagoService --> ChequeraCuotaService : update pagado
-    ChequeraPagoService --> ChequeraTotalService : recalcula totales
+    ChequeraPagoService --> ChequeraPagoReferenciaGateway : actualiza cuota y totales
 
     CreateChequeraPagoUseCaseImpl ..|> CreateChequeraPagoUseCase : implements
     DeletePagosByChequeraUseCaseImpl ..|> DeletePagosByChequeraUseCase : implements
@@ -371,6 +429,8 @@ classDiagram
     DeletePagosByArchivoUseCaseImpl ..|> DeletePagosByArchivoUseCase : implements
     CreateChequeraPagoManualUseCaseImpl ..|> CreateChequeraPagoManualUseCase : implements
     CreateChequeraPagoManualUseCaseImpl --> CreateChequeraPagoUseCase : conserva observaciones y alta
+    CreateChequeraPagoImportacionUseCaseImpl ..|> CreateChequeraPagoImportacionUseCase : implements
+    CreateChequeraPagoImportacionUseCaseImpl --> CreateChequeraPagoUseCase : alta de importación
 
     CreateChequeraPagoUseCaseImpl --> ChequeraPagoRepository : uses
     DeletePagosByChequeraUseCaseImpl --> ChequeraPagoRepository : uses
@@ -390,19 +450,30 @@ classDiagram
     FindPagosByArchivoUseCaseImpl --> ChequeraPagoRepository : uses
     DeletePagosByArchivoUseCaseImpl --> ChequeraPagoRepository : uses
 
-    FindPagosPendientesFacturaUseCaseImpl --> FacturacionElectronicaService : uses
+    FindPagosPendientesFacturaUseCaseImpl --> ChequeraPagoFacturacionGateway : usa para excluir facturados
 
     JpaChequeraPagoRepositoryAdapter ..|> ChequeraPagoRepository : implements
     JpaChequeraPagoRepositoryAdapter --> JpaChequeraPagoRepository : uses
     JpaChequeraPagoRepositoryAdapter --> ChequeraPagoMapper : uses
-    JpaChequeraPagoRepositoryAdapter --> ChequeraCuotaService : uses
+    JpaChequeraPagoRepositoryAdapter --> ChequeraPagoReferenciaGateway : enriquece referencias
+    ChequeraPagoReferenciaGatewayAdapter ..|> ChequeraPagoReferenciaGateway : implements
+    ChequeraPagoFacturacionGatewayAdapter ..|> ChequeraPagoFacturacionGateway : implements
+    ChequeraPagoFacturacionGatewayAdapter --> FacturacionElectronicaPublicUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> GetChequeraCuotaEscalarUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> GetChequeraCuotaByIdUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> GetChequeraCuotaByUniqueUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> UpdateChequeraCuotaUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> GetAllTipoPagoUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> GetAllProductosUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> FindByUniqueChequeraTotalUseCase : puerto público
+    ChequeraPagoReferenciaGatewayAdapter --> UpdateChequeraTotalUseCase : puerto público
 
     ChequeraPagoMapper --> ChequeraPago : maps
     ChequeraPagoMapper --> ChequeraPagoEntity : maps
-    ChequeraPagoMapper --> ProductoMapper : uses
-    ChequeraPagoMapper --> ChequeraCuotaMapper : uses
     JpaChequeraPagoRepository --> ChequeraPagoEntity : persists
-    note for JpaChequeraPagoRepository "Planilla y pagos por facultad/tipo/lectivo con Criteria en JpaChequeraPagoRepositoryCustomImpl (proyección plana y fetch explícito), sin @EntityGraph."
+    note for JpaChequeraPagoRepository "Planilla y pagos por facultad/tipo/lectivo con Criteria en JpaChequeraPagoRepositoryCustomImpl usando columnas propias y catálogo de tipo de pago por puerto público, sin asociaciones entre slices ni @EntityGraph."
+    note for ChequeraPagoCuota "Copia local pura del grafo de ChequeraCuota (facultad, tipoChequera, producto, chequeraSerie, arancelTipo, domicilio, geografica, lectivo, persona y claseChequera) para preservar el JSON anidado del contrato."
+    note for ChequeraPagoEntity "Entidad escalar: sin asociaciones JPA a TipoPago, Producto ni ChequeraCuota."
 
     ChequeraPagoController --> ChequeraPagoService : calls
     ChequeraPagoController --> ChequeraPagoDtoMapper : uses
@@ -411,46 +482,41 @@ classDiagram
     ChequeraPagoDtoMapper --> ChequeraPagoRequest : maps
     ChequeraPagoDtoMapper --> ChequeraPagoResponse : maps
 
-    class ChequeraCuotaService {
+    class GetChequeraCuotaEscalarUseCase {
         << external >>
-        +findByUnique(Integer, Integer, Long, Integer, Integer, Integer) ChequeraCuota
-        +update(ChequeraCuota, Long) ChequeraCuota
+        +getById(Long) Optional~ChequeraCuota~
+        +getByIds(List~Long~) List~ChequeraCuota~
     }
 
-    class ChequeraTotalService {
+    class GetChequeraCuotaByIdUseCase {
         << external >>
-        +findByUnique(Integer, Integer, Long, Integer) ChequeraTotal
-        +update(ChequeraTotal, Long) ChequeraTotal
     }
 
-    class FacturacionElectronicaService {
+    class GetChequeraCuotaByUniqueUseCase {
         << external >>
-        +findAllByChequeraPagoIds(List~Long~) List~FacturacionElectronica~
     }
 
-    class TipoPago {
+    class UpdateChequeraCuotaUseCase {
         << external >>
-        +Integer tipoPagoId
-        +String descripcion
     }
 
-    class Producto {
+    class GetAllTipoPagoUseCase {
         << external >>
-        +Integer productoId
-        +String nombre
     }
 
-    class ChequeraCuota {
+    class GetAllProductosUseCase {
         << external >>
-        +Long chequeraCuotaId
     }
 
-    class ProductoMapper {
+    class FindByUniqueChequeraTotalUseCase {
         << external >>
-        +toDomainModel(ProductoEntity) Producto
     }
 
-    class ChequeraCuotaMapper {
+    class UpdateChequeraTotalUseCase {
         << external >>
-        +toDomain(ChequeraCuotaEntity) ChequeraCuota
+    }
+
+    class FacturacionElectronicaPublicUseCase {
+        << external >>
+        +findChequeraPagoIdsFacturados(List~Long~) List~Long~
     }

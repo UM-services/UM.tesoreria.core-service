@@ -1,6 +1,5 @@
 package um.tesoreria.core.hexagonal.personas.persona.domain.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,7 +22,6 @@ public class DeudorChequera {
     private String nombre;
     private String apellidoNombre;
 
-    @JsonIgnore
     private String personaKey;
 
     private Integer facultadId;

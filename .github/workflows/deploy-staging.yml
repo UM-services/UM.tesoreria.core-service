@@ -29,7 +29,15 @@ jobs:
           cache: maven
 
       - name: Verify with Maven
-        run: mvn -B verify
+        run: mvn -B -Dsurefire.forkCount=2 verify
+
+      - name: Upload JAR artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tesoreria-core-jar
+          path: target/um.tesoreria.core-service.jar
+          retention-days: 1
 
   build-image:
     name: Build and publish staging image
@@ -44,6 +52,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tesoreria-core-jar
+          path: target
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v4

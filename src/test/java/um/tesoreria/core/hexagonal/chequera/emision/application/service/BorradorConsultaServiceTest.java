@@ -8,25 +8,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorSede;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FacultadEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.GeograficaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PaginaBorradores;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResumenBorradoresSede;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.BorradorListadoRequest;
-import um.tesoreria.core.hexagonal.chequera.emision.infrastructure.web.dto.FacultadSedeBorradorResponse;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,31 +35,23 @@ class BorradorConsultaServiceTest {
     @Mock
     private BorradorEmisionService borradorEmisionService;
     @Mock
-    private TipoChequeraService tipoChequeraService;
+    private EmisionCatalogoGateway catalogoGateway;
     @Mock
-    private FacultadService facultadService;
-    @Mock
-    private GeograficaService geograficaService;
-    @Mock
-    private LectivoService lectivoService;
-    @Mock
-    private PersonaKeyService personaKeyService;
-    @Mock
-    private UsuarioService usuarioService;
+    private EmisionPersonaGateway personaGateway;
     @InjectMocks
     private BorradorConsultaService service;
 
     private void catalogos() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(1).geograficaId(1).build(),
-                TipoChequera.builder().tipoChequeraId(2).geograficaId(2).build(),
-                TipoChequera.builder().tipoChequeraId(3).geograficaId(null).build()));
-        when(facultadService.findAll()).thenReturn(List.of(
-                Facultad.builder().facultadId(14).nombre("Facultad de Ciencias Médicas").build(),
-                Facultad.builder().facultadId(15).nombre("Escuela Técnica").build()));
-        when(geograficaService.findAll()).thenReturn(List.of(
-                new Geografica(1, "Mendoza", (byte) 0),
-                new Geografica(2, "San Rafael", (byte) 0)));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(1).geograficaId(1).build(),
+                TipoChequeraEmision.builder().tipoChequeraId(2).geograficaId(2).build(),
+                TipoChequeraEmision.builder().tipoChequeraId(3).geograficaId(null).build()));
+        when(catalogoGateway.facultades()).thenReturn(List.of(
+                new FacultadEmision(14, "Facultad de Ciencias Médicas"),
+                new FacultadEmision(15, "Escuela Técnica")));
+        when(catalogoGateway.geograficas()).thenReturn(List.of(
+                new GeograficaEmision(1, "Mendoza"),
+                new GeograficaEmision(2, "San Rafael")));
     }
 
     @Test
@@ -76,18 +63,18 @@ class BorradorConsultaServiceTest {
                 new BorradorSede(14, 2),
                 new BorradorSede(15, 1)));
 
-        List<FacultadSedeBorradorResponse> resumen = service.resumenLectivo(38);
+        List<ResumenBorradoresSede> resumen = service.resumenLectivo(38);
 
         assertThat(resumen).containsExactly(
-                new FacultadSedeBorradorResponse(14, "Facultad de Ciencias Médicas", 1, "Mendoza", 2L),
-                new FacultadSedeBorradorResponse(14, "Facultad de Ciencias Médicas", 2, "San Rafael", 1L),
-                new FacultadSedeBorradorResponse(15, "Escuela Técnica", 1, "Mendoza", 1L));
+                new ResumenBorradoresSede(14, "Facultad de Ciencias Médicas", 1, "Mendoza", 2L),
+                new ResumenBorradoresSede(14, "Facultad de Ciencias Médicas", 2, "San Rafael", 1L),
+                new ResumenBorradoresSede(15, "Escuela Técnica", 1, "Mendoza", 1L));
     }
 
     @Test
     void resumenDescartaBorradoresConTipoSinSede() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(3).geograficaId(null).build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(3).geograficaId(null).build()));
         when(borradorRepository.findAllSedesByLectivoIdAndEstado(38, EstadoBorrador.ABIERTO))
                 .thenReturn(List.of(new BorradorSede(14, 3)));
 
@@ -96,7 +83,7 @@ class BorradorConsultaServiceTest {
 
     @Test
     void resumenSinBorradoresDevuelveListaVaciaSinCargarCatalogosDeNombres() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of());
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of());
         when(borradorRepository.findAllSedesByLectivoIdAndEstado(38, EstadoBorrador.ABIERTO)).thenReturn(List.of());
 
         assertThat(service.resumenLectivo(38)).isEmpty();
@@ -109,9 +96,9 @@ class BorradorConsultaServiceTest {
 
     @Test
     void listarPorSedeFiltraLaSedeDerivadaYOrdenaPorApellidoYNombre() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(1).geograficaId(1).build(),
-                TipoChequera.builder().tipoChequeraId(2).geograficaId(2).build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(1).geograficaId(1).build(),
+                TipoChequeraEmision.builder().tipoChequeraId(2).geograficaId(2).build()));
         BorradorChequera perez = BorradorChequera.builder().borradorId(2L).facultadId(14)
                 .tipoChequeraId(1).personaApellido("Pérez").personaNombre("Ana").build();
         BorradorChequera alvarez = BorradorChequera.builder().borradorId(1L).facultadId(14)
@@ -136,13 +123,12 @@ class BorradorConsultaServiceTest {
 
     @Test
     void listarDevuelveLaPaginaConNombresEnBloqueYElCreador() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(1).geograficaId(1).nombre("Grado").build()));
-        when(facultadService.findAll()).thenReturn(List.of(
-                Facultad.builder().facultadId(14).nombre("Facultad de Ciencias Médicas").build()));
-        when(geograficaService.findAll()).thenReturn(List.of(new Geografica(1, "Mendoza", (byte) 0)));
-        when(lectivoService.findAll()).thenReturn(List.of(
-                Lectivo.builder().lectivoId(38).nombre("Lectivo 2026").build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(1).geograficaId(1).nombre("Grado").build()));
+        when(catalogoGateway.facultades()).thenReturn(List.of(
+                new FacultadEmision(14, "Facultad de Ciencias Médicas")));
+        when(catalogoGateway.geograficas()).thenReturn(List.of(new GeograficaEmision(1, "Mendoza")));
+        when(catalogoGateway.lectivos()).thenReturn(List.of(new LectivoEmision(38, "Lectivo 2026")));
         BorradorChequera borrador = BorradorChequera.builder()
                 .borradorId(9L).estado(EstadoBorrador.ABIERTO)
                 .personaId(new BigDecimal("1234567")).documentoId(1)
@@ -152,13 +138,12 @@ class BorradorConsultaServiceTest {
         when(borradorRepository.findAllByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(38, 14,
                 List.of(1), EstadoBorrador.ABIERTO, 0, 20))
                 .thenReturn(new PaginaBorradores(List.of(borrador), 1));
-        when(personaKeyService.findAllByUnifiedIn(List.of("1234567.1"), List.of("apellido", "nombre")))
-                .thenReturn(List.of(PersonaKey.builder().unified("1234567.1").apellido("Gómez")
+        when(personaGateway.personas(List.of("1234567.1")))
+                .thenReturn(Map.of("1234567.1", PersonaEmision.builder().apellido("Gómez")
                         .nombre("Luis").build()));
-        when(usuarioService.findByUserId(42L)).thenReturn(java.util.Optional.of(Usuario.builder()
-                .userId(42L).login("ana").apellido("Pérez").nombre("Ana").build()));
+        when(personaGateway.nombreUsuario("42")).thenReturn("Pérez, Ana");
 
-        var respuesta = service.listar(new BorradorListadoRequest(38, 14, 1, 0, 20));
+        var respuesta = service.listar(38, 14, 1, 0, 20);
 
         assertThat(respuesta.total()).isEqualTo(1);
         assertThat(respuesta.items()).hasSize(1);
@@ -172,9 +157,9 @@ class BorradorConsultaServiceTest {
 
     @Test
     void contarUsaLosTiposDeLaSedeYDevuelveCeroSinFiltros() {
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(1).geograficaId(1).build(),
-                TipoChequera.builder().tipoChequeraId(2).geograficaId(2).build()));
+        when(catalogoGateway.tiposChequera()).thenReturn(List.of(
+                TipoChequeraEmision.builder().tipoChequeraId(1).geograficaId(1).build(),
+                TipoChequeraEmision.builder().tipoChequeraId(2).geograficaId(2).build()));
         when(borradorRepository.countByLectivoIdAndFacultadIdAndTipoChequeraIdInAndEstado(38, 14,
                 List.of(1), EstadoBorrador.ABIERTO)).thenReturn(3L);
 

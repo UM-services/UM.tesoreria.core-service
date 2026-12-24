@@ -4,8 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.web.dto.ClaseChequeraResponse;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.dto.GeograficaResponse;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraGeografica;
 
 @Data
 @Builder
@@ -21,6 +21,6 @@ public class TipoChequeraResponse {
     private Byte contado;
     private Byte multiple;
     private String emailCopia;
-    private GeograficaResponse geografica;
-    private ClaseChequeraResponse claseChequera;
+    private TipoChequeraGeografica geografica;
+    private TipoChequeraClase claseChequera;
 }

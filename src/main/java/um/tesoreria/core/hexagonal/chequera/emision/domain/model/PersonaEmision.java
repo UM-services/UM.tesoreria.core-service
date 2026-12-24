@@ -17,6 +17,7 @@ public class PersonaEmision {
     private Integer documentoId;
     private String apellido;
     private String nombre;
+    private Byte hpum;
 
     public String nombreCompleto() {
         return (apellido == null ? "" : apellido) + ", " + (nombre == null ? "" : nombre);

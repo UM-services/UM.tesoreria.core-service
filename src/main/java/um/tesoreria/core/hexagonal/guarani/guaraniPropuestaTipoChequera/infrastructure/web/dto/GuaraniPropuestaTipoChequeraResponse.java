@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.dto.TipoChequeraResponse;
+import um.tesoreria.core.hexagonal.guarani.guaraniPropuestaTipoChequera.domain.model.GuaraniPropuestaTipoChequeraTipo;
 
 @Getter
 @Setter
@@ -17,5 +17,5 @@ public class GuaraniPropuestaTipoChequeraResponse {
     private Integer propuestaGuarani;
     private Integer lectivoId;
     private Integer tipoChequeraId;
-    private TipoChequeraResponse tipoChequera;
+    private GuaraniPropuestaTipoChequeraTipo tipoChequera;
 }

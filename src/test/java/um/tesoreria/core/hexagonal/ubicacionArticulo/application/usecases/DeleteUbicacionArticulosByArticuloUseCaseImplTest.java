@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases;
 
 import org.junit.jupiter.api.Test;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloEstado;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.RegistroHistorialUbicacionArticuloPort;
@@ -48,6 +49,34 @@ class DeleteUbicacionArticulosByArticuloUseCaseImplTest {
         useCase.deleteByArticuloId(5L);
 
         verifyNoInteractions(historial);
+    }
+
+    @Test
+    void eliminarPorArticulo_informaExito() {
+        when(repository.deleteAllByArticuloId(5L)).thenReturn(List.of());
+
+        var resultado = useCase.eliminarPorArticulo(5L);
+
+        assertThat(resultado.eliminado()).isTrue();
+        assertThat(resultado.reintentable()).isFalse();
+        assertThat(resultado.bloqueado()).isFalse();
+    }
+
+    @Test
+    void eliminarPorArticulo_informaConflictoYReintento() {
+        when(repository.deleteAllByArticuloId(5L))
+                .thenThrow(new UbicacionArticuloConflictException(true, "interbloqueo"))
+                .thenThrow(UbicacionArticuloConflictException.bloqueado("espera vencida"));
+
+        var interbloqueo = useCase.eliminarPorArticulo(5L);
+        assertThat(interbloqueo.eliminado()).isFalse();
+        assertThat(interbloqueo.reintentable()).isTrue();
+        assertThat(interbloqueo.bloqueado()).isFalse();
+
+        var bloqueado = useCase.eliminarPorArticulo(5L);
+        assertThat(bloqueado.eliminado()).isFalse();
+        assertThat(bloqueado.reintentable()).isFalse();
+        assertThat(bloqueado.bloqueado()).isTrue();
     }
 
 }

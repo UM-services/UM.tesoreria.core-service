@@ -8,15 +8,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionCuota;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionFacultad;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionInconsistenciaCuota;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionPersona;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionProducto;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionSerie;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionTipoChequera;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.GeneracionArchivoGateway;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.exception.CodigosBarrasInconsistentesException;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CanalGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaDeuda;
@@ -69,26 +68,22 @@ class GeneracionArchivoServiceTest {
     @Mock
     private SantanderEfectivoFileGenerator santanderEfectivoFileGenerator;
     @Mock
-    private ChequeraCuotaService chequeraCuotaService;
-    @Mock
-    private ChequeraSerieService chequeraSerieService;
-    @Mock
-    private ChequeraPagoService chequeraPagoService;
+    private GeneracionArchivoGateway gateway;
 
     private GeneracionArchivoService service;
 
     @BeforeEach
     void setUp() {
         service = new GeneracionArchivoService(cuotaDeudaRepository, debitoGeneracionRepository,
-                pagarFileGenerator, payPerTicFileGenerator, santanderEfectivoFileGenerator, chequeraCuotaService,
-                chequeraSerieService, chequeraPagoService);
-        when(chequeraSerieService.findByUnique(any(), any(), any())).thenReturn(ChequeraSerie.builder()
-                .documentoId(12345678)
-                .personaId(new BigDecimal("45719365"))
-                .tipoChequera(ChequeraSerieTipoChequera.builder().claseChequeraId(1).build())
-                .build());
-        when(chequeraCuotaService.findByUnique(any(), any(), any(), any(), any(), any()))
-                .thenAnswer(invocation -> ChequeraCuota.builder()
+                pagarFileGenerator, payPerTicFileGenerator, santanderEfectivoFileGenerator, gateway);
+        when(gateway.findSerieByUnique(any(), any(), any())).thenReturn(java.util.Optional.of(
+                GeneracionSerie.builder()
+                        .documentoId(12345678)
+                        .personaId(new BigDecimal("45719365"))
+                        .tipoChequera(GeneracionTipoChequera.builder().claseChequeraId(1).build())
+                        .build()));
+        when(gateway.findCuotaByUnique(any(), any(), any(), any(), any(), any()))
+                .thenAnswer(invocation -> java.util.Optional.of(GeneracionCuota.builder()
                         .chequeraCuotaId(99L)
                         .facultadId(6)
                         .tipoChequeraId(2)
@@ -101,8 +96,8 @@ class GeneracionArchivoServiceTest {
                         .vencimiento3(OffsetDateTime.parse("2026-04-04T00:00:00Z"))
                         .importe1(new BigDecimal("123.45"))
                         .baja(invocation.getArgument(5).equals(2) ? (byte) 1 : (byte) 0)
-                        .build());
-        when(chequeraPagoService.isPagado(any(), any(), any(), any(), any(), any())).thenReturn(false);
+                        .build()));
+        when(gateway.isPagado(any(), any(), any(), any(), any(), any())).thenReturn(false);
     }
 
     @Test
@@ -176,7 +171,7 @@ class GeneracionArchivoServiceTest {
 
         service.preview(solicitud(CanalGeneracion.SANTANDER_EFECTIVO));
 
-        verify(chequeraSerieService, never()).findByUnique(any(), any(), any());
+        verify(gateway, never()).findSerieByUnique(any(), any(), any());
     }
 
     @Test
@@ -317,7 +312,7 @@ class GeneracionArchivoServiceTest {
         when(debitoGeneracionRepository.findByFechaEnvio(any(), eq(false), eq(false), eq(2)))
                 .thenReturn(List.of(debito(1L, 1, "0720000012345678901234"),
                         debito(2L, 2, "0720000012345678901234")));
-        when(chequeraPagoService.isPagado(any(), any(), any(), any(), any(), eq(2))).thenReturn(true);
+        when(gateway.isPagado(any(), any(), any(), any(), any(), eq(2))).thenReturn(true);
 
         ResultadoOperacionDebito resultado = service.anular(new SolicitudAnulacion(
                 CanalGeneracion.DEBITO_DIRECTO, OffsetDateTime.parse("2026-03-15T00:00:00Z"),
@@ -343,11 +338,8 @@ class GeneracionArchivoServiceTest {
 
         assertThat(resultado.registros()).isEqualTo(1);
         assertThat(resultado.omitidos()).isZero();
-        ArgumentCaptor<ChequeraCuota> cuota = ArgumentCaptor.forClass(ChequeraCuota.class);
-        verify(chequeraCuotaService).update(cuota.capture(), eq(99L));
-        assertThat(cuota.getValue().getVencimiento1()).isEqualTo(nuevaFecha);
-        assertThat(cuota.getValue().getVencimiento2()).isEqualTo(nuevaFecha.plusDays(1));
-        assertThat(cuota.getValue().getVencimiento3()).isEqualTo(OffsetDateTime.parse("2026-04-04T00:00:00Z"));
+        verify(gateway).actualizarVencimientosCuota(99L, nuevaFecha, nuevaFecha.plusDays(1),
+                OffsetDateTime.parse("2026-04-04T00:00:00Z"));
         verify(debitoGeneracionRepository).actualizarFechaVencimiento(1L, nuevaFecha);
     }
 
@@ -398,7 +390,7 @@ class GeneracionArchivoServiceTest {
 
     @Test
     void inconsistenciasPeriodoInformaBarcodeYReglasLegacyConLaReferenciaDeLaCuota() {
-        ChequeraCuota conImporteExcedido = ChequeraCuota.builder()
+        GeneracionCuota conImporteExcedido = GeneracionCuota.builder()
                 .chequeraCuotaId(555L)
                 .facultadId(1).tipoChequeraId(2).chequeraSerieId(14160L)
                 .productoId(1).alternativaId(1).cuotaId(2)
@@ -408,15 +400,17 @@ class GeneracionArchivoServiceTest {
                 .vencimiento1(OffsetDateTime.parse("2026-12-10T00:00:00Z"))
                 .vencimiento2(OffsetDateTime.parse("2026-12-31T00:00:00Z"))
                 .vencimiento3(OffsetDateTime.parse("2027-01-31T00:00:00Z"))
-                .chequeraSerie(um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaChequeraSerie.builder()
+                .facultad(GeneracionFacultad.builder().facultadId(1).nombre("Ingeniería").build())
+                .tipoChequera(GeneracionTipoChequera.builder().tipoChequeraId(2).nombre("Pregrado").build())
+                .producto(GeneracionProducto.builder().productoId(1).nombre("Matrícula").build())
+                .chequeraSerie(GeneracionSerie.builder()
                         .personaId(new BigDecimal("45719365"))
                         .documentoId(1)
-                        .persona(um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaSeriePersona.builder()
-                                .apellido("Pérez").nombre("Juan").build())
+                        .persona(GeneracionPersona.builder().apellido("Pérez").nombre("Juan").build())
                         .build())
                 .build();
-        when(chequeraCuotaService.findAllInconsistenciasResumen(any(), any()))
-                .thenReturn(List.of(new ChequeraCuotaInconsistencia(
+        when(gateway.findInconsistenciasResumen(any(), any()))
+                .thenReturn(List.of(new GeneracionInconsistenciaCuota(
                         555L, 1L, 1, 2, 14160L, 1, 1, 2, 11, 2026,
                         OffsetDateTime.parse("2026-12-10T00:00:00Z"),
                         OffsetDateTime.parse("2026-12-31T00:00:00Z"),
@@ -424,7 +418,7 @@ class GeneracionArchivoServiceTest {
                         new BigDecimal("1000.00"), new BigDecimal("1100.00"), new BigDecimal("1200.00"),
                         new BigDecimal("10.00"), new BigDecimal("11.00"), new BigDecimal("12.00"),
                         "2550259200040912260600000001012202600000021000000310")));
-        when(chequeraCuotaService.findAllById(any())).thenReturn(List.of(conImporteExcedido));
+        when(gateway.findCuotasByIds(any())).thenReturn(List.of(conImporteExcedido));
 
         List<InconsistenciaGeneracion> resultado = service.inconsistenciasPeriodo(
                 OffsetDateTime.parse("2026-12-01T00:00:00Z"),

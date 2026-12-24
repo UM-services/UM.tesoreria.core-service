@@ -37,7 +37,7 @@ public class PreuniversitarioChequeraService implements CreatePreuniversitarioCh
 
         var data = context.get();
         var legajo = legajoManager.findOrCreate(data);
-        log.debug("Legajo -> {}", legajo.jsonify());
+        log.debug("Legajo -> {}", legajo);
 
         // Determina si la chequera ya existe
         try {
@@ -57,7 +57,7 @@ public class PreuniversitarioChequeraService implements CreatePreuniversitarioCh
 
         var chequeraSerie = chequeraSerieService.add(policy.createSerie(data, control, becaPorcentaje));
         chequeraSerie.setJustCreated(true);
-        log.debug("ChequeraSerie -> {}", chequeraSerie.jsonify());
+        log.debug("ChequeraSerie -> {}", chequeraSerie);
 
         detailsCreator.create(chequeraSerie);
         return chequeraSerie;

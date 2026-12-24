@@ -6,8 +6,6 @@ import jakarta.persistence.Tuple;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
@@ -74,15 +72,15 @@ public class PagoFacturableCandidatoRepositoryAdapter implements PagoFacturableC
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = cb.createTupleQuery();
         Root<ChequeraPagoEntity> pago = query.from(ChequeraPagoEntity.class);
-        Join<ChequeraPagoEntity, Object> cuota = pago.join("chequeraCuota", JoinType.INNER);
 
         query.multiselect(
                 pago.get("chequeraPagoId").alias("chequeraPagoId"),
-                cuota.get("facultadId").alias("facultadId"),
-                cuota.get("tipoChequeraId").alias("tipoChequeraId"),
-                cuota.get("chequeraSerieId").alias("chequeraSerieId"));
+                pago.get("facultadId").alias("facultadId"),
+                pago.get("tipoChequeraId").alias("tipoChequeraId"),
+                pago.get("chequeraSerieId").alias("chequeraSerieId"));
 
         List<Predicate> predicates = new ArrayList<>();
+        predicates.add(cb.isNotNull(pago.get("chequeraCuotaId")));
         predicates.add(cb.greaterThan(pago.get("tipoPagoId"), tipoPagoMinimo));
         if (desde != null) {
             predicates.add(cb.greaterThanOrEqualTo(pago.get("fecha"), desde));

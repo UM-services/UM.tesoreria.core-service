@@ -1,5 +1,5 @@
 ---
-title: Contratados — ajuste, planilla Río, archivo Santander y facturación (Fase 5 parte 5b-5, 2026-12-20)
+title: Contratados — ajuste, planilla Río, archivo Santander y facturación (Fase 5 parte 5b-5, 2026-12-20 · v16.0.6)
 ---
 
 flowchart TB
@@ -24,6 +24,7 @@ flowchart TB
     end
 
     subgraph PuertosSalida
+        CR["ContratoRepository"]
         CFR["ContratoFacturaRepository"]
         CPR["ContratoPeriodoRepository"]
         CER["ContratoExcluidoRepository"]
@@ -32,6 +33,8 @@ flowchart TB
     end
 
     subgraph Persistencia
+        CRA["JpaContratoRepositoryAdapter<br/>ContratoEntity escalar + ContratoMapper"]
+        CENR["ContratoEnricher<br/>resúmenes por puertos públicos (lote cacheado)"]
         JFA["JpaContratoFacturaRepositoryAdapter<br/>JpaContratoFacturaRepository"]
         JPA["JpaContratoPeriodoRepositoryAdapter<br/>JpaContratoPeriodoRepository"]
         JEA["JpaContratoExcluidoRepositoryAdapter<br/>JpaContratoExcluidoRepository"]
@@ -68,8 +71,13 @@ flowchart TB
     CFS --> CFR
     CFS --> CENV
     CFS --> CS
+    CS --> CR
     CPS --> CPR
     CES --> CER
+    CRA -.-> CR
+    CRA --> CENR
+    CENR --> P1
+    CENR --> P2
     JFA -.-> CFR
     JPA -.-> CPR
     JEA -.-> CER
