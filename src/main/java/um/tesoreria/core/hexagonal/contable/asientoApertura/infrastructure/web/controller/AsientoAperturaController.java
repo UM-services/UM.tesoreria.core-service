@@ -9,12 +9,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import um.tesoreria.core.configuration.security.RequierePermiso;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.dto.AsientoContableResponse;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.mapper.AsientoContableDtoMapper;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.application.exception.AsientoAperturaException;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.domain.ports.in.AsientoAperturaUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.infrastructure.web.dto.AperturaPreviewRequest;
 import um.tesoreria.core.hexagonal.contable.asientoApertura.infrastructure.web.dto.AperturaRequest;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.infrastructure.web.dto.AperturaResponse;
+import um.tesoreria.core.hexagonal.contable.asientoApertura.infrastructure.web.mapper.AsientoAperturaDtoMapper;
 
 import java.util.Map;
 
@@ -24,7 +24,7 @@ import java.util.Map;
 public class AsientoAperturaController {
 
     private final AsientoAperturaUseCase service;
-    private final AsientoContableDtoMapper mapper;
+    private final AsientoAperturaDtoMapper mapper;
 
     @ExceptionHandler(AsientoAperturaException.class)
     public ResponseEntity<Map<String, Object>> error(AsientoAperturaException ex) {
@@ -36,17 +36,16 @@ public class AsientoAperturaController {
 
     @PostMapping("/{ejercicioId}/preview")
     @RequierePermiso("contable.asiento_apertura.calcular")
-    public ResponseEntity<AsientoContableResponse> preview(@PathVariable Integer ejercicioId,
-                                                           @RequestBody AperturaPreviewRequest request) {
+    public ResponseEntity<AperturaResponse> preview(@PathVariable Integer ejercicioId,
+                                                    @RequestBody AperturaPreviewRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, request.referencia())));
     }
 
     @PostMapping("/{ejercicioId}")
     @RequierePermiso("contable.asiento_apertura.generar")
-    public ResponseEntity<AsientoContableResponse> registrar(@PathVariable Integer ejercicioId,
-                                                             @RequestBody AperturaRequest request) {
+    public ResponseEntity<AperturaResponse> registrar(@PathVariable Integer ejercicioId,
+                                                      @RequestBody AperturaRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(
                 ejercicioId, request.concepto(), mapper.toLineas(request.lineas()))));
     }
-
 }

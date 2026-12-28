@@ -13,10 +13,13 @@ import um.tesoreria.core.hexagonal.compras.articulo.application.exception.Articu
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloValidationException;
 import um.tesoreria.core.hexagonal.compras.articulo.application.service.ArticuloService;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.PaginaArticulos;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ReferenciaArticulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.GetArticuloCuentaByNumeroUseCase;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.mapper.ArticuloDtoMapper;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,7 +45,7 @@ class ArticuloControllerTest {
     private ArticuloService service;
 
     @MockitoBean
-    private CuentaService cuentaService;
+    private GetArticuloCuentaByNumeroUseCase getArticuloCuentaByNumeroUseCase;
 
     @Test
     void alta_201() {
@@ -147,6 +150,20 @@ class ArticuloControllerTest {
     }
 
     @Test
+    void lectura_enriqueceLaCuentaConElPuertoLocal() {
+        when(service.getArticuloById(18L)).thenReturn(Optional.of(Articulo.builder().articuloId(18L)
+                .numeroCuenta(new BigDecimal("10401980001")).build()));
+        when(getArticuloCuentaByNumeroUseCase.findByNumeroCuenta(new BigDecimal("10401980001")))
+                .thenReturn(Optional.of(ArticuloCuenta.builder().numeroCuenta(new BigDecimal("10401980001"))
+                        .nombre("Cuenta").build()));
+
+        var respuesta = mockMvc.get().uri("/articulo/18").exchange();
+
+        assertThat(respuesta).hasStatusOk();
+        assertThat(respuesta).bodyJson().extractingPath("$.cuenta.nombre").isEqualTo("Cuenta");
+    }
+
+    @Test
     void lectura_inexistente_404ConCuerpo() {
         when(service.getArticuloById(12L)).thenReturn(Optional.empty());
 
@@ -230,6 +247,21 @@ class ArticuloControllerTest {
         assertThat(respuesta).hasStatus(503);
         assertThat(respuesta).bodyJson().extractingPath("$.codigo").isEqualTo("ERROR_INTERNO");
         assertThat(respuesta).bodyText().doesNotContain("select").doesNotContain("pool");
+    }
+
+    @Test
+    void listadoPaginadoUsaElRequestYElResponseDelSlice() {
+        when(service.getPaginatedArticulosByTipo("gasto", 1, 10)).thenReturn(new PaginaArticulos(
+                List.of(Articulo.builder().articuloId(10L).nombre("Gasto").build()), 1L, 1, 1, 10));
+
+        var response = mockMvc.post().uri("/articulo/tipo/gasto/page")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"page\":1,\"size\":10}").exchange();
+
+        assertThat(response).hasStatusOk();
+        assertThat(response).bodyJson().extractingPath("$.data[0].articuloId").isEqualTo(10);
+        assertThat(response).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(response).bodyJson().extractingPath("$.currentPage").isEqualTo(1);
+        assertThat(response).bodyJson().extractingPath("$.pageSize").isEqualTo(10);
     }
 
     @Test

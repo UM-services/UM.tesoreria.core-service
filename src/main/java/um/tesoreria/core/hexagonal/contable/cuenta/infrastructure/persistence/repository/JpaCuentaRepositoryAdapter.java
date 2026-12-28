@@ -13,7 +13,7 @@ import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.CuentaSearch;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaRepository;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 public class JpaCuentaRepositoryAdapter implements CuentaRepository {
 
     private final JpaCuentaRepository jpaRepository;
-    private final CuentaSearchService searchService;
+    private final CuentaSearchRepository searchRepository;
     private final CuentaMapper mapper;
     private final CuentaMovimientoReferenciaRepository movimientos;
     private final EntityManager entityManager;
@@ -136,7 +136,7 @@ public class JpaCuentaRepositoryAdapter implements CuentaRepository {
 
     @Override
     public List<CuentaSearch> findByStrings(List<String> conditions, Boolean visible) {
-        return searchService.findAllByStrings(conditions, visible).stream().map(mapper::toSearchDomain).collect(Collectors.toList());
+        return searchRepository.findAllByStrings(conditions, visible);
     }
 
     @Override

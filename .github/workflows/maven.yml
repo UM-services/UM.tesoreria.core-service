@@ -41,11 +41,20 @@ jobs:
           # This token is stored in GitHub Secrets.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=UM-services_UM.tesoreria.core-service
+        run: mvn -B -Dsurefire.forkCount=2 verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=UM-services_UM.tesoreria.core-service
+
+      - name: Upload JAR artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tesoreria-core-jar
+          path: target/um.tesoreria.core-service.jar
+          retention-days: 1
 
   # --- Job 1: Build the standard JVM image ---
   build-image:
     # Only run on pushes to the main branch
+    needs: build-and-analyze
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -55,6 +64,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tesoreria-core-jar
+          path: target
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v4

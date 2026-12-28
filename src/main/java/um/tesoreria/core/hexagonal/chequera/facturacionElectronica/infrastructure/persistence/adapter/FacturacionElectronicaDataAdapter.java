@@ -2,23 +2,21 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructu
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.exception.FacturacionElectronicaException;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.exception.ChequeraPagoException;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.FindPagosByChequeraUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.GetChequeraPagoByIdUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.service.FacturacionElectronicaService;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DatosChequera;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.EstadoEnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.FacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.PagoFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.ReciboFacturacionElectronica;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.FacturacionElectronicaDataPort;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
-import um.tesoreria.core.model.FacturacionElectronica;
-import um.tesoreria.core.service.FacturacionElectronicaService;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.in.EnvioFacturacionConsultaUseCase;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,42 +25,54 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Adaptador de lectura sobre los servicios de chequera, pagos y facturación electrónica.
- * Acoplamiento controlado con slices/legacy existentes (decisión D2 del plan).
+ * Adaptador de lectura sobre los puertos públicos de chequera, pagos, comprobante y envío.
  */
 @Component
 @RequiredArgsConstructor
 public class FacturacionElectronicaDataAdapter implements FacturacionElectronicaDataPort {
 
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraPagoService chequeraPagoService;
+    private final GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase;
+    private final FindPagosByChequeraUseCase findPagosByChequeraUseCase;
     private final FacturacionElectronicaService facturacionElectronicaService;
-    private final EnvioFacturacionRepository envioFacturacionRepository;
+    private final EnvioFacturacionConsultaUseCase envioFacturacionConsultaUseCase;
+    private final GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase;
+    private final GetComprobanteByIdUseCase getComprobanteByIdUseCase;
 
     @Override
     public Optional<DatosChequera> findChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        try {
-            ChequeraSerie serie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
-            return Optional.of(DatosChequera.builder()
-                    .chequeraId(serie.getChequeraId())
-                    .facultadId(serie.getFacultadId())
-                    .tipoChequeraId(serie.getTipoChequeraId())
-                    .chequeraSerieId(serie.getChequeraSerieId())
-                    .geograficaId(serie.getGeograficaId())
-                    .build());
-        } catch (ChequeraSerieException e) {
-            return Optional.empty();
-        }
+        return getChequeraSerieByUniqueUseCase.getByUnique(facultadId, tipoChequeraId, chequeraSerieId)
+                .map(serie -> DatosChequera.builder()
+                        .chequeraId(serie.getChequeraId())
+                        .facultadId(serie.getFacultadId())
+                        .tipoChequeraId(serie.getTipoChequeraId())
+                        .chequeraSerieId(serie.getChequeraSerieId())
+                        .geograficaId(serie.getGeograficaId())
+                        .build());
     }
 
     @Override
     public List<PagoFacturacionElectronica> findPagos(Integer facultadId, Integer tipoChequeraId,
                                                         Long chequeraSerieId) {
-        List<ChequeraPago> pagos = chequeraPagoService.findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        var pagos = findPagosByChequeraUseCase.findPagosByChequera(facultadId, tipoChequeraId, chequeraSerieId);
         if (pagos == null) {
             return List.of();
         }
-        return pagos.stream().map(this::toPago).toList();
+        return pagos.stream().map(pago -> {
+            var cuota = pago.getChequeraCuota();
+            return PagoFacturacionElectronica.builder()
+                    .chequeraPagoId(pago.getChequeraPagoId())
+                    .alternativaId(pago.getAlternativaId())
+                    .fecha(pago.getFecha())
+                    .importe(pago.getImporte())
+                    .idMercadoPago(pago.getIdMercadoPago())
+                    .productoNombre(pago.getProducto() == null ? "" : valor(pago.getProducto().getNombre()))
+                    .tipoPagoNombre(pago.getTipoPago() == null ? "" : valor(pago.getTipoPago().getNombre()))
+                    .cuotaMes(cuota == null ? null : cuota.getMes())
+                    .cuotaAnho(cuota == null ? null : cuota.getAnho())
+                    .cuotaVencimiento1(cuota == null ? null : cuota.getVencimiento1())
+                    .cuotaImporte1(cuota == null ? null : cuota.getImporte1())
+                    .build();
+        }).toList();
     }
 
     @Override
@@ -78,9 +88,19 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
                 .map(FacturacionElectronica::getFacturacionElectronicaId)
                 .filter(Objects::nonNull)
                 .toList();
-        Map<Long, EnvioFacturacion> envios = envioFacturacionRepository
+        Map<Long, EnvioReciboData> envios = envioFacturacionConsultaUseCase
                 .findByFacturacionElectronicaIds(reciboIds).stream()
-                .collect(Collectors.toMap(EnvioFacturacion::getFacturacionElectronicaId,
+                .map(envio -> new EnvioReciboData(
+                        envio.getFacturacionElectronicaId(),
+                        envio.getEstado() == null ? null
+                                : EstadoEnvioFacturacion.valueOf(envio.getEstado().name()),
+                        envio.getIntentos(),
+                        envio.getProximoIntento(),
+                        envio.getEnviadoAt(),
+                        envio.getErrorCodigo(),
+                        envio.getErrorMensaje(),
+                        envio.getUpdated()))
+                .collect(Collectors.toMap(EnvioReciboData::facturacionElectronicaId,
                         Function.identity(), (a, b) -> a));
         return recibos.stream()
                 .map(recibo -> toRecibo(recibo, envios.get(recibo.getFacturacionElectronicaId())))
@@ -95,48 +115,17 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
         } catch (FacturacionElectronicaException e) {
             return Optional.empty();
         }
-        Integer facultadId = null;
-        Integer tipoChequeraId = null;
-        Long chequeraSerieId = null;
-        if (recibo.getChequeraPago() != null) {
-            facultadId = recibo.getChequeraPago().getFacultadId();
-            tipoChequeraId = recibo.getChequeraPago().getTipoChequeraId();
-            chequeraSerieId = recibo.getChequeraPago().getChequeraSerieId();
-        }
-        if (facultadId == null || tipoChequeraId == null || chequeraSerieId == null) {
-            try {
-                ChequeraPago pago = chequeraPagoService.findByChequeraPagoId(recibo.getChequeraPagoId());
-                facultadId = pago.getFacultadId();
-                tipoChequeraId = pago.getTipoChequeraId();
-                chequeraSerieId = pago.getChequeraSerieId();
-            } catch (ChequeraPagoException e) {
-                return Optional.empty();
-            }
-        }
-        return findChequera(facultadId, tipoChequeraId, chequeraSerieId);
+        return getChequeraPagoByIdUseCase.getChequeraPagoById(recibo.getChequeraPagoId())
+                .flatMap(pago -> findChequera(pago.getFacultadId(), pago.getTipoChequeraId(),
+                        pago.getChequeraSerieId()));
     }
 
-    private PagoFacturacionElectronica toPago(ChequeraPago pago) {
-        return PagoFacturacionElectronica.builder()
-                .chequeraPagoId(pago.getChequeraPagoId())
-                .alternativaId(pago.getAlternativaId())
-                .fecha(pago.getFecha())
-                .importe(pago.getImporte())
-                .idMercadoPago(pago.getIdMercadoPago())
-                .productoNombre(pago.getProducto() == null ? "" : valor(pago.getProducto().getNombre()))
-                .tipoPagoNombre(pago.getTipoPago() == null ? "" : valor(pago.getTipoPago().getNombre()))
-                .cuotaMes(pago.getChequeraCuota() == null ? null : pago.getChequeraCuota().getMes())
-                .cuotaAnho(pago.getChequeraCuota() == null ? null : pago.getChequeraCuota().getAnho())
-                .cuotaVencimiento1(pago.getChequeraCuota() == null ? null : pago.getChequeraCuota().getVencimiento1())
-                .cuotaImporte1(pago.getChequeraCuota() == null ? null : pago.getChequeraCuota().getImporte1())
-                .build();
-    }
-
-    private ReciboFacturacionElectronica toRecibo(FacturacionElectronica recibo, EnvioFacturacion envio) {
-        var comprobante = recibo.getComprobante();
-        EstadoEnvioFacturacion estadoEnvio = envio == null || envio.getEstado() == null
+    private ReciboFacturacionElectronica toRecibo(FacturacionElectronica recibo, EnvioReciboData envio) {
+        var comprobante = recibo.getComprobanteId() == null ? null
+                : getComprobanteByIdUseCase.getComprobanteById(recibo.getComprobanteId()).orElse(null);
+        EstadoEnvioFacturacion estadoEnvio = envio == null || envio.estado() == null
                 ? EstadoEnvioFacturacion.PENDIENTE
-                : envio.getEstado();
+                : envio.estado();
         return ReciboFacturacionElectronica.builder()
                 .facturacionElectronicaId(recibo.getFacturacionElectronicaId())
                 .chequeraPagoId(recibo.getChequeraPagoId())
@@ -153,16 +142,27 @@ public class FacturacionElectronicaDataAdapter implements FacturacionElectronica
                 .fechaRecibo(recibo.getFechaRecibo())
                 .fechaVencimientoCae(recibo.getFechaVencimientoCae())
                 .estadoEnvio(estadoEnvio)
-                .intentosEnvio(envio == null ? 0 : envio.getIntentos())
-                .proximoIntentoEnvio(envio == null ? null : envio.getProximoIntento())
-                .enviadoAt(envio == null ? null : envio.getEnviadoAt())
-                .errorEnvioCodigo(envio == null ? null : envio.getErrorCodigo())
-                .errorEnvioMensaje(envio == null ? null : envio.getErrorMensaje())
-                .actualizadoEnvio(envio == null ? null : envio.getUpdated())
+                .intentosEnvio(envio == null ? 0 : envio.intentos())
+                .proximoIntentoEnvio(envio == null ? null : envio.proximoIntento())
+                .enviadoAt(envio == null ? null : envio.enviadoAt())
+                .errorEnvioCodigo(envio == null ? null : envio.errorCodigo())
+                .errorEnvioMensaje(envio == null ? null : envio.errorMensaje())
+                .actualizadoEnvio(envio == null ? null : envio.actualizado())
                 .build();
     }
 
     private String valor(String value) {
         return value == null ? "" : value;
+    }
+
+    private record EnvioReciboData(
+            Long facturacionElectronicaId,
+            EstadoEnvioFacturacion estado,
+            Integer intentos,
+            OffsetDateTime proximoIntento,
+            OffsetDateTime enviadoAt,
+            String errorCodigo,
+            String errorMensaje,
+            OffsetDateTime actualizado) {
     }
 }

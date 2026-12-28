@@ -2,11 +2,11 @@ package um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.serv
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException.Codigo;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.RangoContable;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LecturaRango {
 
-    private final CuentaMovimientoService cuentaMovimientoService;
+    private final MovimientoConsultaGateway gateway;
     private final TopeMovimientos topeMovimientos;
 
     /** Líneas ordenadas por fecha, orden, ítem e id. */
@@ -47,13 +47,13 @@ public class LecturaRango {
                             + ": acorte el rango");
         }
         int maximo = topeMovimientos.maximo();
-        long cantidad = cuentaMovimientoService.countByFechaContable(rango.inicio(), rango.fin());
+        long cantidad = gateway.countByFechaContable(rango.inicio(), rango.fin());
         if (cantidad > maximo) {
             throw demasiados(String.valueOf(cantidad), maximo);
         }
 
         // Otra transacción pudo agregar líneas después del conteo: se lee una más que el tope para detectarlo.
-        List<LineaMovimiento> lineas = cuentaMovimientoService.findLineasByFechaContable(rango.inicio(), rango.fin(),
+        List<LineaMovimiento> lineas = gateway.findLineasByFechaContable(rango.inicio(), rango.fin(),
                 maximo + 1);
         if (lineas.size() > maximo) {
             throw demasiados("más de " + maximo, maximo);

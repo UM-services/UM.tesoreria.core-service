@@ -15,10 +15,9 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobT
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoIncompleta;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.IncompletasChequerasUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.IncompletasJobRepository;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -38,7 +37,7 @@ public class IncompletasChequerasFacade implements IncompletasChequerasUseCase {
     private final IncompletasJobRepository repository;
     private final CompletarChequerasIncompletasService orquestador;
     private final IncompletasJobService jobService;
-    private final UsuarioService usuarioService;
+    private final EmisionPersonaGateway personaGateway;
     private final TransactionOperations transaction;
 
     @Override
@@ -180,14 +179,7 @@ public class IncompletasChequerasFacade implements IncompletasChequerasUseCase {
 
     /** chequera_serie.usuario_id es un login con FK a usuario.login: se resuelve desde el id. */
     private String login(Long usuarioId) {
-        if (usuarioId == null) {
-            return null;
-        }
-        try {
-            return usuarioService.findByUserId(usuarioId).map(Usuario::getLogin).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return personaGateway.loginByUserId(usuarioId);
     }
 
     private static OffsetDateTime ahora() {

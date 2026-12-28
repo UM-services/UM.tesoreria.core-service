@@ -29,9 +29,13 @@ import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.CreateArticuloUseCase;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.DeleteArticuloUseCase;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.UpdateArticuloUseCase;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloCuentaGatewayAdapter;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloHistorialGatewayAdapter;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloUbicacionGatewayAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.mapper.ArticuloMapper;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ReferenciaArticulo;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentaByNumeroCuentaUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentasByNumeroCuentaInUseCaseImpl;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.infrastructure.persistence.mapper.UbicacionMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.service.EscrituraHistorialService;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.model.EscrituraHistorial;
@@ -43,9 +47,10 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases.Delete
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.adapter.JpaUbicacionArticuloRepositoryAdapter;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.mapper.UbicacionArticuloMapper;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.adapter.RegistroHistorialUbicacionArticuloAdapter;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepositoryAdapter;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -72,9 +77,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CreateArticuloUseCaseImpl.class, UpdateArticuloUseCaseImpl.class, DeleteArticuloUseCaseImpl.class,
         JpaArticuloRepositoryAdapter.class, ArticuloMapper.class, CuentaMapper.class, ArticuloDevDbIT.Auditoria.class,
-        GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaSearchService.class,
+        ArticuloCuentaGatewayAdapter.class, ArticuloHistorialGatewayAdapter.class, ArticuloUbicacionGatewayAdapter.class,
+        GetCuentaByNumeroCuentaUseCaseImpl.class, GetCuentasByNumeroCuentaInUseCaseImpl.class,
+        JpaCuentaRepositoryAdapter.class, CuentaSearchRepository.class,
         JpaReferenciasArticuloAdapter.class, DeleteUbicacionArticulosByArticuloUseCaseImpl.class,
-        JpaUbicacionArticuloRepositoryAdapter.class, UbicacionArticuloMapper.class, UbicacionMapper.class,
+        JpaUbicacionArticuloRepositoryAdapter.class, UbicacionArticuloMapper.class, RegistroHistorialUbicacionArticuloAdapter.class, UbicacionMapper.class,
         EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class, EscrituraHistorialMapper.class,
         JacksonEscrituraValorSerializer.class, ArticuloDevDbIT.HistorialConFalla.class})
 @Slf4j

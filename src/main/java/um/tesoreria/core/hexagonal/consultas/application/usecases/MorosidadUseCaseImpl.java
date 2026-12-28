@@ -4,9 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.consultas.application.service.ConsultaReporteUtil;
 import um.tesoreria.core.hexagonal.consultas.domain.model.ConsultaReporte;
+import um.tesoreria.core.hexagonal.consultas.domain.model.CuotaDeudaConsulta;
 import um.tesoreria.core.hexagonal.consultas.domain.ports.in.MorosidadUseCase;
-import um.tesoreria.core.kotlin.model.view.ChequeraCuotaDeuda;
-import um.tesoreria.core.repository.view.ChequeraCuotaDeudaRepository;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.CuotaDeudaConsultaRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -19,7 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MorosidadUseCaseImpl implements MorosidadUseCase {
 
-    private final ChequeraCuotaDeudaRepository repository;
+    private final CuotaDeudaConsultaRepository repository;
 
     @Override
     public ConsultaReporte mensual(Integer facultadId, Integer lectivoId, Integer anho, Integer mes, Integer plazo) {
@@ -39,29 +39,23 @@ public class MorosidadUseCaseImpl implements MorosidadUseCase {
         return construir(cuotas, "Morosidad global - plazo " + plazo + " días");
     }
 
-    private ConsultaReporte construir(List<ChequeraCuotaDeuda> cuotas, String titulo) {
+    private ConsultaReporte construir(List<CuotaDeudaConsulta> cuotas, String titulo) {
         List<String> columnas = List.of("Facultad", "Lectivo", "Sede", "Tipo", "Documento", "Apellido, Nombre",
                 "Chequera", "Cuota", "Vencimiento", "Días mora", "Importe");
         List<List<Object>> filas = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
 
-        for (ChequeraCuotaDeuda cuota : cuotas) {
-            var serie = cuota.getChequeraSerie();
-            var persona = serie == null ? null : serie.getPersona();
-            var facultad = serie == null ? null : serie.getFacultad();
-            var tipo = serie == null ? null : serie.getTipoChequera();
-            var lectivo = serie == null ? null : serie.getLectivo();
-            var sede = serie == null ? null : serie.getGeografica();
-            var vencimiento = cuota.getVencimiento1();
+        for (CuotaDeudaConsulta cuota : cuotas) {
+            OffsetDateTime vencimiento = cuota.getVencimiento1();
             long diasMora = vencimiento == null ? 0 : Math.max(0, ChronoUnit.DAYS.between(vencimiento, OffsetDateTime.now()));
 
             List<Object> fila = new ArrayList<>();
-            fila.add(facultad == null ? "" : facultad.getNombre());
-            fila.add(lectivo == null ? "" : lectivo.getNombre());
-            fila.add(sede == null ? "" : sede.getNombre());
-            fila.add(tipo == null ? "" : tipo.getNombre());
-            fila.add(serie == null ? "" : serie.getPersonaId() + "." + serie.getDocumentoId());
-            fila.add(persona == null ? "" : persona.getApellido() + ", " + persona.getNombre());
+            fila.add(texto(cuota.getFacultadNombre()));
+            fila.add(texto(cuota.getLectivoNombre()));
+            fila.add(texto(cuota.getGeograficaNombre()));
+            fila.add(texto(cuota.getTipoChequeraNombre()));
+            fila.add(documento(cuota));
+            fila.add(persona(cuota));
             fila.add(cuota.getFacultadId() + "/" + cuota.getTipoChequeraId() + "/" + cuota.getChequeraSerieId());
             fila.add(cuota.getMes() + "/" + cuota.getAnho());
             fila.add(ConsultaReporteUtil.fecha(vencimiento));
@@ -83,6 +77,21 @@ public class MorosidadUseCaseImpl implements MorosidadUseCase {
                 .columnas(columnas)
                 .filas(filas)
                 .build();
+    }
+
+    private String texto(String value) {
+        return value == null ? "" : value;
+    }
+
+    private String documento(CuotaDeudaConsulta cuota) {
+        return cuota.getPersonaId() == null ? "" : cuota.getPersonaId() + "." + cuota.getDocumentoId();
+    }
+
+    private String persona(CuotaDeudaConsulta cuota) {
+        if (cuota.getApellido() == null && cuota.getNombre() == null) {
+            return "";
+        }
+        return cuota.getApellido() + ", " + cuota.getNombre();
     }
 
 }

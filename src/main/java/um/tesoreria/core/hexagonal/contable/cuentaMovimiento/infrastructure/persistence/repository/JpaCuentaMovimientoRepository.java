@@ -17,7 +17,7 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.pers
  * @author daniel
  *
  */
-public interface JpaCuentaMovimientoRepository extends JpaRepository<CuentaMovimientoEntity, Long> {
+public interface JpaCuentaMovimientoRepository extends JpaRepository<CuentaMovimientoEntity, Long>, JpaCuentaMovimientoRepositoryCustom {
 
 	List<CuentaMovimientoEntity> findAllByNumeroCuenta(BigDecimal numeroCuenta);
 
@@ -57,6 +57,9 @@ public interface JpaCuentaMovimientoRepository extends JpaRepository<CuentaMovim
 	Optional<CuentaMovimientoEntity> findTopByFechaContableOrderByOrdenContableDesc(OffsetDateTime fechaContable);
 
 	boolean existsByFechaContableBetween(OffsetDateTime desde, OffsetDateTime hasta);
+
+	boolean existsByProveedorMovimientoIdOrProveedorMovimientoIdOrdenPago(Long proveedorMovimientoId,
+	                                                                       Long proveedorMovimientoIdOrdenPago);
 
 	Optional<CuentaMovimientoEntity> findByCuentaMovimientoId(Long cuentaMovimientoId);
 

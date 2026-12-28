@@ -15,11 +15,10 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionProveedor;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionProveedorEstado;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.in.*;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionPedidoGateway;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraAdjudicacionRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionSecuenciaPort;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.application.service.CompraCotizacionTramoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.application.service.CompraPedidoService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -44,8 +43,7 @@ class CompraCotizacionServiceTest {
     @Mock private ListPedidoItemsPendientesUseCase listPedidoItemsPendientesUseCase;
     @Mock private CompraCotizacionSecuenciaPort compraCotizacionSecuenciaPort;
     @Mock private CompraCotizacionRepository compraCotizacionRepository;
-    @Mock private CompraPedidoService compraPedidoService;
-    @Mock private CompraCotizacionTramoService compraCotizacionTramoService;
+    @Mock private CompraCotizacionPedidoGateway compraCotizacionPedidoGateway;
     @Mock private RegistrarRespuestaCompraCotizacionUseCase registrarRespuestaCompraCotizacionUseCase;
     @Mock private MarcarNoCotizaCompraCotizacionUseCase marcarNoCotizaCompraCotizacionUseCase;
     @Mock private RecomendarCompraCotizacionUseCase recomendarCompraCotizacionUseCase;
@@ -61,7 +59,7 @@ class CompraCotizacionServiceTest {
         service = new CompraCotizacionService(createCompraCotizacionUseCase, updateCompraCotizacionUseCase,
                 getCompraCotizacionByIdUseCase, listCompraCotizacionesUseCase, enviarCompraCotizacionUseCase,
                 anularCompraCotizacionUseCase, listPedidoItemsPendientesUseCase, compraCotizacionSecuenciaPort,
-                compraCotizacionRepository, compraPedidoService, compraCotizacionTramoService,
+                compraCotizacionRepository, compraCotizacionPedidoGateway,
                 registrarRespuestaCompraCotizacionUseCase, marcarNoCotizaCompraCotizacionUseCase,
                 recomendarCompraCotizacionUseCase, cerrarCompraCotizacionUseCase,
                 adjudicarCompraCotizacionUseCase, formalizarCompraCotizacionUseCase, compraAdjudicacionRepository);
@@ -93,8 +91,8 @@ class CompraCotizacionServiceTest {
 
         assertThat(resultado.getNumero()).isEqualTo("SC-2026-000007");
         verify(enviarCompraCotizacionUseCase).enviar(1L, "SC-2026-000007");
-        verify(compraPedidoService).marcarEnCotizacion(2);
-        verify(compraPedidoService, never()).marcarEnCotizacion(3);
+        verify(compraCotizacionPedidoGateway).marcarEnCotizacion(2);
+        verify(compraCotizacionPedidoGateway, never()).marcarEnCotizacion(3);
     }
 
     @Test
@@ -122,7 +120,8 @@ class CompraCotizacionServiceTest {
         datos.setItems(List.of(um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionItem
                 .builder().compraPedidoItemId(100).orden(1).cantidad(java.math.BigDecimal.ONE).build()));
         when(compraCotizacionRepository.montoEstimadoDeItems(any())).thenReturn(new BigDecimal("900000.00"));
-        when(compraCotizacionTramoService.resolverMinimo(15, new BigDecimal("900000.00"))).thenReturn(Optional.of(3));
+        when(compraCotizacionPedidoGateway.resolverMinimo(15, new BigDecimal("900000.00")))
+                .thenReturn(Optional.of(3));
         when(createCompraCotizacionUseCase.crear(any())).thenAnswer(i -> i.getArgument(0));
 
         CompraCotizacion creado = service.crear(datos);
@@ -181,8 +180,8 @@ class CompraCotizacionServiceTest {
         when(compraCotizacionRepository.findPedidoIdsByProceso(1L)).thenReturn(List.of(2, 3));
 
         assertThat(service.recomendar(1L, 5L, "mejor")).isEqualTo(recomendado);
-        verify(compraPedidoService).marcarPendienteAdjudicacion(2);
-        verify(compraPedidoService).marcarPendienteAdjudicacion(3);
+        verify(compraCotizacionPedidoGateway).marcarPendienteAdjudicacion(2);
+        verify(compraCotizacionPedidoGateway).marcarPendienteAdjudicacion(3);
     }
 
     @Test
@@ -215,8 +214,8 @@ class CompraCotizacionServiceTest {
                 new BigDecimal("28000.00"), "menor total", 38L, new BigDecimal("300000.00"));
 
         assertThat(resultado).isEqualTo(adjudicacion);
-        verify(compraPedidoService).marcarAdjudicado(2);
-        verify(compraPedidoService).marcarAdjudicado(3);
+        verify(compraCotizacionPedidoGateway).marcarAdjudicado(2);
+        verify(compraCotizacionPedidoGateway).marcarAdjudicado(3);
     }
 
     @Test
@@ -227,7 +226,7 @@ class CompraCotizacionServiceTest {
 
         service.adjudicar(1L, CompraAdjudicacionDecision.DEVUELTA_A_COMPRAS, null, null, null, "revisar", 38L, null);
 
-        verify(compraPedidoService, never()).marcarAdjudicado(any());
+        verify(compraCotizacionPedidoGateway, never()).marcarAdjudicado(any());
     }
 
     @Test
@@ -245,8 +244,8 @@ class CompraCotizacionServiceTest {
         when(compraCotizacionRepository.findPedidoIdsByProceso(1L)).thenReturn(List.of(2, 3));
 
         assertThat(service.formalizar(1L).getEstado()).isEqualTo(CompraCotizacionEstado.FORMALIZADA);
-        verify(compraPedidoService).marcarFormalizado(2);
-        verify(compraPedidoService).marcarFormalizado(3);
+        verify(compraCotizacionPedidoGateway).marcarFormalizado(2);
+        verify(compraCotizacionPedidoGateway).marcarFormalizado(3);
     }
 
     @Test

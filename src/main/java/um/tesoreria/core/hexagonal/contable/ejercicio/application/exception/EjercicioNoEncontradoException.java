@@ -10,4 +10,8 @@ public class EjercicioNoEncontradoException extends RuntimeException {
     public EjercicioNoEncontradoException(LocalDate fecha) {
         super("No hay ejercicio para la fecha " + fecha);
     }
+
+    public EjercicioNoEncontradoException(String referencia) {
+        super("No hay ejercicio para " + referencia);
+    }
 }

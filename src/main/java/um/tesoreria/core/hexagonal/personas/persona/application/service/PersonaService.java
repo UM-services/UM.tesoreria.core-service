@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.*;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.InscripcionFullDto;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.DeudaExamen;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaDeuda;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaInscripcionFull;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
 
 import java.math.BigDecimal;
@@ -51,11 +51,11 @@ public class PersonaService {
         return findAllSantanderUseCase.findAllSantander();
     }
 
-    public DeudaPersonaDto deudaByPersona(BigDecimal personaId, Integer documentoId) {
+    public PersonaDeuda deudaByPersona(BigDecimal personaId, Integer documentoId) {
         return getDeudaPersonaUseCase.deudaByPersona(personaId, documentoId);
     }
 
-    public DeudaPersonaDto deudaByPersonaExtended(BigDecimal personaId, Integer documentoId) {
+    public PersonaDeuda deudaByPersonaExtended(BigDecimal personaId, Integer documentoId) {
         return getDeudaPersonaUseCase.deudaByPersonaExtended(personaId, documentoId);
     }
 
@@ -96,7 +96,7 @@ public class PersonaService {
         return savePersonaUseCase.update(persona, uniqueId);
     }
 
-    public InscripcionFullDto findInscripcionFull(Integer facultadId, BigDecimal personaId, Integer documentoId, Integer lectivoId) {
+    public PersonaInscripcionFull findInscripcionFull(Integer facultadId, BigDecimal personaId, Integer documentoId, Integer lectivoId) {
         return getInscripcionFullUseCase.findInscripcionFull(facultadId, personaId, documentoId, lectivoId);
     }
 

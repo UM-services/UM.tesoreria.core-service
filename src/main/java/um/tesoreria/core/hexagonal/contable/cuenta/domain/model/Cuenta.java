@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.contable.cuenta.domain.model;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 @Getter
@@ -23,4 +24,6 @@ public class Cuenta {
     private OffsetDateTime fechaBloqueo;
     private Byte visible;
     private Long cuentaContableId;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

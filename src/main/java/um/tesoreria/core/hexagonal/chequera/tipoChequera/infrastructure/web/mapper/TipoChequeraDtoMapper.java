@@ -1,8 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.web.mapper.ClaseChequeraDtoMapper;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraSearch;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.dto.TipoChequeraRequest;
@@ -11,14 +9,6 @@ import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.dto.
 
 @Component
 public class TipoChequeraDtoMapper {
-
-    private final GeograficaDtoMapper geograficaDtoMapper;
-    private final ClaseChequeraDtoMapper claseChequeraDtoMapper;
-
-    public TipoChequeraDtoMapper(GeograficaDtoMapper geograficaDtoMapper, ClaseChequeraDtoMapper claseChequeraDtoMapper) {
-        this.geograficaDtoMapper = geograficaDtoMapper;
-        this.claseChequeraDtoMapper = claseChequeraDtoMapper;
-    }
 
     public TipoChequera toDomain(TipoChequeraRequest request) {
         if (request == null) return null;
@@ -47,8 +37,8 @@ public class TipoChequeraDtoMapper {
                 .contado(domain.getContado())
                 .multiple(domain.getMultiple())
                 .emailCopia(domain.getEmailCopia())
-                .geografica(geograficaDtoMapper.toResponse(domain.getGeografica()))
-                .claseChequera(claseChequeraDtoMapper.toResponse(domain.getClaseChequera()))
+                .geografica(domain.getGeografica())
+                .claseChequera(domain.getClaseChequera())
                 .build();
     }
 

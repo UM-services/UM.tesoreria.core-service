@@ -24,7 +24,8 @@ import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.dto.CuentaMovimientoRequest;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.dto.CuentaMovimientoResponse;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.mapper.CuentaMovimientoDtoMapper;
-import um.tesoreria.core.model.view.CuentaMovimientoAsiento;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.dto.CuentaMovimientoAsientoResponse;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.mapper.CuentaMovimientoAsientoDtoMapper;
 
 @RestController
 @RequestMapping({"/cuentaMovimiento", "/api/tesoreria/core/cuentaMovimiento"})
@@ -33,6 +34,7 @@ public class CuentaMovimientoController {
 
     private final CuentaMovimientoService cuentaMovimientoService;
     private final CuentaMovimientoDtoMapper cuentaMovimientoDtoMapper;
+    private final CuentaMovimientoAsientoDtoMapper cuentaMovimientoAsientoDtoMapper;
 
     @GetMapping({"/cuenta/{numeroCuenta}/{onlyOne}", "/{numeroCuenta}/{onlyOne}"})
     public ResponseEntity<List<CuentaMovimientoResponse>> findAllByNumeroCuenta(
@@ -54,15 +56,17 @@ public class CuentaMovimientoController {
     }
 
     @GetMapping("/entregaDetalle/{proveedorMovimientoId}")
-    public ResponseEntity<List<CuentaMovimientoAsiento>> findAllEntregaDetalleByProveedorMovimientoId(
+    public ResponseEntity<List<CuentaMovimientoAsientoResponse>> findAllEntregaDetalleByProveedorMovimientoId(
             @PathVariable Long proveedorMovimientoId) throws JacksonException {
-        return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoId(proveedorMovimientoId));
+        return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoId(proveedorMovimientoId)
+                .stream().map(cuentaMovimientoAsientoDtoMapper::toResponse).toList());
     }
 
     @PostMapping("/entregaDetalle")
-    public ResponseEntity<List<CuentaMovimientoAsiento>> findAllEntregaDetalleByProveedorMovimientoIds(
+    public ResponseEntity<List<CuentaMovimientoAsientoResponse>> findAllEntregaDetalleByProveedorMovimientoIds(
             @RequestBody List<Long> proveedorMovimientoIds) throws JacksonException {
-        return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoIds(proveedorMovimientoIds));
+        return ResponseEntity.ok(cuentaMovimientoService.findAllEntregaDetalleByProveedorMovimientoIds(proveedorMovimientoIds)
+                .stream().map(cuentaMovimientoAsientoDtoMapper::toResponse).toList());
     }
 
     @GetMapping("/{cuentaMovimientoId}")

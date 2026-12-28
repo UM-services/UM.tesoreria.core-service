@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloValidationException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.GetAllUbicacionArticulosUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.GetUbicacionArticuloUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.GetUbicacionArticulosByArticuloUseCase;
@@ -33,7 +34,7 @@ class UbicacionArticuloServiceTest {
 
     @Test
     void choqueReintentable_seReintentaUnaVezEnOtraLlamada() {
-        var guardado = UbicacionArticulo.builder().ubicacionArticuloId(9L).build();
+        var guardado = UbicacionArticuloDetalle.builder().ubicacionArticuloId(9L).build();
         when(save.save(pedido)).thenThrow(new UbicacionArticuloConflictException(true, "1062")).thenReturn(guardado);
 
         assertThat(service.save(pedido)).isSameAs(guardado);

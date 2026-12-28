@@ -2,15 +2,13 @@ package um.tesoreria.core.hexagonal.contable.coeficienteInflacion.domain.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Getter;
+import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
-/** Coeficiente del ajuste por inflación de un mes: uno por año y mes. */
-@Getter
-@Setter
+@Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -20,4 +18,14 @@ public class CoeficienteInflacion {
     private Integer anho;
     private Integer mes;
     private BigDecimal coeficiente;
+    private LocalDateTime created;
+    private LocalDateTime updated;
+
+    public CoeficienteInflacion(Long coeficienteinflacionId, Integer anho, Integer mes, BigDecimal coeficiente) {
+        this.coeficienteinflacionId = coeficienteinflacionId;
+        this.anho = anho;
+        this.mes = mes;
+        this.coeficiente = coeficiente;
+    }
+
 }

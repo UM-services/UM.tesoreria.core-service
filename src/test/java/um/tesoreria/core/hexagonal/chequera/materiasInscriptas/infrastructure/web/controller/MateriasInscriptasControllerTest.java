@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.exception.MateriasInscriptasException;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.service.MateriasInscriptasService;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.web.mapper.MateriasInscriptasDtoMapper;
 
@@ -84,7 +84,7 @@ class MateriasInscriptasControllerTest {
     // no_claim=que el use case lance la excepción con una base real (lo prueba GetMateriasInscriptasUseCaseImplTest).
     @Test
     void missingChequeraRespondsBadRequest() {
-        when(service.getMateriasInscriptas(1, 2, 12345L)).thenThrow(new ChequeraSerieException(1, 2, 12345L));
+        when(service.getMateriasInscriptas(1, 2, 12345L)).thenThrow(new MateriasInscriptasException(1, 2, 12345L));
 
         mockMvc.get().uri(URL)
                 .accept(MediaType.APPLICATION_JSON)

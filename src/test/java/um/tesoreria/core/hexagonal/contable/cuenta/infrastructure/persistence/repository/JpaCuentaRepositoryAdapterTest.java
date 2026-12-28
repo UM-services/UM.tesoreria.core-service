@@ -15,7 +15,7 @@ import um.tesoreria.core.hexagonal.contable.cuenta.application.exception.CuentaC
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -25,7 +25,7 @@ class JpaCuentaRepositoryAdapterTest {
     static final Sort ORG = Sort.by("numeroCuenta").ascending();
     @Mock JpaCuentaRepository jpa;
     @Mock CuentaMovimientoReferenciaRepository movimientos;
-    @Mock CuentaSearchService search;
+    @Mock CuentaSearchRepository search;
     @Mock EntityManager em;
     JpaCuentaRepositoryAdapter adapter;
 

@@ -9,7 +9,27 @@ classDiagram
         class Producto {
             +Integer productoId
             +String nombre
-            +jsonify() String
+        }
+
+        class ProductoTipoChequera {
+            +Long lectivototalId
+            +Integer productoId
+            +String nombre
+            +Integer facultadId
+            +Integer lectivoId
+            +Integer tipochequeraId
+            +LocalDateTime created
+            +LocalDateTime updated
+        }
+
+        class ProductoTipoChequeraRepository {
+            << interface >>
+            +findAllByFacultadIdAndLectivoIdAndTipochequeraId(Integer, Integer, Integer) List~ProductoTipoChequera~
+        }
+
+        class FindAllProductoTipoChequeraByTipoChequeraUseCase {
+            << interface >>
+            +findAllByTipoChequera(Integer, Integer, Integer) List~ProductoTipoChequera~
         }
 
         class ProductoRepository {
@@ -33,6 +53,7 @@ classDiagram
         class ProductoService {
             -GetAllProductosUseCase getAllProductosUseCase
             -GetProductoByIdUseCase getProductoByIdUseCase
+            -FindAllProductoTipoChequeraByTipoChequeraUseCase findAllProductoTipoChequeraByTipoChequeraUseCase
             +findAll() List~Producto~
             +findByProductoId(Integer) Producto
             +findAllByTipoChequera(Integer, Integer, Integer) List~ProductoTipoChequera~
@@ -42,6 +63,7 @@ classDiagram
     namespace application_usecases {
             class GetAllProductosUseCaseImpl
             class GetProductoByIdUseCaseImpl
+            class FindAllProductoTipoChequeraByTipoChequeraUseCaseImpl
     }
     namespace application {
 
@@ -78,7 +100,7 @@ classDiagram
                 -ProductoDtoMapper dtoMapper
                 +findAll() ResponseEntity~List~ProductoResponse~~
                 +findByProductoId(Integer) ResponseEntity~ProductoResponse~
-                +findAllByTipoChequera(Integer, Integer, Integer) ResponseEntity~List~ProductoTipoChequera~~
+                +findAllByTipoChequera(Integer, Integer, Integer) ResponseEntity~List~ProductoTipoChequeraResponse~~
             }
 
             class ProductoRequest {
@@ -91,14 +113,30 @@ classDiagram
                 +String nombre
             }
 
+            class ProductoTipoChequeraResponse {
+                +Long lectivototalId
+                +Integer productoId
+                +String nombre
+                +Integer facultadId
+                +Integer lectivoId
+                +Integer tipochequeraId
+                +LocalDateTime created
+                +LocalDateTime updated
+            }
+
             class ProductoDtoMapper {
                 +toDomain(ProductoRequest) Producto
                 +toResponse(Producto) ProductoResponse
+                +toResponse(ProductoTipoChequera) ProductoTipoChequeraResponse
             }
     }
 
     ProductoService --> GetAllProductosUseCase : uses
     ProductoService --> GetProductoByIdUseCase : uses
+    ProductoService --> FindAllProductoTipoChequeraByTipoChequeraUseCase : uses
+    FindAllProductoTipoChequeraByTipoChequeraUseCaseImpl ..|> FindAllProductoTipoChequeraByTipoChequeraUseCase : implements
+    FindAllProductoTipoChequeraByTipoChequeraUseCaseImpl --> ProductoTipoChequeraRepository : uses
+    ProductoTipoChequeraRepository --> ProductoTipoChequera : devuelve
 
     GetAllProductosUseCaseImpl ..|> GetAllProductosUseCase : implements
     GetProductoByIdUseCaseImpl ..|> GetProductoByIdUseCase : implements

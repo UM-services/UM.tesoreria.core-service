@@ -7,6 +7,8 @@ import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.out.Proveedo
 import um.tesoreria.core.hexagonal.pagos.proveedorPago.infrastructure.persistence.mapper.ProveedorPagoMapper;
 import um.tesoreria.core.hexagonal.pagos.proveedorPago.infrastructure.persistence.repository.JpaProveedorPagoRepository;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Component
@@ -25,8 +27,34 @@ public class JpaProveedorPagoRepositoryAdapter implements ProveedorPagoRepositor
     }
 
     @Override
+    public List<ProveedorPago> lockAllByProveedorMovimientoIdPago(Long proveedorMovimientoIdPago) {
+        return jpaProveedorPagoRepository
+                .readAllByProveedorMovimientoIdPagoOrderByProveedorMovimientoIdFacturaAsc(proveedorMovimientoIdPago)
+                .stream()
+                .map(proveedorPagoMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<ProveedorPago> findAllByProveedorMovimientoIdFactura(Long proveedorMovimientoIdFactura) {
         return jpaProveedorPagoRepository.findAllByProveedorMovimientoIdFactura(proveedorMovimientoIdFactura)
+                .stream()
+                .map(proveedorPagoMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<ProveedorPago> findAllByProveedorMovimientoIdFacturaInAndFechaPagoLessThanEqual(
+            Collection<Long> facturaIds, OffsetDateTime fechaHasta) {
+        if (facturaIds == null || facturaIds.isEmpty()) return List.of();
+        return jpaProveedorPagoRepository
+                .findAllByProveedorMovimientoIdFacturaInAndFechaPagoLessThanEqual(facturaIds, fechaHasta)
+                .stream().map(proveedorPagoMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<ProveedorPago> findAllByIdIn(List<Long> proveedorPagoIds) {
+        return jpaProveedorPagoRepository.findAllByProveedorPagoIdIn(proveedorPagoIds)
                 .stream()
                 .map(proveedorPagoMapper::toDomain)
                 .toList();
@@ -37,5 +65,17 @@ public class JpaProveedorPagoRepositoryAdapter implements ProveedorPagoRepositor
         return proveedorPagoMapper.toDomain(
                 jpaProveedorPagoRepository.save(proveedorPagoMapper.toEntity(proveedorPago))
         );
+    }
+
+    @Override
+    public void deleteByProveedorPagoId(Long proveedorPagoId) {
+        jpaProveedorPagoRepository.deleteByProveedorPagoId(proveedorPagoId);
+    }
+
+    @Override
+    public void deleteAllByProveedorPagoIdIn(List<Long> proveedorPagoIds) {
+        if (proveedorPagoIds != null && !proveedorPagoIds.isEmpty()) {
+            jpaProveedorPagoRepository.deleteAllByProveedorPagoIdIn(proveedorPagoIds);
+        }
     }
 }

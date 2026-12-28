@@ -23,15 +23,14 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.ChequeraCuotaResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.CuotaPeriodoResponse;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.DeudaChequeraResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteRequest;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.dto.RecalcularBarrasLoteResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.mapper.ChequeraCuotaDtoMapper;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.kotlin.model.view.ChequeraCuotaDeuda;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaDeuda;
 
 @RestController
 @RequestMapping({"/chequeraCuota", "/api/tesoreria/core/chequeraCuota"})
@@ -40,7 +39,7 @@ public class ChequeraCuotaController {
 
     private final ChequeraCuotaService service;
     private final ChequeraCuotaDeudaService chequeraCuotaDeudaService;
-    private final ChequeraSerieService chequeraSerieService;
+    private final GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase;
     private final CalculateDeudaUseCase calculateDeudaUseCase;
     private final ChequeraCuotaDtoMapper chequeraCuotaDtoMapper;
 
@@ -122,14 +121,16 @@ public class ChequeraCuotaController {
     }
 
     @GetMapping("/deuda/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
-    public ResponseEntity<DeudaChequeraDto> calculateDeuda(@PathVariable Integer facultadId,
-                                                           @PathVariable Integer tipoChequeraId, @PathVariable Long chequeraSerieId) {
-        try {
-            var chequera = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
-            return ResponseEntity.ok(calculateDeudaUseCase.calculateDeudaExtended(chequera));
-        } catch (ChequeraSerieException e) {
-            return ResponseEntity.ok(calculateDeudaUseCase.calculateDeuda(null));
-        }
+    public ResponseEntity<DeudaChequeraResponse> calculateDeuda(@PathVariable Integer facultadId,
+                                                                @PathVariable Integer tipoChequeraId,
+                                                                @PathVariable Long chequeraSerieId) {
+        var serie = getChequeraSerieByUniqueUseCase.getByUnique(facultadId, tipoChequeraId, chequeraSerieId)
+                .map(s -> new CalculateDeudaUseCase.SerieDeuda(
+                        s.getPersonaId(), s.getDocumentoId(), s.getFacultadId(), s.getTipoChequeraId(),
+                        s.getChequeraSerieId(), s.getLectivoId(), s.getAlternativaId(), s.getChequeraId()))
+                .orElse(null);
+        return ResponseEntity.ok(chequeraCuotaDtoMapper.toResponse(
+                calculateDeudaUseCase.calculateDeudaExtended(serie)));
     }
 
     @GetMapping("/updateBarras/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
@@ -221,8 +222,10 @@ public class ChequeraCuotaController {
     }
 
     @GetMapping("/periodos/lectivo/{lectivoId}")
-    public ResponseEntity<List<CuotaPeriodoDto>> findAllPeriodosLectivo(@PathVariable Integer lectivoId) {
-        return ResponseEntity.ok(service.findAllPeriodosLectivo(lectivoId));
+    public ResponseEntity<List<CuotaPeriodoResponse>> findAllPeriodosLectivo(@PathVariable Integer lectivoId) {
+        return ResponseEntity.ok(service.findAllPeriodosLectivo(lectivoId).stream()
+                .map(chequeraCuotaDtoMapper::toPeriodoResponse)
+                .toList());
     }
 
     @GetMapping("/cuotaActual/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{productoId}/{alternativaId}")

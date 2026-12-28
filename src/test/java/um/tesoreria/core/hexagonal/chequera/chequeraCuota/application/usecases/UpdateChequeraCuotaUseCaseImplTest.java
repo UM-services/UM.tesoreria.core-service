@@ -52,6 +52,24 @@ class UpdateChequeraCuotaUseCaseImplTest {
     }
 
     @Test
+    void actualizaSoloVencimientosYRecalculaElCodigoDeBarras() {
+        var actual = cuotaConImportes().chequeraCuotaId(1L).codigoBarras("codigo-viejo").build();
+        when(repository.findByChequeraCuotaId(1L)).thenReturn(Optional.of(actual));
+        when(updateBarrasUseCase.calculateCodigoBarras(any())).thenReturn(CODIGO_NUEVO);
+        var venc1 = OffsetDateTime.parse("2027-01-10T00:00:00Z");
+        var venc2 = OffsetDateTime.parse("2027-01-20T00:00:00Z");
+        var venc3 = OffsetDateTime.parse("2027-01-30T00:00:00Z");
+
+        useCase.updateVencimientos(1L, venc1, venc2, venc3);
+
+        assertThat(actual.getVencimiento1()).isEqualTo(venc1);
+        assertThat(actual.getVencimiento2()).isEqualTo(venc2);
+        assertThat(actual.getVencimiento3()).isEqualTo(venc3);
+        assertThat(actual.getCodigoBarras()).isEqualTo(CODIGO_NUEVO);
+        verify(repository).save(actual);
+    }
+
+    @Test
     void noRecalculaSiLaCuotaNoTieneImportesOVencimientos() {
         var request = ChequeraCuota.builder()
                 .chequeraCuotaId(1L)

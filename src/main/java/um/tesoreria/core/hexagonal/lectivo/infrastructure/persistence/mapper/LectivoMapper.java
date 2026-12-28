@@ -9,12 +9,14 @@ public class LectivoMapper {
 
     public Lectivo toDomainModel(LectivoEntity entity) {
         if (entity == null) return null;
-        return Lectivo.builder()
+        Lectivo domain = Lectivo.builder()
                 .lectivoId(entity.getLectivoId())
                 .nombre(entity.getNombre())
                 .fechaInicio(entity.getFechaInicio())
                 .fechaFinal(entity.getFechaFinal())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public LectivoEntity toEntity(Lectivo domain) {

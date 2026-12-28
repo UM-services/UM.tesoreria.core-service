@@ -1,0 +1,55 @@
+---
+title: Arquitectura Hexagonal - Módulo FacultadPagoCuenta (Fase 5 parte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class FacultadPagoCuenta {
+            +Long facultadPagoCuentaId
+            +Integer facultadId
+            +Integer tipoPagoId
+            +BigDecimal cuenta
+        }
+        class FacultadPagoCuentaRepository {
+            << interface >>
+            +findByFacultadIdAndTipoPagoId(Integer, Integer) Optional~FacultadPagoCuenta~
+        }
+        class GetFacultadPagoCuentaByUniqueUseCase {
+            << interface >>
+            +getByUnique(Integer, Integer) Optional~FacultadPagoCuenta~
+        }
+    }
+
+    namespace application {
+        class FacultadPagoCuentaService {
+            +findByUnique(Integer, Integer) FacultadPagoCuenta
+        }
+        class GetFacultadPagoCuentaByUniqueUseCaseImpl
+        class FacultadPagoCuentaException
+    }
+
+    namespace infrastructure {
+        class FacultadPagoCuentaController {
+            +findByUnique(Integer, Integer) ResponseEntity~FacultadPagoCuentaResponse~
+        }
+        class FacultadPagoCuentaResponse
+        class FacultadPagoCuentaDtoMapper
+        class FacultadPagoCuentaEntity
+        class FacultadPagoCuentaMapper
+        class JpaFacultadPagoCuentaRepository
+        class JpaFacultadPagoCuentaRepositoryAdapter
+    }
+
+    FacultadPagoCuentaService --> GetFacultadPagoCuentaByUniqueUseCase
+    GetFacultadPagoCuentaByUniqueUseCaseImpl ..|> GetFacultadPagoCuentaByUniqueUseCase
+    GetFacultadPagoCuentaByUniqueUseCaseImpl --> FacultadPagoCuentaRepository
+    JpaFacultadPagoCuentaRepositoryAdapter ..|> FacultadPagoCuentaRepository
+    JpaFacultadPagoCuentaRepositoryAdapter --> JpaFacultadPagoCuentaRepository
+    JpaFacultadPagoCuentaRepositoryAdapter --> FacultadPagoCuentaMapper
+    FacultadPagoCuentaMapper --> FacultadPagoCuenta
+    FacultadPagoCuentaMapper --> FacultadPagoCuentaEntity
+    FacultadPagoCuentaController --> FacultadPagoCuentaService
+    FacultadPagoCuentaController --> FacultadPagoCuentaDtoMapper
+    FacultadPagoCuentaDtoMapper --> FacultadPagoCuentaResponse

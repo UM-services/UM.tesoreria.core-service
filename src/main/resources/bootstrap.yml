@@ -184,7 +184,7 @@ tesoreria:
     bulk-enabled: ${TESORERIA_AUDIT_BULK_ENABLED:true}
     # Desde esta cantidad de filas una generación se resume (SUMMARY). Debajo, fila por fila.
     bulk-min-rows: ${TESORERIA_AUDIT_BULK_MIN_ROWS:20}
-    summary-entities: ${TESORERIA_AUDIT_SUMMARY_ENTITIES:ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity,CuentaMovimientoEntity,AsientoEntity,ChequeraPagoAsiento,FacturacionElectronica}
+    summary-entities: ${TESORERIA_AUDIT_SUMMARY_ENTITIES:ChequeraCuotaEntity,ChequeraSerieEntity,ChequeraTotalEntity,CuentaMovimientoEntity,AsientoEntity,ChequeraPagoAsiento,FacturacionElectronicaEntity}
   mercadopago:
     # true = el GET de deuda sigue creando la preferencia (compatibilidad con el portal actual).
     # false = la deuda es sólo lectura; el cliente pide la preferencia con

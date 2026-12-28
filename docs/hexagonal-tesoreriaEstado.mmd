@@ -1,6 +1,9 @@
 ---
-title: Arquitectura Hexagonal - Módulo TesoreriaEstado (v14.3.0)
+title: Arquitectura Hexagonal - Módulo TesoreriaEstado (v16.0.2)
 ---
+
+%% Punto 4 (2026-12-21): dominio puro sin Jsonifyable; consumer usa GetFacultadUrlUseCase
+%% (puerto público de dependencias/facultad) en lugar de FacultadUrlResolver legacy.
 
 classDiagram
     direction TB
@@ -57,7 +60,7 @@ classDiagram
     namespace infrastructure_web {
         class TesoreriaEstadoFacultadConsumer {
             -RestClient restClient
-            -FacultadUrlResolver urlResolver
+            -GetFacultadUrlUseCase urlResolver
             -TesoreriaEstadoFacultadMapper mapper
             +findByUnique(Integer, BigDecimal, Integer) Optional~TesoreriaEstadoFacultad~
             +save(TesoreriaEstadoFacultad) TesoreriaEstadoFacultad
@@ -96,7 +99,7 @@ classDiagram
     FindTesoreriaEstadoByUniqueUseCaseImpl --> TesoreriaEstadoRepository
 
     TesoreriaEstadoFacultadConsumer --> RestClient
-    TesoreriaEstadoFacultadConsumer --> FacultadUrlResolver
+    TesoreriaEstadoFacultadConsumer --> GetFacultadUrlUseCase : puerto público de facultad
     TesoreriaEstadoFacultadConsumer ..> TesoreriaEstadoFacultadRequest : construye
     TesoreriaEstadoFacultadMapper ..> TesoreriaEstadoFacultadResponse : maps from
     TesoreriaEstadoFacultadMapper ..> TesoreriaEstadoFacultad : maps to

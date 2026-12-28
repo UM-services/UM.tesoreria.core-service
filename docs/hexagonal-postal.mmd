@@ -1,0 +1,45 @@
+---
+title: Arquitectura Hexagonal - Postal (Fase 5 parte 5a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Postal
+        class PostalUseCase {
+            << interface >>
+        }
+        class PostalRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PostalService
+        class PostalException
+    }
+
+    namespace infrastructure {
+        class PostalController
+        class PostalDtoMapper
+        class PostalResponse
+        class PostalEntity
+        class PostalMapper
+        class JpaPostalRepository
+        class JpaPostalRepositoryAdapter
+    }
+
+    PostalController --> PostalUseCase
+    PostalController --> PostalDtoMapper
+    PostalDtoMapper --> PostalResponse
+    PostalService ..|> PostalUseCase
+    PostalService --> PostalRepository
+    PostalService --> PostalException
+    PostalRepository --> Postal
+    JpaPostalRepositoryAdapter ..|> PostalRepository
+    JpaPostalRepositoryAdapter --> JpaPostalRepository
+    JpaPostalRepositoryAdapter --> PostalMapper
+    JpaPostalRepository --> PostalEntity
+    PostalMapper --> PostalEntity
+    PostalMapper --> Postal

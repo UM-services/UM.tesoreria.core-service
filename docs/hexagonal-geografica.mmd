@@ -1,68 +1,80 @@
 ---
-title: Arquitectura Hexagonal - Módulo Geografica (v3.8.0)
+title: Arquitectura Hexagonal - Módulo Geografica (Fase 5 parte 1, 2026-12-20)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        G[Geografica<br/>Entidad de Dominio]
-        GAU[GetAllGeograficasUseCase<br/>Puerto de Entrada]
-        GUI[GetGeograficaByIdUseCase<br/>Puerto de Entrada]
-        GBS[GetGeograficasBySedeUseCase<br/>Puerto de Entrada]
-        GR[GeograficaRepository<br/>Puerto de Salida]
+        G["Geografica<br/>Entidad de Dominio"]
+        GL["GeograficaLectivo<br/>Vista vw_geografica_lectivo"]
+        GAU["GetAllGeograficasUseCase"]
+        GUI["GetGeograficaByIdUseCase"]
+        GBS["GetGeograficasBySedeUseCase"]
+        GGL["GetGeograficaLectivoByLectivoUseCase"]
+        GR["GeograficaRepository"]
+        GLR["GeograficaLectivoRepository"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        GS[GeograficaService<br/>Servicio de Aplicación]
-        GAUImpl[GetAllGeograficasUseCaseImpl<br/>Caso de Uso]
-        GUIImpl[GetGeograficaByIdUseCaseImpl<br/>Caso de Uso]
-        GBSImpl[GetGeograficasBySedeUseCaseImpl<br/>Caso de Uso]
+        GS["GeograficaService"]
+        GAUImpl["GetAllGeograficasUseCaseImpl"]
+        GUIImpl["GetGeograficaByIdUseCaseImpl"]
+        GBSImpl["GetGeograficasBySedeUseCaseImpl"]
+        GGLImpl["GetGeograficaLectivoByLectivoUseCaseImpl"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        GC[GeograficaController<br/>Adaptador Web]
-        JPA[JpaGeograficaRepositoryAdapter<br/>Adaptador JPA]
-        MAP[GeograficaMapper<br/>Mapeo Entidad-Dominio]
-        ENT[GeograficaEntity<br/>Entidad JPA]
-        DTO[GeograficaResponse<br/>DTO de Respuesta]
+        GC["GeograficaController"]
+        JPA["JpaGeograficaRepositoryAdapter"]
+        MAP["GeograficaMapper"]
+        ENT["GeograficaEntity"]
+        GLRAdapter["JpaGeograficaLectivoRepositoryAdapter"]
+        GLMapper["GeograficaLectivoMapper"]
+        GLEnt["GeograficaLectivoEntity"]
+        DTO["GeograficaResponse"]
     end
 
-    subgraph Externo ["Externo (External)"]
-        JPAR[JpaRepository<br/>Spring Data]
-        GLS[GeograficaLectivoService<br/>Servicio Externo]
+    subgraph Persistencia ["Persistencia"]
+        JPAR["JpaGeograficaRepository"]
+        JLPAR["JpaGeograficaLectivoRepository"]
     end
 
-    %% Flujo de Dependencias
-    GC -->|usa| GAU
-    GC -->|usa| GUI
-    GC -->|usa| GBS
-    
+    GC -->|usa| GS
+    GS --> GAU
+    GS --> GUI
+    GS --> GBS
+    GS --> GGL
     GAUImpl -->|implementa| GAU
     GUIImpl -->|implementa| GUI
     GBSImpl -->|implementa| GBS
-    
-    GAUImpl -->|depende| GR
-    GUIImpl -->|depende| GR
-    GBSImpl -->|depende| GR
-    
-    GAUImpl -->|usa| GLS
-    GBSImpl -->|usa| GLS
-    
+    GGLImpl -->|implementa| GGL
+    GAUImpl --> GR
+    GUIImpl --> GR
+    GBSImpl --> GR
+    GGLImpl --> GLR
     GR -->|implementa| JPA
-    JPA -->|usa| MAP
-    JPA -->|persiste| JPAR
-    MAP -->|convierte| G
-    MAP -->|convierte| ENT
-
-    GC -->|envía| DTO
+    JPA --> MAP
+    JPA --> JPAR
+    MAP --> G
+    MAP --> ENT
+    GLR -->|implementa| GLRAdapter
+    GLRAdapter --> GLMapper
+    GLRAdapter --> JLPAR
+    GLMapper --> GL
+    GLMapper --> GLEnt
+    GC --> DTO
 
     style G fill:#e1f5fe
+    style GL fill:#e1f5fe
     style GAU fill:#f3e5f5
     style GUI fill:#f3e5f5
     style GBS fill:#f3e5f5
+    style GGL fill:#f3e5f5
     style GR fill:#f3e5f5
+    style GLR fill:#f3e5f5
     style GS fill:#fff3e0
     style GAUImpl fill:#fff3e0
     style GUIImpl fill:#fff3e0
     style GBSImpl fill:#fff3e0
+    style GGLImpl fill:#fff3e0
     style GC fill:#e8f5e8
     style JPA fill:#e8f5e8
     style MAP fill:#fff8e1

@@ -25,11 +25,12 @@ public class JpaDomicilioRepositoryAdapter implements DomicilioRepository {
     public Domicilio create(Domicilio domicilio) {
         domicilio.setFecha(OffsetDateTime.now());
         DomicilioEntity entity = domicilioMapper.toEntity(domicilio);
-        log.info("ADAPTER[Domicilio] -> save ({}): {}",
+        log.info("ADAPTER[Domicilio] -> save ({}): domicilioId={}, personaId={}, documentoId={}",
                 entity.getDomicilioId() == null ? "INSERT" : "MERGE/UPDATE domicilioId=" + entity.getDomicilioId(),
-                entity.jsonify());
+                entity.getDomicilioId(), entity.getPersonaId(), entity.getDocumentoId());
         DomicilioEntity saved = jpaDomicilioRepository.save(entity);
-        log.info("ADAPTER[Domicilio] -> save resultado: {}", saved.jsonify());
+        log.info("ADAPTER[Domicilio] -> save resultado: domicilioId={}, personaId={}, documentoId={}",
+                saved.getDomicilioId(), saved.getPersonaId(), saved.getDocumentoId());
         return domicilioMapper.toDomainModel(saved);
     }
 
@@ -44,7 +45,7 @@ public class JpaDomicilioRepositoryAdapter implements DomicilioRepository {
                 .map(domicilioMapper::toDomainModel);
         log.info("ADAPTER[Domicilio] -> findByUnique(personaId={}, documentoId={}) -> {}",
                 personaId, documentoId,
-                result.map(Domicilio::jsonify).orElse("NO ENCONTRADO"));
+                result.map(Domicilio::toString).orElse("NO ENCONTRADO"));
         return result;
     }
 

@@ -4,131 +4,72 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceVacanteClient;
-import um.tesoreria.core.hexagonal.personas.persona.application.exception.PersonaException;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.exception.DomicilioException;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetPersonaByUniqueUseCase;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.SavePersonaUseCase;
-import um.tesoreria.core.hexagonal.umhub.campanha.application.service.CampanhaService;
-import um.tesoreria.core.hexagonal.umhub.campanha.domain.model.Campanha;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.exception.ReservaVacanteException;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.service.ReservaVacanteRegistrada;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.service.ReservaVacanteRegistroService;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.SolicitudReservaVacante;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.CreateReservaVacanteUseCase;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacanteRepository;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto.ReservaVacanteRequest;
-import um.tesoreria.core.service.facade.MercadoPagoCoreService;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacantePreferenceGateway;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.util.UUID;
 
+/**
+ * Orquesta el alta de una reserva de vacante. No es transaccional a propósito:
+ * {@link ReservaVacanteRegistroService#registrar} commitea la reserva y el contexto de Mercado
+ * Pago antes de pedir la preferencia por HTTP; si esa llamada falla, la reserva se marca como
+ * {@code preferencia_fallida} mediante la compensación transaccional.
+ */
 @Component
 @Slf4j
 @RequiredArgsConstructor
 public class CreateReservaVacanteUseCaseImpl implements CreateReservaVacanteUseCase {
 
-    private final ReservaVacanteRepository repository;
-    private final GetPersonaByUniqueUseCase getPersonaByUniqueUseCase;
-    private final SavePersonaUseCase savePersonaUseCase;
-    private final DomicilioService domicilioService;
-    private final CampanhaService campanhaService;
-    private final MercadoPagoCoreService mercadoPagoCoreService;
-    private final PreferenceVacanteClient preferenceVacanteClient;
+    private final ReservaVacanteRegistroService registroService;
+    private final ReservaVacantePreferenceGateway preferenceGateway;
 
     @Override
-    @Transactional
-    public ReservaVacante createReservaVacante(ReservaVacanteRequest reservaVacanteRequest) {
-        log.debug("\n\nProcessing CreateReservaVacanteUseCaseImpl.createReservaVacante\n\n");
-        BigDecimal personaId = validarSolicitud(reservaVacanteRequest);
-        log.debug("ReservaVacanteRequest : {}", reservaVacanteRequest.jsonify());
-        // Verificar persona
-        Persona persona;
+    public ReservaVacante createReservaVacante(SolicitudReservaVacante solicitud) {
+        log.debug("Processing CreateReservaVacanteUseCaseImpl.createReservaVacante: {}", solicitud);
+        BigDecimal personaId = validarSolicitud(solicitud);
+
+        ReservaVacanteRegistrada registrada = registroService.registrar(solicitud, personaId);
         try {
-            persona = getPersonaByUniqueUseCase.findByUnique(personaId, reservaVacanteRequest.getTipoDocumento());
-        } catch (PersonaException e) {
-            persona = Persona.builder()
-                    .personaId(personaId)
-                    .documentoId(reservaVacanteRequest.getTipoDocumento())
-                    .apellido(reservaVacanteRequest.getApellido())
-                    .nombre(reservaVacanteRequest.getNombre())
-                    .cbu("")
-                    .cuit("")
-                    .hpum((byte) 0)
-                    .primero((byte) 0)
-                    .sexo("")
-                    .build();
-            persona = savePersonaUseCase.create(persona);
+            preferenceGateway.createPreference(registrada.mercadoPagoContextId(), registrada.reservaVacante());
+        } catch (RuntimeException e) {
+            log.error("No se pudo crear la preferencia de la reserva vacante {}: {}",
+                    registrada.reservaVacante().getReservaVacanteId(), e.getMessage(), e);
+            marcarPreferenciaFallida(registrada.reservaVacante().getReservaVacanteId());
+            throw e;
         }
-        log.debug("Persona -> {}", persona.jsonify());
-        // Verificar domicilio
-        Domicilio domicilio;
+        return registrada.reservaVacante();
+    }
+
+    private void marcarPreferenciaFallida(UUID reservaVacanteId) {
         try {
-            domicilio = domicilioService.findByUnique(persona.getPersonaId(), persona.getDocumentoId());
-        } catch (DomicilioException e) {
-            domicilio = Domicilio.builder()
-                    .personaId(persona.getPersonaId())
-                    .documentoId(persona.getDocumentoId())
-                    .fecha(OffsetDateTime.now())
-                    .emailPersonal(reservaVacanteRequest.getEmail())
-                    .emailInstitucional("")
-                    .calle("")
-                    .puerta("")
-                    .codigoPostal("")
-                    .piso("")
-                    .dpto("")
-                    .laboral("")
-                    .telefono("")
-                    .movil("")
-                    .observaciones("")
-                    .build();
-            domicilio = domicilioService.create(domicilio);
+            registroService.marcarPreferenciaFallida(reservaVacanteId);
+        } catch (RuntimeException e) {
+            log.error("No se pudo marcar la reserva vacante {} como preferencia fallida: {}",
+                    reservaVacanteId, e.getMessage(), e);
         }
-        log.debug("Domicilio -> {}", domicilio.jsonify());
-        // Obtener campanha para importe
-        Campanha campanha = campanhaService.getCampanhaById(reservaVacanteRequest.getCampanhaId())
-                .orElseThrow(() -> new ReservaVacanteException(reservaVacanteRequest.getCampanhaId()));
-        // Crea reservaVacante
-        OffsetDateTime vencimiento = OffsetDateTime.now(ZoneOffset.ofHours(-3))
-                .plusDays(60)
-                .with(LocalTime.MAX);
-        ReservaVacante reservaVacante = ReservaVacante.builder()
-                .personaUniqueId(persona.getUniqueId())
-                .campanhaId(reservaVacanteRequest.getCampanhaId())
-                .estado("pendiente")
-                .importe(reservaVacanteRequest.getImporte() != null && reservaVacanteRequest.getImporte().compareTo(BigDecimal.ZERO) != 0 ? reservaVacanteRequest.getImporte() : campanha.getValorReserva())
-                .vencimiento(vencimiento)
-                .build();
-        reservaVacante = repository.create(reservaVacante);
-        reservaVacante.setPersona(persona);
-        reservaVacante.setDomicilio(domicilio);
-        reservaVacante.setCampanha(campanha);
-        log.debug("ReservaVacante -> {}", reservaVacante.jsonify());
-        var umPreferenceMPDto = mercadoPagoCoreService.createContextVacante(reservaVacante);
-        preferenceVacanteClient.createPreference(umPreferenceMPDto);
-        return reservaVacante;
     }
 
     /**
      * Valida y normaliza el documento antes de crear personas/domicilios o llamar a MercadoPago.
      * Un documento ausente o sin dígitos es un error del solicitante (400), no un 500.
      */
-    private BigDecimal validarSolicitud(ReservaVacanteRequest request) {
-        if (request == null) {
+    private BigDecimal validarSolicitud(SolicitudReservaVacante solicitud) {
+        if (solicitud == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solicitud de reserva vacante requerida");
         }
-        if (request.getTipoDocumento() == null) {
+        if (solicitud.tipoDocumento() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta tipoDocumento");
         }
-        if (request.getCampanhaId() == null) {
+        if (solicitud.campanhaId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta campanhaId");
         }
-        String numeroDocumento = request.getNumeroDocumento();
+        String numeroDocumento = solicitud.numeroDocumento();
         if (numeroDocumento == null || numeroDocumento.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta numeroDocumento");
         }

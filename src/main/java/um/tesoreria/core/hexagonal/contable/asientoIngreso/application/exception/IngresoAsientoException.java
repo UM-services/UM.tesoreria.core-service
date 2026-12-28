@@ -1,0 +1,13 @@
+package um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception;
+
+import java.time.OffsetDateTime;
+
+public class IngresoAsientoException extends RuntimeException {
+
+    private static final long serialVersionUID = -8775388960008293139L;
+
+    public IngresoAsientoException(OffsetDateTime fechaContable, Integer tipoPagoId) {
+        super("Cannot find IngresoAsiento: " + fechaContable + "/" + tipoPagoId);
+    }
+
+}

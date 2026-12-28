@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
 
 import java.time.LocalDateTime;
 
@@ -18,5 +17,5 @@ public class UsuarioChequeraClaseChequera {
     private Integer claseChequeraId;
     private LocalDateTime created;
     private LocalDateTime updated;
-    private ClaseChequera claseChequera;
+    private ClaseChequeraResumen claseChequera;
 }

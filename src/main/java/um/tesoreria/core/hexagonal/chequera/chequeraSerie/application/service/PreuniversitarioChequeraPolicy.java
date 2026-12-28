@@ -2,7 +2,7 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service;
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.model.ChequeraSerieControl;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieControl;
 import um.tesoreria.core.util.Tool;
 
 import java.math.BigDecimal;
@@ -44,7 +44,7 @@ final class PreuniversitarioChequeraPolicy {
                 .usuarioId(USUARIO)
                 .enviado((byte) 0)
                 .retenida((byte) 0)
-                .version(context.build().getBuild())
+                .version(context.build())
                 .hpum((byte) 0)
                 .becaPorcentaje(becaPorcentaje)
                 .build();

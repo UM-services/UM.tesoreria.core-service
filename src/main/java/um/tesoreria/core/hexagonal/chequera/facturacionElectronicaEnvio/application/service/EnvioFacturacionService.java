@@ -2,14 +2,13 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.applica
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DatosChequera;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.FacturacionElectronicaDataPort;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.SedeAccessPort;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionNotFoundException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.ChequeraEnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.ResumenEnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionGateway;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 
 import java.time.Clock;
@@ -25,8 +24,7 @@ public class EnvioFacturacionService {
     private static final long LEASE_MAXIMO_SEGUNDOS = 3600L;
 
     private final EnvioFacturacionRepository repository;
-    private final FacturacionElectronicaDataPort dataPort;
-    private final SedeAccessPort sedeAccessPort;
+    private final EnvioFacturacionGateway gateway;
     private final Clock clock;
 
     public List<EnvioFacturacion> reclamar(Integer lote, Long leaseSegundos) {
@@ -66,16 +64,16 @@ public class EnvioFacturacionService {
     }
 
     public EnvioFacturacion reenviar(Long userId, Long facturacionElectronicaId) {
-        DatosChequera chequera = dataPort.findChequeraDeRecibo(facturacionElectronicaId)
-                .orElseThrow(() -> new FacturacionElectronicaChequeraNotFoundException(
+        ChequeraEnvioFacturacion chequera = gateway.findChequeraDeRecibo(facturacionElectronicaId)
+                .orElseThrow(() -> new EnvioFacturacionNotFoundException(
                         "No se encontró el recibo de facturación electrónica " + facturacionElectronicaId));
-        sedeAccessPort.validarChequera(userId, chequera.getFacultadId(), chequera.getTipoChequeraId(),
-                chequera.getChequeraSerieId());
+        gateway.validarChequera(userId, chequera.facultadId(), chequera.tipoChequeraId(),
+                chequera.chequeraSerieId());
         return repository.reenviar(facturacionElectronicaId, ahoraUtc());
     }
 
     public ResumenEnvioFacturacion resumen(Long userId) {
-        sedeAccessPort.validarAlcanceGlobal(userId);
+        gateway.validarAlcanceGlobal(userId);
         return repository.resumen();
     }
 

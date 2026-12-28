@@ -6,37 +6,26 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
-import um.tesoreria.core.hexagonal.contable.bancoMovimiento.application.service.BancoMovimientoService;
-import um.tesoreria.core.hexagonal.contable.bancoMovimiento.domain.model.BancoMovimiento;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
-import um.tesoreria.core.hexagonal.contable.bancaria.domain.ports.in.GetBancariaByIdUseCase;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.ejercicio.application.service.EjercicioService;
-import um.tesoreria.core.hexagonal.contable.ejercicio.domain.model.Ejercicio;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.model.OrdenPagoDirectaPreparado;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.service.OrdenPagoDirectaPreparador;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoGasto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoValor;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoBancaria;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoBancoMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoComprobante;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoCuentaMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaContexto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaGasto;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDirectaSolicitud;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoEjercicio;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoResultado;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoTipoValor;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoValor;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.application.service.ProveedorValorService;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorMovimientoService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.application.service.ValorService;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.Valor;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoValorMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,10 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -81,47 +68,31 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
     @Mock
     private OrdenPagoDirectaPreparador preparador;
     @Mock
-    private ProveedorMovimientoService proveedorMovimientoService;
+    private OrdenPagoReferenciaGateway referenciaGateway;
     @Mock
-    private AsientoService asientoService;
-    @Mock
-    private CuentaMovimientoService cuentaMovimientoService;
-    @Mock
-    private ReservarOrdenContableUseCase reservarOrdenContable;
-    @Mock
-    private ValorMovimientoService valorMovimientoService;
-    @Mock
-    private ProveedorValorService proveedorValorService;
-    @Mock
-    private BancoMovimientoService bancoMovimientoService;
-    @Mock
-    private ValorService valorService;
-    @Mock
-    private GetBancariaByIdUseCase getBancariaByIdUseCase;
-    @Mock
-    private EjercicioService ejercicioService;
+    private OrdenPagoContableGateway contableGateway;
 
     private CreateOrdenPagoDirectaUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new CreateOrdenPagoDirectaUseCaseImpl(preparador, proveedorMovimientoService, asientoService,
-                cuentaMovimientoService, reservarOrdenContable, valorMovimientoService, proveedorValorService,
-                bancoMovimientoService, valorService, getBancariaByIdUseCase, ejercicioService);
+        useCase = new CreateOrdenPagoDirectaUseCaseImpl(preparador, referenciaGateway, contableGateway);
     }
 
     @Test
     void registraElEncabezadoConGastosYUnAsientoPorValor() {
         when(preparador.preparar(any())).thenReturn(preparado());
-        when(reservarOrdenContable.reservar(FECHA)).thenReturn(3, 4, 5);
-        when(proveedorMovimientoService.createProveedorMovimiento(any())).thenReturn(ordenPago());
-        when(ejercicioService.findByFecha(LocalDate.of(2026, 11, 21))).thenReturn(Optional.of(ejercicio()));
-        when(valorService.getValorById(6)).thenReturn(impuesto());
-        when(valorService.getValorById(5)).thenReturn(transferencia());
-        when(valorMovimientoService.create(any())).thenReturn(valorMovimiento(IMPUESTO_ID, 6, 4, IMPUESTO, null),
+        when(contableGateway.reservarOrdenContable(FECHA)).thenReturn(3, 4, 5);
+        when(referenciaGateway.createMovimiento(any())).thenReturn(ordenPago());
+        when(referenciaGateway.findEjercicioByFecha(LocalDate.of(2026, 11, 21)))
+                .thenReturn(Optional.of(ejercicio()));
+        when(referenciaGateway.getValorById(6)).thenReturn(impuesto());
+        when(referenciaGateway.getValorById(5)).thenReturn(transferencia());
+        when(contableGateway.crearValorMovimiento(any())).thenReturn(
+                valorMovimiento(IMPUESTO_ID, 6, 4, IMPUESTO, null),
                 valorMovimiento(TRANSFERENCIA_ID, 5, 5, TRANSFERENCIA, 8L));
-        when(getBancariaByIdUseCase.getBancariaById(8L)).thenReturn(bancaria());
-        when(bancoMovimientoService.nextOrden(8L, FECHA)).thenReturn(2L);
+        when(referenciaGateway.getBancariaById(8L)).thenReturn(bancaria());
+        when(contableGateway.siguienteOrdenBanco(8L, FECHA)).thenReturn(2L);
 
         OrdenPagoResultado resultado = useCase.createDirecta(solicitud());
 
@@ -130,8 +101,8 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
         assertThat(resultado.numeroComprobante()).isEqualTo(NUMERO);
 
         // Orden de pago: sin proveedor, con asiento propio y el importe de los gastos.
-        ArgumentCaptor<ProveedorMovimiento> ordenPago = ArgumentCaptor.forClass(ProveedorMovimiento.class);
-        verify(proveedorMovimientoService).createProveedorMovimiento(ordenPago.capture());
+        ArgumentCaptor<OrdenPagoMovimiento> ordenPago = ArgumentCaptor.forClass(OrdenPagoMovimiento.class);
+        verify(referenciaGateway).createMovimiento(ordenPago.capture());
         assertThat(ordenPago.getValue().getProveedorId()).isNull();
         assertThat(ordenPago.getValue().getNombreBeneficiario()).isEqualTo("Smoke M4 OP directa");
         assertThat(ordenPago.getValue().getComprobanteId()).isEqualTo(6);
@@ -143,20 +114,17 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
         assertThat(ordenPago.getValue().getCancelado()).isEqualByComparingTo(TOTAL);
 
         // Tres asientos: encabezado con "Asiento OP Directa" y uno por valor.
-        ArgumentCaptor<AsientoEntity> asientos = ArgumentCaptor.forClass(AsientoEntity.class);
-        verify(asientoService, org.mockito.Mockito.times(3)).add(asientos.capture());
-        assertThat(asientos.getAllValues())
-                .extracting(AsientoEntity::getOrden, AsientoEntity::getVinculo)
-                .containsExactly(tuple(3, "Asiento OP Directa"),
-                        tuple(4, "Pago 0015-00004170"),
-                        tuple(5, "Pago 0015-00004170"));
+        verify(contableGateway).crearAsiento(FECHA, 3, "Asiento OP Directa");
+        verify(contableGateway).crearAsiento(FECHA, 4, "Pago 0015-00004170");
+        verify(contableGateway).crearAsiento(FECHA, 5, "Pago 0015-00004170");
+        verify(contableGateway, times(3)).crearAsiento(any(), any(), any());
 
         // Seis líneas de asiento: gasto/obligación y las dos de cada valor, todas con comprobanteId 1.
-        ArgumentCaptor<CuentaMovimiento> lineas = ArgumentCaptor.forClass(CuentaMovimiento.class);
-        verify(cuentaMovimientoService, org.mockito.Mockito.times(6)).createCuentaMovimiento(lineas.capture());
+        ArgumentCaptor<OrdenPagoCuentaMovimiento> lineas = ArgumentCaptor.forClass(OrdenPagoCuentaMovimiento.class);
+        verify(contableGateway, times(6)).crearCuentaMovimiento(lineas.capture());
         assertThat(lineas.getAllValues())
-                .extracting(CuentaMovimiento::getOrdenContable, CuentaMovimiento::getNumeroCuenta,
-                        CuentaMovimiento::getDebita, CuentaMovimiento::getComprobanteId)
+                .extracting(OrdenPagoCuentaMovimiento::getOrdenContable, OrdenPagoCuentaMovimiento::getNumeroCuenta,
+                        OrdenPagoCuentaMovimiento::getDebita, OrdenPagoCuentaMovimiento::getComprobanteId)
                 .containsExactly(tuple(3, CUENTA_GASTO, (byte) 1, 1),
                         tuple(3, CUENTA_OBLIGACION, (byte) 0, 1),
                         tuple(4, CUENTA_OBLIGACION, (byte) 1, 1),
@@ -170,22 +138,19 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
         assertThat(lineas.getAllValues().get(4).getImporte()).isEqualByComparingTo(TRANSFERENCIA);
 
         // Valores con el asiento recién reservado y la orden incremental del comprobante.
-        ArgumentCaptor<ValorMovimiento> valores = ArgumentCaptor.forClass(ValorMovimiento.class);
-        verify(valorMovimientoService, org.mockito.Mockito.times(2)).create(valores.capture());
+        ArgumentCaptor<OrdenPagoValorMovimiento> valores = ArgumentCaptor.forClass(OrdenPagoValorMovimiento.class);
+        verify(contableGateway, times(2)).crearValorMovimiento(valores.capture());
         assertThat(valores.getAllValues())
-                .extracting(ValorMovimiento::valorId, ValorMovimiento::fechaContable, ValorMovimiento::ordenContable,
-                        ValorMovimiento::estado)
+                .extracting(OrdenPagoValorMovimiento::getValorId, OrdenPagoValorMovimiento::getFechaContable,
+                        OrdenPagoValorMovimiento::getOrdenContable, OrdenPagoValorMovimiento::getEstado)
                 .containsExactly(tuple(6, FECHA, 4, "Emitido"), tuple(5, FECHA, 5, "Emitido"));
 
-        ArgumentCaptor<ProveedorValor> asociaciones = ArgumentCaptor.forClass(ProveedorValor.class);
-        verify(proveedorValorService, org.mockito.Mockito.times(2)).create(asociaciones.capture());
-        assertThat(asociaciones.getAllValues())
-                .extracting(ProveedorValor::orden, ProveedorValor::valorMovimientoId)
-                .containsExactly(tuple(1, IMPUESTO_ID), tuple(2, TRANSFERENCIA_ID));
+        verify(contableGateway).crearProveedorValor(ORDEN_PAGO_ID, 1, IMPUESTO_ID);
+        verify(contableGateway).crearProveedorValor(ORDEN_PAGO_ID, 2, TRANSFERENCIA_ID);
 
         // Sólo la transferencia genera movimiento bancario.
-        ArgumentCaptor<BancoMovimiento> banco = ArgumentCaptor.forClass(BancoMovimiento.class);
-        verify(bancoMovimientoService).create(banco.capture());
+        ArgumentCaptor<OrdenPagoBancoMovimiento> banco = ArgumentCaptor.forClass(OrdenPagoBancoMovimiento.class);
+        verify(contableGateway).crearBancoMovimiento(banco.capture());
         assertThat(banco.getValue().bancariaId()).isEqualTo(8L);
         assertThat(banco.getValue().orden()).isEqualTo(2L);
         assertThat(banco.getValue().tipo()).isEqualTo("Transferencias");
@@ -195,7 +160,8 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
         assertThat(banco.getValue().valorMovimientoId()).isEqualTo(TRANSFERENCIA_ID);
 
         // La orden de pago directa no paga facturas.
-        verify(proveedorMovimientoService, never()).updateProveedorMovimiento(any(), anyLong());
+        verify(referenciaGateway, never()).updateMovimientoCancelado(any(), any());
+        verify(referenciaGateway, never()).updateMovimientoAsiento(any(), any(), any());
     }
 
     @Test
@@ -206,8 +172,7 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
                 .isInstanceOf(OrdenPagoValidacionException.class)
                 .hasMessageContaining("ERROR: Diferencia entre VALORES y TOTAL");
 
-        verifyNoInteractions(asientoService, cuentaMovimientoService, reservarOrdenContable,
-                proveedorMovimientoService, valorMovimientoService, bancoMovimientoService);
+        verifyNoInteractions(contableGateway, referenciaGateway);
     }
 
     private OrdenPagoDirectaSolicitud solicitud() {
@@ -236,8 +201,8 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
                         new ContextoValor(null, 5, TRANSFERENCIA, FECHA, null, null, CUENTA_BANCO, 1)));
     }
 
-    private ProveedorMovimiento ordenPago() {
-        return ProveedorMovimiento.builder()
+    private OrdenPagoMovimiento ordenPago() {
+        return OrdenPagoMovimiento.builder()
                 .proveedorMovimientoId(ORDEN_PAGO_ID)
                 .nombreBeneficiario("Smoke M4 OP directa")
                 .comprobanteId(6)
@@ -250,14 +215,27 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
                 .build();
     }
 
-    private ValorMovimiento valorMovimiento(Long id, Integer valorId, Integer orden, BigDecimal importe,
-                                            Long bancariaIdOrigen) {
-        return new ValorMovimiento(id, valorId, FECHA, 1L, bancariaIdOrigen, null, importe, "Emitido",
-                "TITULAR", "20111111112", 0L, FECHA, orden, "");
+    private OrdenPagoValorMovimiento valorMovimiento(Long id, Integer valorId, Integer orden, BigDecimal importe,
+                                                     Long bancariaIdOrigen) {
+        return OrdenPagoValorMovimiento.builder()
+                .valorMovimientoId(id)
+                .valorId(valorId)
+                .fechaEmision(FECHA)
+                .numero(1L)
+                .bancariaIdOrigen(bancariaIdOrigen)
+                .importe(importe)
+                .estado("Emitido")
+                .nombreTitular("TITULAR")
+                .cuitTitular("20111111112")
+                .reemplazo(0L)
+                .fechaContable(FECHA)
+                .ordenContable(orden)
+                .letras("")
+                .build();
     }
 
-    private Comprobante comprobante() {
-        return Comprobante.builder()
+    private OrdenPagoComprobante comprobante() {
+        return OrdenPagoComprobante.builder()
                 .comprobanteId(6)
                 .descripcion("Orden de Pago")
                 .ordenPago((byte) 1)
@@ -265,19 +243,19 @@ class CreateOrdenPagoDirectaUseCaseImplTest {
                 .build();
     }
 
-    private Ejercicio ejercicio() {
-        return Ejercicio.builder().ejercicioId(15).bloqueado((byte) 0).build();
+    private OrdenPagoEjercicio ejercicio() {
+        return new OrdenPagoEjercicio(15, (byte) 0);
     }
 
-    private Valor impuesto() {
-        return new Valor(6, "Impuesto a las Ganancias RECTORADO", "Tributo", 0, 0, null, CUENTA_IMPUESTO);
+    private OrdenPagoTipoValor impuesto() {
+        return new OrdenPagoTipoValor(6, "Impuesto a las Ganancias RECTORADO", "Tributo", CUENTA_IMPUESTO);
     }
 
-    private Valor transferencia() {
-        return new Valor(5, "Transferencia", "Transferencia", 0, 0, null, null);
+    private OrdenPagoTipoValor transferencia() {
+        return new OrdenPagoTipoValor(5, "Transferencia", "Transferencia", null);
     }
 
-    private Bancaria bancaria() {
-        return Bancaria.builder().bancariaId(8L).numeroCuenta(CUENTA_BANCO).build();
+    private OrdenPagoBancaria bancaria() {
+        return new OrdenPagoBancaria(8L, null, null, CUENTA_BANCO);
     }
 }

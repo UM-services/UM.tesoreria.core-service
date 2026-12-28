@@ -1,9 +1,10 @@
 package um.tesoreria.core.hexagonal.personas.persona.domain.ports.in;
 
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaDeuda;
+
 import java.math.BigDecimal;
 
 public interface GetDeudaPersonaUseCase {
-    DeudaPersonaDto deudaByPersona(BigDecimal personaId, Integer documentoId);
-    DeudaPersonaDto deudaByPersonaExtended(BigDecimal personaId, Integer documentoId);
+    PersonaDeuda deudaByPersona(BigDecimal personaId, Integer documentoId);
+    PersonaDeuda deudaByPersonaExtended(BigDecimal personaId, Integer documentoId);
 }

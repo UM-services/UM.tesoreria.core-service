@@ -1,0 +1,1 @@
+# Baseline explícita de controllers hexagonales con imports de entidades/legacy (Fase 0).

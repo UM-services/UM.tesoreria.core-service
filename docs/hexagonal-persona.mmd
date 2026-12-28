@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Modulo Persona bajo Personas (v13.3.0)
+title: Arquitectura Hexagonal - Modulo Persona bajo Personas (v16.0.6)
 ---
 
 classDiagram
@@ -12,21 +12,208 @@ classDiagram
             +Integer documentoId
             +String apellido
             +String nombre
-            +String sexo
-            +Byte primero
-            +String cuit
-            +String cbu
-            +String password
             +Byte hpum
             +String numeroPrefijo
             +String numeroPosfijo
             +Long guaraniPersona
-            +numeroOrEmpty(String) String
         }
 
-        class PersonaNombresNormalizer {
-            +normalizarApellido(String) String
-            +normalizarNombre(String) String
+        class PersonaDeuda {
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer cuotas
+            +BigDecimal deuda
+            +List~PersonaDeudaChequera~ deudas
+            +List~PersonaVencimiento~ vencimientos
+        }
+
+        class PersonaDeudaChequera {
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +String facultad
+            +Integer tipochequeraId
+            +String tipochequera
+            +Long chequeraserieId
+            +Integer lectivoId
+            +String lectivo
+            +Integer alternativaId
+            +BigDecimal total
+            +BigDecimal deuda
+            +Integer cuotas
+            +Long chequeraId
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+        }
+
+        class PersonaVencimiento {
+            +Long chequeraCuotaId
+            +Long mercadoPagoContextId
+            +String producto
+            +String periodo
+            +String vencimiento
+            +BigDecimal importe
+            +String initPoint
+        }
+
+        class PersonaChequeraSerie {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer geograficaId
+            +Integer alternativaId
+            +getPersonaKey() String
+        }
+
+        class PersonaChequeraCuota {
+            +Long chequeraCuotaId
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer alternativaId
+            +BigDecimal importe1
+        }
+
+        class PersonaCuotaDeudaPersona {
+            +Long chequeraCuotaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+            +Integer mes
+            +Integer anho
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+            +Byte pagado
+            +Byte baja
+            +Byte compensada
+            +String productoNombre
+        }
+
+        class PersonaInscripcionFacultad {
+            +Integer facultadId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer planId
+            +Integer carreraId
+            +Integer curso
+            +String observaciones
+            +getPersonaKey() String
+            +getCarreraKey() String
+        }
+
+        class PersonaLegajoFacultad {
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +byte intercambio
+        }
+
+        class PersonaPreInscripcionFacultad {
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +Integer lectivoId
+            +getPersonaKey() String
+        }
+
+        class PersonaInscripcionFull {
+            +PersonaInscripcionFacultad inscripcion
+            +PersonaInscripcionPago inscripcionPago
+            +PersonaDatosPago personaPago
+            +PersonaDomicilioPago domicilioPago
+        }
+
+        class PersonaCarreraChequera {
+            +String carreraKey
+            +Integer tipoChequeraId
+        }
+
+        class PersonaPlan {
+            +Integer planId
+            +String nombre
+        }
+
+        class PersonaCarrera {
+            +Integer planId
+            +Integer carreraId
+            +String nombre
+        }
+
+        class PersonaEstadoTesoreria {
+            +Long tesoreriaEstadoId
+            +Byte manual
+            +OffsetDateTime fechaTope
+        }
+
+        class PersonaSetup {
+            +Integer cuotasPermitidas
+        }
+
+        class PersonaLectivo {
+            +Integer lectivoId
+        }
+
+        class PersonaPreferenciaMercadoPago {
+            +Long mercadoPagoContextId
+            +OffsetDateTime fechaVencimiento
+            +BigDecimal importe
+            +String initPoint
+        }
+
+        class PendienteChequera {
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +Integer planId
+            +String planNombre
+            +Integer carreraId
+            +String carreraNombre
+            +Integer curso
+            +String observaciones
+        }
+
+        class DeudorChequera {
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +String apellidoNombre
+            +String personaKey
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Long chequeraId
+            +Integer lectivoId
+            +Integer geograficaId
+            +Integer cuotasDeuda
+            +BigDecimal importeDeuda
+        }
+
+        class PersonaKey {
+            +String unified
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+        }
+
+        class PersonaSugerencia {
+            << record >>
+            +BigDecimal personaId
+            +Integer documentoId
+            +String documento
+            +String apellido
+            +String nombre
         }
 
         class PersonaRepository {
@@ -44,44 +231,66 @@ classDiagram
             +findByUsuarioAndTerms(Long, List~String~, int) List~PersonaSugerencia~
         }
 
-        class PersonaSugerencia {
-            << record >>
-            +BigDecimal personaId
-            +Integer documentoId
-            +String documento
-            +String apellido
-            +String nombre
+        class PersonaChequeraGateway {
+            << interface >>
+            +findAllByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~PersonaChequeraSerie~
+            +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~PersonaChequeraSerie~
+            +findAllByPersonaIdAndDocumentoId(BigDecimal, Integer) List~PersonaChequeraSerie~
+            +findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoId(BigDecimal, Integer, Integer, Integer) List~PersonaChequeraSerie~
+            +findAllByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdLessThanEqual(BigDecimal, Integer, Integer, Integer) List~PersonaChequeraSerie~
+            +findByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(BigDecimal, Integer, Integer, Integer, Integer) Optional~PersonaChequeraSerie~
+            +findGradoByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(BigDecimal, Integer, Integer, Integer, Integer) Optional~PersonaChequeraSerie~
+            +findPreuniversitarioByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(BigDecimal, Integer, Integer, Integer, Integer) Optional~PersonaChequeraSerie~
+            +findFacultadesByUsuarioId(Long) List~Integer~
+            +findPersonaKeysByFacultades(List~Integer~) List~String~
         }
 
-        class PendienteChequera {
-            +BigDecimal personaId
-            +Integer documentoId
-            +String apellido
-            +String nombre
-            +String apellidoNombre
-            +Integer planId
-            +String planNombre
-            +Integer carreraId
-            +String carreraNombre
-            +Integer curso
-            +String observaciones
+        class PersonaCuotaGateway {
+            << interface >>
+            +findAllDebidas(Integer, Integer, Long, Integer, OffsetDateTime) List~PersonaChequeraCuota~
+            +findAllDebidasByProducto(Integer, Integer, Long, Integer, Integer, OffsetDateTime) List~PersonaChequeraCuota~
+            +findAllDebidasByFacultadAndLectivoAndGeografica(Integer, Integer, Integer, Integer, OffsetDateTime) List~PersonaChequeraCuota~
         }
 
-        class DeudorChequera {
-            +BigDecimal personaId
-            +Integer documentoId
-            +String personaKey
-            +Integer facultadId
-            +Integer tipoChequeraId
-            +Long chequeraSerieId
-            +Long chequeraId
-            +Integer lectivoId
-            +Integer geograficaId
-            +int cuotasDeuda
-            +BigDecimal importeDeuda
-            +String apellido
-            +String nombre
-            +String apellidoNombre
+        class PersonaDeudaGateway {
+            << interface >>
+            +calcularDeuda(PersonaChequeraSerie, boolean) PersonaDeudaChequera
+            +findCuotasDeuda(Integer, Integer, List~Long~) List~PersonaCuotaDeudaPersona~
+        }
+
+        class PersonaFacultadGateway {
+            << interface >>
+            +findInscriptosByCursoSinProvisoria(Integer, Integer, Integer, Integer) List~PersonaInscripcionFacultad~
+            +findInscripcionFull(Integer, BigDecimal, Integer, Integer) PersonaInscripcionFull
+            +findLegajoByPersona(Integer, BigDecimal, Integer) PersonaLegajoFacultad
+            +findPreInscriptos(Integer, Integer, Integer) List~PersonaPreInscripcionFacultad~
+        }
+
+        class PersonaAcademicoGateway {
+            << interface >>
+            +findCarreraChequeraByCurso(Integer, Integer, Integer, Integer, Integer) List~PersonaCarreraChequera~
+            +findPlanesByFacultadId(Integer) List~PersonaPlan~
+            +findCarrerasByFacultadId(Integer) List~PersonaCarrera~
+        }
+
+        class PersonaMercadoPagoGateway {
+            << interface >>
+            +isPreferenceOnDeuda() boolean
+            +makePreference(Long) PersonaPreferenciaMercadoPago
+            +makeContextCuota(Long) PersonaPreferenciaMercadoPago
+        }
+
+        class PersonaReferenciaGateway {
+            << interface >>
+            +findTesoreriaEstado(Integer, BigDecimal, Integer) Optional~PersonaEstadoTesoreria~
+            +findLectivoByFecha(OffsetDateTime) PersonaLectivo
+            +findLastSetupOrFail() PersonaSetup
+            +esCarreraChequeraUnica(Integer, BigDecimal, Integer) boolean
+        }
+
+        class PersonaNombresNormalizer {
+            +normalizarApellido(String) String
+            +normalizarNombre(String) String
         }
     }
 
@@ -103,19 +312,19 @@ classDiagram
             -GetInscripcionFullUseCase getInscripcionFullUseCase
             -GetDeudaExamenUseCase getDeudaExamenUseCase
             +findByUnique(BigDecimal, Integer) Persona
-            +findTopByPersonaId(BigDecimal) Optional~Persona~
+            +findByPersonaId(BigDecimal) Persona
             +findAllByNumeroDocumento(BigDecimal) List~Persona~
-            +findByUniqueId(Long) Optional~Persona~
             +findAllSantander() List~Persona~
-            +findInscriptosSinChequera(...) List~Persona~
-            +findDeudoresByLectivo(...) List~Persona~
-            +findUnifieds(String) List~Persona~
-            +findByStrings(String, String, Integer) List~Persona~
-            +getDeudaPersona(...) DeudaPersonaDto
-            +getInscripcionFull(...) InscripcionFullDto
-            +getDeudaExamenByFacultadAndPersona(...) DeudaExamen
+            +deudaByPersona(BigDecimal, Integer) PersonaDeuda
+            +deudaByPersonaExtended(BigDecimal, Integer) PersonaDeuda
+            +findAllInscriptosSinChequera(Integer, Integer, Integer, Integer) List~PersonaKey~
+            +findAllInscriptosSinChequeraDefault(Integer, Integer, Integer, Integer, Integer) List~PersonaKey~
+            +findAllPreInscriptosSinChequera(Integer, Integer, Integer) List~PersonaKey~
+            +findAllDeudorByLectivoId(Integer, Integer, Integer, Integer) List~PersonaKey~
+            +findInscripcionFull(Integer, BigDecimal, Integer, Integer) PersonaInscripcionFull
+            +getDeudaExamenByFacultadAndPersona(Integer, BigDecimal, Integer, OffsetDateTime) DeudaExamen
             +create(Persona) Persona
-            +update(Persona) Persona
+            +update(Persona, Long) Persona
         }
 
         class PersonaSugerenciaService {
@@ -133,28 +342,66 @@ classDiagram
             +detalle(Integer, Integer, Integer, Integer, Integer) List~DeudorChequera~
         }
 
-    }
-    namespace application_usecases {
-            class GetPersonaByUniqueUseCaseImpl
-            class GetPersonaByIdUseCaseImpl
-            class GetPersonasByNumeroUseCaseImpl
-            class GetPersonaByUniqueIdUseCaseImpl
-            class FindAllSantanderUseCaseImpl
-            class SavePersonaUseCaseImpl
-            class FindInscriptosSinChequeraUseCaseImpl
-            class FindInscriptosSinChequeraDefaultUseCaseImpl
-            class FindPreInscriptosSinChequeraUseCaseImpl
-            class FindDeudoresByLectivoUseCaseImpl
-            class FindUnifiedsUseCaseImpl
-            class FindByStringsUseCaseImpl
-            class GetDeudaPersonaUseCaseImpl
-            class GetInscripcionFullUseCaseImpl
-            class GetDeudaExamenUseCaseImpl
-            class FindPendientesGradoUseCaseImpl
-            class FindDeudoresDetalleUseCaseImpl
-    }
-    namespace application {
+        class GetDeudaPersonaUseCaseImpl {
+            -PersonaChequeraGateway chequeraGateway
+            -PersonaDeudaGateway deudaGateway
+            -PersonaMercadoPagoGateway mercadoPagoGateway
+            +deudaByPersona(BigDecimal, Integer) PersonaDeuda
+            +deudaByPersonaExtended(BigDecimal, Integer) PersonaDeuda
+        }
 
+        class GetInscripcionFullUseCaseImpl {
+            -PersonaFacultadGateway personaFacultadGateway
+            +findInscripcionFull(Integer, BigDecimal, Integer, Integer) PersonaInscripcionFull
+        }
+
+        class GetDeudaExamenUseCaseImpl {
+            -PersonaChequeraGateway chequeraGateway
+            -PersonaCuotaGateway cuotaGateway
+            -PersonaReferenciaGateway referenciaGateway
+            +getDeudaExamenByFacultadAndPersona(Integer, BigDecimal, Integer, OffsetDateTime) DeudaExamen
+        }
+
+        class FindDeudoresByLectivoUseCaseImpl {
+            -PersonaChequeraGateway chequeraGateway
+            -PersonaCuotaGateway cuotaGateway
+            -PersonaKeyService personaKeyService
+        }
+
+        class FindDeudoresDetalleUseCaseImpl {
+            -PersonaChequeraGateway chequeraGateway
+            -PersonaCuotaGateway cuotaGateway
+            -PersonaKeyService personaKeyService
+        }
+
+        class FindInscriptosSinChequeraUseCaseImpl {
+            -PersonaFacultadGateway personaFacultadGateway
+            -PersonaChequeraGateway personaChequeraGateway
+            -PersonaKeyService personaKeyService
+        }
+
+        class FindInscriptosSinChequeraDefaultUseCaseImpl {
+            -PersonaFacultadGateway personaFacultadGateway
+            -PersonaAcademicoGateway personaAcademicoGateway
+            -PersonaChequeraGateway personaChequeraGateway
+            -PersonaKeyService personaKeyService
+        }
+
+        class FindPreInscriptosSinChequeraUseCaseImpl {
+            -PersonaFacultadGateway personaFacultadGateway
+            -PersonaChequeraGateway personaChequeraGateway
+            -PersonaKeyService personaKeyService
+        }
+
+        class FindPendientesGradoUseCaseImpl {
+            -PersonaFacultadGateway personaFacultadGateway
+            -PersonaChequeraGateway personaChequeraGateway
+            -PersonaKeyService personaKeyService
+            -PersonaAcademicoGateway personaAcademicoGateway
+        }
+    }
+
+    namespace application_ports {
         class GetPersonaByUniqueUseCase { << interface >> }
         class GetPersonaByIdUseCase { << interface >> }
         class GetPersonasByNumeroUseCase { << interface >> }
@@ -174,103 +421,134 @@ classDiagram
         class FindDeudoresDetalleUseCase { << interface >> }
     }
 
-    namespace infrastructure_persistence {
-            class PersonaEntity {
-                +Long uniqueId
-                +BigDecimal personaId
-                +Integer documentoId
-                +String numeroPrefijo
-                +String numeroPosfijo
-                +String apellido
-                +String nombre
-                +Long guaraniPersona
-            }
-
-            class Jsonifyable {
-                << interface >>
-                +jsonify() String
-            }
-
-            class JpaPersonaRepository {
-                << JpaRepository >>
-                +findByPersonaIdAndDocumentoId(BigDecimal, Integer) Optional~PersonaEntity~
-                +findTopByPersonaId(BigDecimal) Optional~PersonaEntity~
-                +findAllByPersonaId(BigDecimal) List~PersonaEntity~
-                +findByUniqueId(Long) Optional~PersonaEntity~
-                +findAllByCbuLike(String) List~PersonaEntity~
-            }
-
-            class JpaPersonaRepositoryAdapter {
-                -JpaPersonaRepository repository
-                -PersonaMapper mapper
-                +findByPersonaIdAndDocumentoId(BigDecimal, Integer) Optional~Persona~
-                +findTopByPersonaId(BigDecimal) Optional~Persona~
-                +findAllByPersonaId(BigDecimal) List~Persona~
-                +findByUniqueId(Long) Optional~Persona~
-                +findAllByCbuLike(String) List~Persona~
-                +save(Persona) Persona
-            }
-
-            class PersonaMapper {
-                +toEntity(Persona) PersonaEntity
-                +toDomain(PersonaEntity) Persona
-            }
-
-            class JpaPersonaSugerenciaRepositoryAdapter {
-                -EntityManager entityManager
-                -JpaDocumentoRepository documentoRepository
-                implements PersonaSugerenciaRepository
-                +findByUsuarioAndTerms(Long, List~String~, int) List~PersonaSugerencia~
-            }
+    namespace infrastructure_adapter {
+        class PersonaChequeraGatewayAdapter {
+            -GetChequeraSerieByFacultadUseCase getChequeraSerieByFacultadUseCase
+            -GetChequeraSerieByPersonaUseCase getChequeraSerieByPersonaUseCase
+            -GetChequeraSerieSpecialQueriesUseCase getChequeraSerieSpecialQueriesUseCase
+            -FindPersonaKeysByFacultadesUseCase findPersonaKeysByFacultadesUseCase
+            -GetUsuarioChequeraFacultadesByUserIdUseCase getUsuarioChequeraFacultadesByUserIdUseCase
+        }
+        class PersonaCuotaGatewayAdapter
+        class PersonaDeudaGatewayAdapter
+        class PersonaFacultadGatewayAdapter {
+            -RestClient restClient
+            -GetFacultadUrlUseCase getFacultadUrlUseCase
+        }
+        class PersonaAcademicoGatewayAdapter
+        class PersonaMercadoPagoGatewayAdapter {
+            -DeudaMercadoPagoUseCase deudaMercadoPagoUseCase
+        }
+        class PersonaReferenciaGatewayAdapter {
+            -FindTesoreriaEstadoByUniqueUseCase findTesoreriaEstadoByUniqueUseCase
+            -GetLectivoByFechaUseCase getLectivoByFechaUseCase
+            -GetLastSetupUseCase getLastSetupUseCase
+            -FindLegajoByUniqueUseCase findLegajoByUniqueUseCase
+        }
     }
+
+    namespace infrastructure_persistence {
+        class PersonaEntity {
+            +Long uniqueId
+            +BigDecimal personaId
+            +Integer documentoId
+            +String numeroPrefijo
+            +String numeroPosfijo
+            +String apellido
+            +String nombre
+            +Long guaraniPersona
+        }
+
+        class JpaPersonaRepository {
+            << JpaRepository >>
+            +findByPersonaIdAndDocumentoId(BigDecimal, Integer) Optional~PersonaEntity~
+            +findAllByPersonaId(BigDecimal) List~PersonaEntity~
+        }
+
+        class JpaPersonaRepositoryAdapter {
+            -JpaPersonaRepository repository
+            -PersonaMapper mapper
+        }
+
+        class PersonaMapper {
+            +toEntity(Persona) PersonaEntity
+            +toDomain(PersonaEntity) Persona
+        }
+
+        class JpaPersonaSugerenciaRepositoryAdapter {
+            -EntityManager entityManager
+            -PersonaChequeraGateway personaChequeraGateway
+            -GetAllDocumentosUseCase getAllDocumentosUseCase
+            +findByUsuarioAndTerms(Long, List~String~, int) List~PersonaSugerencia~
+        }
+    }
+
     namespace infrastructure_web {
-            class PersonaController {
-                -PersonaService personaService
-                -PersonaDtoMapper dtoMapper
-                +findUnique(BigDecimal, Integer) ResponseEntity~PersonaResponse~
-                +findTopByPersonaId(BigDecimal) ResponseEntity~PersonaResponse~
-                +findByUniqueId(Long) ResponseEntity~PersonaResponse~
-                +findAllSantander() ResponseEntity~List~PersonaResponse~~
-                +findInscriptosSinChequera(...) ResponseEntity~List~PersonaResponse~~
-                +findDeudoresByLectivo(...) ResponseEntity~List~PersonaResponse~~
-                +findUnifieds(String) ResponseEntity~List~PersonaResponse~~
-                +findByStrings(...) ResponseEntity~List~PersonaResponse~~
-                +getDeudaPersona(...) ResponseEntity~DeudaPersonaDto~
-                +getInscripcionFull(...) ResponseEntity~InscripcionFullDto~
-                +getDeudaExamenByFacultadAndPersona(...) ResponseEntity~DeudaExamenResponse~
-                +create(PersonaRequest) ResponseEntity~PersonaResponse~
-                +update(PersonaRequest) ResponseEntity~PersonaResponse~
-                +sugerenciasPorUsuario(Long, String, int) ResponseEntity~List~PersonaSugerenciaResponse~~
-            }
+        class PersonaController {
+            -PersonaService service
+            -PersonaDtoMapper dtoMapper
+            -PersonaSugerenciaService sugerenciaService
+            +sugerenciasPorUsuario(Long, String, int) ResponseEntity~List~PersonaSugerenciaResponse~~
+            +finderByUnique(BigDecimal, Integer) ResponseEntity~PersonaResponse~
+            +deudaByPersona(BigDecimal, Integer) ResponseEntity~DeudaPersonaDto~
+            +deudaByPersonaExtended(BigDecimal, Integer) ResponseEntity~DeudaPersonaDto~
+            +getDeudaExamenByFacultadAndPersona(Integer, BigDecimal, Integer, OffsetDateTime) ResponseEntity~DeudaExamenResponse~
+            +findInscripcionFull(Integer, BigDecimal, Integer, Integer) ResponseEntity~InscripcionFullDto~
+        }
 
-            class PersonaRequest
-            class PersonaResponse
-            class PersonaSugerenciaResponse
+        class DeudorChequeraController {
+            -DeudorChequeraService service
+            -PersonaDtoMapper dtoMapper
+            -SedeAccessValidator sedeAccessValidator
+            +detalle(Integer, Integer, Integer, Integer, Integer, Long) ResponseEntity~List~DeudorChequeraResponse~~
+        }
 
-            class PendienteChequeraController {
-                -PendienteChequeraService service
-                -SedeAccessValidator sedeAccessValidator
-                +grado(Integer, Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
-            }
+        class PendienteChequeraController {
+            -PendienteChequeraService service
+            -SedeAccessValidator sedeAccessValidator
+            +grado(Integer, Integer, Integer, Integer, Long) ResponseEntity~List~PendienteChequera~~
+        }
 
-            class DeudorChequeraController {
-                -DeudorChequeraService service
-                -SedeAccessValidator sedeAccessValidator
-                +detalle(Integer, Integer, Integer, Integer, Integer, Long) ResponseEntity~List~DeudorChequera~~
-            }
+        class PersonaDtoMapper {
+            +toDomain(PersonaRequest) Persona
+            +toResponse(Persona) PersonaResponse
+            +toDeudaExamenResponse(DeudaExamen) DeudaExamenResponse
+            +toDeudaPersonaDto(PersonaDeuda) DeudaPersonaDto
+            +toInscripcionFullDto(PersonaInscripcionFull) InscripcionFullDto
+            +toDeudorChequeraResponse(DeudorChequera) DeudorChequeraResponse
+        }
 
-            class DeudaExamenResponse {
-                +Boolean autorizadoRendir
-                +Boolean matriculaPagada
-                +Integer cuotasAdeudadas
-                +BigDecimal importeAdeudado
-                +Boolean habilitadoTesoreria
-            }
-            class PersonaDtoMapper {
-                +toDomain(PersonaRequest) Persona
-                +toResponse(Persona) PersonaResponse
-                +toDeudaExamenResponse(DeudaExamen) DeudaExamenResponse
-            }
+        class PersonaRequest
+        class PersonaResponse
+        class PersonaSugerenciaResponse
+        class DeudaPersonaDto
+        class DeudaExamenResponse
+        class InscripcionFullDto
+        class DeudorChequeraResponse
+    }
+
+    namespace external_public_ports {
+        class GetChequeraSerieByFacultadUseCase { << interface >> }
+        class GetChequeraSerieByPersonaUseCase { << interface >> }
+        class GetChequeraSerieSpecialQueriesUseCase { << interface >> }
+        class FindPersonaKeysByFacultadesUseCase { << interface >> }
+        class GetUsuarioChequeraFacultadesByUserIdUseCase { << interface >> }
+        class FindAllDebidasUseCase { << interface >> }
+        class FindAllDebidasByProductoUseCase { << interface >> }
+        class FindDebidasByFacultadAndLectivoAndGeograficaUseCase { << interface >> }
+        class CalculateDeudaUseCase { << interface >> }
+        class FindCuotasDeudaPersonaUseCase { << interface >> }
+        class GetFacultadUrlUseCase { << interface >> }
+        class FindLegajoByUniqueUseCase { << interface >> }
+        class GetCarreraChequeraByCursoUseCase { << interface >> }
+        class GetPlanByFacultadIdUseCase { << interface >> }
+        class GetCarreraByFacultadIdUseCase { << interface >> }
+        class DeudaMercadoPagoUseCase { << interface >> }
+        class FindTesoreriaEstadoByUniqueUseCase { << interface >> }
+        class GetLectivoByFechaUseCase { << interface >> }
+        class GetLastSetupUseCase { << interface >> }
+        class GetAllDocumentosUseCase { << interface >> }
+        class SedeAccessValidator { << external >> }
     }
 
     PersonaService --> GetPersonaByUniqueUseCase : uses
@@ -280,6 +558,8 @@ classDiagram
     PersonaService --> FindAllSantanderUseCase : uses
     PersonaService --> SavePersonaUseCase : uses
     PersonaService --> FindInscriptosSinChequeraUseCase : uses
+    PersonaService --> FindInscriptosSinChequeraDefaultUseCase : uses
+    PersonaService --> FindPreInscriptosSinChequeraUseCase : uses
     PersonaService --> FindDeudoresByLectivoUseCase : uses
     PersonaService --> FindUnifiedsUseCase : uses
     PersonaService --> FindByStringsUseCase : uses
@@ -287,114 +567,88 @@ classDiagram
     PersonaService --> GetInscripcionFullUseCase : uses
     PersonaService --> GetDeudaExamenUseCase : uses
 
-    GetPersonaByUniqueUseCaseImpl ..|> GetPersonaByUniqueUseCase : implements
-    GetPersonaByIdUseCaseImpl ..|> GetPersonaByIdUseCase : implements
-    GetPersonasByNumeroUseCaseImpl ..|> GetPersonasByNumeroUseCase : implements
-    GetPersonaByUniqueIdUseCaseImpl ..|> GetPersonaByUniqueIdUseCase : implements
-    FindAllSantanderUseCaseImpl ..|> FindAllSantanderUseCase : implements
-    SavePersonaUseCaseImpl ..|> SavePersonaUseCase : implements
-    SavePersonaUseCaseImpl ..> PersonaNombresNormalizer : uses
-    FindInscriptosSinChequeraUseCaseImpl ..|> FindInscriptosSinChequeraUseCase : implements
-    FindDeudoresByLectivoUseCaseImpl ..|> FindDeudoresByLectivoUseCase : implements
-    FindUnifiedsUseCaseImpl ..|> FindUnifiedsUseCase : implements
-    FindByStringsUseCaseImpl ..|> FindByStringsUseCase : implements
     GetDeudaPersonaUseCaseImpl ..|> GetDeudaPersonaUseCase : implements
     GetInscripcionFullUseCaseImpl ..|> GetInscripcionFullUseCase : implements
     GetDeudaExamenUseCaseImpl ..|> GetDeudaExamenUseCase : implements
+    FindDeudoresByLectivoUseCaseImpl ..|> FindDeudoresByLectivoUseCase : implements
+    FindDeudoresDetalleUseCaseImpl ..|> FindDeudoresDetalleUseCase : implements
+    FindInscriptosSinChequeraUseCaseImpl ..|> FindInscriptosSinChequeraUseCase : implements
+    FindInscriptosSinChequeraDefaultUseCaseImpl ..|> FindInscriptosSinChequeraDefaultUseCase : implements
+    FindPreInscriptosSinChequeraUseCaseImpl ..|> FindPreInscriptosSinChequeraUseCase : implements
+    FindPendientesGradoUseCaseImpl ..|> FindPendientesGradoUseCase : implements
 
-    GetPersonaByUniqueUseCaseImpl --> PersonaRepository : uses
-    GetPersonaByIdUseCaseImpl --> PersonaRepository : uses
-    GetPersonasByNumeroUseCaseImpl --> PersonaRepository : uses
-    SavePersonaUseCaseImpl --> PersonaRepository : uses
-    FindAllSantanderUseCaseImpl --> PersonaRepository : uses
+    GetDeudaPersonaUseCaseImpl --> PersonaChequeraGateway : uses
+    GetDeudaPersonaUseCaseImpl --> PersonaDeudaGateway : uses
+    GetDeudaPersonaUseCaseImpl --> PersonaMercadoPagoGateway : uses
+    GetDeudaExamenUseCaseImpl --> PersonaChequeraGateway : uses
+    GetDeudaExamenUseCaseImpl --> PersonaCuotaGateway : uses
+    GetDeudaExamenUseCaseImpl --> PersonaReferenciaGateway : uses
+    FindDeudoresByLectivoUseCaseImpl --> PersonaChequeraGateway : uses
+    FindDeudoresByLectivoUseCaseImpl --> PersonaCuotaGateway : uses
+    FindDeudoresDetalleUseCaseImpl --> PersonaChequeraGateway : uses
+    FindDeudoresDetalleUseCaseImpl --> PersonaCuotaGateway : uses
+    FindInscriptosSinChequeraUseCaseImpl --> PersonaFacultadGateway : uses
+    FindInscriptosSinChequeraUseCaseImpl --> PersonaChequeraGateway : uses
+    FindInscriptosSinChequeraDefaultUseCaseImpl --> PersonaFacultadGateway : uses
+    FindInscriptosSinChequeraDefaultUseCaseImpl --> PersonaAcademicoGateway : uses
+    FindInscriptosSinChequeraDefaultUseCaseImpl --> PersonaChequeraGateway : uses
+    FindPreInscriptosSinChequeraUseCaseImpl --> PersonaFacultadGateway : uses
+    FindPreInscriptosSinChequeraUseCaseImpl --> PersonaChequeraGateway : uses
+    FindPendientesGradoUseCaseImpl --> PersonaFacultadGateway : uses
+    FindPendientesGradoUseCaseImpl --> PersonaChequeraGateway : uses
+    FindPendientesGradoUseCaseImpl --> PersonaAcademicoGateway : uses
+
+    PersonaChequeraGatewayAdapter ..|> PersonaChequeraGateway : implements
+    PersonaCuotaGatewayAdapter ..|> PersonaCuotaGateway : implements
+    PersonaDeudaGatewayAdapter ..|> PersonaDeudaGateway : implements
+    PersonaFacultadGatewayAdapter ..|> PersonaFacultadGateway : implements
+    PersonaAcademicoGatewayAdapter ..|> PersonaAcademicoGateway : implements
+    PersonaMercadoPagoGatewayAdapter ..|> PersonaMercadoPagoGateway : implements
+    PersonaReferenciaGatewayAdapter ..|> PersonaReferenciaGateway : implements
+
+    PersonaChequeraGatewayAdapter --> GetChequeraSerieByFacultadUseCase : consumes
+    PersonaChequeraGatewayAdapter --> GetChequeraSerieByPersonaUseCase : consumes
+    PersonaChequeraGatewayAdapter --> GetChequeraSerieSpecialQueriesUseCase : consumes
+    PersonaChequeraGatewayAdapter --> FindPersonaKeysByFacultadesUseCase : consumes
+    PersonaChequeraGatewayAdapter --> GetUsuarioChequeraFacultadesByUserIdUseCase : consumes
+    PersonaCuotaGatewayAdapter --> FindAllDebidasUseCase : consumes
+    PersonaCuotaGatewayAdapter --> FindAllDebidasByProductoUseCase : consumes
+    PersonaCuotaGatewayAdapter --> FindDebidasByFacultadAndLectivoAndGeograficaUseCase : consumes
+    PersonaDeudaGatewayAdapter --> CalculateDeudaUseCase : consumes
+    PersonaDeudaGatewayAdapter --> FindCuotasDeudaPersonaUseCase : consumes
+    PersonaFacultadGatewayAdapter --> GetFacultadUrlUseCase : consumes
+    PersonaAcademicoGatewayAdapter --> GetCarreraChequeraByCursoUseCase : consumes
+    PersonaAcademicoGatewayAdapter --> GetPlanByFacultadIdUseCase : consumes
+    PersonaAcademicoGatewayAdapter --> GetCarreraByFacultadIdUseCase : consumes
+    PersonaMercadoPagoGatewayAdapter --> DeudaMercadoPagoUseCase : consumes
+    PersonaReferenciaGatewayAdapter --> FindTesoreriaEstadoByUniqueUseCase : consumes
+    PersonaReferenciaGatewayAdapter --> GetLectivoByFechaUseCase : consumes
+    PersonaReferenciaGatewayAdapter --> GetLastSetupUseCase : consumes
+    PersonaReferenciaGatewayAdapter --> FindLegajoByUniqueUseCase : consumes
 
     JpaPersonaRepositoryAdapter ..|> PersonaRepository : implements
     JpaPersonaRepositoryAdapter --> JpaPersonaRepository : uses
     JpaPersonaRepositoryAdapter --> PersonaMapper : uses
-
     PersonaMapper --> Persona : maps
     PersonaMapper --> PersonaEntity : maps
-    PersonaEntity ..|> Jsonifyable : implements
-    Persona ..|> Jsonifyable : implements
     JpaPersonaRepository --> PersonaEntity : persists
+
+    JpaPersonaSugerenciaRepositoryAdapter ..|> PersonaSugerenciaRepository : implements
+    JpaPersonaSugerenciaRepositoryAdapter --> PersonaChequeraGateway : uses
+    JpaPersonaSugerenciaRepositoryAdapter --> GetAllDocumentosUseCase : uses
+    PersonaSugerenciaService --> PersonaSugerenciaRepository : uses
 
     PersonaController --> PersonaService : calls
     PersonaController --> PersonaDtoMapper : uses
     PersonaController --> PersonaSugerenciaService : calls
-    PersonaSugerenciaService --> PersonaSugerenciaRepository : uses
-    JpaPersonaSugerenciaRepositoryAdapter ..|> PersonaSugerenciaRepository : implements
-    PersonaSugerenciaResponse --> PersonaSugerencia : maps
     PersonaDtoMapper --> Persona : maps
-    PersonaDtoMapper --> PersonaRequest : maps
-    PersonaDtoMapper --> PersonaResponse : maps
-    PersonaDtoMapper --> DeudaExamenResponse : maps
-
-    PendienteChequeraService --> FindPendientesGradoUseCase : uses
-    DeudorChequeraService --> FindDeudoresDetalleUseCase : uses
-
-    FindPendientesGradoUseCaseImpl ..|> FindPendientesGradoUseCase : implements
-    FindDeudoresDetalleUseCaseImpl ..|> FindDeudoresDetalleUseCase : implements
-    FindPendientesGradoUseCaseImpl ..> PendienteChequera : construye
-    FindDeudoresDetalleUseCaseImpl ..> DeudorChequera : construye
-
+    PersonaDtoMapper --> DeudaPersonaDto : maps
+    PersonaDtoMapper --> InscripcionFullDto : maps
+    PersonaDtoMapper --> DeudorChequeraResponse : maps
+    DeudorChequeraController --> DeudorChequeraService : calls
+    DeudorChequeraController --> PersonaDtoMapper : uses
+    DeudorChequeraController --> SedeAccessValidator : valida la sede
     PendienteChequeraController --> PendienteChequeraService : calls
     PendienteChequeraController --> SedeAccessValidator : valida la sede
-    DeudorChequeraController --> DeudorChequeraService : calls
-    DeudorChequeraController --> SedeAccessValidator : valida la sede
-
-    FindPendientesGradoUseCaseImpl --> InscripcionFacultadConsumer : inscripciones del curso
-    FindPendientesGradoUseCaseImpl --> LegajoFacultadConsumer : descarta intercambio
-    FindPendientesGradoUseCaseImpl --> ChequeraSerieService : descarta con chequera
-    FindPendientesGradoUseCaseImpl --> PersonaKeyService : apellido y nombre
-    FindPendientesGradoUseCaseImpl --> PlanService : nombre de plan
-    FindPendientesGradoUseCaseImpl --> CarreraService : nombre de carrera
-    FindDeudoresDetalleUseCaseImpl --> ChequeraSerieService : series del lectivo y sede
-    FindDeudoresDetalleUseCaseImpl --> ChequeraCuotaService : cuotas vencidas en una consulta
-    FindDeudoresDetalleUseCaseImpl --> PersonaKeyService : apellido y nombre
-
-    namespace external {
-        class InscripcionFacultadConsumer {
-            << external >>
-            +findAllByCursoSinProvisoria(Integer, Integer, Integer, Integer) List~InscripcionFacultad~
-        }
-
-        class PreInscripcionFacultadConsumer {
-            << external >>
-            +findAllByPreInscriptos(Integer, Integer, Integer) List~PreInscripcionFacultad~
-        }
-
-        class LegajoFacultadConsumer {
-            << external >>
-            +findByPersona(Integer, BigDecimal, Integer) LegajoFacultad
-        }
-
-        class ChequeraSerieService {
-            << external >>
-            +findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(Integer, Integer, Integer) List~ChequeraSerieDeudor~
-        }
-
-        class ChequeraCuotaService {
-            << external >>
-            +findAllDebidasByFacultadAndLectivoAndGeografica(Integer, Integer, Integer, Integer, OffsetDateTime) List~ChequeraCuota~
-        }
-
-        class PersonaKeyService {
-            << external >>
-            +findAllByUnifiedIn(List~String~, List~String~) List~PersonaKey~
-        }
-
-        class PlanService {
-            << external >>
-            +findAllByFacultadId(Integer) List~Plan~
-        }
-
-        class CarreraService {
-            << external >>
-            +findAllByFacultadId(Integer) List~Carrera~
-        }
-
-        class SedeAccessValidator {
-            << external >>
-            +validarGeografica(Long, Integer)
-        }
-    }
+    PendienteChequeraService --> FindPendientesGradoUseCase : uses
+    DeudorChequeraService --> FindDeudoresDetalleUseCase : uses

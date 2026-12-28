@@ -2,16 +2,14 @@ package um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.serv
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.AsientoDiario;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ComprobanteResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.CuentaResumen;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaDiario;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimientoContable;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ProveedorResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -30,9 +28,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ArmadoAsientos {
 
-    private final CuentaService cuentaService;
-    private final ComprobanteService comprobanteService;
-    private final ProveedorService proveedorService;
+    private final MovimientoConsultaGateway gateway;
 
     /** Un asiento por fecha y orden, en el orden en que llegan las líneas. */
     public List<AsientoDiario> asientos(List<LineaMovimiento> lineas) {
@@ -57,7 +53,7 @@ public class ArmadoAsientos {
         Nombres nombres = nombres(lineas);
         return lineas.stream().map(linea -> {
             LineaDiario diario = armarLinea(linea, nombres);
-            ProveedorNombre proveedor = nombres.proveedor(linea.proveedorId());
+            ProveedorResumen proveedor = nombres.proveedor(linea.proveedorId());
             return new LineaMovimientoContable(diario.fechaContable(), diario.ordenContable(), diario.item(),
                     diario.numeroCuenta(), diario.nombreCuenta(), diario.comprobante(),
                     linea.proveedorId() == null || linea.proveedorId() == 0 ? null : linea.proveedorId(),
@@ -77,21 +73,21 @@ public class ArmadoAsientos {
                 .distinct()
                 .toList();
         Map<BigDecimal, String> cuentas = new HashMap<>();
-        for (Cuenta cuenta : cuentaService.findAllByNumeroCuentaIn(numeros)) {
-            cuentas.putIfAbsent(cuenta.getNumeroCuenta().stripTrailingZeros(), cuenta.getNombre());
+        for (CuentaResumen cuenta : gateway.findCuentas(numeros)) {
+            cuentas.putIfAbsent(cuenta.numeroCuenta().stripTrailingZeros(), cuenta.nombre());
         }
 
         Map<Integer, String> comprobantes = new HashMap<>();
-        for (Comprobante comprobante : comprobanteService.findAll()) {
-            comprobantes.putIfAbsent(comprobante.getComprobanteId(), comprobante.getDescripcion());
+        for (ComprobanteResumen comprobante : gateway.findComprobantes()) {
+            comprobantes.putIfAbsent(comprobante.comprobanteId(), comprobante.descripcion());
         }
 
         Set<Integer> proveedorIds = lineas.stream()
                 .map(LineaMovimiento::proveedorId)
                 .filter(id -> id != null && id != 0)
                 .collect(Collectors.toSet());
-        Map<Integer, ProveedorNombre> proveedores = new HashMap<>();
-        for (ProveedorNombre proveedor : proveedorService.getNombres(proveedorIds)) {
+        Map<Integer, ProveedorResumen> proveedores = new HashMap<>();
+        for (ProveedorResumen proveedor : gateway.findProveedores(proveedorIds)) {
             proveedores.putIfAbsent(proveedor.proveedorId(), proveedor);
         }
         return new Nombres(cuentas, comprobantes, proveedores);
@@ -131,14 +127,14 @@ public class ArmadoAsientos {
     }
 
     private record Nombres(Map<BigDecimal, String> cuentas, Map<Integer, String> comprobantes,
-                           Map<Integer, ProveedorNombre> proveedores) {
+                           Map<Integer, ProveedorResumen> proveedores) {
 
-        ProveedorNombre proveedor(Integer proveedorId) {
+        ProveedorResumen proveedor(Integer proveedorId) {
             return proveedorId == null ? null : proveedores.get(proveedorId);
         }
 
         String razonSocial(Integer proveedorId) {
-            ProveedorNombre proveedor = proveedor(proveedorId);
+            ProveedorResumen proveedor = proveedor(proveedorId);
             return proveedor == null ? null : proveedor.razonSocial();
         }
     }

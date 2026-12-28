@@ -1,10 +1,11 @@
 package um.tesoreria.core.hexagonal.usuarios.usuario;
 
 import org.junit.jupiter.api.Test;
+import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuthDatos;
 import um.tesoreria.core.hexagonal.auth.infrastructure.persistence.mapper.UsuarioAuthMapper;
 import um.tesoreria.core.hexagonal.auth.infrastructure.web.dto.LoginResponse;
 import um.tesoreria.core.hexagonal.auth.infrastructure.web.mapper.AuthDtoMapper;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.entity.UsuarioEntity;
 import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.mapper.UsuarioMapper;
@@ -129,16 +130,23 @@ class UsuarioFieldCompletenessTest {
     void authChain_propagatesEveryEntityField() {
         UsuarioEntity entity = fullyPopulatedEntity();
 
+        UsuarioAuthDatos authDatos = new UsuarioAuthDatos(
+                entity.getUserId(), entity.getLogin(), entity.getPassword(), entity.getNombre(),
+                entity.getDependenciaId(), entity.getGeograficaId(), entity.getImprimeChequera(),
+                entity.getNumeroOpManual(), entity.getHabilitaOpEliminacion(), entity.getEliminaChequera(),
+                entity.getModificaChequera(), entity.getLastLog(), entity.getGoogleMail(), entity.getActivo(),
+                entity.getAdministrador(), entity.getUsuarioExterno(), entity.getDebeCambiarClave());
         um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth authDomain =
-                new UsuarioAuthMapper().toDomainModel(entity);
+                new UsuarioAuthMapper().toDomainModel(authDatos);
 
-        GeograficaService geograficaService = mock(GeograficaService.class);
-        when(geograficaService.findByGeograficaId(any())).thenReturn(Optional.empty());
+        GetGeograficaByIdUseCase getGeograficaByIdUseCase = mock(GetGeograficaByIdUseCase.class);
+        when(getGeograficaByIdUseCase.getGeograficaById(any())).thenReturn(Optional.empty());
         um.tesoreria.core.configuration.security.JwtTokenService jwtTokenService =
                 mock(um.tesoreria.core.configuration.security.JwtTokenService.class);
         when(jwtTokenService.generate(any())).thenReturn(
                 new um.tesoreria.core.configuration.security.JwtTokenService.LoginToken("token", null, null));
-        LoginResponse loginResponse = new AuthDtoMapper(geograficaService, jwtTokenService).toResponse(authDomain);
+        LoginResponse loginResponse = new AuthDtoMapper(getGeograficaByIdUseCase, jwtTokenService)
+                .toResponse(authDomain);
 
         assertChainCarriesAllEntityFields(entity, authDomain);
         assertChainCarriesAllEntityFields(entity, loginResponse);

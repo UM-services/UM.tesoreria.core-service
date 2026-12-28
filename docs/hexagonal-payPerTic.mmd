@@ -1,0 +1,136 @@
+---
+title: Arquitectura Hexagonal - PayPerTic y PayPerTicFile (Fase 5 parte 5b-3, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain_model {
+        class PayPerTic
+        class CuotaDeudaPayPerTic
+        class ChequeraSerieFileData
+        class ChequeraAlternativaFileData
+        class PersonaFileData
+        class DomicilioFileData
+    }
+
+    namespace domain_ports_in {
+        class PayPerTicUseCase {
+            << interface >>
+        }
+        class PayPerTicFileUseCase {
+            << interface >>
+        }
+        class CuotaDeudaPayPerTicUseCase {
+            << interface >>
+        }
+    }
+
+    namespace domain_ports_out {
+        class PayPerTicRepository {
+            << interface >>
+        }
+        class CuotaDeudaPayPerTicRepository {
+            << interface >>
+        }
+        class PayPerTicFileGateway {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PayPerTicService
+        class PayPerTicFileService
+        class CuotaDeudaPayPerTicService
+        class PayPerTicException
+    }
+
+    namespace infrastructure_persistence {
+        class PayPerTicEntity
+        class JpaPayPerTicRepository
+        class JpaPayPerTicRepositoryAdapter
+        class CuotaDeudaPayPerTicEntity
+        class JpaCuotaDeudaPayPerTicRepository
+        class JpaCuotaDeudaPayPerTicRepositoryAdapter
+        class PayPerTicMapper
+    }
+
+    namespace infrastructure_adapter {
+        class PayPerTicFileGatewayAdapter
+    }
+
+    namespace infrastructure_web {
+        class PayPerTicController
+        class PayPerTicFileController
+        class PayPerTicDtoMapper
+        class PayPerTicRequest
+        class PayPerTicResponse
+        class PayPerTicFileRequest
+    }
+
+    namespace puertos_publicos {
+        class GetChequeraSerieByUniqueUseCase {
+            << interface >>
+        }
+        class GetChequeraAlternativaByUniqueUseCase {
+            << interface >>
+        }
+        class GetPersonaByUniqueUseCase {
+            << interface >>
+        }
+        class GetDomicilioByUniqueUseCase {
+            << interface >>
+        }
+    }
+
+    namespace consumidores {
+        class JpaPayPerTicRendicionRepositoryAdapter
+        class PayPerTicFileGeneratorAdapter
+        class ImportacionPagoController
+        class JpaCuotaDeudaRepositoryAdapter
+    }
+
+    PayPerTicController --> PayPerTicUseCase
+    PayPerTicController --> PayPerTicDtoMapper
+    PayPerTicController --> PayPerTicRequest
+    PayPerTicController --> PayPerTicResponse
+    PayPerTicFileController --> PayPerTicFileUseCase
+    PayPerTicFileController --> PayPerTicFileRequest
+
+    PayPerTicService ..|> PayPerTicUseCase
+    PayPerTicService --> PayPerTicRepository
+    PayPerTicService --> PayPerTicException
+    PayPerTicFileService ..|> PayPerTicFileUseCase
+    PayPerTicFileService --> PayPerTicUseCase
+    PayPerTicFileService --> CuotaDeudaPayPerTicUseCase
+    PayPerTicFileService --> PayPerTicFileGateway
+    PayPerTicFileService --> PayPerTicException
+    CuotaDeudaPayPerTicService ..|> CuotaDeudaPayPerTicUseCase
+    CuotaDeudaPayPerTicService --> CuotaDeudaPayPerTicRepository
+
+    PayPerTicRepository --> PayPerTic
+    CuotaDeudaPayPerTicRepository --> CuotaDeudaPayPerTic
+    PayPerTicFileGateway --> ChequeraSerieFileData
+    PayPerTicFileGateway --> ChequeraAlternativaFileData
+    PayPerTicFileGateway --> PersonaFileData
+    PayPerTicFileGateway --> DomicilioFileData
+
+    JpaPayPerTicRepositoryAdapter ..|> PayPerTicRepository
+    JpaPayPerTicRepositoryAdapter --> JpaPayPerTicRepository
+    JpaPayPerTicRepositoryAdapter --> PayPerTicMapper
+    JpaCuotaDeudaPayPerTicRepositoryAdapter ..|> CuotaDeudaPayPerTicRepository
+    JpaCuotaDeudaPayPerTicRepositoryAdapter --> JpaCuotaDeudaPayPerTicRepository
+    JpaCuotaDeudaPayPerTicRepositoryAdapter --> PayPerTicMapper
+    PayPerTicMapper --> PayPerTicEntity
+    PayPerTicMapper --> CuotaDeudaPayPerTicEntity
+
+    PayPerTicFileGatewayAdapter ..|> PayPerTicFileGateway
+    PayPerTicFileGatewayAdapter --> GetChequeraSerieByUniqueUseCase
+    PayPerTicFileGatewayAdapter --> GetChequeraAlternativaByUniqueUseCase
+    PayPerTicFileGatewayAdapter --> GetPersonaByUniqueUseCase
+    PayPerTicFileGatewayAdapter --> GetDomicilioByUniqueUseCase
+
+    JpaPayPerTicRendicionRepositoryAdapter --> PayPerTicUseCase
+    PayPerTicFileGeneratorAdapter --> PayPerTicFileUseCase
+    ImportacionPagoController --> PayPerTicFileUseCase
+    JpaCuotaDeudaRepositoryAdapter --> CuotaDeudaPayPerTicUseCase

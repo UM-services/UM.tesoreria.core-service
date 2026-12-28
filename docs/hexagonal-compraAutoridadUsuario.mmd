@@ -1,11 +1,12 @@
 ---
-title: Arquitectura Hexagonal - Módulo CompraAutoridadUsuario (v12.0.0)
+title: Arquitectura Hexagonal - Módulo CompraAutoridadUsuario (v16.0.2)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        M["CompraAutoridadUsuario<br/>usuarioId, autoridadPerfilId<br/>CompraAutoridadUsuarioAsignacion<br/>(usuarioId, autoridadPerfilId, login, nombre, activo)<br/>LimiteAutorizacion (multiplico, referencia,<br/>limite, ilimitado, tieneAutoridad)"]
+        M["CompraAutoridadUsuario<br/>usuarioId, autoridadPerfilId<br/>CompraAutoridadUsuarioAsignacion<br/>LimiteAutorizacion"]
+        RM["Read models locales<br/>PerfilAutoridadResumen<br/>ReferenciaAutoridad<br/>UsuarioAutoridadResumen"]
         IN["AsignarAutoridadUsuarioUseCase<br/>GetPerfilIdsByUsuarioUseCase<br/>GetAsignacionesUseCase<br/>QuitarAutoridadUsuarioUseCase<br/>(Puertos de Entrada)"]
-        OUT["CompraAutoridadUsuarioRepository<br/>findPerfilIdsByUsuarioId, findAll<br/>(Puerto de Salida)"]
+        OUT["CompraAutoridadUsuarioRepository<br/>CompraAutoridadUsuarioGateway<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
@@ -19,15 +20,16 @@ flowchart TD
         DTO["CompraAutoridadUsuarioRequest/Response<br/>CompraAutoridadUsuarioAsignacionResponse<br/>LimiteAutorizacionResponse"]
         Map["CompraAutoridadUsuarioDtoMapper"]
         Adp["JpaCompraAutoridadUsuarioAdapter<br/>findAll / save / delete (auditado por Hibernate)"]
+        GA["CompraAutoridadUsuarioGatewayAdapter<br/>compone puertos públicos"]
         Repo["JpaCompraAutoridadUsuarioRepository<br/>derived queries"]
         Ent["CompraAutoridadUsuarioEntity<br/>extiende Auditable"]
         Tabla["tabla compra_autoridad_usuario<br/>unique (usuario_id, autoridad_perfil_id)"]
     end
 
-    subgraph CrossSlice ["Composición en aplicación"]
-        Per["CompraAutoridadPerfilService<br/>(perfiles y activo)"]
-        Ref["CompraReferenciaService<br/>(importe del ejercicio)"]
-        Usu["UsuarioService<br/>(login, nombre y activo del padrón)"]
+    subgraph CrossSlice ["Puertos públicos de otros slices"]
+        Per["GetPerfilByIdUseCase<br/>(compraAutoridadPerfil)"]
+        Ref["GetReferenciaByEjercicioUseCase<br/>(compraReferencia)"]
+        Usu["GetUsuarioByIdUseCase<br/>(usuarios/usuario)"]
     end
 
     Ctrl --> Svc
@@ -36,18 +38,22 @@ flowchart TD
     Svc --> IN
     Svc --> UCs
     Svc --> Exc
-    Svc --> Per
-    Svc --> Ref
-    Svc --> Usu
+    Svc --> OUT
+    Svc --> RM
     UCs --> IN
     UCs --> OUT
     Adp --> OUT
     Adp --> Repo
     Repo --> Ent
     Ent --> Tabla
+    GA --> OUT
+    GA --> Per
+    GA --> Ref
+    GA --> Usu
     Svc --> M
 
     style M fill:#e1f5fe
+    style RM fill:#e1f5fe
     style IN fill:#f3e5f5
     style OUT fill:#f3e5f5
     style Svc fill:#e8f5e8
@@ -57,6 +63,7 @@ flowchart TD
     style DTO fill:#fff3e0
     style Map fill:#fff3e0
     style Adp fill:#fff3e0
+    style GA fill:#fff3e0
     style Repo fill:#fff3e0
     style Ent fill:#fff3e0
     style Tabla fill:#fff3e0

@@ -56,6 +56,8 @@ public class EjercicioDtoMapper {
         response.setBloqueado(domain.getBloqueado());
         response.setOrdenContableResultado(domain.getOrdenContableResultado());
         response.setOrdenContableBienesUso(domain.getOrdenContableBienesUso());
+        response.setCreated(domain.getCreated());
+        response.setUpdated(domain.getUpdated());
         return response;
     }
 }

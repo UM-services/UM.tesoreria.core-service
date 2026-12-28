@@ -14,11 +14,14 @@ import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.Ch
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequerasPorUsuarioAsignadasService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequerasPorUsuarioService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.FacultadSedeChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.dto.FacultadSedeChequeraResponse;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.mapper.ChequeraSerieDtoMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(ChequeraSerieController.class)
@@ -64,6 +67,21 @@ class ChequeraSerieUsuarioControllerTest {
         response.bodyJson().extractingPath("$.number").isEqualTo(0);
         response.bodyJson().extractingPath("$.size").isEqualTo(20);
         response.bodyJson().extractingPath("$.totalPages").isEqualTo(1);
+    }
+
+    @Test
+    void resumenLectivoDevuelveLaRespuestaDelSlice() {
+        var item = new FacultadSedeChequera(1, "Facultad de Ingeniería", 2, "San Rafael", 10L);
+        when(chequeraSerieService.resumenLectivo(37)).thenReturn(List.of(item));
+        when(chequeraSerieDtoMapper.toResumenLectivoResponse(any()))
+                .thenReturn(new FacultadSedeChequeraResponse(1, "Facultad de Ingeniería", 2, "San Rafael", 10L));
+
+        var response = mockMvc.get().uri("/api/tesoreria/core/chequeraSerie/resumen/lectivo/37")
+                .assertThat().hasStatusOk();
+
+        response.bodyJson().extractingPath("$[0].facultad").isEqualTo("Facultad de Ingeniería");
+        response.bodyJson().extractingPath("$[0].geografica").isEqualTo("San Rafael");
+        response.bodyJson().extractingPath("$[0].cantidad").isEqualTo(10);
     }
 
     @Test

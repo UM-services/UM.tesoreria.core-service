@@ -5,9 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloEntity;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.dependencias.ubicacion.infrastructure.persistence.entity.UbicacionEntity;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.AsignacionGuardada;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
@@ -79,11 +76,6 @@ public class JpaUbicacionArticuloRepositoryAdapter implements UbicacionArticuloR
                 entityManager.persist(entity);
             }
             entityManager.flush();
-            // Sin refresh: en REPEATABLE READ releería la foto vieja si no hubo UPDATE (otro ya había guardado
-            // la misma cuenta). Los datos del vínculo ya son los vigentes; solo se cargan sus asociaciones.
-            entity.setUbicacion(entityManager.find(UbicacionEntity.class, entity.getUbicacionId()));
-            entity.setArticulo(entityManager.find(ArticuloEntity.class, entity.getArticuloId()));
-            entity.setCuenta(entity.getNumeroCuenta() == null ? null : entityManager.find(CuentaEntity.class, entity.getNumeroCuenta()));
             return new AsignacionGuardada(anterior, mapper.toDomainModel(entity));
         } catch (RuntimeException ex) {
             throw UbicacionArticuloRestricciones.traducir(sqlExceptionTranslator, ex, domain.getUbicacionId(), domain.getArticuloId());

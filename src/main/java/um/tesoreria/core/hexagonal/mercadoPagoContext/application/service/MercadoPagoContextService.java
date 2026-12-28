@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.event.PaymentProcessedEvent;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.exception.MercadoPagoContextException;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PagoProcesadoEvento;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PreferenciaPatch;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.RenovacionMercadoPago;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.SanitizacionContexto;
@@ -84,7 +85,7 @@ public class MercadoPagoContextService {
         log.debug("\n\nProcessing MercadoPagoContextService.findActiveByReservaVacanteId\n\n");
         try {
             var context = findActiveByReservaVacanteIdUseCase.findActiveByReservaVacanteId(reservaVacanteId);
-            log.debug("MercadoPagoContext -> {}", context.jsonify());
+            log.debug("MercadoPagoContext -> {}", context);
             return context;
         } catch (MercadoPagoContextException e) {
             log.debug("\n\nNo se encontró contexto activo\n\n");
@@ -113,7 +114,20 @@ public class MercadoPagoContextService {
 
     @Transactional
     public void processPaymentEvent(PaymentProcessedEvent event) {
-        processPaymentEventUseCase.processPaymentEvent(event);
+        processPaymentEventUseCase.processPaymentEvent(PagoProcesadoEvento.builder()
+                .mercadoPagoContextId(event.getMercadoPagoContextId())
+                .chequeraCuotaId(event.getChequeraCuotaId())
+                .reservaVacanteId(event.getReservaVacanteId())
+                .paymentId(event.getPaymentId())
+                .status(event.getStatus())
+                .statusDetail(event.getStatusDetail())
+                .dateApproved(event.getDateApproved())
+                .dateCreated(event.getDateCreated())
+                .dateLastUpdated(event.getDateLastUpdated())
+                .transactionAmount(event.getTransactionAmount())
+                .paymentJson(event.getPaymentJson())
+                .source(event.getSource())
+                .build());
     }
 
 }

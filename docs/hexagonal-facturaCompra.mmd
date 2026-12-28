@@ -1,0 +1,244 @@
+---
+title: Arquitectura Hexagonal - Módulo FacturaCompra (v16.0.2)
+---
+
+classDiagram
+    direction TB
+
+    %% Punto 3 (2026-12-21): FacturaCompraService deja de componer servicios de otros slices.
+    %% El slice tiene modelos/read models propios y un gateway outbound que un adaptador
+    %% implementa sobre los puertos públicos de proveedor, comprobante, proveedorMovimiento,
+    %% proveedorArticulo, articulo, asiento, cuenta, cuentaMovimiento y reserva de orden.
+
+    namespace domain {
+        class FacturaCompra {
+            +Integer proveedorId
+            +Integer comprobanteId
+            +Integer prefijo
+            +Long numeroComprobante
+            +OffsetDateTime fechaComprobante
+            +OffsetDateTime fechaVencimiento
+            +BigDecimal neto
+            +BigDecimal total
+            +String concepto
+            +Integer geograficaId
+            +List~FacturaCompraArticulo~ articulos
+        }
+        class FacturaCompraArticulo {
+            +Long articuloId
+            +String concepto
+            +BigDecimal cantidad
+            +BigDecimal precioUnitario
+            +BigDecimal precioFinal
+        }
+        class FacturaCompraDetalle {
+            +Long proveedorMovimientoId
+            +Integer proveedorId
+            +String nombreBeneficiario
+            +Integer comprobanteId
+            +String comprobanteDescripcion
+            +Integer prefijo
+            +Long numeroComprobante
+            +BigDecimal neto
+            +BigDecimal importe
+            +List~FacturaCompraArticuloDetalle~ articulos
+            +List~FacturaCompraAsientoLinea~ lineas
+        }
+        class FacturaCompraResultado {
+            +Long proveedorMovimientoId
+            +OffsetDateTime fechaContable
+            +Integer ordenContable
+            +String vinculo
+            +BigDecimal totalDebe
+            +BigDecimal totalHaber
+            +boolean cuadra
+            +List~FacturaCompraAsientoLinea~ lineas
+        }
+        class FacturaCompraArticuloDetalle {
+            +Long articuloId
+            +String articuloNombre
+            +String concepto
+            +BigDecimal cantidad
+            +BigDecimal precioUnitario
+            +BigDecimal precioFinal
+            +BigDecimal entregado
+            +BigDecimal asignado
+        }
+        class FacturaCompraAsientoLinea {
+            +BigDecimal numeroCuenta
+            +String nombreCuenta
+            +Byte debita
+            +BigDecimal importe
+        }
+        class ProveedorFactura {
+            +Integer proveedorId
+            +String razonSocial
+            +BigDecimal numeroCuenta
+        }
+        class ComprobanteFactura {
+            +Integer comprobanteId
+            +String descripcion
+            +Byte debita
+        }
+        class ArticuloFactura {
+            +Long articuloId
+            +String nombre
+            +BigDecimal numeroCuenta
+            +Byte directo
+        }
+        class ProveedorMovimientoFactura {
+            +Long proveedorMovimientoId
+            +Integer proveedorId
+            +String nombreBeneficiario
+            +Integer comprobanteId
+            +Integer prefijo
+            +Long numeroComprobante
+            +OffsetDateTime fechaContable
+            +Integer ordenContable
+        }
+        class ProveedorArticuloFactura {
+            +Long proveedorMovimientoId
+            +Integer orden
+            +Long articuloId
+            +BigDecimal cantidad
+            +String concepto
+            +BigDecimal precioUnitario
+            +BigDecimal precioFinal
+            +BigDecimal entregado
+            +BigDecimal asignado
+        }
+        class CuentaMovimientoFactura {
+            +BigDecimal numeroCuenta
+            +Byte debita
+            +Integer comprobanteId
+            +BigDecimal importe
+            +Long proveedorMovimientoId
+            +String cuentaNombre
+        }
+        class FacturaCompraUseCase {
+            << interface >>
+            +registrar(FacturaCompra) FacturaCompraResultado
+            +consultar(Long) FacturaCompraDetalle
+            +consultarPorComprobante(Integer, Integer, Integer, Long) FacturaCompraDetalle
+            +existe(Integer, Integer, Integer, Long) boolean
+        }
+        class FacturaCompraGateway {
+            << interface >>
+            +findProveedor(Integer) Optional~ProveedorFactura~
+            +findComprobante(Integer) Optional~ComprobanteFactura~
+            +findMovimientoByComprobante(Integer, Integer, Integer, Long) Optional~ProveedorMovimientoFactura~
+            +findMovimientoById(Long) Optional~ProveedorMovimientoFactura~
+            +createMovimiento(ProveedorMovimientoFacturaCommand) ProveedorMovimientoFactura
+            +findArticulos(Long) List~ProveedorArticuloFactura~
+            +saveArticulo(ProveedorArticuloFactura) void
+            +findArticulo(Long) Optional~ArticuloFactura~
+            +reservarOrdenContable(OffsetDateTime) Integer
+            +createAsientoHeader(OffsetDateTime, Integer, String) void
+            +createCuentaMovimiento(CuentaMovimientoFactura) CuentaMovimientoFactura
+            +findCuentaMovimientosByAsiento(OffsetDateTime, Integer, Integer, Integer) List~CuentaMovimientoFactura~
+            +findCuentaNombres(List~BigDecimal~) Map
+        }
+    }
+
+    namespace application {
+        class FacturaCompraService {
+            -FacturaCompraGateway gateway
+            +registrar(FacturaCompra) FacturaCompraResultado
+            +consultar(Long) FacturaCompraDetalle
+            +consultarPorComprobante(Integer, Integer, Integer, Long) FacturaCompraDetalle
+            +existe(Integer, Integer, Integer, Long) boolean
+        }
+        class FacturaCompraException {
+            +Codigo codigo
+        }
+    }
+
+    namespace infrastructure_adapter {
+        class FacturaCompraGatewayAdapter {
+            -GetProveedorByIdUseCase getProveedorByIdUseCase
+            -GetComprobanteByIdUseCase getComprobanteByIdUseCase
+            -GetProveedorMovimientoByIdUseCase getProveedorMovimientoByIdUseCase
+            -FindProveedorMovimientoByComprobanteUseCase findProveedorMovimientoByComprobanteUseCase
+            -CreateProveedorMovimientoFacturaUseCase createProveedorMovimientoFacturaUseCase
+            -GetProveedorArticulosByProveedorMovimientoIdUseCase getProveedorArticulosByProveedorMovimientoIdUseCase
+            -CreateProveedorArticuloFacturaUseCase createProveedorArticuloFacturaUseCase
+            -GetArticuloByIdUseCase getArticuloByIdUseCase
+            -ReservarOrdenContableUseCase reservarOrdenContableUseCase
+            -AsientoHeaderUseCase asientoHeaderUseCase
+            -CreateCuentaMovimientoUseCase createCuentaMovimientoUseCase
+            -FindAllByAsientoUseCase findAllByAsientoUseCase
+            -GetCuentasByNumeroCuentaInUseCase getCuentasByNumeroCuentaInUseCase
+        }
+    }
+
+    namespace infrastructure_web {
+        class FacturaCompraController {
+            -FacturaCompraUseCase service
+            -FacturaCompraDtoMapper mapper
+            +registrar(FacturaCompraRequest) ResponseEntity~FacturaCompraResponse~
+            +consultar(Long) ResponseEntity~FacturaCompraDetalleResponse~
+            +existe(Integer, Integer, Integer, Long) ResponseEntity~Boolean~
+            +consultarPorComprobante(Integer, Integer, Integer, Long) ResponseEntity~FacturaCompraDetalleResponse~
+        }
+        class FacturaCompraRequest {
+            +Integer proveedorId
+            +Integer comprobanteId
+            +Integer prefijo
+            +Long numeroComprobante
+            +OffsetDateTime fechaComprobante
+            +OffsetDateTime fechaVencimiento
+            +BigDecimal neto
+            +BigDecimal total
+            +String concepto
+            +Integer geograficaId
+            +List~FacturaCompraArticuloRequest~ articulos
+        }
+        class FacturaCompraResponse {
+            +Long proveedorMovimientoId
+            +OffsetDateTime fechaContable
+            +Integer ordenContable
+            +String vinculo
+            +BigDecimal totalDebe
+            +BigDecimal totalHaber
+            +boolean cuadra
+            +List~FacturaCompraAsientoLineaResponse~ lineas
+        }
+        class FacturaCompraDetalleResponse {
+            +Long proveedorMovimientoId
+            +Integer proveedorId
+            +String nombreBeneficiario
+            +Integer comprobanteId
+            +String comprobanteDescripcion
+            +List~FacturaCompraArticuloResponse~ articulos
+            +List~FacturaCompraAsientoLineaResponse~ lineas
+        }
+        class FacturaCompraAsientoLineaResponse {
+            +BigDecimal numeroCuenta
+            +String nombreCuenta
+            +Byte debita
+            +BigDecimal importe
+        }
+        class FacturaCompraDtoMapper {
+            +toDomain(FacturaCompraRequest) FacturaCompra
+            +toResponse(FacturaCompraResultado) FacturaCompraResponse
+            +toResponse(FacturaCompraDetalle) FacturaCompraDetalleResponse
+        }
+    }
+
+    FacturaCompraService ..|> FacturaCompraUseCase : implementa
+    FacturaCompraService --> FacturaCompraGateway : usa
+    FacturaCompraGatewayAdapter ..|> FacturaCompraGateway : implementa
+    FacturaCompraGatewayAdapter --> FacturaCompraGateway : depende de puertos publicos
+    FacturaCompraController --> FacturaCompraUseCase : llama
+    FacturaCompraController --> FacturaCompraDtoMapper : usa
+    FacturaCompraDtoMapper --> FacturaCompra : mapea
+    FacturaCompraDtoMapper --> FacturaCompraResultado : mapea
+    FacturaCompraDtoMapper --> FacturaCompraDetalle : mapea
+    FacturaCompraService --> FacturaCompraException : lanza
+    FacturaCompraService --> ProveedorFactura : usa
+    FacturaCompraService --> ComprobanteFactura : usa
+    FacturaCompraService --> ArticuloFactura : usa
+    FacturaCompraService --> ProveedorMovimientoFactura : usa
+    FacturaCompraService --> ProveedorArticuloFactura : usa
+    FacturaCompraService --> CuentaMovimientoFactura : usa
+    FacturaCompraService --> FacturaCompraAsientoLinea : construye

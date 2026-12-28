@@ -5,18 +5,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.service.ProveedorMovimientoService;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoArticulo;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoFactura;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ContextoValor;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoContexto;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoCuentaMovimiento;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoMovimiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAccion;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionAsiento;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.ReconstruccionPlan;
-import um.tesoreria.core.hexagonal.pagos.proveedorPago.application.service.ProveedorPagoService;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoContableGateway;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,8 +23,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -51,34 +48,30 @@ class TrazaContableCalculatorTest {
     private static final Integer COMPROBANTE_ORDEN_PAGO = 6;
 
     @Mock
-    private ProveedorMovimientoService proveedorMovimientoService;
+    private OrdenPagoReferenciaGateway referenciaGateway;
 
     @Mock
     private OrdenPagoPreparador ordenPagoPreparador;
 
     @Mock
-    private CuentaMovimientoService cuentaMovimientoService;
-
-    @Mock
-    private ProveedorPagoService proveedorPagoService;
+    private OrdenPagoContableGateway contableGateway;
 
     private TrazaContableCalculator calculator;
 
     @BeforeEach
     void setUp() {
-        calculator = new TrazaContableCalculator(proveedorMovimientoService, ordenPagoPreparador,
-                cuentaMovimientoService, proveedorPagoService);
-        lenient().when(proveedorPagoService.findAllByProveedorMovimientoIdPago(ORDEN_PAGO_ID))
+        calculator = new TrazaContableCalculator(referenciaGateway, ordenPagoPreparador, contableGateway);
+        lenient().when(referenciaGateway.findPagosByPagoId(ORDEN_PAGO_ID))
                 .thenReturn(List.of());
     }
 
     @Test
     void noProponeCambiosCuandoLasLineasDelAsientoCoinciden() {
-        ProveedorMovimiento ordenPago = ordenPago();
-        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        OrdenPagoMovimiento ordenPago = ordenPago();
+        when(referenciaGateway.getMovimientoById(ORDEN_PAGO_ID)).thenReturn(ordenPago);
         when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(null, 20));
         stubComprobanteDeFactura(COMPROBANTE_FACTURA);
-        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+        when(contableGateway.findLineasAsiento(FECHA_FACTURA, 20))
                 .thenReturn(lineasFactura(COMPROBANTE_FACTURA));
 
         ReconstruccionPlan plan = calculator.calcular(ORDEN_PAGO_ID);
@@ -93,11 +86,11 @@ class TrazaContableCalculatorTest {
 
     @Test
     void proponeCrearElAsientoDeUnHijoQueTodaviaNoTieneOrdenContable() {
-        ProveedorMovimiento ordenPago = ordenPago();
-        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        OrdenPagoMovimiento ordenPago = ordenPago();
+        when(referenciaGateway.getMovimientoById(ORDEN_PAGO_ID)).thenReturn(ordenPago);
         when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(VALOR_ID, 20));
         stubComprobanteDeFactura(COMPROBANTE_FACTURA);
-        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+        when(contableGateway.findLineasAsiento(FECHA_FACTURA, 20))
                 .thenReturn(lineasFactura(COMPROBANTE_FACTURA));
 
         ReconstruccionPlan plan = calculator.calcular(ORDEN_PAGO_ID);
@@ -121,11 +114,11 @@ class TrazaContableCalculatorTest {
 
     @Test
     void proponeActualizarCuandoSobraUnaLineaPropiaYExigeForzarPorSerAsientoCompartido() {
-        ProveedorMovimiento ordenPago = ordenPago();
-        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        OrdenPagoMovimiento ordenPago = ordenPago();
+        when(referenciaGateway.getMovimientoById(ORDEN_PAGO_ID)).thenReturn(ordenPago);
         when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(null, 20));
         stubComprobanteDeFactura(COMPROBANTE_FACTURA);
-        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+        when(contableGateway.findLineasAsiento(FECHA_FACTURA, 20))
                 .thenReturn(lineasFacturaConSobrante());
 
         ReconstruccionPlan plan = calculator.calcular(ORDEN_PAGO_ID);
@@ -144,11 +137,11 @@ class TrazaContableCalculatorTest {
 
     @Test
     void noTocaLasLineasDeOtrosComprobantesDelMismoAsiento() {
-        ProveedorMovimiento ordenPago = ordenPago();
-        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        OrdenPagoMovimiento ordenPago = ordenPago();
+        when(referenciaGateway.getMovimientoById(ORDEN_PAGO_ID)).thenReturn(ordenPago);
         when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(VALOR_ID, 20));
         stubComprobanteDeFactura(COMPROBANTE_FACTURA);
-        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+        when(contableGateway.findLineasAsiento(FECHA_FACTURA, 20))
                 .thenReturn(lineasFacturaConAjena());
 
         ReconstruccionPlan plan = calculator.calcular(ORDEN_PAGO_ID);
@@ -163,8 +156,8 @@ class TrazaContableCalculatorTest {
         assertThat(plan.asientos().get(1).accion()).isEqualTo(ReconstruccionAccion.CREAR);
     }
 
-    private ProveedorMovimiento ordenPago() {
-        return ProveedorMovimiento.builder()
+    private OrdenPagoMovimiento ordenPago() {
+        return OrdenPagoMovimiento.builder()
                 .proveedorMovimientoId(ORDEN_PAGO_ID)
                 .proveedorId(4484)
                 .comprobanteId(COMPROBANTE_ORDEN_PAGO)
@@ -193,20 +186,20 @@ class TrazaContableCalculatorTest {
     }
 
     private void stubComprobanteDeFactura(Integer comprobanteId) {
-        lenient().when(proveedorMovimientoService.findByProveedorMovimientoId(FACTURA_ID))
-                .thenReturn(ProveedorMovimiento.builder()
+        lenient().when(referenciaGateway.getMovimientoById(FACTURA_ID))
+                .thenReturn(OrdenPagoMovimiento.builder()
                         .proveedorMovimientoId(FACTURA_ID)
                         .comprobanteId(comprobanteId)
                         .build());
     }
 
-    private List<CuentaMovimiento> lineasFactura(Integer comprobanteId) {
+    private List<OrdenPagoCuentaMovimiento> lineasFactura(Integer comprobanteId) {
         return List.of(
                 linea(1L, 1, CUENTA_PROVEEDOR, (byte) 0, IMPORTE_FACTURA, comprobanteId),
                 linea(2L, 2, CUENTA_ARTICULO, (byte) 1, IMPORTE_FACTURA, comprobanteId));
     }
 
-    private List<CuentaMovimiento> lineasFacturaConSobrante() {
+    private List<OrdenPagoCuentaMovimiento> lineasFacturaConSobrante() {
         return List.of(
                 linea(1L, 1, CUENTA_PROVEEDOR, (byte) 0, IMPORTE_FACTURA, COMPROBANTE_FACTURA),
                 linea(2L, 2, CUENTA_ARTICULO, (byte) 1, IMPORTE_FACTURA, COMPROBANTE_FACTURA),
@@ -216,11 +209,11 @@ class TrazaContableCalculatorTest {
 
     @Test
     void noConsideraPropiasLasLineasDeAsignacionDeOtraFactura() {
-        ProveedorMovimiento ordenPago = ordenPago();
-        when(proveedorMovimientoService.findByProveedorMovimientoId(ORDEN_PAGO_ID)).thenReturn(ordenPago);
+        OrdenPagoMovimiento ordenPago = ordenPago();
+        when(referenciaGateway.getMovimientoById(ORDEN_PAGO_ID)).thenReturn(ordenPago);
         when(ordenPagoPreparador.contextoDe(ordenPago)).thenReturn(contexto(null, 20));
         stubComprobanteDeFactura(COMPROBANTE_FACTURA);
-        when(cuentaMovimientoService.findAllByAsiento(FECHA_FACTURA, 20, 0, 2))
+        when(contableGateway.findLineasAsiento(FECHA_FACTURA, 20))
                 .thenReturn(List.of(
                         lineaConDocumento(1L, 1, CUENTA_ARTICULO, (byte) 0, new BigDecimal("5.00"),
                                 COMPROBANTE_FACTURA, 104584L, "Factura B - 0005-00040741 - Asignación de Costos"),
@@ -236,10 +229,10 @@ class TrazaContableCalculatorTest {
         });
     }
 
-    private CuentaMovimiento lineaConDocumento(Long id, Integer item, BigDecimal cuenta, Byte debita,
-                                               BigDecimal importe, Integer comprobanteId, Long documentoId,
-                                               String concepto) {
-        return CuentaMovimiento.builder()
+    private OrdenPagoCuentaMovimiento lineaConDocumento(Long id, Integer item, BigDecimal cuenta, Byte debita,
+                                                        BigDecimal importe, Integer comprobanteId, Long documentoId,
+                                                        String concepto) {
+        return OrdenPagoCuentaMovimiento.builder()
                 .cuentaMovimientoId(id)
                 .item(item)
                 .numeroCuenta(cuenta)
@@ -251,16 +244,16 @@ class TrazaContableCalculatorTest {
                 .build();
     }
 
-    private List<CuentaMovimiento> lineasFacturaConAjena() {
+    private List<OrdenPagoCuentaMovimiento> lineasFacturaConAjena() {
         return List.of(
                 linea(1L, 1, CUENTA_PROVEEDOR, (byte) 0, IMPORTE_FACTURA, COMPROBANTE_FACTURA),
                 linea(2L, 2, CUENTA_ARTICULO, (byte) 1, IMPORTE_FACTURA, COMPROBANTE_FACTURA),
                 linea(3L, 3, CUENTA_ARTICULO, (byte) 1, new BigDecimal("5.00"), 99));
     }
 
-    private CuentaMovimiento linea(Long id, Integer item, BigDecimal cuenta, Byte debita, BigDecimal importe,
-                                   Integer comprobanteId) {
-        return CuentaMovimiento.builder()
+    private OrdenPagoCuentaMovimiento linea(Long id, Integer item, BigDecimal cuenta, Byte debita,
+                                            BigDecimal importe, Integer comprobanteId) {
+        return OrdenPagoCuentaMovimiento.builder()
                 .cuentaMovimientoId(id)
                 .item(item)
                 .numeroCuenta(cuenta)

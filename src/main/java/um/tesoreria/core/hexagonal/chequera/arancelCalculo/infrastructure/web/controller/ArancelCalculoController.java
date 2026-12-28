@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.configuration.security.RequierePermiso;
+import um.tesoreria.core.hexagonal.chequera.arancelCalculo.application.exception.ArancelCalculoException;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.ArancelCalculo;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.ArancelCalculoSemestre;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.domain.model.CalcularArancelCommand;
@@ -19,7 +20,6 @@ import um.tesoreria.core.hexagonal.chequera.arancelCalculo.infrastructure.web.dt
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.infrastructure.web.dto.ArancelCalculoResponse;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.infrastructure.web.dto.CalcularArancelLoteRequest;
 import um.tesoreria.core.hexagonal.chequera.arancelCalculo.infrastructure.web.dto.CalcularArancelRequest;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +39,7 @@ public class ArancelCalculoController {
             ArancelCalculo calculo = useCase.calcular(new CalcularArancelCommand(
                     request.getFacultadId(), request.getTipoChequeraId(), request.getChequeraSerieId()));
             return ResponseEntity.ok(toResponse(calculo));
-        } catch (ChequeraSerieException e) {
+        } catch (ArancelCalculoException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());

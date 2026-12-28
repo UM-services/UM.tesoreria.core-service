@@ -11,9 +11,7 @@ import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 
@@ -22,7 +20,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.pe
  *
  */
 @Repository
-public interface JpaProveedorMovimientoRepository extends JpaRepository<ProveedorMovimientoEntity, Long> {
+public interface JpaProveedorMovimientoRepository extends JpaRepository<ProveedorMovimientoEntity, Long>, JpaProveedorMovimientoRepositoryCustom {
 
 	List<ProveedorMovimientoEntity> findAllByComprobanteIdAndFechaComprobanteBetween(Integer comprobanteId,
 	                                                                                 OffsetDateTime fechaInicio, OffsetDateTime fechaFinal);
@@ -30,8 +28,7 @@ public interface JpaProveedorMovimientoRepository extends JpaRepository<Proveedo
 	List<ProveedorMovimientoEntity> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds, Sort sort);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select m from ProveedorMovimientoEntity m where m.proveedorMovimientoId in :ids order by m.proveedorMovimientoId")
-	List<ProveedorMovimientoEntity> lockAllByProveedorMovimientoIdIn(@Param("ids") List<Long> ids);
+	List<ProveedorMovimientoEntity> readAllByProveedorMovimientoIdInOrderByProveedorMovimientoIdAsc(List<Long> ids);
 
 	List<ProveedorMovimientoEntity> findAllByComprobanteIdAndPrefijoAndFechaAnulacionNotNull(Integer comprobanteId,
 	                                                                                         Integer prefijo);
@@ -68,22 +65,8 @@ public interface JpaProveedorMovimientoRepository extends JpaRepository<Proveedo
 
 	Optional<ProveedorMovimientoEntity> findTopByPrefijoAndComprobanteIdInOrderByNumeroComprobanteDesc(Integer prefijo, List<Integer> comprobanteIds);
 
-    void deleteByProveedorMovimientoId(Long proveedorMovimientoId);
+	Optional<ProveedorMovimientoEntity> findFirstByFechaContableOrderByOrdenContableDesc(OffsetDateTime fechaContable);
 
-	// Revisar antes de usar
-	@Query(value = """
-            SELECT DISTINCT m.mvp_id 
-            FROM movprov m
-            JOIN movprov_detallefactura d ON m.MvP_ID = d.FaD_MvP_ID
-            JOIN entrega_detalle ed ON d.FaD_ID = ed.proveedor_articulo_id
-            JOIN entrega e ON ed.NeD_NoE_ID = e.NoE_ID
-            JOIN movcon c ON e.NoE_MCo_Fecha = c.MCo_Fecha AND e.NoE_MCo_NroComp = c.MCo_NroComp
-            WHERE m.MvP_FechaComprob >= '20230301'
-              AND e.NoE_MCo_Fecha >= '20230301'
-              AND e.NoE_Anulada = 0
-              AND m.MvP_FechaComprob != e.NoE_MCo_Fecha
-            ORDER BY m.MvP_ID
-            """, nativeQuery = true)
-	List<Long> findDistinctProveedorMovimientoIdsForCostAdjustment();
+    void deleteByProveedorMovimientoId(Long proveedorMovimientoId);
 
 }

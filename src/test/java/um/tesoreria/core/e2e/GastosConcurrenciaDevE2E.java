@@ -30,15 +30,28 @@ import um.tesoreria.core.hexagonal.compras.articulo.application.usecases.UpdateA
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.CreateArticuloUseCase;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.UpdateArticuloUseCase;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloCuentaGatewayAdapter;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloHistorialGatewayAdapter;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloUbicacionGatewayAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.adapter.JpaArticuloRepositoryAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.adapter.JpaReferenciasArticuloAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.mapper.ArticuloMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentaByNumeroCuentaUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentasByNumeroCuentaInUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepositoryAdapter;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.application.usecases.GetUbicacionByIdUseCaseImpl;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.infrastructure.persistence.adapter.JpaUbicacionRepositoryAdapter;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.infrastructure.persistence.mapper.UbicacionMapper;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.application.usecases.GetDependenciaByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.persistence.adapter.JpaDependenciaRepositoryAdapter;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.persistence.mapper.DependenciaMapper;
+import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper;
+import um.tesoreria.core.hexagonal.dependencias.geografica.application.usecases.GetGeograficaByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.repository.JpaGeograficaRepositoryAdapter;
+import um.tesoreria.core.hexagonal.dependencias.facultad.application.usecases.GetFacultadByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.adapter.JpaFacultadRepositoryAdapter;
+import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.mapper.FacultadMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.service.EscrituraHistorialService;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
@@ -53,7 +66,9 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.application.usecases.SaveUb
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.adapter.JpaUbicacionArticuloRepositoryAdapter;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.persistence.mapper.UbicacionArticuloMapper;
-import um.tesoreria.core.service.view.CuentaSearchService;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.adapter.RegistroHistorialUbicacionArticuloAdapter;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.adapter.UbicacionArticuloReferenciasGatewayAdapter;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -85,12 +100,16 @@ import static org.assertj.core.api.Assertions.fail;
 @Import({ArticuloService.class, CreateArticuloUseCaseImpl.class, UpdateArticuloUseCaseImpl.class, DeleteArticuloUseCaseImpl.class,
         GetAllArticulosUseCaseImpl.class, GetArticuloByIdUseCaseImpl.class, GetNewArticuloUseCaseImpl.class,
         GetPaginatedArticulosUseCaseImpl.class, SearchArticulosUseCaseImpl.class, JpaArticuloRepositoryAdapter.class,
-        ArticuloMapper.class, CuentaMapper.class, UbicacionArticuloService.class, SaveUbicacionArticuloUseCaseImpl.class,
+        ArticuloMapper.class, CuentaMapper.class, ArticuloCuentaGatewayAdapter.class, ArticuloHistorialGatewayAdapter.class,
+        ArticuloUbicacionGatewayAdapter.class, UbicacionArticuloService.class, SaveUbicacionArticuloUseCaseImpl.class,
         GetAllUbicacionArticulosUseCaseImpl.class, GetUbicacionArticuloUseCaseImpl.class,
         GetUbicacionArticulosByArticuloUseCaseImpl.class, JpaUbicacionArticuloRepositoryAdapter.class,
-        UbicacionArticuloMapper.class, UbicacionMapper.class, GastosConcurrenciaDevE2E.Auditoria.class,
-        GetUbicacionByIdUseCaseImpl.class, JpaUbicacionRepositoryAdapter.class,
-        GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaSearchService.class,
+        UbicacionArticuloMapper.class, RegistroHistorialUbicacionArticuloAdapter.class, UbicacionArticuloReferenciasGatewayAdapter.class, UbicacionMapper.class, GastosConcurrenciaDevE2E.Auditoria.class,
+        GetUbicacionByIdUseCaseImpl.class, JpaUbicacionRepositoryAdapter.class, GetDependenciaByIdUseCaseImpl.class, JpaDependenciaRepositoryAdapter.class, DependenciaMapper.class, GeograficaMapper.class,
+        GetFacultadByIdUseCaseImpl.class, JpaFacultadRepositoryAdapter.class, FacultadMapper.class,
+        GetGeograficaByIdUseCaseImpl.class, JpaGeograficaRepositoryAdapter.class,
+        GetCuentaByNumeroCuentaUseCaseImpl.class, GetCuentasByNumeroCuentaInUseCaseImpl.class,
+        JpaCuentaRepositoryAdapter.class, CuentaSearchRepository.class,
         JpaReferenciasArticuloAdapter.class, DeleteUbicacionArticulosByArticuloUseCaseImpl.class,
         EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class, EscrituraHistorialMapper.class,
         JacksonEscrituraValorSerializer.class})

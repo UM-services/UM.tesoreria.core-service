@@ -6,6 +6,9 @@ import org.springframework.jdbc.support.SQLExceptionTranslator;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloException;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.PaginaArticulos;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloCuentaGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloRepository;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloEntity;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.mapper.ArticuloMapper;
@@ -20,7 +23,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloSearch;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.repository.ArticuloKeyRepository;
-import um.tesoreria.core.model.PaginatedResponse;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 
 @Component
@@ -29,6 +38,7 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
     private final JpaArticuloRepository jpaArticuloRepository;
     private final ArticuloMapper articuloMapper;
     private final ArticuloKeyRepository articuloKeyRepository;
+    private final ArticuloCuentaGateway articuloCuentaGateway;
     private final EntityManager entityManager;
     private final SQLExceptionTranslator sqlExceptionTranslator;
 
@@ -37,11 +47,13 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
      * {@link SQLExceptionTranslator} para traducir las excepciones de todos los repositorios JPA.
      */
     public JpaArticuloRepositoryAdapter(JpaArticuloRepository jpaArticuloRepository, ArticuloMapper articuloMapper,
-                                        ArticuloKeyRepository articuloKeyRepository, EntityManager entityManager,
-                                        DataSource dataSource) {
+                                        ArticuloKeyRepository articuloKeyRepository,
+                                        ArticuloCuentaGateway articuloCuentaGateway,
+                                        EntityManager entityManager, DataSource dataSource) {
         this.jpaArticuloRepository = jpaArticuloRepository;
         this.articuloMapper = articuloMapper;
         this.articuloKeyRepository = articuloKeyRepository;
+        this.articuloCuentaGateway = articuloCuentaGateway;
         this.entityManager = entityManager;
         this.sqlExceptionTranslator = new SQLErrorCodeSQLExceptionTranslator(dataSource);
     }
@@ -61,7 +73,7 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
 
     @Override
     public Optional<Articulo> findById(Long id) {
-        return jpaArticuloRepository.findById(id).map(articuloMapper::toDomainModel);
+        return jpaArticuloRepository.findById(id).map(articuloMapper::toDomainModel).map(this::enrichCuenta);
     }
 
     @Override
@@ -75,7 +87,8 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
         // Debe ser la primera carga del artículo en la transacción: si ya estuviera en el contexto, Hibernate
         // devolvería la instancia cargada y no la fila leída.
         try {
-            return jpaArticuloRepository.findWithLockByArticuloId(id).map(articuloMapper::toDomainModel);
+            return jpaArticuloRepository.findWithLockByArticuloId(id)
+                    .map(articuloMapper::toDomainModel).map(this::enrichCuenta);
         } catch (RuntimeException ex) {
             throw ArticuloRestricciones.traducir(sqlExceptionTranslator, ex, id, "bloqueo");
         }
@@ -83,19 +96,20 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
 
     @Override
     public List<Articulo> findAll() {
-        return jpaArticuloRepository.findAll().stream()
+        return enrichCuentas(jpaArticuloRepository.findAll().stream()
                 .map(articuloMapper::toDomainModel)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     @Override
-    public PaginatedResponse<Articulo> findAllPaginatedByTipo(String tipo, int page, int size) {
+    public PaginaArticulos findAllPaginatedByTipo(String tipo, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("nombre").ascending());
         Page<ArticuloEntity> entityPage = jpaArticuloRepository.findAllByTipo(tipo, pageRequest);
-        List<Articulo> domainList = entityPage.getContent().stream()
+        List<Articulo> domainList = enrichCuentas(entityPage.getContent().stream()
                 .map(articuloMapper::toDomainModel)
-                .collect(Collectors.toList());
-        return new PaginatedResponse<>(domainList, entityPage.getTotalElements(), entityPage.getTotalPages(), entityPage.getNumber(), entityPage.getSize());
+                .collect(Collectors.toList()));
+        return new PaginaArticulos(domainList, entityPage.getTotalElements(), entityPage.getTotalPages(),
+                entityPage.getNumber(), entityPage.getSize());
     }
 
     @Override
@@ -115,7 +129,7 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
         } catch (RuntimeException ex) {
             throw ArticuloRestricciones.traducir(sqlExceptionTranslator, ex, id, "edición");
         }
-        return articuloMapper.toDomainModel(entity);
+        return enrichCuenta(articuloMapper.toDomainModel(entity));
     }
 
     @Override
@@ -131,6 +145,34 @@ public class JpaArticuloRepositoryAdapter implements ArticuloRepository {
 
     @Override
     public Optional<Articulo> findLast() {
-        return jpaArticuloRepository.findTopByOrderByArticuloIdDesc().map(articuloMapper::toDomainModel);
+        return jpaArticuloRepository.findTopByOrderByArticuloIdDesc()
+                .map(articuloMapper::toDomainModel).map(this::enrichCuenta);
+    }
+
+    private Articulo enrichCuenta(Articulo articulo) {
+        if (articulo == null || articulo.getNumeroCuenta() == null) {
+            return articulo;
+        }
+        articuloCuentaGateway.findByNumeroCuenta(articulo.getNumeroCuenta())
+                .ifPresent(articulo::setCuenta);
+        return articulo;
+    }
+
+    private List<Articulo> enrichCuentas(List<Articulo> articulos) {
+        List<BigDecimal> numerosCuenta = articulos.stream()
+                .map(Articulo::getNumeroCuenta)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (numerosCuenta.isEmpty()) {
+            return articulos;
+        }
+        Map<BigDecimal, ArticuloCuenta> cuentas = articuloCuentaGateway.findByNumerosCuenta(numerosCuenta);
+        for (Articulo articulo : articulos) {
+            if (articulo.getNumeroCuenta() != null) {
+                articulo.setCuenta(cuentas.get(articulo.getNumeroCuenta()));
+            }
+        }
+        return articulos;
     }
 }

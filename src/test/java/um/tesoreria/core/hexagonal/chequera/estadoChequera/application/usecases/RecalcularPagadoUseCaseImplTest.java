@@ -1,8 +1,8 @@
 package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.RecalcularPagoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.RecalcularPagadoGateway;
 
 import java.util.List;
 
@@ -17,15 +17,14 @@ import static org.mockito.Mockito.when;
 
 class RecalcularPagadoUseCaseImplTest {
 
-    private final ChequeraPagoService chequeraPagoService = mock(ChequeraPagoService.class);
-
-    private final RecalcularPagadoUseCaseImpl useCase = new RecalcularPagadoUseCaseImpl(chequeraPagoService);
+    private final RecalcularPagadoGateway gateway = mock(RecalcularPagadoGateway.class);
+    private final RecalcularPagadoUseCaseImpl useCase = new RecalcularPagadoUseCaseImpl(gateway);
 
     // protects=recalcula el pagado una vez por cuota distinta, aunque haya varios pagos de la misma cuota;
     // fails_when=marca cuotas repetidas, ignora el producto/alternativa/cuota del pago o no devuelve el total.
     @Test
     void recalculaUnaVezPorCuotaDistinta() {
-        when(chequeraPagoService.findAllByChequera(1, 2, 10L)).thenReturn(List.of(
+        when(gateway.findPagos(1, 2, 10L)).thenReturn(List.of(
                 pago(3, 1, 1),
                 pago(3, 1, 1),
                 pago(3, 1, 2)));
@@ -33,27 +32,24 @@ class RecalcularPagadoUseCaseImplTest {
         int cuotas = useCase.recalcular(1, 2, 10L);
 
         assertThat(cuotas).isEqualTo(2);
-        verify(chequeraPagoService, times(1)).marcarPago(1, 2, 10L, 3, 1, 1);
-        verify(chequeraPagoService, times(1)).marcarPago(1, 2, 10L, 3, 1, 2);
+        verify(gateway, times(1)).marcarPago(1, 2, 10L, 3, 1, 1);
+        verify(gateway, times(1)).marcarPago(1, 2, 10L, 3, 1, 2);
     }
 
     // protects=una chequera sin pagos no dispara ningún recálculo;
     // fails_when=recorre cuotas o llama al servicio sin pagos registrados.
     @Test
     void sinPagosNoRecalculaNada() {
-        when(chequeraPagoService.findAllByChequera(anyInt(), anyInt(), anyLong())).thenReturn(List.of());
+        when(gateway.findPagos(anyInt(), anyInt(), anyLong())).thenReturn(List.of());
 
         int cuotas = useCase.recalcular(1, 2, 10L);
 
         assertThat(cuotas).isZero();
-        verify(chequeraPagoService, never()).marcarPago(anyInt(), anyInt(), anyLong(), anyInt(), anyInt(), anyInt());
+        verify(gateway, never()).marcarPago(anyInt(), anyInt(), anyLong(), anyInt(), anyInt(), anyInt());
     }
 
-    private ChequeraPago pago(Integer productoId, Integer alternativaId, Integer cuotaId) {
-        return ChequeraPago.builder()
-                .facultadId(1)
-                .tipoChequeraId(2)
-                .chequeraSerieId(10L)
+    private RecalcularPagoEstado pago(Integer productoId, Integer alternativaId, Integer cuotaId) {
+        return RecalcularPagoEstado.builder()
                 .productoId(productoId)
                 .alternativaId(alternativaId)
                 .cuotaId(cuotaId)

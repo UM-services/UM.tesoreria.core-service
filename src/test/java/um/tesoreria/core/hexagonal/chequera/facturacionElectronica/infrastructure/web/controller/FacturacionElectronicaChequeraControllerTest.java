@@ -67,7 +67,7 @@ class FacturacionElectronicaChequeraControllerTest {
                         .importe(new BigDecimal("1500.50"))
                         .cae("12345678901234")
                         .fechaRecibo(OffsetDateTime.parse("2026-12-15T00:00:00Z"))
-                        .estadoEnvio(um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion.ENVIADA)
+                        .estadoEnvio(um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.EstadoEnvioFacturacion.ENVIADA)
                         .intentosEnvio(1)
                         .build()),
                 List.of(PagoFacturacionElectronica.builder()

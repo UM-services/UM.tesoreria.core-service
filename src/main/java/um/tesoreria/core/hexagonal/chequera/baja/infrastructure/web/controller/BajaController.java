@@ -3,8 +3,9 @@
  */
 package um.tesoreria.core.hexagonal.chequera.baja.infrastructure.web.controller;
 
+import java.util.Map;
+
 import lombok.RequiredArgsConstructor;
-import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.persistence.entity.BajaEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,7 +22,10 @@ import um.tesoreria.core.hexagonal.chequera.baja.application.exception.BajaExcep
 import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.model.ResultadoAnulacionBaja;
 import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.in.AnularBajaUseCase;
+import um.tesoreria.core.hexagonal.chequera.baja.domain.ports.in.BajaJsonUseCase;
 import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.web.dto.AnulacionBajaResponse;
+import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.web.dto.BajaRequest;
+import um.tesoreria.core.hexagonal.chequera.baja.infrastructure.web.mapper.BajaDtoMapper;
 
 /**
  * @author daniel
@@ -34,25 +38,29 @@ public class BajaController {
 
 	private final BajaService service;
 	private final AnularBajaUseCase anularBajaUseCase;
+	private final BajaDtoMapper bajaDtoMapper;
+	private final BajaJsonUseCase bajaJsonUseCase;
 
 	@GetMapping("/unique/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
-	public ResponseEntity<BajaEntity> findByUnique(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
-	                                               @PathVariable Long chequeraSerieId) {
+	public ResponseEntity<Map<String, Object>> findByUnique(@PathVariable Integer facultadId,
+	                                                        @PathVariable Integer tipoChequeraId,
+	                                                        @PathVariable Long chequeraSerieId) {
 		try {
-            return ResponseEntity.ok(service.findByUnique(facultadId, tipoChequeraId, chequeraSerieId));
+            service.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+            return ResponseEntity.ok(bajaJsonUseCase.findByUniqueJson(facultadId, tipoChequeraId, chequeraSerieId));
 		} catch (BajaException e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
 	@PostMapping("/")
-	public ResponseEntity<BajaEntity> add(@RequestBody BajaEntity baja) {
-        return ResponseEntity.ok(service.add(baja));
+	public ResponseEntity<Map<String, Object>> add(@RequestBody BajaRequest baja) {
+        return ResponseEntity.ok(bajaJsonUseCase.toJson(service.add(bajaDtoMapper.toDomain(baja))));
 	}
 
 	@PutMapping("/{bajaId}")
-	public ResponseEntity<BajaEntity> update(@RequestBody BajaEntity baja, @PathVariable Long bajaId) {
-        return ResponseEntity.ok(service.update(baja, bajaId));
+	public ResponseEntity<Map<String, Object>> update(@RequestBody BajaRequest baja, @PathVariable Long bajaId) {
+        return ResponseEntity.ok(bajaJsonUseCase.toJson(service.update(bajaDtoMapper.toDomain(baja), bajaId)));
 	}
 
 	@DeleteMapping("/unique/{facultadId}/{tipochequeraId}/{chequeraserieId}")

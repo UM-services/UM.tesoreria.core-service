@@ -3,7 +3,7 @@ package um.tesoreria.core.hexagonal.dependencias.dependencia.application.service
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.model.Dependencia;
-import um.tesoreria.core.exception.DependenciaException;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.application.exception.DependenciaException;
 import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.ports.in.GetAllDependenciasUseCase;
 import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.ports.in.GetDependenciaByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.ports.in.UpdateDependenciaUseCase;

@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetPersonaBy
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaRepository;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -19,5 +20,10 @@ public class GetPersonaByUniqueUseCaseImpl implements GetPersonaByUniqueUseCase 
     public Persona findByUnique(BigDecimal personaId, Integer documentoId) {
         return repository.findByPersonaIdAndDocumentoId(personaId, documentoId)
                 .orElseThrow(() -> new PersonaException(personaId, documentoId));
+    }
+
+    @Override
+    public Optional<Persona> findOptionalByUnique(BigDecimal personaId, Integer documentoId) {
+        return repository.findByPersonaIdAndDocumentoId(personaId, documentoId);
     }
 }

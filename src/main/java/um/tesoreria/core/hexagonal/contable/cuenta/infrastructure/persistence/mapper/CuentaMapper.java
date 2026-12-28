@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.CuentaSearch;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
+import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaSearchEntity;
 
 @Component
 public class CuentaMapper {
@@ -43,10 +44,12 @@ public class CuentaMapper {
                 .fechaBloqueo(entity.getFechaBloqueo())
                 .visible(entity.getVisible())
                 .cuentaContableId(entity.getCuentaContableId())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
                 .build();
     }
 
-    public CuentaSearch toSearchDomain(um.tesoreria.core.model.view.CuentaSearch entity) {
+    public CuentaSearch toSearchDomain(CuentaSearchEntity entity) {
         if (entity == null) return null;
         return CuentaSearch.builder()
                 .numeroCuenta(entity.getNumeroCuenta())

@@ -4,16 +4,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.model.Permiso;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.ports.in.GetAllPermisosUseCase;
 import um.tesoreria.core.hexagonal.usuarios.rol.application.exception.RolManifestException;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.PermisoCatalogo;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.Rol;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.RolSemilla;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.SyncRolesResultado;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.in.SyncRolesUseCase;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.CatalogoPermisosGateway;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.RolPermisoSyncGateway;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.RolRepository;
-import um.tesoreria.core.hexagonal.usuarios.rolPermiso.domain.model.RolPermiso;
-import um.tesoreria.core.hexagonal.usuarios.rolPermiso.domain.ports.out.RolPermisoRepository;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,10 +39,8 @@ import java.util.Set;
 public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
 
     private final RolRepository rolRepository;
-    private final RolPermisoRepository rolPermisoRepository;
-    // Excepción cross-slice autorizada: lee el catálogo del slice usuarios.permiso
-    // por su puerto de entrada (mismo criterio que rolPermiso).
-    private final GetAllPermisosUseCase getAllPermisosUseCase;
+    private final RolPermisoSyncGateway rolPermisoGateway;
+    private final CatalogoPermisosGateway catalogoPermisosGateway;
 
     @Override
     @Transactional
@@ -53,9 +50,9 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
                     "El manifiesto de roles está vacío: se rechaza para no dejar el sistema sin roles semilla");
         }
 
-        Map<String, Permiso> catalogo = new LinkedHashMap<>();
+        Map<String, PermisoCatalogo> catalogo = new LinkedHashMap<>();
         Map<Long, String> clavesPorId = new LinkedHashMap<>();
-        for (Permiso permiso : getAllPermisosUseCase.getAllPermisos()) {
+        for (PermisoCatalogo permiso : catalogoPermisosGateway.findAll()) {
             String etiqueta = clave(aplicacion(permiso), permiso.getClave());
             catalogo.put(etiqueta, permiso);
             clavesPorId.put(permiso.getPermisoId(), etiqueta);
@@ -91,10 +88,7 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
                         .activo(semilla.getActivo())
                         .build());
                 for (Long permisoId : declaradas) {
-                    rolPermisoRepository.save(RolPermiso.builder()
-                            .rolId(creado.getRolId())
-                            .permisoId(permisoId)
-                            .build());
+                    rolPermisoGateway.add(creado.getRolId(), permisoId);
                     asignacionesAgregadas.add(etiqueta + " -> " + clavesPorId.get(permisoId));
                 }
                 continue;
@@ -118,20 +112,14 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
                 sinCambios++;
             }
 
-            Set<Long> actuales = new LinkedHashSet<>();
-            for (RolPermiso asignacion : rolPermisoRepository.findAllByRolId(actual.getRolId())) {
-                actuales.add(asignacion.getPermisoId());
-            }
+            Set<Long> actuales = new LinkedHashSet<>(rolPermisoGateway.findPermisoIdsByRolId(actual.getRolId()));
 
             for (Long permisoId : declaradas) {
                 if (actuales.contains(permisoId)) {
                     continue;
                 }
                 if (!dryRun) {
-                    rolPermisoRepository.save(RolPermiso.builder()
-                            .rolId(actual.getRolId())
-                            .permisoId(permisoId)
-                            .build());
+                    rolPermisoGateway.add(actual.getRolId(), permisoId);
                 }
                 asignacionesAgregadas.add(etiqueta + " -> " + clavesPorId.get(permisoId));
             }
@@ -140,7 +128,7 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
                     continue;
                 }
                 if (!dryRun) {
-                    rolPermisoRepository.deleteByRolIdAndPermisoId(actual.getRolId(), permisoId);
+                    rolPermisoGateway.remove(actual.getRolId(), permisoId);
                 }
                 asignacionesQuitadas.add(etiqueta + " -> " + claveDe(permisoId, clavesPorId));
             }
@@ -170,19 +158,19 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
      * Resuelve los patrones declarados a ids del catálogo. Una clave exacta
      * inexistente corta el arranque; un comodín sin coincidencias sólo avisa.
      */
-    private Set<Long> resolverPermisos(RolSemilla semilla, Map<String, Permiso> catalogo) {
+    private Set<Long> resolverPermisos(RolSemilla semilla, Map<String, PermisoCatalogo> catalogo) {
         Set<Long> ids = new LinkedHashSet<>();
         for (String patron : semilla.getPermisos()) {
             Set<Long> coincidencias = new LinkedHashSet<>();
             if (patron.equals("*")) {
-                for (Permiso permiso : catalogo.values()) {
+                for (PermisoCatalogo permiso : catalogo.values()) {
                     if (semilla.getAplicacion().equals(aplicacion(permiso))) {
                         coincidencias.add(permiso.getPermisoId());
                     }
                 }
             } else if (patron.endsWith(".*")) {
                 String prefijo = patron.substring(0, patron.length() - 1);
-                for (Permiso permiso : catalogo.values()) {
+                for (PermisoCatalogo permiso : catalogo.values()) {
                     if (semilla.getAplicacion().equals(aplicacion(permiso))
                             && permiso.getClave() != null
                             && permiso.getClave().startsWith(prefijo)) {
@@ -190,7 +178,7 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
                     }
                 }
             } else {
-                Permiso permiso = catalogo.get(clave(semilla.getAplicacion(), patron));
+                PermisoCatalogo permiso = catalogo.get(clave(semilla.getAplicacion(), patron));
                 if (permiso == null) {
                     throw new RolManifestException("El rol " + semilla.getNombre()
                             + " referencia un permiso inexistente: " + patron);
@@ -242,7 +230,7 @@ public class SyncRolesUseCaseImpl implements SyncRolesUseCase {
         semilla.setPermisos(permisos);
     }
 
-    private String aplicacion(Permiso permiso) {
+    private String aplicacion(PermisoCatalogo permiso) {
         return permiso.getAplicacion() == null || permiso.getAplicacion().isBlank()
                 ? "TESORERIA"
                 : permiso.getAplicacion().trim().toUpperCase(Locale.ROOT);

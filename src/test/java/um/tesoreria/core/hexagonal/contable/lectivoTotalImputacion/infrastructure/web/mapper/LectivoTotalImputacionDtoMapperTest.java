@@ -1,7 +1,12 @@
 package um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.web.mapper;
 
 import org.junit.jupiter.api.Test;
+import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.CuentaImputacion;
+import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.FacultadImputacion;
+import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.LectivoImputacion;
 import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.LectivoTotalImputacion;
+import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.ProductoImputacion;
+import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.domain.model.TipoChequeraImputacion;
 import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.web.dto.LectivoTotalImputacionRequest;
 import um.tesoreria.core.hexagonal.contable.lectivoTotalImputacion.infrastructure.web.dto.LectivoTotalImputacionResponse;
 
@@ -64,4 +69,28 @@ class LectivoTotalImputacionDtoMapperTest {
         assertThat(response.getNumeroCuenta()).isEqualByComparingTo(new BigDecimal("123.45"));
     }
 
+
+    @Test
+    void toResponse_conservaLasReferenciasAnidadas() {
+        var facultad = FacultadImputacion.builder().facultadId(2).nombre("Facultad").build();
+        var lectivo = LectivoImputacion.builder().lectivoId(32).nombre("Lectivo").build();
+        var tipoChequera = TipoChequeraImputacion.builder().tipoChequeraId(608).nombre("Tipo").build();
+        var producto = ProductoImputacion.builder().productoId(2).nombre("Matrícula").build();
+        var cuenta = CuentaImputacion.builder().numeroCuenta(new BigDecimal("30101030002")).nombre("Cuenta").build();
+        var domain = LectivoTotalImputacion.builder()
+                .lectivoTotalImputacionId(1L)
+                .facultadId(2).lectivoId(32).tipoChequeraId(608).productoId(2)
+                .numeroCuenta(new BigDecimal("30101030002"))
+                .facultad(facultad).lectivo(lectivo).tipoChequera(tipoChequera)
+                .producto(producto).cuenta(cuenta)
+                .build();
+
+        var response = mapper.toResponse(domain);
+
+        assertThat(response.getFacultad()).isSameAs(facultad);
+        assertThat(response.getLectivo()).isSameAs(lectivo);
+        assertThat(response.getTipoChequera()).isSameAs(tipoChequera);
+        assertThat(response.getProducto()).isSameAs(producto);
+        assertThat(response.getCuenta()).isSameAs(cuenta);
+    }
 }

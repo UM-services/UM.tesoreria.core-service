@@ -1,12 +1,12 @@
 package um.tesoreria.core.hexagonal.personas.persona.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaChequeraCuota;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaChequeraSerie;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaChequeraGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaCuotaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -22,20 +22,20 @@ import static org.mockito.Mockito.when;
 
 class FindDeudoresDetalleUseCaseImplTest {
 
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final ChequeraCuotaService chequeraCuotaService = mock(ChequeraCuotaService.class);
+    private final PersonaChequeraGateway chequeraGateway = mock(PersonaChequeraGateway.class);
+    private final PersonaCuotaGateway cuotaGateway = mock(PersonaCuotaGateway.class);
     private final PersonaKeyService personaKeyService = mock(PersonaKeyService.class);
 
     private final FindDeudoresDetalleUseCaseImpl useCase =
-            new FindDeudoresDetalleUseCaseImpl(chequeraSerieService, chequeraCuotaService, personaKeyService);
+            new FindDeudoresDetalleUseCaseImpl(chequeraGateway, cuotaGateway, personaKeyService);
 
     // protects=el detalle de deudores suma sólo cuotas vencidas impagas de la sede y exige el mínimo de cuotas;
     // fails_when=lista chequeras sin deuda, ignora la sede o no cruza los datos de la persona.
     @Test
     void listaDeudoresConCuotasEImporteYFiltraPorMinimo() {
-        when(chequeraSerieService.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
+        when(chequeraGateway.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
                 .thenReturn(List.of(serie(1L, 101L), serie(2L, 102L)));
-        when(chequeraCuotaService.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
+        when(cuotaGateway.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
                 any(OffsetDateTime.class)))
                 .thenReturn(List.of(cuota(101L, "100.00"), cuota(101L, "200.00")));
         when(personaKeyService.findAllByUnifiedIn(anyList(), anyList()))
@@ -53,9 +53,9 @@ class FindDeudoresDetalleUseCaseImplTest {
 
     @Test
     void devuelveVacioSiNoAlcanzaElMinimoDeCuotas() {
-        when(chequeraSerieService.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
+        when(chequeraGateway.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
                 .thenReturn(List.of(serie(1L, 101L)));
-        when(chequeraCuotaService.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
+        when(cuotaGateway.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
                 any(OffsetDateTime.class)))
                 .thenReturn(List.of(cuota(101L, "100.00")));
 
@@ -64,17 +64,17 @@ class FindDeudoresDetalleUseCaseImplTest {
 
     @Test
     void devuelveVacioSiElTipoNoCoincide() {
-        when(chequeraSerieService.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
+        when(chequeraGateway.findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(1, 14, 1))
                 .thenReturn(List.of(serie(1L, 101L)));
-        when(chequeraCuotaService.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
+        when(cuotaGateway.findAllDebidasByFacultadAndLectivoAndGeografica(eq(14), anyInt(), eq(1), eq(1),
                 any(OffsetDateTime.class)))
                 .thenReturn(List.of());
 
         assertThat(useCase.findDeudores(14, 1, 1, 1, 99)).isEmpty();
     }
 
-    private ChequeraSerieDeudor serie(Long chequeraSerieId, Long chequeraId) {
-        return ChequeraSerieDeudor.builder()
+    private PersonaChequeraSerie serie(Long chequeraSerieId, Long chequeraId) {
+        return PersonaChequeraSerie.builder()
                 .chequeraId(chequeraId)
                 .facultadId(14)
                 .tipoChequeraId(38)
@@ -86,8 +86,8 @@ class FindDeudoresDetalleUseCaseImplTest {
                 .build();
     }
 
-    private ChequeraCuota cuota(Long chequeraId, String importe) {
-        return ChequeraCuota.builder()
+    private PersonaChequeraCuota cuota(Long chequeraId, String importe) {
+        return PersonaChequeraCuota.builder()
                 .chequeraId(chequeraId)
                 .facultadId(14)
                 .tipoChequeraId(38)

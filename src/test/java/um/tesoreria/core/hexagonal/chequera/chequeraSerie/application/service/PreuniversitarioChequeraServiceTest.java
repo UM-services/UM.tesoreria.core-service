@@ -6,7 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.PreuniversitarioChequeraData;
-import um.tesoreria.core.service.ChequeraSerieControlService;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -25,7 +25,7 @@ class PreuniversitarioChequeraServiceTest {
     @Mock
     private ChequeraSerieService chequeraSerieService;
     @Mock
-    private ChequeraSerieControlService chequeraSerieControlService;
+    private ChequeraSerieControlUseCase chequeraSerieControlUseCase;
     @Mock
     private PreuniversitarioChequeraDetailsCreator detailsCreator;
     @Mock
@@ -42,6 +42,6 @@ class PreuniversitarioChequeraServiceTest {
 
         assertThat(service.create(data)).isNull();
         verifyNoInteractions(legajoManager, chequeraSerieService,
-                chequeraSerieControlService, detailsCreator);
+                chequeraSerieControlUseCase, detailsCreator);
     }
 }

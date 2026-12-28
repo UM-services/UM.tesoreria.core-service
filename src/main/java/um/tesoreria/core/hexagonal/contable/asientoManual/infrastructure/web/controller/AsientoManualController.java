@@ -15,14 +15,14 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import um.tesoreria.core.configuration.security.RequierePermiso;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.dto.AsientoContableLineaResponse;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.dto.AsientoContableResponse;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.mapper.AsientoContableDtoMapper;
+import um.tesoreria.core.hexagonal.contable.asientoManual.application.exception.AsientoManualConflictoException;
 import um.tesoreria.core.hexagonal.contable.asientoManual.application.exception.AsientoManualException;
 import um.tesoreria.core.hexagonal.contable.asientoManual.application.exception.AsientoManualException.Codigo;
 import um.tesoreria.core.hexagonal.contable.asientoManual.domain.ports.in.AsientoManualUseCase;
+import um.tesoreria.core.hexagonal.contable.asientoManual.infrastructure.web.dto.AsientoManualLineaResponse;
 import um.tesoreria.core.hexagonal.contable.asientoManual.infrastructure.web.dto.AsientoManualRequest;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.exception.AsientoConflictoException;
+import um.tesoreria.core.hexagonal.contable.asientoManual.infrastructure.web.dto.AsientoManualResponse;
+import um.tesoreria.core.hexagonal.contable.asientoManual.infrastructure.web.mapper.AsientoManualDtoMapper;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
@@ -36,7 +36,7 @@ import java.util.Map;
 public class AsientoManualController {
 
     private final AsientoManualUseCase service;
-    private final AsientoContableDtoMapper mapper;
+    private final AsientoManualDtoMapper mapper;
 
     @ExceptionHandler(AsientoManualException.class)
     public ResponseEntity<Map<String, Object>> error(AsientoManualException ex) {
@@ -46,8 +46,8 @@ public class AsientoManualController {
                 "message", ex.getMessage()));
     }
 
-    @ExceptionHandler(AsientoConflictoException.class)
-    public ResponseEntity<Map<String, Object>> conflicto(AsientoConflictoException ex) {
+    @ExceptionHandler(AsientoManualConflictoException.class)
+    public ResponseEntity<Map<String, Object>> conflicto(AsientoManualConflictoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "status", 409,
                 "error", "CONFLICTO",
@@ -56,14 +56,14 @@ public class AsientoManualController {
 
     @PostMapping
     @RequierePermiso("contable.asiento_manual.crear")
-    public ResponseEntity<AsientoContableResponse> registrar(@RequestBody AsientoManualRequest request) {
+    public ResponseEntity<AsientoManualResponse> registrar(@RequestBody AsientoManualRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(
                 request.fecha(), request.numero(), request.concepto(), mapper.toLineas(request.lineas()))));
     }
 
     @GetMapping("/{fecha}/{orden}")
     @RequierePermiso("contable.asiento_manual.consultar")
-    public ResponseEntity<AsientoContableResponse> consultar(
+    public ResponseEntity<AsientoManualResponse> consultar(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer orden) {
         return ResponseEntity.ok(mapper.toResponse(service.consultar(fecha, orden)));
@@ -80,7 +80,7 @@ public class AsientoManualController {
 
     @PostMapping("/importar")
     @RequierePermiso("contable.asiento_manual.importar")
-    public ResponseEntity<List<AsientoContableLineaResponse>> importar(@RequestPart("archivo") MultipartFile archivo) {
+    public ResponseEntity<List<AsientoManualLineaResponse>> importar(@RequestPart("archivo") MultipartFile archivo) {
         try {
             return ResponseEntity.ok(service.importar(archivo.getInputStream()).stream()
                     .map(mapper::toLineaResponse)
@@ -90,5 +90,4 @@ public class AsientoManualController {
                     "No se pudo leer el archivo " + archivo.getOriginalFilename(), e);
         }
     }
-
 }

@@ -10,7 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
-import um.tesoreria.core.extern.resolver.FacultadUrlResolver;
+import um.tesoreria.core.hexagonal.dependencias.facultad.domain.ports.in.GetFacultadUrlUseCase;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.application.exception.TesoreriaEstadoException;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.domain.model.TesoreriaEstadoFacultad;
 import um.tesoreria.core.hexagonal.extern.facultad.tesoreriaEstado.infrastructure.web.mapper.TesoreriaEstadoFacultadMapper;
@@ -35,7 +35,7 @@ class TesoreriaEstadoFacultadConsumerTest {
     private static final String UNIQUE_URL = "http://facultad:8080/tesoreriaEstado/unique/1/1001/2";
 
     @Mock
-    private FacultadUrlResolver urlResolver;
+    private GetFacultadUrlUseCase urlResolver;
 
     private MockRestServiceServer server;
     private TesoreriaEstadoFacultadConsumer consumer;

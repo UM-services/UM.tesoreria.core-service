@@ -1,7 +1,5 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model;
 
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
@@ -10,7 +8,7 @@ import java.time.OffsetDateTime;
  * que corresponde y existe un vencimiento posterior para publicar.
  */
 public record RenovacionMercadoPago(MercadoPagoContext contexto,
-                                    ChequeraCuota chequeraCuota,
+                                    MercadoPagoChequeraCuota chequeraCuota,
                                     OffsetDateTime fechaVencimientoDestino,
                                     BigDecimal importeDestino) {
 

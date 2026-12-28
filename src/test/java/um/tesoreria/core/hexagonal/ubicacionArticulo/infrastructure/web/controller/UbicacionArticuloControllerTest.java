@@ -12,6 +12,7 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.Ubica
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloValidationException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.service.UbicacionArticuloService;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.mapper.UbicacionArticuloDtoMapper;
 
 import java.util.Optional;
@@ -38,8 +39,12 @@ class UbicacionArticuloControllerTest {
     void asignacion_200() {
         when(service.save(any())).thenAnswer(inv -> {
             UbicacionArticulo pedido = inv.getArgument(0);
-            pedido.setUbicacionArticuloId(9L);
-            return pedido;
+            return UbicacionArticuloDetalle.builder()
+                    .ubicacionArticuloId(9L)
+                    .ubicacionId(pedido.getUbicacionId())
+                    .articuloId(pedido.getArticuloId())
+                    .numeroCuenta(pedido.getNumeroCuenta())
+                    .build();
         });
 
         assertThat(post(ASIGNACION)).hasStatusOk().bodyJson().extractingPath("$.ubicacionArticuloId").isEqualTo(9);

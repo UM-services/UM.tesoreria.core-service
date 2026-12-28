@@ -7,7 +7,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.*;
-import um.tesoreria.core.kotlin.model.ComprobanteAfip;
+
 import um.tesoreria.core.model.Auditable;
 
 @Entity
@@ -61,5 +61,5 @@ public class ComprobanteEntity extends Auditable {
 
     @OneToOne(optional = true)
     @JoinColumn(name = "comprobanteAfipId", insertable = false, updatable = false)
-    private ComprobanteAfip comprobanteAfip;
+    private ComprobanteAfipEntity comprobanteAfip;
 }

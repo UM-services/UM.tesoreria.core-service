@@ -1,0 +1,54 @@
+---
+title: Arquitectura Hexagonal - PersonaBeneficiario (Fase 5 parte 5a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class PersonaBeneficiario
+        class PersonaBeneficiarioPersona
+        class PersonaBeneficiarioUseCase {
+            << interface >>
+        }
+        class PersonaBeneficiarioRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PersonaBeneficiarioService
+        class PersonaBeneficiarioException
+    }
+
+    namespace infrastructure {
+        class PersonaBeneficiarioController
+        class PersonaBeneficiarioDtoMapper
+        class PersonaBeneficiarioRequest
+        class PersonaBeneficiarioResponse
+        class PersonaBeneficiarioEntity
+        class PersonaBeneficiarioMapper
+        class JpaPersonaBeneficiarioRepository
+        class JpaPersonaBeneficiarioRepositoryAdapter
+    }
+
+    namespace puertos_publicos {
+        class GetPersonaByUniqueIdUseCase
+    }
+
+    PersonaBeneficiarioController --> PersonaBeneficiarioUseCase
+    PersonaBeneficiarioController --> PersonaBeneficiarioDtoMapper
+    PersonaBeneficiarioDtoMapper --> PersonaBeneficiarioRequest
+    PersonaBeneficiarioDtoMapper --> PersonaBeneficiarioResponse
+    PersonaBeneficiarioService ..|> PersonaBeneficiarioUseCase
+    PersonaBeneficiarioService --> PersonaBeneficiarioRepository
+    PersonaBeneficiarioService --> PersonaBeneficiarioException
+    PersonaBeneficiario --> PersonaBeneficiarioPersona
+    PersonaBeneficiarioRepository --> PersonaBeneficiario
+    JpaPersonaBeneficiarioRepositoryAdapter ..|> PersonaBeneficiarioRepository
+    JpaPersonaBeneficiarioRepositoryAdapter --> JpaPersonaBeneficiarioRepository
+    JpaPersonaBeneficiarioRepositoryAdapter --> PersonaBeneficiarioMapper
+    JpaPersonaBeneficiarioRepositoryAdapter --> GetPersonaByUniqueIdUseCase
+    JpaPersonaBeneficiarioRepository --> PersonaBeneficiarioEntity
+    PersonaBeneficiarioMapper --> PersonaBeneficiarioEntity
+    PersonaBeneficiarioMapper --> PersonaBeneficiario

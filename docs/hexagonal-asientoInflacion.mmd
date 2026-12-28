@@ -1,0 +1,77 @@
+---
+title: Arquitectura Hexagonal - AsientoInflacion (Fase 5 parte 5b-4, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class AsientoInflacionUseCase {
+            << interface >>
+        }
+        class AsientoInflacionGateway {
+            << interface >>
+        }
+        class EjercicioInflacionData
+        class CoeficienteInflacionData
+        class CuentaMensualInflacion
+        class CuentaMovimientoInflacion
+    }
+
+    namespace application {
+        class AsientoInflacionService
+        class AsientoInflacionConflictoException
+    }
+
+    namespace infrastructure {
+        class AsientoInflacionController
+        class AsientoInflacionGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class AsientoInflacionEjercicioUseCase {
+            << interface >>
+        }
+        class CuentaMensualUseCase {
+            << interface >>
+        }
+        class CoeficienteInflacionAsientoUseCase {
+            << interface >>
+        }
+        class ReservarOrdenContableUseCase {
+            << interface >>
+        }
+        class DeleteAsientoUseCase {
+            << interface >>
+        }
+        class AsientoHeaderUseCase {
+            << interface >>
+        }
+        class CreateCuentaMovimientoLineaUseCase {
+            << interface >>
+        }
+    }
+
+    namespace consumidores {
+        class EjercicioExceptionAdvice
+    }
+
+    AsientoInflacionController --> AsientoInflacionUseCase
+    AsientoInflacionController --> AsientoInflacionConflictoException
+    AsientoInflacionService ..|> AsientoInflacionUseCase
+    AsientoInflacionService --> AsientoInflacionGateway
+    AsientoInflacionService --> AsientoInflacionConflictoException
+    AsientoInflacionGateway --> EjercicioInflacionData
+    AsientoInflacionGateway --> CoeficienteInflacionData
+    AsientoInflacionGateway --> CuentaMensualInflacion
+    AsientoInflacionGateway --> CuentaMovimientoInflacion
+
+    AsientoInflacionGatewayAdapter ..|> AsientoInflacionGateway
+    AsientoInflacionGatewayAdapter --> AsientoInflacionEjercicioUseCase
+    AsientoInflacionGatewayAdapter --> CuentaMensualUseCase
+    AsientoInflacionGatewayAdapter --> CoeficienteInflacionAsientoUseCase
+    AsientoInflacionGatewayAdapter --> ReservarOrdenContableUseCase
+    AsientoInflacionGatewayAdapter --> DeleteAsientoUseCase
+    AsientoInflacionGatewayAdapter --> AsientoHeaderUseCase
+    AsientoInflacionGatewayAdapter --> CreateCuentaMovimientoLineaUseCase
+    EjercicioExceptionAdvice ..> AsientoInflacionController : 409/404/400 JSON

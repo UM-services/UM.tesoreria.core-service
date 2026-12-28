@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persisten
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persistence.repository.JpaProveedorValorRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -25,9 +26,53 @@ public class JpaProveedorValorRepositoryAdapter implements ProveedorValorReposit
     }
 
     @Override
+    public List<ProveedorValor> findAllByValorMovimientoId(Long valorMovimientoId) {
+        return jpaProveedorValorRepository.findAllByValorMovimientoId(valorMovimientoId).stream()
+                .map(proveedorValorMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public Optional<ProveedorValor> findFirstByValorMovimientoId(Long valorMovimientoId) {
+        return jpaProveedorValorRepository.findFirstByValorMovimientoId(valorMovimientoId)
+                .map(proveedorValorMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ProveedorValor> findFirstByProveedorMovimientoIdOrderByOrdenDesc(Long proveedorMovimientoId) {
+        return jpaProveedorValorRepository.findFirstByProveedorMovimientoIdOrderByOrdenDesc(proveedorMovimientoId)
+                .map(proveedorValorMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ProveedorValor> findByProveedorValorId(Long proveedorValorId) {
+        return jpaProveedorValorRepository.findByProveedorValorId(proveedorValorId)
+                .map(proveedorValorMapper::toDomain);
+    }
+
+    @Override
+    public List<ProveedorValor> findAllByIdIn(List<Long> proveedorValorIds) {
+        return jpaProveedorValorRepository.findAllById(proveedorValorIds).stream()
+                .map(proveedorValorMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public ProveedorValor save(ProveedorValor proveedorValor) {
         return proveedorValorMapper.toDomain(
                 jpaProveedorValorRepository.save(proveedorValorMapper.toEntity(proveedorValor))
         );
+    }
+
+    @Override
+    public void deleteByProveedorValorId(Long proveedorValorId) {
+        jpaProveedorValorRepository.deleteByProveedorValorId(proveedorValorId);
+    }
+
+    @Override
+    public void deleteAllByProveedorValorIdIn(List<Long> proveedorValorIds) {
+        if (proveedorValorIds != null && !proveedorValorIds.isEmpty()) {
+            jpaProveedorValorRepository.deleteAllByProveedorValorIdIn(proveedorValorIds);
+        }
     }
 }

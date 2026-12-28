@@ -8,27 +8,23 @@ import um.tesoreria.core.hexagonal.compras.proveedorArticulo.infrastructure.pers
 public class ProveedorArticuloMapper {
 
     public ProveedorArticuloEntity toEntity(ProveedorArticulo domain) {
-        if (domain == null) {
-            return null;
-        }
+        if (domain == null) return null;
         return ProveedorArticuloEntity.builder()
-                .proveedorArticuloId(domain.proveedorArticuloId())
-                .proveedorMovimientoId(domain.proveedorMovimientoId())
-                .orden(domain.orden())
-                .articuloId(domain.articuloId())
-                .cantidad(domain.cantidad())
-                .concepto(domain.concepto())
-                .precioUnitario(domain.precioUnitario())
-                .precioFinal(domain.precioFinal())
-                .entregado(domain.entregado())
-                .asignado(domain.asignado())
+                .proveedorArticuloId(domain.getProveedorArticuloId())
+                .proveedorMovimientoId(domain.getProveedorMovimientoId())
+                .orden(domain.getOrden())
+                .articuloId(domain.getArticuloId())
+                .cantidad(domain.getCantidad())
+                .concepto(domain.getConcepto())
+                .precioUnitario(domain.getPrecioUnitario())
+                .precioFinal(domain.getPrecioFinal())
+                .entregado(domain.getEntregado())
+                .asignado(domain.getAsignado())
                 .build();
     }
 
     public ProveedorArticulo toDomain(ProveedorArticuloEntity entity) {
-        if (entity == null) {
-            return null;
-        }
+        if (entity == null) return null;
         return new ProveedorArticulo(
                 entity.getProveedorArticuloId(),
                 entity.getProveedorMovimientoId(),

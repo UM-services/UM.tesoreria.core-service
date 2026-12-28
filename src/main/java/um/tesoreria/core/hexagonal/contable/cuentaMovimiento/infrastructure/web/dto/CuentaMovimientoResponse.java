@@ -1,11 +1,11 @@
 package um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.dto;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
-import um.tesoreria.core.hexagonal.track.domain.model.Track;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.ComprobanteVinculado;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaVinculada;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.ProveedorMovimientoVinculado;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.ProveedorVinculado;
+import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.TrackVinculado;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -32,10 +32,10 @@ public class CuentaMovimientoResponse {
     private Byte apertura;
     private Long trackId;
 
-    private Cuenta cuenta;
-    private Proveedor proveedor;
-    private Comprobante comprobante;
-    private ProveedorMovimiento proveedorMovimiento;
-    private ProveedorMovimiento ordenPago;
-    private Track track;
+    private CuentaVinculada cuenta;
+    private ProveedorVinculado proveedor;
+    private ComprobanteVinculado comprobante;
+    private ProveedorMovimientoVinculado proveedorMovimiento;
+    private ProveedorMovimientoVinculado ordenPago;
+    private TrackVinculado track;
 }

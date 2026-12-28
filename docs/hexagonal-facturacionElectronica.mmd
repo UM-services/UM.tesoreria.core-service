@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo FacturacionElectronica de Chequera (v16.0.0)
+title: Arquitectura Hexagonal - Módulo FacturacionElectronica de Chequera (v16.0.2)
 ---
 
 classDiagram
@@ -41,6 +41,15 @@ classDiagram
             +DelegacionFacturacionElectronica delegacion
             +List~ReciboFacturacionElectronica~ recibos
             +List~PagoFacturacionElectronica~ pagos
+        }
+
+        class EstadoEnvioFacturacion {
+            << enumeration >>
+            PENDIENTE
+            ENVIANDO
+            ENVIADA
+            ERROR_TRANSITORIO
+            ERROR_DEFINITIVO
         }
 
         class ReciboFacturacionElectronica {
@@ -136,6 +145,17 @@ classDiagram
             << interface >>
             +esValido(String) boolean
         }
+
+        class FindChequeraDeReciboUseCase {
+            << interface >>
+            +findChequeraDeRecibo(Long) Optional~Chequera~
+        }
+
+        class SedeAccessUseCase {
+            << interface >>
+            +validarChequera(Long, Integer, Integer, Long) void
+            +validarAlcanceGlobal(Long) void
+        }
     }
 
     namespace application {
@@ -180,6 +200,10 @@ classDiagram
 
         class FacturacionElectronicaChequeraNotFoundException
         class FacturacionElectronicaChequeraException
+        class FindChequeraDeReciboUseCaseImpl {
+            -FacturacionElectronicaDataPort dataPort
+            +findChequeraDeRecibo(Long) Optional~Chequera~
+        }
     }
 
     namespace infrastructure_persistence {
@@ -191,10 +215,12 @@ classDiagram
         }
 
         class FacturacionElectronicaDataAdapter {
-            -ChequeraSerieService chequeraSerieService
-            -ChequeraPagoService chequeraPagoService
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -FindPagosByChequeraUseCase findPagosByChequeraUseCase
             -FacturacionElectronicaService facturacionElectronicaService
-            -EnvioFacturacionRepository envioFacturacionRepository
+            -EnvioFacturacionConsultaUseCase envioFacturacionConsultaUseCase
+            -GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase
+            -GetComprobanteByIdUseCase getComprobanteByIdUseCase
             +findChequera(Integer, Integer, Long) Optional~DatosChequera~
             +findPagos(Integer, Integer, Long) List~PagoFacturacionElectronica~
             +findRecibosByPagoIds(List~Long~) List~ReciboFacturacionElectronica~
@@ -326,26 +352,35 @@ classDiagram
             +deleteByChequeraFacturacionElectronicaId(Long) void
         }
 
-        class ChequeraSerieService {
-            << external >>
-            +findByUnique(Integer, Integer, Long) ChequeraSerie
-        }
-
-        class ChequeraPagoService {
-            << external >>
-            +findAllByChequera(Integer, Integer, Long) List~ChequeraPago~
-            +findByChequeraPagoId(Long) ChequeraPago
-        }
-
         class FacturacionElectronicaService {
             << external >>
             +findAllByChequeraPagoIds(List~Long~) List~FacturacionElectronica~
             +findByFacturacionElectronicaId(Long) FacturacionElectronica
         }
 
-        class EnvioFacturacionRepository {
-            << external >>
+        class GetChequeraSerieByUniqueUseCase {
+            << interface >>
+            +getByUnique(Integer, Integer, Long) Optional~ChequeraSerie~
+        }
+
+        class FindPagosByChequeraUseCase {
+            << interface >>
+            +findPagosByChequera(Integer, Integer, Long) List~ChequeraPago~
+        }
+
+        class EnvioFacturacionConsultaUseCase {
+            << interface >>
             +findByFacturacionElectronicaIds(List~Long~) List~EnvioFacturacion~
+        }
+
+        class GetChequeraPagoByIdUseCase {
+            << interface >>
+            +getChequeraPagoById(Long) Optional~ChequeraPago~
+        }
+
+        class GetComprobanteByIdUseCase {
+            << interface >>
+            +getComprobanteById(Integer) Optional~Comprobante~
         }
 
         class SheetService {
@@ -374,6 +409,7 @@ classDiagram
     SaveDelegacionFacturacionElectronicaUseCaseImpl ..|> SaveDelegacionFacturacionElectronicaUseCase : implements
     DeleteDelegacionFacturacionElectronicaUseCaseImpl ..|> DeleteDelegacionFacturacionElectronicaUseCase : implements
     GenerarRecibosEmitidosUseCaseImpl ..|> GenerarRecibosEmitidosUseCase : implements
+    FindChequeraDeReciboUseCaseImpl ..|> FindChequeraDeReciboUseCase : implements
 
     GetDetalleFacturacionElectronicaUseCaseImpl --> SedeAccessPort : valida sede
     GetDetalleFacturacionElectronicaUseCaseImpl --> FacturacionElectronicaDataPort : lee chequera, pagos y recibos
@@ -391,13 +427,17 @@ classDiagram
     DelegacionFacturacionElectronicaAdapter ..|> DelegacionFacturacionElectronicaRepository : implements
     DelegacionFacturacionElectronicaAdapter --> ChequeraFacturacionElectronicaService : compone
     FacturacionElectronicaDataAdapter ..|> FacturacionElectronicaDataPort : implements
-    FacturacionElectronicaDataAdapter --> ChequeraSerieService : series
-    FacturacionElectronicaDataAdapter --> ChequeraPagoService : pagos
+    FacturacionElectronicaDataAdapter --> GetChequeraSerieByUniqueUseCase : series
+    FacturacionElectronicaDataAdapter --> FindPagosByChequeraUseCase : pagos
     FacturacionElectronicaDataAdapter --> FacturacionElectronicaService : recibos
-    FacturacionElectronicaDataAdapter --> EnvioFacturacionRepository : estados de envío
+    FacturacionElectronicaDataAdapter --> EnvioFacturacionConsultaUseCase : estados de envío
+    FacturacionElectronicaDataAdapter --> GetChequeraPagoByIdUseCase : pago del recibo
+    FacturacionElectronicaDataAdapter --> GetComprobanteByIdUseCase : comprobante AFIP
+    FindChequeraDeReciboUseCaseImpl --> FacturacionElectronicaDataPort : resuelve chequera del recibo
     RecibosEmitidosReportAdapter ..|> RecibosEmitidosReportPort : implements
     RecibosEmitidosReportAdapter --> SheetService : libro IVA
     SedeAccessAdapter ..|> SedeAccessPort : implements
+    SedeAccessAdapter ..|> SedeAccessUseCase : implements
     SedeAccessAdapter --> SedeAccessValidator : compone
     ValidadorEmailAdapter ..|> ValidadorEmailPort : implements
     ValidadorEmailAdapter --> ToolService : mailValidate

@@ -1,0 +1,41 @@
+---
+title: Arquitectura Hexagonal - PagarFile (Fase 5 parte 5b-2, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class PagarFileDeuda
+        class PagarFileUseCase {
+            << interface >>
+        }
+        class PagarFileDeudaGateway {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PagarFileService
+    }
+
+    namespace infrastructure {
+        class PagarFileController
+        class PagarFileDeudaGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class ChequeraCuotaDeudaQueryUseCase
+    }
+
+    namespace consumidores {
+        class PagarFileGeneratorAdapter
+    }
+
+    PagarFileController --> PagarFileUseCase
+    PagarFileService ..|> PagarFileUseCase
+    PagarFileService --> PagarFileDeudaGateway
+    PagarFileDeudaGateway --> PagarFileDeuda
+    PagarFileDeudaGatewayAdapter ..|> PagarFileDeudaGateway
+    PagarFileDeudaGatewayAdapter --> ChequeraCuotaDeudaQueryUseCase
+    PagarFileGeneratorAdapter --> PagarFileUseCase

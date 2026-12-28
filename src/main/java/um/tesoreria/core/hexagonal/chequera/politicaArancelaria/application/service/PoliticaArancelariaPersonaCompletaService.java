@@ -3,14 +3,14 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.ser
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaConsistencia;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContexto;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaEstadoConsistencia;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaPersonaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.AplicarPoliticaPersonaUseCase;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ConsistenciaContexto;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.VerificarConsistenciaCuotaUseCase;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaPreferenciaGateway;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -20,10 +20,6 @@ import java.util.Objects;
 /**
  * Orquesta la P.A. de una persona y, después del commit, verifica y actualiza las preferencias de
  * Mercado Pago de las cuotas afectadas.
- *
- * <p>No es transaccional a propósito: {@code personaUseCase.procesar(...)} commitea al volver y
- * recién ahí se llama a Mercado Pago; el {@code PUT} nunca corre dentro de la transacción de la
- * cuota. Un fallo de una preferencia no revierte la P.A.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -31,7 +27,7 @@ import java.util.Objects;
 public class PoliticaArancelariaPersonaCompletaService {
 
     private final AplicarPoliticaPersonaUseCase personaUseCase;
-    private final VerificarConsistenciaCuotaUseCase verificarConsistenciaCuotaUseCase;
+    private final PoliticaArancelariaPreferenciaGateway preferenciaGateway;
     private final PoliticaArancelariaPersonaProperties properties;
 
     public PoliticaArancelariaPersonaCompleta procesar(BigDecimal personaId, Integer documentoId,
@@ -53,7 +49,7 @@ public class PoliticaArancelariaPersonaCompletaService {
 
         long inicio = System.nanoTime();
         long limiteMs = properties.getPreferenciasTimeoutMs();
-        List<ConsistenciaContexto> preferencias = new ArrayList<>(cuotaIds.size());
+        List<PoliticaArancelariaConsistencia> preferencias = new ArrayList<>(cuotaIds.size());
         int omitidasPorTiempo = 0;
 
         for (int index = 0; index < cuotaIds.size(); index++) {
@@ -65,13 +61,13 @@ public class PoliticaArancelariaPersonaCompletaService {
             }
             Long chequeraCuotaId = cuotaIds.get(index);
             try {
-                preferencias.add(verificarConsistenciaCuotaUseCase.verificar(chequeraCuotaId, false));
+                preferencias.add(preferenciaGateway.verificar(chequeraCuotaId, false));
             } catch (RuntimeException e) {
                 log.warn("P.A. persona {}: la cuota {} falló al verificar la preferencia: {}",
                         personaId, chequeraCuotaId, e.getMessage());
-                preferencias.add(ConsistenciaContexto.builder()
+                preferencias.add(PoliticaArancelariaConsistencia.builder()
                         .chequeraCuotaId(chequeraCuotaId)
-                        .estado(EstadoConsistencia.ERROR)
+                        .estado(PoliticaArancelariaEstadoConsistencia.ERROR)
                         .error(e.getMessage())
                         .build());
             }

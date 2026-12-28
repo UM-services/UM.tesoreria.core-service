@@ -7,19 +7,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DatosBaja;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieArancelTipo;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieFacultad;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieGeografica;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieLectivoDatos;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSeriePersona;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieResumen;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieTipoChequera;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.CuotaPendiente;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByNumberUseCase;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -37,21 +35,18 @@ class ChequeraSerieResumenServiceTest {
     @Mock
     private GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase;
     @Mock
-    private BajaService bajaService;
-    @Mock
-    private ChequeraCuotaService chequeraCuotaService;
+    private ChequeraSerieGateway gateway;
 
     private ChequeraSerieResumenService service;
 
     @BeforeEach
     void setUp() {
-        service = new ChequeraSerieResumenService(getChequeraSerieByNumberUseCase, bajaService, chequeraCuotaService);
+        service = new ChequeraSerieResumenService(getChequeraSerieByNumberUseCase, gateway);
         when(getChequeraSerieByNumberUseCase.getAllByNumber(6, 123L)).thenReturn(List.of(serie()));
-        when(chequeraCuotaService.findAllPendientes(6, 2, 123L, 1)).thenReturn(List.of(
-                cuota(1, "50.00"), cuota(2, "30.00")));
-        when(bajaService.findDatosByUnique(6, 2, 123L)).thenReturn(Optional.of(new DatosBaja(
-                6, 2, 123L, 1, new BigDecimal("45719365"), 12345678,
-                OffsetDateTime.parse("2026-03-15T00:00:00Z"), "Baja")));
+        when(gateway.findCuotasPendientes(6, 2, 123L, 1)).thenReturn(List.of(
+                new CuotaPendiente(new BigDecimal("50.00")), new CuotaPendiente(new BigDecimal("30.00"))));
+        when(gateway.findBajaFecha(6, 2, 123L))
+                .thenReturn(Optional.of(OffsetDateTime.parse("2026-03-15T00:00:00Z")));
     }
 
     @Test
@@ -70,7 +65,7 @@ class ChequeraSerieResumenServiceTest {
 
     @Test
     void marcaSinBajaCuandoNoExisteLaFila() {
-        when(bajaService.findDatosByUnique(any(), any(), any())).thenReturn(Optional.empty());
+        when(gateway.findBajaFecha(any(), any(), any())).thenReturn(Optional.empty());
 
         ChequeraSerieResumen fila = service.resumen(6, 123L).get(0);
 
@@ -88,17 +83,13 @@ class ChequeraSerieResumenServiceTest {
                 .documentoId(12345678)
                 .lectivoId(1)
                 .alternativaId(1)
-                .facultad(Facultad.builder().nombre("Ingeniería").build())
-                .tipoChequera(TipoChequera.builder().nombre("Grado").build())
-                .arancelTipo(ArancelTipo.builder().descripcion("Arancel").build())
-                .geografica(new Geografica(1, "Centro", (byte) 0))
-                .lectivo(Lectivo.builder().nombre("2026").build())
-                .persona(Persona.builder().apellido("Pérez").nombre("Ana").build())
+                .facultad(ChequeraSerieFacultad.builder().nombre("Ingeniería").build())
+                .tipoChequera(ChequeraSerieTipoChequera.builder().nombre("Grado").build())
+                .arancelTipo(ChequeraSerieArancelTipo.builder().descripcion("Arancel").build())
+                .geografica(ChequeraSerieGeografica.builder().geograficaId(1).nombre("Centro").sinChequera((byte) 0).build())
+                .lectivo(ChequeraSerieLectivoDatos.builder().nombre("2026").build())
+                .persona(ChequeraSeriePersona.builder().apellido("Pérez").nombre("Ana").build())
                 .build();
-    }
-
-    private ChequeraCuota cuota(Integer cuotaId, String importe) {
-        return ChequeraCuota.builder().cuotaId(cuotaId).importe1(new BigDecimal(importe)).build();
     }
 
 }

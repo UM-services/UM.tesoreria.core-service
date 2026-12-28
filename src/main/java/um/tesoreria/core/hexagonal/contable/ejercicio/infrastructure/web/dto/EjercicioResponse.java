@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 @Data
@@ -16,4 +17,6 @@ public class EjercicioResponse {
     private Byte bloqueado;
     private Integer ordenContableResultado;
     private Integer ordenContableBienesUso;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

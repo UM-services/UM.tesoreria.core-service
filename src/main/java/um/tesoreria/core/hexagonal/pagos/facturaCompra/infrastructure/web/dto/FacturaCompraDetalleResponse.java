@@ -1,7 +1,5 @@
 package um.tesoreria.core.hexagonal.pagos.facturaCompra.infrastructure.web.dto;
 
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.web.dto.AsientoContableLineaResponse;
-
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -23,5 +21,5 @@ public record FacturaCompraDetalleResponse(
         OffsetDateTime fechaContable,
         Integer ordenContable,
         List<FacturaCompraArticuloResponse> articulos,
-        List<AsientoContableLineaResponse> lineas) {
+        List<FacturaCompraAsientoLineaResponse> lineas) {
 }

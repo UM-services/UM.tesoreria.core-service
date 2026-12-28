@@ -5,16 +5,9 @@ import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloSearch;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloEntity;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloKey;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 
 @Component
 public class ArticuloMapper {
-
-    private final CuentaMapper cuentaMapper;
-
-    public ArticuloMapper(CuentaMapper cuentaMapper) {
-        this.cuentaMapper = cuentaMapper;
-    }
 
     public Articulo toDomainModel(ArticuloEntity entity) {
         if (entity == null) return null;
@@ -30,7 +23,6 @@ public class ArticuloMapper {
                 .tipo(entity.getTipo())
                 .directo(entity.getDirecto())
                 .habilitado(entity.getHabilitado())
-                .cuenta(entity.getCuenta() != null ? cuentaMapper.toDomain(entity.getCuenta()) : null)
                 .build();
     }
 

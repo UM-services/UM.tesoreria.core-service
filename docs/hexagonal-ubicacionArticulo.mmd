@@ -1,12 +1,16 @@
 ---
-title: Arquitectura Hexagonal - Módulo UbicacionArticulo (v9.2.1)
+title: Arquitectura Hexagonal - Módulo UbicacionArticulo (v16.0.2 + punto 3, 2026-12-21)
 ---
 
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
-        UA[UbicacionArticulo<br/>Modelo de Dominio]
+        UA[UbicacionArticulo<br/>modelo escalar de la fila]
+        UAD[UbicacionArticuloDetalle<br/>read model local + ubicacion/articulo/cuenta]
         AG[AsignacionGuardada<br/>anterior + guardada]
+        EST[UbicacionArticuloEstado<br/>foto para el historial]
         UAR[UbicacionArticuloRepository<br/>Puerto de Salida]
+        UARG[UbicacionArticuloReferenciasGateway<br/>referencias y completado]
+        HIP[RegistroHistorialUbicacionArticuloPort<br/>Puerto de Salida]
         DUA[DeleteUbicacionArticulosByArticuloUseCase<br/>Puerto de Entrada público]
     end
 
@@ -14,16 +18,18 @@ flowchart TD
         UAS[UbicacionArticuloService<br/>sin transacción: un reintento ante conflicto reintentable]
         SV[SaveUbicacionArticuloUseCaseImpl<br/>valida y registra ALTA/EDICION]
         DV[DeleteUbicacionArticulosByArticuloUseCaseImpl<br/>MANDATORY: dentro de la baja del artículo]
-        RD[GetAll / Get / GetByArticulo UseCaseImpl]
-        EST[UbicacionArticuloEstado<br/>foto para el historial]
+        RD[GetAll / Get / GetByArticulo UseCaseImpl<br/>devuelven UbicacionArticuloDetalle]
         EX[UbicacionArticuloException 404<br/>UbicacionArticuloValidationException 400<br/>UbicacionArticuloConflictException 409]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         UAC[UbicacionArticuloController<br/>ProblemDetail con codigo/campo]
+        WDTO[UbicacionArticuloResponse / DtoMapper<br/>mismo JSON anidado]
         JPA[JpaUbicacionArticuloRepositoryAdapter<br/>upsert por par, @Lock por clave primaria<br/>revalida el par bajo bloqueo<br/>baja: @Lock por articulo_id + deleteAllById]
         RES[UbicacionArticuloRestricciones<br/>traduce por excepción de Spring + restricción]
-        ENT[UbicacionArticuloEntity / Mapper]
+        ENT[UbicacionArticuloEntity / Mapper<br/>sólo columnas escalares]
+        RGA[UbicacionArticuloReferenciasGatewayAdapter<br/>compone ubicación, artículo y cuenta]
+        HIA[RegistroHistorialUbicacionArticuloAdapter]
     end
 
     subgraph OtrosSlices ["Otros slices (puertos públicos)"]
@@ -35,20 +41,26 @@ flowchart TD
     end
 
     UAC -->|usa| UAS
+    UAC -->|mapea| WDTO
     UAS -->|depende| SV
     UAS -->|depende| RD
-    SV -->|existe la ubicación| UB
-    SV -->|existe el artículo| AR
-    SV -->|existe la cuenta| CTA
+    SV -->|valida referencias| UARG
     SV -->|guarda| UAR
-    UAR -->|devuelve| AG
-    SV -->|ALTA / EDICION si cambió| HIS
+    SV -->|ALTA / EDICION si cambió| HIP
+    SV -->|devuelve detalle| UAD
     DEA -->|borra los vínculos| DUA
     DV -.->|implementa| DUA
     DV -->|bloquea y borra| UAR
-    DV -->|BAJA por vínculo| HIS
+    DV -->|BAJA por vínculo| HIP
     SV & DV -->|foto| EST
     RD -->|usa| UAR
+    RD -->|completa| UARG
+    RGA -.->|implementa| UARG
+    RGA -->|consulta| UB
+    RGA -->|consulta| AR
+    RGA -->|consulta| CTA
+    HIA -.->|implementa| HIP
+    HIA -->|delega| HIS
 
     JPA -->|implementa| UAR
     JPA -->|traduce errores| RES
@@ -56,19 +68,25 @@ flowchart TD
     RES -->|lanza| EX
 
     style UA fill:#e1f5fe
+    style UAD fill:#e1f5fe
     style AG fill:#e1f5fe
+    style EST fill:#e1f5fe
     style UAR fill:#f3e5f5
+    style UARG fill:#f3e5f5
+    style HIP fill:#f3e5f5
     style DUA fill:#f3e5f5
     style UAS fill:#fff3e0
     style SV fill:#fff3e0
     style DV fill:#fff3e0
     style RD fill:#fff3e0
-    style EST fill:#fff3e0
     style EX fill:#fff3e0
     style UAC fill:#e8f5e8
+    style WDTO fill:#e8f5e8
     style JPA fill:#e8f5e8
     style RES fill:#e8f5e8
     style ENT fill:#e8f5e8
+    style RGA fill:#e8f5e8
+    style HIA fill:#e8f5e8
     style UB fill:#fce4ec
     style AR fill:#fce4ec
     style CTA fill:#fce4ec

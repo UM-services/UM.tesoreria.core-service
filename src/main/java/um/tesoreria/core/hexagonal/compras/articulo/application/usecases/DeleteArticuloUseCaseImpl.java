@@ -6,11 +6,10 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloConflictException;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloException;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.DeleteArticuloUseCase;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloHistorialGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloRepository;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloUbicacionGateway;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ReferenciasArticuloRepository;
-import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.domain.ports.in.RegistrarEscrituraHistorialUseCase;
-import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
-import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloUseCase;
 
 /**
  * Baja segura: solo si ninguna tabla de negocio usa el artículo (la comprobación es explícita porque
@@ -23,11 +22,8 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbica
 public class DeleteArticuloUseCaseImpl implements DeleteArticuloUseCase {
     private final ArticuloRepository repository;
     private final ReferenciasArticuloRepository referenciasRepository;
-    // Excepción cross-slice autorizada: los vínculos los borra su slice, con su puerto público
-    // (patrón de CreateUsuarioChequeraFacultadUseCaseImpl).
-    private final DeleteUbicacionArticulosByArticuloUseCase deleteUbicacionArticulosByArticuloUseCase;
-    // Excepción cross-slice autorizada: historial #404 en la misma transacción (RegistrarEscrituraHistorialUseCase es MANDATORY)
-    private final RegistrarEscrituraHistorialUseCase registrarEscrituraHistorialUseCase;
+    private final ArticuloUbicacionGateway articuloUbicacionGateway;
+    private final ArticuloHistorialGateway articuloHistorialGateway;
 
     @Override
     @Transactional
@@ -37,17 +33,15 @@ public class DeleteArticuloUseCaseImpl implements DeleteArticuloUseCase {
         if (!referencias.isEmpty()) {
             throw ArticuloConflictException.referenciado(id, referencias);
         }
-        try {
-            // Cada vínculo borrado registra su propia baja en el historial (lo hace su slice)
-            deleteUbicacionArticulosByArticuloUseCase.deleteByArticuloId(id);
-        } catch (UbicacionArticuloConflictException ex) {
+        var resultado = articuloUbicacionGateway.eliminarVinculos(id);
+        if (!resultado.eliminado()) {
             // Interbloqueo (ArticuloService lo reintenta) o espera vencida; cualquier otro choque sale como conflicto
-            if (ex.isReintentable() || ex.isBloqueado()) {
-                throw ArticuloConflictException.bloqueado(id, ex.isReintentable());
+            if (resultado.reintentable() || resultado.bloqueado()) {
+                throw ArticuloConflictException.bloqueado(id, resultado.reintentable());
             }
             throw ArticuloConflictException.conflicto(id);
         }
         repository.deleteById(id);
-        registrarEscrituraHistorialUseCase.registrarBaja(ArticuloEstado.ENTIDAD, antes.clave(), antes);
+        articuloHistorialGateway.registrarBaja(ArticuloEstado.ENTIDAD, antes.clave(), antes);
     }
 }

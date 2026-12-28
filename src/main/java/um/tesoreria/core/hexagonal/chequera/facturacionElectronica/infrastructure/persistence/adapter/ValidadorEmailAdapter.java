@@ -3,7 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructu
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.ValidadorEmailPort;
-import um.tesoreria.core.service.facade.ToolService;
+import um.tesoreria.core.hexagonal.sistema.tool.domain.ports.in.ToolUseCase;
 
 /**
  * Adaptador de validación de e-mail sobre el servicio existente de herramientas.
@@ -12,7 +12,7 @@ import um.tesoreria.core.service.facade.ToolService;
 @RequiredArgsConstructor
 public class ValidadorEmailAdapter implements ValidadorEmailPort {
 
-    private final ToolService toolService;
+    private final ToolUseCase toolService;
 
     @Override
     public boolean esValido(String email) {

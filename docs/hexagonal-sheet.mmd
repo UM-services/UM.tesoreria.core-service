@@ -1,0 +1,43 @@
+---
+title: Arquitectura Hexagonal - Reportes Sheet - Fase 5 parte 5b-6 (2026-12-20)
+---
+
+flowchart TB
+    subgraph Web
+        C["SheetController<br/>/sheet + alias /api/tesoreria/core/sheet<br/>ingresos, deuda, ejercicio OP/ingreso, eficiencia pre,<br/>comparativo pre, matriculados, inscriptos, suspendidos,<br/>contratados, libro IVA, proveedores, facturas pendientes"]
+    end
+
+    subgraph Aplicacion
+        UC["SheetUseCase"]
+        S["SheetService<br/>generación XLSX y agregaciones<br/>misma lógica y columnas legacy"]
+        D["SheetData<br/>modelos de lectura del slice"]
+    end
+
+    subgraph PuertoSalida
+        G["SheetGateway<br/>puertos de lectura/comandos para reportes"]
+    end
+
+    subgraph Infraestructura
+        A["SheetGatewayAdapter"]
+        CL["SheetFacultadClient<br/>RestClient + GetFacultadByIdUseCase"]
+        R["RecibosEmitidosReportAdapter<br/>(chequera/facturacionElectronica)<br/>consume SheetUseCase.generarLibroIvaXlsx"]
+    end
+
+    subgraph PuertosPublicos
+        P1["Facultad/Geografica/Lectivo/TipoPago/TipoChequera<br/>ArancelTipo/Carrera/Plan/IngresoPeriodo"]
+        P2["ChequeraSerie/ChequeraPago/ChequeraCuota<br/>SincronizeUseCase"]
+        P3["Persona/Beneficiario/Domicilio/Legajo/PersonaSuspendido<br/>BajaConsultaUseCase/ContratoPeriodo"]
+        P4["FacturacionElectronica/EnvioFacturacion<br/>Proveedor/ProveedorMovimiento/FacturaPendiente<br/>Ejercicio/IngresoAsiento/CuentaMovimiento"]
+    end
+
+    C --> UC
+    S -.-> UC
+    S --> D
+    S --> G
+    A -.-> G
+    A --> CL
+    A --> P1
+    A --> P2
+    A --> P3
+    A --> P4
+    R --> UC

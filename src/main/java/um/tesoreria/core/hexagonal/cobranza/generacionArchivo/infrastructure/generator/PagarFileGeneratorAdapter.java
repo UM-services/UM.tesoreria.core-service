@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.ResultadoGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PagarFileGenerator;
-import um.tesoreria.core.service.facade.PagarFileService;
+import um.tesoreria.core.hexagonal.chequera.pagarFile.domain.ports.in.PagarFileUseCase;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -16,7 +16,7 @@ import java.time.OffsetDateTime;
 @RequiredArgsConstructor
 public class PagarFileGeneratorAdapter implements PagarFileGenerator {
 
-    private final PagarFileService pagarFileService;
+    private final PagarFileUseCase pagarFileService;
 
     @Override
     public ResultadoGeneracion generar(OffsetDateTime desde, OffsetDateTime hasta) {

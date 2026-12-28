@@ -2,52 +2,82 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.in
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.FindPagosFacturablesCandidatosUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.in.GetChequeraPagoByIdUseCase;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.in.FacturacionElectronicaPublicUseCase;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.model.ComprobanteFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.model.DatosFiscalesFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.model.FacturaElectronicaRegistro;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.model.PagoFacturable;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.ports.out.PagoFacturableRepository;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.infrastructure.persistence.repository.PagoFacturableCriteriaRepository;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.model.FacturacionElectronica;
-import um.tesoreria.core.repository.FacturacionElectronicaRepository;
-import um.tesoreria.core.service.ChequeraFacturacionElectronicaService;
-import um.tesoreria.core.service.FacturacionElectronicaService;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaAutomatica.domain.ports.out.TrabajoFacturacionRepository;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
 public class PagoFacturableAdapter implements PagoFacturableRepository {
 
-    private final PagoFacturableCriteriaRepository criteriaRepository;
-    private final ChequeraPagoService chequeraPagoService;
-    private final ChequeraFacturacionElectronicaService delegacionService;
-    private final ComprobanteService comprobanteService;
-    private final FacturacionElectronicaService facturacionElectronicaService;
-    private final FacturacionElectronicaRepository facturacionElectronicaRepository;
+    private static final int TAMANO_LOTE_CONSULTA = 500;
+
+    private final FindPagosFacturablesCandidatosUseCase findPagosFacturablesCandidatosUseCase;
+    private final TrabajoFacturacionRepository trabajoFacturacionRepository;
+    private final GetChequeraPagoByIdUseCase getChequeraPagoByIdUseCase;
+    private final GetComprobanteByIdUseCase getComprobanteByIdUseCase;
+    private final FacturacionElectronicaPublicUseCase facturacionElectronicaPublicUseCase;
 
     @Override
     public List<Long> findCandidatos(OffsetDateTime desde, OffsetDateTime hasta, int tipoPagoMinimo,
                                      Long afterId, int limite) {
-        return criteriaRepository.findCandidatos(desde, hasta, tipoPagoMinimo, afterId, limite);
+        int objetivo = Math.max(1, limite);
+        int tamanoLote = Math.max(TAMANO_LOTE_CONSULTA, objetivo);
+        List<Long> seleccionados = new ArrayList<>();
+        Long cursor = afterId;
+        while (seleccionados.size() < objetivo) {
+            List<Long> lote = findPagosFacturablesCandidatosUseCase.findCandidatos(
+                    desde, hasta, tipoPagoMinimo, cursor, tamanoLote);
+            if (lote == null || lote.isEmpty()) {
+                break;
+            }
+            Set<Long> facturados = new HashSet<>(
+                    facturacionElectronicaPublicUseCase.findChequeraPagoIdsFacturados(lote));
+            Set<Long> enCola = trabajoFacturacionRepository.findChequeraPagoIdsEnCola(lote);
+            for (Long id : lote) {
+                if (!facturados.contains(id) && !enCola.contains(id)) {
+                    seleccionados.add(id);
+                    if (seleccionados.size() >= objetivo) {
+                        break;
+                    }
+                }
+            }
+            if (lote.size() < tamanoLote) {
+                break;
+            }
+            Long ultimo = lote.get(lote.size() - 1);
+            if (ultimo == null || (cursor != null && ultimo <= cursor)) {
+                break;
+            }
+            cursor = ultimo;
+        }
+        return seleccionados;
     }
 
     @Override
     public Optional<PagoFacturable> findPago(Long chequeraPagoId) {
         try {
-            ChequeraPago pago = chequeraPagoService.findByChequeraPagoId(chequeraPagoId);
-            ChequeraCuota cuota = pago.getChequeraCuota();
-            ChequeraSerie serie = cuota == null ? null : cuota.getChequeraSerie();
-            Persona persona = serie == null ? null : serie.getPersona();
+            var pago = getChequeraPagoByIdUseCase.getChequeraPagoById(chequeraPagoId).orElse(null);
+            if (pago == null) {
+                return Optional.empty();
+            }
+            var cuota = pago.getChequeraCuota();
+            var serie = cuota == null ? null : cuota.getChequeraSerie();
+            var persona = serie == null ? null : serie.getPersona();
             if (cuota == null || serie == null || persona == null) {
                 return Optional.empty();
             }
@@ -78,7 +108,7 @@ public class PagoFacturableAdapter implements PagoFacturableRepository {
         if (chequeraId == null) {
             return Optional.empty();
         }
-        return delegacionService.findOptionalByChequeraId(chequeraId)
+        return facturacionElectronicaPublicUseCase.findDelegacionByChequeraId(chequeraId)
                 .map(delegacion -> DatosFiscalesFacturacion.builder()
                         .cuit(valor(delegacion.getCuit()))
                         .razonSocial(valor(delegacion.getRazonSocial()))
@@ -91,15 +121,15 @@ public class PagoFacturableAdapter implements PagoFacturableRepository {
     @Override
     public Optional<ComprobanteFacturacion> findComprobante(Integer comprobanteId) {
         try {
-            Comprobante comprobante = comprobanteService.findByComprobanteId(comprobanteId);
-            return Optional.of(ComprobanteFacturacion.builder()
-                    .comprobanteId(comprobante.getComprobanteId())
-                    .descripcion(valor(comprobante.getDescripcion()))
-                    .facturacionElectronica(comprobante.getFacturacionElectronica() == null
-                            ? (byte) 0 : comprobante.getFacturacionElectronica())
-                    .comprobanteAfipId(comprobante.getComprobanteAfipId())
-                    .puntoVenta(comprobante.getPuntoVenta())
-                    .build());
+            return getComprobanteByIdUseCase.getComprobanteById(comprobanteId)
+                    .map(comprobante -> ComprobanteFacturacion.builder()
+                            .comprobanteId(comprobante.getComprobanteId())
+                            .descripcion(valor(comprobante.getDescripcion()))
+                            .facturacionElectronica(comprobante.getFacturacionElectronica() == null
+                                    ? (byte) 0 : comprobante.getFacturacionElectronica())
+                            .comprobanteAfipId(comprobante.getComprobanteAfipId())
+                            .puntoVenta(comprobante.getPuntoVenta())
+                            .build());
         } catch (RuntimeException e) {
             return Optional.empty();
         }
@@ -107,40 +137,28 @@ public class PagoFacturableAdapter implements PagoFacturableRepository {
 
     @Override
     public boolean existeFactura(Long chequeraPagoId) {
-        return facturacionElectronicaService.existsByChequeraPagoId(chequeraPagoId);
+        return facturacionElectronicaPublicUseCase.existsByChequeraPagoId(chequeraPagoId);
     }
 
     @Override
     public Optional<Long> findFacturaId(Long chequeraPagoId) {
-        return facturacionElectronicaRepository.findByChequeraPagoId(chequeraPagoId)
-                .map(FacturacionElectronica::getFacturacionElectronicaId);
+        return facturacionElectronicaPublicUseCase.findFacturacionElectronicaIdByChequeraPagoId(chequeraPagoId);
     }
 
     @Override
     public Optional<Long> findUltimoNumeroComprobante(Integer comprobanteId) {
-        return facturacionElectronicaRepository
-                .findTopByComprobanteIdAndNumeroComprobanteIsNotNullOrderByNumeroComprobanteDesc(comprobanteId)
-                .map(FacturacionElectronica::getNumeroComprobante);
+        return facturacionElectronicaPublicUseCase.findUltimoNumeroComprobante(comprobanteId);
     }
 
     @Override
     public FacturaElectronicaRegistro guardarFactura(FacturaElectronicaRegistro registro) {
-        FacturacionElectronica entity = FacturacionElectronica.builder()
-                .chequeraPagoId(registro.getChequeraPagoId())
-                .comprobanteId(registro.getComprobanteId())
-                .numeroComprobante(registro.getNumeroComprobante())
-                .personaId(registro.getPersonaId())
-                .tipoDocumento(registro.getTipoDocumento())
-                .apellido(registro.getApellido())
-                .nombre(registro.getNombre())
-                .cuit(registro.getCuit())
-                .condicionIva(registro.getCondicionIva())
-                .importe(registro.getImporte())
-                .cae(registro.getCae())
-                .fechaRecibo(registro.getFechaRecibo())
-                .fechaVencimientoCae(registro.getFechaVencimientoCae())
-                .build();
-        FacturacionElectronica saved = facturacionElectronicaService.add(entity);
+        var saved = facturacionElectronicaPublicUseCase.addFacturacion(
+                new FacturacionElectronicaPublicUseCase.FacturacionElectronicaSolicitud(
+                        registro.getChequeraPagoId(), registro.getComprobanteId(),
+                        registro.getNumeroComprobante(), registro.getPersonaId(),
+                        registro.getTipoDocumento(), registro.getApellido(), registro.getNombre(),
+                        registro.getCuit(), registro.getCondicionIva(), registro.getImporte(),
+                        registro.getCae(), registro.getFechaRecibo(), registro.getFechaVencimientoCae()));
         return FacturaElectronicaRegistro.builder()
                 .facturacionElectronicaId(saved.getFacturacionElectronicaId())
                 .chequeraPagoId(saved.getChequeraPagoId())

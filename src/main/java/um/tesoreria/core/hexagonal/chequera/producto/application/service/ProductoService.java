@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.chequera.producto.application.exception.ProductoException;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
+import um.tesoreria.core.hexagonal.chequera.producto.domain.model.ProductoTipoChequera;
+import um.tesoreria.core.hexagonal.chequera.producto.domain.ports.in.FindAllProductoTipoChequeraByTipoChequeraUseCase;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.ports.in.GetAllProductosUseCase;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.ports.in.GetProductoByIdUseCase;
-import um.tesoreria.core.model.view.ProductoTipoChequera;
-import um.tesoreria.core.repository.view.ProductoTipoChequeraRepository;
 
 import java.util.List;
 
@@ -17,7 +17,7 @@ public class ProductoService {
 
     private final GetAllProductosUseCase getAllProductosUseCase;
     private final GetProductoByIdUseCase getProductoByIdUseCase;
-    private final ProductoTipoChequeraRepository productoTipoChequeraRepository;
+    private final FindAllProductoTipoChequeraByTipoChequeraUseCase findAllProductoTipoChequeraByTipoChequeraUseCase;
 
     public List<Producto> findAll() {
         return getAllProductosUseCase.getAllProductos();
@@ -25,7 +25,7 @@ public class ProductoService {
 
     public List<ProductoTipoChequera> findAllByTipoChequera(Integer facultadId, Integer lectivoId,
                                                             Integer tipochequeraId) {
-        return productoTipoChequeraRepository.findAllByFacultadIdAndLectivoIdAndTipochequeraId(
+        return findAllProductoTipoChequeraByTipoChequeraUseCase.findAllByTipoChequera(
                 facultadId, lectivoId, tipochequeraId);
     }
 

@@ -9,7 +9,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.compras.correlativo.SecuenciaAnual;
 import um.tesoreria.core.model.Auditable;
 
 /** Correlativo anual de procesos de cotización: una fila por ejercicio. */
@@ -20,7 +19,7 @@ import um.tesoreria.core.model.Auditable;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CompraCotizacionSecuenciaEntity extends Auditable implements SecuenciaAnual {
+public class CompraCotizacionSecuenciaEntity extends Auditable {
 
     @Id
     @Column(name = "ejercicio_id")

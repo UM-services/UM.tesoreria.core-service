@@ -1,0 +1,45 @@
+---
+title: Arquitectura Hexagonal - Módulo Debito (Fase 5 parte 3a, 2026-12-20 · v16.0.6)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Debito
+        class DebitoRepository {
+            << interface >>
+        }
+        class ChequeraDebitoUseCase {
+            << interface >>
+            +findOptionalByDebitoId(Long) Optional~Debito~
+            +findOptionalByCuota(Integer, Integer, Long, Integer, Integer, Integer, Integer) Optional~Debito~
+            +marcarArchivoBanco(Long, Long)
+            +marcarRechazado(Long, String, Long)
+            +findAllByArchivoBancoIds(Collection~Long~) List~Debito~
+        }
+    }
+
+    namespace application {
+        class DebitoService
+        class DebitoException
+    }
+
+    namespace infrastructure {
+        class DebitoController
+        class DebitoEntity
+        class DebitoMapper
+        class JpaDebitoRepository
+        class DebitoRepositoryAdapter
+    }
+
+    DebitoController --> DebitoService
+    DebitoService ..|> ChequeraDebitoUseCase : implements
+    DebitoService --> DebitoRepository
+    DebitoService --> DebitoException
+    DebitoRepositoryAdapter ..|> DebitoRepository
+    DebitoRepositoryAdapter --> JpaDebitoRepository
+    DebitoRepositoryAdapter --> DebitoMapper
+    JpaDebitoRepository --> DebitoEntity
+    DebitoMapper --> Debito
+    DebitoMapper --> DebitoEntity

@@ -5,9 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.AlumnoGuarani;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PersonalesResultado;
+import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model.PreuniversitarioSolicitud;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.in.CreatePreuniversitarioUseCase;
 import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.ports.in.CreatePersonalesUseCase;
-import um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.dto.PersonalesResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -17,9 +17,9 @@ public class AlumnoGuaraniService {
     private final CreatePreuniversitarioUseCase createPreuniversitarioUseCase;
     private final CreatePersonalesUseCase createPersonalesUseCase;
 
-    public AlumnoGuarani createPreuniversitario(PersonalesResponse alumnoGuaraniFull) {
+    public AlumnoGuarani createPreuniversitario(PreuniversitarioSolicitud solicitud) {
         log.debug("\n\nProcessing AlumnoGuaraniService.createPreuniversitario\n\n");
-        return createPreuniversitarioUseCase.createPreuniversitario(alumnoGuaraniFull);
+        return createPreuniversitarioUseCase.createPreuniversitario(solicitud);
     }
 
     public PersonalesResultado createPersonales(AlumnoGuarani alumnoGuarani) {

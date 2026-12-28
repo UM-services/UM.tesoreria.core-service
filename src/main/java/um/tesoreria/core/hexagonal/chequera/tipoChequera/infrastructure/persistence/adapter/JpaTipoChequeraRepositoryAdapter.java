@@ -9,9 +9,8 @@ import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.out.TipoCh
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.mapper.TipoChequeraMapper;
 import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.repository.JpaTipoChequeraRepository;
-import um.tesoreria.core.repository.view.TipoChequeraSearchRepository;
-import um.tesoreria.core.service.LectivoTotalService;
-import um.tesoreria.core.model.LectivoTotal;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.repository.JpaTipoChequeraSearchRepository;
+import um.tesoreria.core.hexagonal.contable.lectivoTotal.domain.ports.in.LectivoTotalUseCase;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,15 +21,13 @@ import java.util.stream.Collectors;
 public class JpaTipoChequeraRepositoryAdapter implements TipoChequeraRepository {
 
     private final JpaTipoChequeraRepository jpaTipoChequeraRepository;
-    private final TipoChequeraSearchRepository tipoChequeraSearchRepository;
-    private final LectivoTotalService lectivoTotalService;
+    private final JpaTipoChequeraSearchRepository tipoChequeraSearchRepository;
+    private final LectivoTotalUseCase lectivoTotalUseCase;
     private final TipoChequeraMapper tipoChequeraMapper;
 
     @Override
     public List<TipoChequera> findAll() {
-        return jpaTipoChequeraRepository.findAll().stream()
-                .map(tipoChequeraMapper::toDomainModel)
-                .collect(Collectors.toList());
+        return tipoChequeraMapper.toDomainModels(jpaTipoChequeraRepository.findAll());
     }
 
     @Override
@@ -49,35 +46,31 @@ public class JpaTipoChequeraRepositoryAdapter implements TipoChequeraRepository 
 
     @Override
     public List<TipoChequera> findAllAsignable(Integer facultadId, Integer lectivoId, Integer geograficaId, Integer claseChequeraId) {
-        List<Integer> tipoChequeraIds = lectivoTotalService.findAllByLectivo(facultadId, lectivoId).stream()
-                .map(LectivoTotal::getTipoChequeraId).distinct().collect(Collectors.toList());
-        return jpaTipoChequeraRepository.findAllByTipoChequeraIdInAndGeograficaIdAndClaseChequeraId(
-                tipoChequeraIds, geograficaId, claseChequeraId, Sort.by("nombre").ascending()).stream()
-                .map(tipoChequeraMapper::toDomainModel)
-                .collect(Collectors.toList());
+        List<Integer> tipoChequeraIds = lectivoTotalUseCase.findAllByLectivo(facultadId, lectivoId).stream()
+                .map(lectivoTotal -> lectivoTotal.getTipoChequeraId()).distinct().collect(Collectors.toList());
+        return tipoChequeraMapper.toDomainModels(jpaTipoChequeraRepository
+                .findAllByTipoChequeraIdInAndGeograficaIdAndClaseChequeraId(
+                        tipoChequeraIds, geograficaId, claseChequeraId, Sort.by("nombre").ascending()));
     }
 
     @Override
     public List<TipoChequera> findAllByFacultadIdAndGeograficaId(Integer facultadId, Integer geograficaId) {
-        List<Integer> tipoChequeraIds = lectivoTotalService.findAllByFacultadId(facultadId).stream()
-                .map(LectivoTotal::getTipoChequeraId).distinct().collect(Collectors.toList());
-        return jpaTipoChequeraRepository.findAllByTipoChequeraIdInAndGeograficaId(tipoChequeraIds, geograficaId).stream()
-                .map(tipoChequeraMapper::toDomainModel)
-                .collect(Collectors.toList());
+        List<Integer> tipoChequeraIds = lectivoTotalUseCase.findAllByFacultadId(facultadId).stream()
+                .map(lectivoTotal -> lectivoTotal.getTipoChequeraId()).distinct().collect(Collectors.toList());
+        return tipoChequeraMapper.toDomainModels(jpaTipoChequeraRepository
+                .findAllByTipoChequeraIdInAndGeograficaId(tipoChequeraIds, geograficaId));
     }
 
     @Override
     public List<TipoChequera> findAllByClaseChequeraId(Integer claseChequeraId) {
-        return jpaTipoChequeraRepository.findAllByClaseChequeraId(claseChequeraId).stream()
-                .map(tipoChequeraMapper::toDomainModel)
-                .collect(Collectors.toList());
+        return tipoChequeraMapper.toDomainModels(jpaTipoChequeraRepository
+                .findAllByClaseChequeraId(claseChequeraId));
     }
 
     @Override
     public List<TipoChequera> findAllByClaseChequeraIds(List<Integer> claseChequeraIds) {
-        return jpaTipoChequeraRepository.findAllByClaseChequeraIdIn(claseChequeraIds).stream()
-                .map(tipoChequeraMapper::toDomainModel)
-                .collect(Collectors.toList());
+        return tipoChequeraMapper.toDomainModels(jpaTipoChequeraRepository
+                .findAllByClaseChequeraIdIn(claseChequeraIds));
     }
 
     @Override

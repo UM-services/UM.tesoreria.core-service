@@ -31,6 +31,8 @@ public class EjercicioMapper {
                 .bloqueado(entity.getBloqueado())
                 .ordenContableResultado(entity.getOrdenContableResultado())
                 .ordenContableBienesUso(entity.getOrdenContableBienesUso())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
                 .build();
     }
 }

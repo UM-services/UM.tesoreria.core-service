@@ -10,8 +10,6 @@ import java.time.OffsetDateTime;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -62,18 +60,5 @@ public class DeudaChequeraDto implements Serializable {
 		ids.put("chequeraSerieId", chequeraserieId);
 		return ids;
 	}
-
-    public String jsonify() {
-        try {
-            return JsonMapper
-                    .builder()
-                    .findAndAddModules()
-                    .build()
-                    .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(this);
-        } catch (JacksonException e) {
-            return "jsonify error -> " + e.getMessage();
-        }
-    }
 
 }

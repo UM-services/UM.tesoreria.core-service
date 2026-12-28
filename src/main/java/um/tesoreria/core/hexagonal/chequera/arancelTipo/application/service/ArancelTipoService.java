@@ -1,82 +1,71 @@
-/**
- * 
- */
 package um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service;
 
-import java.util.Arrays;
 import java.util.List;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.exception.ArancelTipoException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.repository.JpaArancelTipoRepository;
-import um.tesoreria.core.model.view.ArancelTipoLectivo;
-import um.tesoreria.core.repository.view.ArancelTipoLectivoRepository;
-import lombok.extern.slf4j.Slf4j;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.CreateArancelTipoUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.DeleteArancelTipoUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetAllArancelTiposUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetAllHabilitadosUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetArancelTipoByIdCompletoUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetArancelTipoByIdUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.GetLastArancelTipoUseCase;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.ports.in.UpdateArancelTipoUseCase;
 
-/**
- * @author daniel
- *
- */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class ArancelTipoService {
 
-	private final JpaArancelTipoRepository repository;
-	private final ArancelTipoLectivoRepository arancelTipoLectivoRepository;
+    private final GetAllArancelTiposUseCase getAllArancelTiposUseCase;
+    private final GetAllHabilitadosUseCase getAllHabilitadosUseCase;
+    private final GetArancelTipoByIdUseCase getArancelTipoByIdUseCase;
+    private final GetArancelTipoByIdCompletoUseCase getArancelTipoByIdCompletoUseCase;
+    private final GetLastArancelTipoUseCase getLastArancelTipoUseCase;
+    private final CreateArancelTipoUseCase createArancelTipoUseCase;
+    private final UpdateArancelTipoUseCase updateArancelTipoUseCase;
+    private final DeleteArancelTipoUseCase deleteArancelTipoUseCase;
 
-	public List<ArancelTipoEntity> findAll() {
-		return repository.findAll(Sort.by("arancelTipoId").ascending());
-	}
+    public List<ArancelTipo> findAll() {
+        return getAllArancelTiposUseCase.getAllArancelTipos();
+    }
 
-	public List<ArancelTipoEntity> findAllHabilitados() {
-		return repository.findAllByHabilitado((byte) 1, Sort.by("arancelTipoId").ascending());
-	}
+    public List<ArancelTipo> findAllHabilitados() {
+        return getAllHabilitadosUseCase.getAllHabilitados();
+    }
 
-	public List<ArancelTipoLectivo> findAllByLectivoId(Integer lectivoId) {
-		Integer[] lectivoIds = { lectivoId, lectivoId - 1 };
-		return arancelTipoLectivoRepository.findAllByLectivoIdIn(Arrays.asList(lectivoIds));
-	}
+    public ArancelTipo findByArancelTipoId(Integer arancelTipoId) {
+        return getArancelTipoByIdUseCase.getArancelTipoById(arancelTipoId)
+                .orElseThrow(() -> new ArancelTipoException(arancelTipoId));
+    }
 
-	public ArancelTipoEntity findByArancelTipoId(Integer arancelTipoId) {
-		return repository.findByArancelTipoId(arancelTipoId)
-				.orElseThrow(() -> new ArancelTipoException(arancelTipoId));
-	}
+    public ArancelTipo findByArancelTipoIdCompleto(Integer arancelTipoIdCompleto) {
+        return getArancelTipoByIdCompletoUseCase.getArancelTipoByIdCompleto(arancelTipoIdCompleto)
+                .orElseThrow(() -> new ArancelTipoException(arancelTipoIdCompleto));
+    }
 
-	public ArancelTipoEntity findByArancelTipoIdCompleto(Integer arancelTipoIdCompleto) {
-		return repository.findByArancelTipoIdCompleto(arancelTipoIdCompleto)
-				.orElseThrow(() -> new ArancelTipoException(arancelTipoIdCompleto));
-	}
+    public ArancelTipo findLast() {
+        return getLastArancelTipoUseCase.getLastArancelTipo()
+                .orElseGet(() -> ArancelTipo.builder()
+                        .descripcion("")
+                        .medioArancel((byte) 0)
+                        .habilitado((byte) 0)
+                        .build());
+    }
 
-	public ArancelTipoEntity findLast() {
-		return repository.findTopByOrderByArancelTipoIdDesc().orElse(new ArancelTipoEntity());
-	}
+    public void deleteByArancelTipoId(Integer arancelTipoId) {
+        deleteArancelTipoUseCase.deleteArancelTipo(arancelTipoId);
+    }
 
-	public void deleteByArancelTipoId(Integer arancelTipoId) {
-		repository.deleteByArancelTipoId(arancelTipoId);
-	}
+    public ArancelTipo add(ArancelTipo arancelTipo) {
+        return createArancelTipoUseCase.createArancelTipo(arancelTipo);
+    }
 
-	public ArancelTipoEntity add(ArancelTipoEntity arancelTipo) {
-		arancelTipo = repository.save(arancelTipo);
-		log.debug("ArancelTipo added -> " + arancelTipo.jsonify());
-		return arancelTipo;
-	}
-
-	public ArancelTipoEntity update(ArancelTipoEntity newArancelTipo, Integer arancelTipoId) {
-		log.debug("ArancelTipo new -> {}", newArancelTipo.jsonify());
-		return repository.findByArancelTipoId(arancelTipoId).map(arancelTipo -> {
-			arancelTipo.setDescripcion(newArancelTipo.getDescripcion());
-			arancelTipo.setMedioArancel(newArancelTipo.getMedioArancel());
-			arancelTipo.setArancelTipoIdCompleto(newArancelTipo.getArancelTipoIdCompleto());
-			arancelTipo.setHabilitado(newArancelTipo.getHabilitado());
-			arancelTipo = repository.save(arancelTipo);
-			log.debug("ArancelTipo updated -> " + arancelTipo.jsonify());
-			return arancelTipo;
-		}).orElseThrow(() -> new ArancelTipoException(arancelTipoId));
-	}
-
+    public ArancelTipo update(ArancelTipo newArancelTipo, Integer arancelTipoId) {
+        return updateArancelTipoUseCase.updateArancelTipo(arancelTipoId, newArancelTipo)
+                .orElseThrow(() -> new ArancelTipoException(arancelTipoId));
+    }
 }

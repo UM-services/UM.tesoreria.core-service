@@ -1,8 +1,8 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoChequeraCuota;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoReservaVacante;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -34,7 +34,7 @@ public class MercadoPagoContextResponse {
     private BigDecimal importePagado;
     private String payment;
 
-    private ChequeraCuota chequeraCuota;
-    private ReservaVacante reservaVacante;
+    private MercadoPagoChequeraCuota chequeraCuota;
+    private MercadoPagoReservaVacante reservaVacante;
 
 }

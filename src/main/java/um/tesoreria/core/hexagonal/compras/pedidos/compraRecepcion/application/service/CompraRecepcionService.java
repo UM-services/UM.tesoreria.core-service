@@ -3,13 +3,9 @@ package um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.application.
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.application.service.CompraFormalizacionService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacion;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacionCriteria;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.model.CompraFormalizacionItem;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.application.service.CompraPedidoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoEstado;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.application.exception.CompraRecepcionException;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraFormalizacionDatos;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraFormalizacionItemDatos;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcion;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcionCriteria;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.CompraRecepcionItem;
@@ -20,6 +16,8 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.model.
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.CreateCompraRecepcionUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.GetCompraRecepcionByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.in.ListCompraRecepcionesUseCase;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionFormalizacionGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionPedidoGateway;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionPedidoPort;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionSecuenciaPort;
@@ -41,11 +39,9 @@ import java.util.stream.Collectors;
 /**
  * Fachada de la recepción y conformidad (etapa 9).
  *
- * <p>Composición cross-slice en la capa de aplicación (patrón pautado del subdominio
- * {@code pedidos}): la entrega se valida contra el detalle de la Orden de Compra
- * ({@link CompraFormalizacionService}), el saldo se deriva de las entregas ya registradas y el
- * avance de los pedidos cubiertos se dispara con {@link CompraPedidoService}
- * ({@code RECEPCION_PARCIAL} / {@code RECEPCIONADO}).</p>
+ * <p>La entrega se valida contra el detalle de la Orden de Compra (puerto de salida), el saldo se
+ * deriva de las entregas ya registradas y el avance de los pedidos cubiertos se dispara a través
+ * del puerto de pedidos ({@code RECEPCION_PARCIAL} / {@code RECEPCIONADO}).</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -57,9 +53,8 @@ public class CompraRecepcionService {
     private final CompraRecepcionRepository compraRecepcionRepository;
     private final CompraRecepcionSecuenciaPort compraRecepcionSecuenciaPort;
     private final CompraRecepcionPedidoPort compraRecepcionPedidoPort;
-    // Excepción cross-slice autorizada: composición de slices del subdominio "pedidos".
-    private final CompraFormalizacionService compraFormalizacionService;
-    private final CompraPedidoService compraPedidoService;
+    private final CompraRecepcionFormalizacionGateway compraRecepcionFormalizacionGateway;
+    private final CompraRecepcionPedidoGateway compraRecepcionPedidoGateway;
 
     public Optional<CompraRecepcion> getById(Long compraRecepcionId) {
         return getCompraRecepcionByIdUseCase.getById(compraRecepcionId);
@@ -75,7 +70,7 @@ public class CompraRecepcionService {
      * cantidades o por el cierre manual con motivo (D-REC-8).
      */
     public List<CompraRecepcionPendiente> pendientes(Integer ejercicioId) {
-        return compraFormalizacionService.listar(new CompraFormalizacionCriteria(ejercicioId, null, null, null))
+        return compraRecepcionFormalizacionGateway.listarPorEjercicio(ejercicioId)
                 .stream()
                 .filter(oc -> !cerrada(oc))
                 .map(oc -> resumen(oc, compraRecepcionRepository.findByCompraFormalizacionId(oc.getCompraFormalizacionId())))
@@ -84,7 +79,7 @@ public class CompraRecepcionService {
 
     /** Recepciones y saldos de una Orden de Compra. */
     public Optional<CompraRecepcionPendiente> porFormalizacion(Long compraFormalizacionId) {
-        return compraFormalizacionService.getById(compraFormalizacionId)
+        return compraRecepcionFormalizacionGateway.findById(compraFormalizacionId)
                 .map(oc -> resumen(oc, compraRecepcionRepository.findByCompraFormalizacionId(compraFormalizacionId)));
     }
 
@@ -95,7 +90,7 @@ public class CompraRecepcionService {
      */
     @Transactional
     public CompraRecepcion registrar(Long compraFormalizacionId, CompraRecepcion datos, Integer usuarioId) {
-        CompraFormalizacion oc = compraFormalizacionService.getById(compraFormalizacionId)
+        CompraFormalizacionDatos oc = compraRecepcionFormalizacionGateway.findById(compraFormalizacionId)
                 .orElseThrow(() -> new CompraRecepcionException(
                         "No existe la Orden de Compra " + compraFormalizacionId));
         List<CompraRecepcionItem> items = datos == null || datos.getItems() == null
@@ -135,7 +130,7 @@ public class CompraRecepcionService {
         if (motivo == null || motivo.isBlank()) {
             throw new IllegalArgumentException("El cierre manual de la recepción requiere un motivo");
         }
-        CompraFormalizacion oc = compraFormalizacionService.getById(compraFormalizacionId)
+        CompraFormalizacionDatos oc = compraRecepcionFormalizacionGateway.findById(compraFormalizacionId)
                 .orElseThrow(() -> new CompraRecepcionException(
                         "No existe la Orden de Compra " + compraFormalizacionId));
         List<Integer> pedidoIds = pedidosDe(oc);
@@ -144,20 +139,21 @@ public class CompraRecepcionService {
                     "La Orden de Compra " + compraFormalizacionId + " no tiene pedidos asociados");
         }
         for (Integer pedidoId : pedidoIds) {
-            compraPedidoService.marcarRecepcionado(pedidoId, usuarioId, "Cierre manual de recepción: " + motivo);
+            compraRecepcionPedidoGateway.marcarRecepcionado(
+                    pedidoId, usuarioId, "Cierre manual de recepción: " + motivo);
         }
     }
 
     // ---- Interno ----
 
-    private void validarItems(CompraFormalizacion oc, List<CompraRecepcionItem> items) {
+    private void validarItems(CompraFormalizacionDatos oc, List<CompraRecepcionItem> items) {
         if (items.isEmpty()) {
             throw new IllegalArgumentException("La recepción requiere al menos un ítem");
         }
-        Map<Long, CompraFormalizacionItem> ocItems = oc.getItems() == null ? Map.of()
+        Map<Long, CompraFormalizacionItemDatos> ocItems = oc.getItems() == null ? Map.of()
                 : oc.getItems().stream()
                         .filter(item -> item.getCompraFormalizacionItemId() != null)
-                        .collect(Collectors.toMap(CompraFormalizacionItem::getCompraFormalizacionItemId,
+                        .collect(Collectors.toMap(CompraFormalizacionItemDatos::getCompraFormalizacionItemId,
                                 Function.identity(), (a, b) -> a));
         Map<Long, BigDecimal> cubierto = CalculadoraSaldosRecepcion.cubiertoPorItem(
                 compraRecepcionRepository.findByCompraFormalizacionId(oc.getCompraFormalizacionId()));
@@ -165,7 +161,7 @@ public class CompraRecepcionService {
         int orden = 1;
         for (CompraRecepcionItem item : items) {
             Long itemId = item.getCompraFormalizacionItemId();
-            CompraFormalizacionItem ocItem = itemId == null ? null : ocItems.get(itemId);
+            CompraFormalizacionItemDatos ocItem = itemId == null ? null : ocItems.get(itemId);
             if (ocItem == null) {
                 throw new IllegalArgumentException(
                         "El ítem " + itemId + " no pertenece a la Orden de Compra " + oc.getCompraFormalizacionId());
@@ -199,7 +195,7 @@ public class CompraRecepcionService {
     }
 
     /** Avanza cada pedido cubierto por la OC a parcial o recepcionado según el saldo resultante. */
-    private void actualizarPedidos(CompraFormalizacion oc, Integer usuarioId) {
+    private void actualizarPedidos(CompraFormalizacionDatos oc, Integer usuarioId) {
         Map<Long, Integer> pedidoPorItem = compraRecepcionPedidoPort
                 .pedidoIdsByFormalizacionItem(oc.getCompraFormalizacionId());
         if (pedidoPorItem.isEmpty() || oc.getItems() == null) {
@@ -207,7 +203,7 @@ public class CompraRecepcionService {
         }
         Map<Long, BigDecimal> cubierto = CalculadoraSaldosRecepcion.cubiertoPorItem(
                 compraRecepcionRepository.findByCompraFormalizacionId(oc.getCompraFormalizacionId()));
-        Map<Integer, List<CompraFormalizacionItem>> porPedido = oc.getItems().stream()
+        Map<Integer, List<CompraFormalizacionItemDatos>> porPedido = oc.getItems().stream()
                 .filter(item -> pedidoPorItem.get(item.getCompraFormalizacionItemId()) != null)
                 .collect(Collectors.groupingBy(item -> pedidoPorItem.get(item.getCompraFormalizacionItemId()),
                         LinkedHashMap::new, Collectors.toList()));
@@ -216,25 +212,23 @@ public class CompraRecepcionService {
                     .saldo(item.getCantidad(), cubierto.get(item.getCompraFormalizacionItemId()))
                     .signum() == 0);
             if (completo) {
-                compraPedidoService.marcarRecepcionado(pedidoId, usuarioId, null);
+                compraRecepcionPedidoGateway.marcarRecepcionado(pedidoId, usuarioId, null);
             } else {
-                compraPedidoService.marcarRecepcionParcial(pedidoId);
+                compraRecepcionPedidoGateway.marcarRecepcionParcial(pedidoId);
             }
         });
     }
 
     /** {@code true} cuando todos los pedidos de la OC están {@code RECEPCIONADO}. */
-    private boolean cerrada(CompraFormalizacion oc) {
+    private boolean cerrada(CompraFormalizacionDatos oc) {
         List<Integer> pedidoIds = pedidosDe(oc);
         if (pedidoIds.isEmpty()) {
             return false;
         }
-        return pedidoIds.stream().allMatch(pedidoId -> compraPedidoService.getById(pedidoId)
-                .map(pedido -> pedido.getEstado() == CompraPedidoEstado.RECEPCIONADO)
-                .orElse(false));
+        return pedidoIds.stream().allMatch(compraRecepcionPedidoGateway::estaRecepcionado);
     }
 
-    private List<Integer> pedidosDe(CompraFormalizacion oc) {
+    private List<Integer> pedidosDe(CompraFormalizacionDatos oc) {
         return compraRecepcionPedidoPort.pedidoIdsByFormalizacionItem(oc.getCompraFormalizacionId())
                 .values().stream()
                 .filter(Objects::nonNull)
@@ -243,10 +237,10 @@ public class CompraRecepcionService {
                 .toList();
     }
 
-    private CompraRecepcionPendiente resumen(CompraFormalizacion oc, List<CompraRecepcion> recepciones) {
+    private CompraRecepcionPendiente resumen(CompraFormalizacionDatos oc, List<CompraRecepcion> recepciones) {
         Map<Long, BigDecimal> cubierto = CalculadoraSaldosRecepcion.cubiertoPorItem(recepciones);
-        List<CompraRecepcionPendienteItem> items = (oc.getItems() == null ? List.<CompraFormalizacionItem>of()
-                : oc.getItems()).stream()
+        List<CompraRecepcionPendienteItem> items = (oc.getItems() == null
+                ? List.<CompraFormalizacionItemDatos>of() : oc.getItems()).stream()
                 .map(item -> {
                     BigDecimal recibido = item.getCompraFormalizacionItemId() == null ? BigDecimal.ZERO
                             : cubierto.getOrDefault(item.getCompraFormalizacionItemId(), BigDecimal.ZERO);

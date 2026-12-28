@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import um.tesoreria.core.model.view.GeograficaLectivo;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.GeograficaLectivo;
 
 /**
  * @author daniel

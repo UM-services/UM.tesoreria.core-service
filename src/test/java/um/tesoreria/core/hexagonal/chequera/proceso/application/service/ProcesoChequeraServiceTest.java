@@ -6,17 +6,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceLock;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.GeneracionBorradoresUseCase;
-import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioMasivoUseCase;
 import um.tesoreria.core.hexagonal.chequera.proceso.application.exception.ProcesoException;
+import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.BloqueoProceso;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.FiltroProceso;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ParAlcance;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoChequera;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.model.ProcesoEstado;
+import um.tesoreria.core.hexagonal.chequera.proceso.domain.ports.out.ProcesoChequeraGateway;
 import um.tesoreria.core.hexagonal.chequera.proceso.domain.ports.out.ProcesoChequeraRepository;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,20 +33,13 @@ class ProcesoChequeraServiceTest {
     @Mock
     private ProcesoChequeraRepository repository;
     @Mock
-    private AlcanceLockService lockService;
-    @Mock
-    private GeneracionBorradoresUseCase generacion;
-    @Mock
-    private EnvioMasivoUseCase envio;
-    @Mock
-    private UsuarioService usuarioService;
+    private ProcesoChequeraGateway gateway;
 
     private ProcesoChequeraService service;
 
     @BeforeEach
     void setUp() {
-        service = new ProcesoChequeraService(repository, lockService, generacion, envio, usuarioService,
-                TransactionOperations.withoutTransaction());
+        service = new ProcesoChequeraService(repository, gateway, TransactionOperations.withoutTransaction());
     }
 
     private static FiltroProceso filtro(Integer clase) {
@@ -74,7 +64,7 @@ class ProcesoChequeraServiceTest {
 
         assertEquals(2, creados.size());
         assertEquals(ProcesoEstado.PENDIENTE, creados.get(0).getEstado());
-        verify(lockService, times(2)).tomar(any(), eq(AlcanceLock.TIPO_PROCESO), any(), any());
+        verify(gateway, times(2)).tomar(any(), any(), any(), eq(ProcesoChequeraService.TIPO_PROCESO), any(), any());
         verify(repository, times(2)).create(any());
     }
 
@@ -88,8 +78,8 @@ class ProcesoChequeraServiceTest {
 
     @Test
     void rechazaUnAlcanceOcupado() {
-        when(lockService.ocupado(any())).thenReturn(Optional.of(AlcanceLock.builder()
-                .tipo(AlcanceLock.TIPO_ENVIO).build()));
+        when(gateway.ocupado(any(), any(), any())).thenReturn(Optional.of(BloqueoProceso.builder()
+                .tipo("ENVIO").build()));
 
         ProcesoException exception = assertThrows(ProcesoException.class,
                 () -> service.iniciar(filtro(null), 9L));

@@ -19,8 +19,4 @@ public class PropuestaTipoGuarani {
     private String disponibleEnAutogestion;
     private String informarMovilidadInternacional;
 
-    public String jsonify() {
-        return um.tesoreria.core.util.Jsonifier.builder(this).build();
-    }
-
 }

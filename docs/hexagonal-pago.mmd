@@ -1,0 +1,68 @@
+---
+title: Arquitectura Hexagonal - Módulo Pago (Fase 5 parte 3b, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Pago
+        class ItemAsiento
+        class PagoMercadoPago
+        class PagoConsultaUseCase {
+            << interface >>
+        }
+        class PagoGateway {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class PagoService
+    }
+
+    namespace infrastructure {
+        class PagoController
+        class PagoResponse
+        class ItemAsientoResponse
+        class PagoMercadoPagoResponse
+        class PagoDtoMapper
+        class PagoGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class FindPagosByTipoPagoAndFechaAcreditacionUseCase
+        class FindPagosByTipoPagoAndFechaPagoUseCase
+        class FindChequeraPagoReemplazosByTipoPagoAndFechaUseCase
+        class ChequeraPagoAsientoUseCase
+        class FindByMercadoPagoContextIdUseCase
+        class UpdateMercadoPagoContextChequeraPagoUseCase
+        class GetChequeraCuotaByIdUseCase
+        class GetChequeraPagoByIdMercadoPagoUseCase
+        class GetNextOrdenUseCase
+        class CreateChequeraPagoSolicitudUseCase
+        class MarcarPagoCuotaUseCase
+    }
+
+    PagoController --> PagoService
+    PagoController --> PagoDtoMapper
+    PagoDtoMapper --> PagoResponse
+    PagoDtoMapper --> ItemAsientoResponse
+    PagoDtoMapper --> PagoMercadoPagoResponse
+    PagoService ..|> PagoConsultaUseCase
+    PagoService --> PagoGateway
+    PagoService --> Pago
+    PagoService --> ItemAsiento
+    PagoService --> PagoMercadoPago
+    PagoGatewayAdapter ..|> PagoGateway
+    PagoGatewayAdapter --> FindPagosByTipoPagoAndFechaAcreditacionUseCase
+    PagoGatewayAdapter --> FindPagosByTipoPagoAndFechaPagoUseCase
+    PagoGatewayAdapter --> FindChequeraPagoReemplazosByTipoPagoAndFechaUseCase
+    PagoGatewayAdapter --> ChequeraPagoAsientoUseCase
+    PagoGatewayAdapter --> FindByMercadoPagoContextIdUseCase
+    PagoGatewayAdapter --> UpdateMercadoPagoContextChequeraPagoUseCase
+    PagoGatewayAdapter --> GetChequeraCuotaByIdUseCase
+    PagoGatewayAdapter --> GetChequeraPagoByIdMercadoPagoUseCase
+    PagoGatewayAdapter --> GetNextOrdenUseCase
+    PagoGatewayAdapter --> CreateChequeraPagoSolicitudUseCase
+    PagoGatewayAdapter --> MarcarPagoCuotaUseCase

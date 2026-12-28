@@ -6,7 +6,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifier;
 
 @Getter
 @Setter
@@ -32,9 +31,5 @@ public class ArancelTipoEntity extends Auditable {
 
     @Builder.Default
     private Byte habilitado = 0;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 
 }

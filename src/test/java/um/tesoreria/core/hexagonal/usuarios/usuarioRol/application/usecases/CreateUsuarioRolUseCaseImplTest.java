@@ -5,12 +5,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.Rol;
-import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.in.GetRolByIdUseCase;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.ports.in.GetUsuarioByIdUseCase;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.application.exception.UsuarioRolException;
+import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.model.RolResumen;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.model.UsuarioRol;
+import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.ports.out.UsuarioRolCatalogoGateway;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.ports.out.UsuarioRolRepository;
 
 import java.util.Optional;
@@ -25,17 +23,15 @@ class CreateUsuarioRolUseCaseImplTest {
     @Mock
     private UsuarioRolRepository repository;
     @Mock
-    private GetUsuarioByIdUseCase getUsuarioByIdUseCase;
-    @Mock
-    private GetRolByIdUseCase getRolByIdUseCase;
+    private UsuarioRolCatalogoGateway catalogoGateway;
 
     @InjectMocks
     private CreateUsuarioRolUseCaseImpl useCase;
 
     @Test
     void createUsuarioRol_whenBothExist_saves() {
-        when(getUsuarioByIdUseCase.getUsuarioById(1L)).thenReturn(Optional.of(Usuario.builder().userId(1L).build()));
-        when(getRolByIdUseCase.getRolById(5L)).thenReturn(Optional.of(Rol.builder().rolId(5L).build()));
+        when(catalogoGateway.existsUsuario(1L)).thenReturn(true);
+        when(catalogoGateway.findRol(5L)).thenReturn(Optional.of(RolResumen.builder().rolId(5L).build()));
         when(repository.findByUserIdAndRolId(1L, 5L)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -43,12 +39,13 @@ class CreateUsuarioRolUseCaseImplTest {
 
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getRolId()).isEqualTo(5L);
+        assertThat(result.getRol().getRolId()).isEqualTo(5L);
         verify(repository).save(any());
     }
 
     @Test
     void createUsuarioRol_whenUsuarioMissing_throws() {
-        when(getUsuarioByIdUseCase.getUsuarioById(1L)).thenReturn(Optional.empty());
+        when(catalogoGateway.existsUsuario(1L)).thenReturn(false);
 
         assertThatThrownBy(() -> useCase.createUsuarioRol(UsuarioRol.builder().userId(1L).rolId(5L).build()))
                 .isInstanceOf(UsuarioRolException.class);

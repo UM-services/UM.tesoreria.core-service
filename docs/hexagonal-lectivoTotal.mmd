@@ -1,0 +1,45 @@
+---
+title: Arquitectura Hexagonal - LectivoTotal (Fase 5 parte 5b-2, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class LectivoTotal
+        class LectivoTotalUseCase {
+            << interface >>
+        }
+        class LectivoTotalRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class LectivoTotalService
+        class LectivoTotalException
+    }
+
+    namespace infrastructure {
+        class LectivoTotalController
+        class LectivoTotalDtoMapper
+        class LectivoTotalResponse
+        class LectivoTotalEntity
+        class LectivoTotalMapper
+        class JpaLectivoTotalRepository
+        class JpaLectivoTotalRepositoryAdapter
+    }
+
+    LectivoTotalController --> LectivoTotalUseCase
+    LectivoTotalController --> LectivoTotalDtoMapper
+    LectivoTotalDtoMapper --> LectivoTotalResponse
+    LectivoTotalService ..|> LectivoTotalUseCase
+    LectivoTotalService --> LectivoTotalRepository
+    LectivoTotalService --> LectivoTotalException
+    LectivoTotalRepository --> LectivoTotal
+    JpaLectivoTotalRepositoryAdapter ..|> LectivoTotalRepository
+    JpaLectivoTotalRepositoryAdapter --> JpaLectivoTotalRepository
+    JpaLectivoTotalRepositoryAdapter --> LectivoTotalMapper
+    JpaLectivoTotalRepository --> LectivoTotalEntity
+    LectivoTotalMapper --> LectivoTotalEntity
+    LectivoTotalMapper --> LectivoTotal

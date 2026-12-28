@@ -33,7 +33,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         save(4, 2026, 102L, "125", 1);
         save(2, 2025, 103L, "126", 1);
 
-        var page = repository.findAllByLectivoIdAndFacultadIdIn(2026, List.of(2, 3),
+        var page = repository.findEstadoUsuarioByLectivoIdAndFacultadIdIn(2026, List.of(2, 3),
                 PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "chequeraId")));
 
         assertThat(page.getTotalElements()).isEqualTo(2);
@@ -47,7 +47,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         save(2, 2026, 101L, "123", 2);
         save(2, 2026, 102L, "456", 1);
 
-        var page = repository.findAllByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
+        var page = repository.findEstadoUsuarioByLectivoIdAndFacultadIdInAndPersonaIdAndDocumentoId(
                 2026, List.of(2), new BigDecimal("123"), 1,
                 PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "chequeraId")));
 
@@ -64,7 +64,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         saveDimensioned(25, 2026, 11164L, "47661982", 1, 1, 1);
         saveDimensioned(25, 2026, 16960L, "47661982", 2, 2, 1);
 
-        var page = repository.findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
+        var page = repository.findEstadoUsuarioByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
                 2026, List.of(25), List.of(1), List.of(2),
                 PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "chequeraId")));
 
@@ -78,7 +78,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         saveDimensioned(25, 2026, 11164L, "47661982", 1, 1, 1);
         saveDimensioned(25, 2026, 16960L, "47661982", 2, 2, 1);
 
-        var page = repository.findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
+        var page = repository.findEstadoUsuarioByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
                 2026, List.of(25), List.of(1), List.of(1, 2),
                 PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "chequeraId")));
 
@@ -91,7 +91,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         saveDimensioned(25, 2026, 16960L, "47661982", 2, 2, 5);
         saveDimensioned(25, 2026, 16961L, "47661982", 3, 2, null);
 
-        var assignedSedeOnly = repository.findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
+        var assignedSedeOnly = repository.findEstadoUsuarioByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdIn(
                 2026, List.of(25), List.of(1), List.of(2),
                 PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "chequeraId")));
 
@@ -106,7 +106,7 @@ class JpaChequeraSerieUsuarioQueryTest {
         saveDimensioned(25, 2026, 16962L, "99999999", 1, 2, 1);
 
         var page = repository
-                .findAllByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
+                .findEstadoUsuarioByLectivoIdAndFacultadIdInAndGeograficaIdInAndTipoChequeraIdInAndPersonaIdAndDocumentoId(
                         2026, List.of(25), List.of(1), List.of(2), new BigDecimal("47661982"), 2,
                         PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "chequeraId")));
 

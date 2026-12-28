@@ -18,4 +18,19 @@ public class CreateChequeraTotalUseCaseImpl implements CreateChequeraTotalUseCas
     public List<ChequeraTotal> createAll(List<ChequeraTotal> chequeraTotals) {
         return repository.saveAll(chequeraTotals);
     }
+
+    @Override
+    public List<ChequeraTotal> createAllDatos(List<NuevaChequeraTotal> datos) {
+        if (datos == null || datos.isEmpty()) {
+            return List.of();
+        }
+        return repository.saveAll(datos.stream().map(dato -> ChequeraTotal.builder()
+                .facultadId(dato.facultadId())
+                .tipoChequeraId(dato.tipoChequeraId())
+                .chequeraSerieId(dato.chequeraSerieId())
+                .productoId(dato.productoId())
+                .total(dato.total())
+                .pagado(dato.pagado())
+                .build()).toList());
+    }
 }

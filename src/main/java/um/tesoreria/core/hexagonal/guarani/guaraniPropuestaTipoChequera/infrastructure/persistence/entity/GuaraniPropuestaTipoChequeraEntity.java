@@ -5,8 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
@@ -14,8 +12,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
-import um.tesoreria.core.hexagonal.lectivo.infrastructure.persistence.entity.LectivoEntity;
 import um.tesoreria.core.model.Auditable;
 
 @Getter
@@ -42,13 +38,5 @@ public class GuaraniPropuestaTipoChequeraEntity extends Auditable {
 
     @Column(name = "tipo_chequera_id")
     private Integer tipoChequeraId;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "lectivo_id", insertable = false, updatable = false)
-    private LectivoEntity lectivo;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "tipo_chequera_id", insertable = false, updatable = false)
-    private TipoChequeraEntity tipoChequera;
 
 }

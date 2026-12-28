@@ -5,8 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.usuarios.permiso.infrastructure.web.dto.PermisoResponse;
-import um.tesoreria.core.hexagonal.usuarios.rol.infrastructure.web.dto.RolResponse;
 
 import java.time.LocalDateTime;
 
@@ -21,7 +19,6 @@ public class RolPermisoResponse {
     private Long permisoId;
     private LocalDateTime created;
     private LocalDateTime updated;
-    // Excepción cross-slice autorizada: expone los DTO de usuarios.rol y usuarios.permiso.
-    private RolResponse rol;
-    private PermisoResponse permiso;
+    private RolResumenResponse rol;
+    private PermisoResumenResponse permiso;
 }
