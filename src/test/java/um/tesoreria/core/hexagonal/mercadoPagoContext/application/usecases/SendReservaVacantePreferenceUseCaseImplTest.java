@@ -6,7 +6,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceVacanteClient;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPreferenceGateway;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoChequeraCuota;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.FindByMercadoPagoContextIdUseCase;
@@ -24,7 +25,7 @@ class SendReservaVacantePreferenceUseCaseImplTest {
     private static final Long CONTEXTO_ID = 77L;
 
     @Mock private FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase;
-    @Mock private PreferenceVacanteClient preferenceVacanteClient;
+    @Mock private MercadoPagoPreferenceGateway preferenceGateway;
 
     @InjectMocks private SendReservaVacantePreferenceUseCaseImpl useCase;
 
@@ -37,14 +38,14 @@ class SendReservaVacantePreferenceUseCaseImplTest {
                 .reservaVacanteId(reservaId)
                 .importe(new BigDecimal("10000"))
                 .activo((byte) 1)
-                .chequeraCuota(org.mockito.Mockito.mock(um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota.class))
+                .chequeraCuota(MercadoPagoChequeraCuota.builder().build())
                 .build();
         when(findByMercadoPagoContextIdUseCase.findByMercadoPagoContextId(CONTEXTO_ID)).thenReturn(contexto);
 
         useCase.send(CONTEXTO_ID, payload);
 
         ArgumentCaptor<UMPreferenceMPDto> captor = ArgumentCaptor.forClass(UMPreferenceMPDto.class);
-        verify(preferenceVacanteClient).createPreference(captor.capture());
+        verify(preferenceGateway).createReservaVacantePreference(captor.capture());
         var dto = captor.getValue();
         assertThat(dto.getMercadoPagoContext().getMercadoPagoContextId()).isEqualTo(CONTEXTO_ID);
         assertThat(dto.getMercadoPagoContext().getReservaVacanteId()).isEqualTo(reservaId);

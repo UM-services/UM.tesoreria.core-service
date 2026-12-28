@@ -27,6 +27,8 @@ public class CursoCargoContratadoMapper {
                 .categoriaId(cursoCargoContratadoEntity.getCategoriaId())
                 .cursoCargoNovedadId(cursoCargoContratadoEntity.getCursoCargoNovedadId())
                 .acreditado(cursoCargoContratadoEntity.getAcreditado())
+                .created(cursoCargoContratadoEntity.getCreated())
+                .updated(cursoCargoContratadoEntity.getUpdated())
                 .build();
     }
 
@@ -48,6 +50,8 @@ public class CursoCargoContratadoMapper {
         entity.setCategoriaId(domain.getCategoriaId());
         entity.setCursoCargoNovedadId(domain.getCursoCargoNovedadId());
         entity.setAcreditado(domain.getAcreditado());
+        entity.setCreated(domain.getCreated());
+        entity.setUpdated(domain.getUpdated());
         return entity;
     }
 }

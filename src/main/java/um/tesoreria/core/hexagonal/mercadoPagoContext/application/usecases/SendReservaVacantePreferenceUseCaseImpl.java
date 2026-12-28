@@ -2,17 +2,17 @@ package um.tesoreria.core.hexagonal.mercadoPagoContext.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceVacanteClient;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.FindByMercadoPagoContextIdUseCase;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.SendReservaVacantePreferenceUseCase;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPreferenceGateway;
 
 @Component
 @RequiredArgsConstructor
 public class SendReservaVacantePreferenceUseCaseImpl implements SendReservaVacantePreferenceUseCase {
 
     private final FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase;
-    private final PreferenceVacanteClient preferenceVacanteClient;
+    private final MercadoPagoPreferenceGateway preferenceGateway;
 
     @Override
     public void send(Long mercadoPagoContextId, Object reservaVacante) {
@@ -25,6 +25,6 @@ public class SendReservaVacantePreferenceUseCaseImpl implements SendReservaVacan
                 .mercadoPagoContext(contexto)
                 .reservaVacante(reservaVacante)
                 .build();
-        preferenceVacanteClient.createPreference(preference);
+        preferenceGateway.createReservaVacantePreference(preference);
     }
 }

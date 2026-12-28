@@ -15,7 +15,6 @@ class LegajoEntityTest {
         assertThat(entity.getIntercambio()).isEqualTo((byte) 0);
         assertThat(entity.getLegajoId()).isNull();
         assertThat(entity.getPersonaId()).isNull();
-        assertThat(entity.getCarrera()).isNull();
     }
 
     @Test

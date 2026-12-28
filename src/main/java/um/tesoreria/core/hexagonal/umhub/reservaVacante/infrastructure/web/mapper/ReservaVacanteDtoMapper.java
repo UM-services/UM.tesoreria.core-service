@@ -46,7 +46,7 @@ public class ReservaVacanteDtoMapper {
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
                 .build();
-        log.debug("response -> {}", response.jsonify());
+        log.debug("response -> {}", response);
         return response;
     }
 }

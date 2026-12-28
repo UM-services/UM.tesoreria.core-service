@@ -43,6 +43,10 @@ public interface ChequeraCuotaRepository {
 
     Optional<ChequeraCuota> findByChequeraCuotaId(Long chequeraCuotaId);
 
+    Optional<ChequeraCuota> findByChequeraCuotaIdEscalar(Long chequeraCuotaId);
+
+    List<ChequeraCuota> findAllByIdEscalar(List<Long> chequeraCuotaIds);
+
     Optional<ChequeraCuota> findByChequeraCuotaIdForUpdate(Long chequeraCuotaId);
 
     List<ChequeraCuota> findAllPoliticaBySeries(Integer facultadId, Integer tipoChequeraId,

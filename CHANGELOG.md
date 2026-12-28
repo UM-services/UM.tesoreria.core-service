@@ -2,7 +2,7 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
-## [16.1.0] - 2026-12-23
+## [16.1.0] - 2026-12-28
 
 ### Added
 
@@ -17,7 +17,52 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 - refactor(pagos/ordenPago): la consulta de ids del listado pasó de `@Query` nativa a `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura) para cumplir la guarda de arquitectura de `@Query`.
 
-> Basado en `git diff origin/develop` (2026-12-23): feature aditiva en `pagos/ordenPago` (dos endpoints y el permiso `pagos.orden_pago.editar`), sin cambios de rutas existentes ni DDL ⇒ **minor** (`16.0.5` → `16.1.0`); `pom.xml` fija `16.1.0`.
+> Basado en `git diff origin/develop` (2026-12-28, develop en 16.0.7): feature aditiva en `pagos/ordenPago` (dos endpoints y el permiso `pagos.orden_pago.editar`), sin cambios de rutas existentes ni DDL ⇒ **minor** (`16.0.7` → `16.1.0`); `pom.xml` fija `16.1.0`.
+
+## [16.0.7] - 2026-12-24
+
+### Fixed
+
+- **fix(docs)**: `docs/dependencies.mmd` entrecomilla la etiqueta `Spring Security OAuth2 JOSE (JWT RS256)` (`K["..."]`) para que Mermaid CLI y el visor procesen el diagrama; los paréntesis sin comillas dentro de `K[...]` producían error de parseo en Mermaid. No se requieren cambios en `docs/index.html`/`docs/script.js`: `dependencies.mmd` ya estaba registrado como `dependencies-diagram` con contenedor propio.
+- **fix(test)**: `src/test/resources/application.yml` usa una base H2 en memoria única por contexto de Spring (`jdbc:h2:mem:tesium_test_${random.uuid}`) para evitar que el `create-drop` de un `@DataJpaTest` al cerrar vacíe la base de otro contexto en la misma JVM. No afecta a `src/main` ni a la configuración de producción.
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, dependencias, configuración obligatoria ni DDL; no hay cambios en `src/main/java`.
+- Verificación Mermaid: los **154** archivos `docs/*.mmd` se validaron con `mmdc` local (`@mermaid-js/mermaid-cli 11.15.0`; el workflow usa `11.12.0`), 154/154 SVG generados. Visor real servido por HTTP en `http://127.0.0.1:8765/index.html` y abierto con Chrome headless (`chrome-headless-shell 155.0.8059.39`): **154/154 diagramas** renderizados como SVG visible, 0 SVG con `Syntax error in text`, sin excepciones ni promesas rechazadas; únicos 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json` (artefactos de CI). `docs/index.html`/`docs/script.js` registran los 154 `.mmd` con 143 IDs únicos y contenedores correspondientes. La URL publicada en GitHub Pages corresponde a una publicación previa (sin estos cambios).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24, sin commits): 2 archivos modificados (+4/−2) — `docs/dependencies.mmd` (etiqueta con paréntesis entrecomillada) y `src/test/resources/application.yml` (base H2 única por contexto con `${random.uuid}`); `pom.xml` promueve `16.0.6` → `16.0.7`; corrección de documentación/visor y de aislamiento de tests, sin cambios de API pública ni capacidad nueva ⇒ **patch** (`16.0.6` → `16.0.7`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+## [16.0.6] - 2026-12-24
+
+### Added
+
+- **refactor(hexagonal) — cierre total de la limpieza cross-slice (2026-12-22 a 2026-12-24)**: `cross-slice-baseline.txt` queda en **0 entradas** (`2` líneas de cabecera); `controller-entity-baseline.txt` y `query-annotation-baseline.txt` en 0 (`1/1` líneas). Se retiraron las entradas restantes de `auth`, `contratos/*`, `cobranza/*`, `personas/*`, `chequera/*`, `compras/*`, `contable/*`, `dependencias/*`, `guarani/*`, `mercadoPagoContext`, `pagos/*`, `umhub/consulta` y `usuarios/*`, con dominio puro, read models/DTOs/mappers locales, gateways outbound y puertos públicos en los slices dueños, preservando rutas, permisos, transacciones, DDL y JSON. No quedan fuentes `.kt`, paquetes `legacy/` ni `controller/`/`service/`/`repository/` raíz; `hexagonal/` contiene **152 slices con capas** y `model/` conserva sólo `Auditable`. Sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- **fix(contratos/cursoCargoContratado)**: `CursoCargoContratadoService` se movió de `application.service/` a `application/service/`; usa `CursoCargoContratadoRepository` y excepción local, y controller/mapper trabajan con dominio conservando `created`, `updated`, `periodo` y `contratadoPersona`.
+- **refactor(guard y gateways finales)**: se agregaron `CrossSliceArchitectureGuardTest` con verificación de capas reconocidas y prohibición de `client`/`configuration` en `application/`; se sumaron `MercadoPagoPreferenceGateway`/`Adapter` y `EnvioSedeAccessGateway`/`Adapter`; `SecuenciaAnual`, `SecuenciaAnualRepository` y `ReservaCorrelativoAnual` quedaron en `domain`/`infrastructure` de `compras/correlativo`.
+- **refactor(legacy)**: eliminados los paquetes raíz `core/extern/` (25 clases) y `core/exception/` (17 clases), los 5 modelos residuales no `Auditable` de `core/model/` (`CursoFusionContratado`, `DomicilioHistorico`, `PageRequest`, `PaginatedResponse`, `model/dto/ProveedorArticuloAsignableDto`), `Jsonifier`, `Jsonifyable` y la dependencia/bean `ModelMapper`; el código usa mapeos explícitos y `ObjectMapper` de Spring en `AsientoIngresoJobMapper`/`JsonFacturacionAdapter`; `KafkaConsumerConfig` deduplica su mapper. Sin cambios de rutas, DTOs, permisos, DDL ni JSON.
+- **fix(docs)**: el visor de documentación registra los **154 diagramas** `.mmd` (137 hexagonales) en `docs/script.js` y `docs/index.html`, con 41 contenedores/entradas agregados; se actualizaron los diagramas de los slices limpiados y se retiraron referencias a `Jsonifier`/`Jsonifyable`/`ModelMapper` en `dependencias.mmd`, `hexagonal-facturacionElectronicaAutomatica.mmd`, `hexagonal-track.mmd`, `hexagonal-domicilio.mmd`, `hexagonal-persona.mmd`, `hexagonal-asiento.mmd` y `hexagonal-cuentaMovimiento.mmd`.
+
+### Changed
+
+- **chore(architecture)**: allowlists shrink-only en **0/0/0** entradas (`2/1/1` líneas); `AGENTS.md`, `README.md`, `docs/README.md` y `docs/plan-refactor-hexagonal-slices.md` actualizados a `16.0.6`.
+- **test**: tests reubicados desde `core/controller` y `hexagonal/persona` a los paquetes de sus slices y `src/test/resources/application.yml` con `spring.jpa.open-in-view: false`.
+- **build/ci**: Dockerfile runtime-only con `.dockerignore` (JAR compilado fuera de Docker), subida/descarga del JAR como artefacto en los workflows y `surefire.forkCount` configurable (CI usa 2).
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Sin cambios de rutas, alias, contratos REST, permisos, configuración obligatoria ni DDL; sin `@Query`, SQL manual, `@EntityGraph` ni `@RequestParam` nuevos.
+- Verificación Mermaid local: servido `docs/` por HTTP en `http://127.0.0.1:8765/index.html` y abierto en Chrome headless (`chrome-headless-shell 156.0.8078.4`): **154/154 diagramas** renderizados como SVG visible, 0 SVG de error, sin errores de consola ni promesas rechazadas; únicos 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json` (artefactos de CI).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-24, sin commits): 773 archivos (400 modificados, 307 agregados, 50 eliminados y 16 renombrados); `pom.xml` fija `16.0.6`; cierre total de la limpieza cross-slice (allowlists 0/0/0), centralización/orden de gateways finales, eliminación de `core/extern/`, `core/exception/`, modelos muertos, `ModelMapper`, `Jsonifier`/`Jsonifyable`, mapeos explícitos y docs/visor con 154 diagramas; refactor interno + documentación ⇒ **patch** (`16.0.5` → `16.0.6`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## [16.0.5] - 2026-12-22
 

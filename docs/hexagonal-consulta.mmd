@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Consulta (UM Hub) (v6.1.0)
+title: Arquitectura Hexagonal - Módulo Consulta (UM Hub) (v16.0.6)
 ---
 
 classDiagram
@@ -18,13 +18,10 @@ classDiagram
     %% solo se expone la primaria (menor documentoId), con log.warn.
     %% Validaciones del controller: 400 si el numero no cumple ^\d{6,10}$
     %% (6 a 10 digitos) y 404 "Persona no encontrada" si ninguna fila coincide.
-    %% Deuda cross-slice documentada en CHANGELOG 6.1.0: domain/model/ConsultaDeuda
-    %% usa DeudaChequeraDto/VencimientoDto de personas/persona (precedente:
-    %% ChequeraCuotaController ya los expone). Los nombres de provincia y
-    %% localidad se resuelven por UbicacionNombrePort, implementado por
-    %% UbicacionNombreAdapter en infrastructure/persistence/adapter, que consume
-    %% los puertos publicos de dependencias/provincia y dependencias/localidad
-    %% (Fase 5 parte 1, 2026-12-20).
+    %% v16.0.6: sin deuda cross-slice; los datos de personas/documento/domicilio
+    %% y la deuda se leen por ConsultaPersonaGateway/ConsultaDeudaGateway y sus
+    %% adaptadores sobre los puertos publicos de personas; los DTOs de deuda son
+    %% locales y conservan los alias legacy (tipoChequeraId/chequeraSerieId).
 
     namespace domain {
         class ConsultaPersona {
@@ -64,8 +61,69 @@ classDiagram
             +BigDecimal numeroDocumento
             +Integer cuotas
             +BigDecimal deuda
-            +List~DeudaChequeraDto~ deudas
-            +List~VencimientoDto~ vencimientos
+            +List~ConsultaDeudaChequera~ deudas
+            +List~ConsultaVencimiento~ vencimientos
+        }
+        class ConsultaDeudaChequera {
+            << domain >>
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer facultadId
+            +String facultad
+            +Integer tipochequeraId
+            +String tipochequera
+            +Long chequeraserieId
+            +Integer lectivoId
+            +String lectivo
+            +Integer alternativaId
+            +BigDecimal total
+            +BigDecimal deuda
+            +Integer cuotas
+            +Long chequeraId
+            +OffsetDateTime vencimiento1
+            +BigDecimal importe1
+        }
+        class ConsultaVencimiento {
+            << domain >>
+            +Long chequeraCuotaId
+            +Long mercadoPagoContextId
+            +String producto
+            +String periodo
+            +String vencimiento
+            +BigDecimal importe
+            +String initPoint
+        }
+        class ConsultaPersonaDatos {
+            << domain >>
+            +BigDecimal personaId
+            +Integer documentoId
+            +String apellido
+            +String nombre
+            +String sexo
+            +String numeroPrefijo
+            +String numeroPosfijo
+        }
+        class ConsultaDomicilioDatos {
+            << domain >>
+            +Integer facultadId
+            +String calle
+            +String puerta
+            +String piso
+            +String dpto
+            +String codigoPostal
+            +Integer provinciaId
+            +Integer localidadId
+            +String telefono
+            +String movil
+            +String emailPersonal
+            +String emailInstitucional
+        }
+        class ConsultaDeudaTipo {
+            << domain >>
+            +Integer cuotas
+            +BigDecimal deuda
+            +List~ConsultaDeudaChequera~ deudas
+            +List~ConsultaVencimiento~ vencimientos
         }
         class GetConsultaPersonaUseCase {
             << interface >>
@@ -75,18 +133,31 @@ classDiagram
             << interface >>
             +findByNumeroDocumento(BigDecimal, boolean) Optional~ConsultaDeuda~
         }
+        class ConsultaPersonaGateway {
+            << interface >>
+            +findByNumeroDocumento(BigDecimal) List~ConsultaPersonaDatos~
+            +findDocumentoNombre(Integer) String
+            +findDomicilioByPersonaId(BigDecimal) Optional~ConsultaDomicilioDatos~
+        }
+        class ConsultaDeudaGateway {
+            << interface >>
+            +getDeuda(BigDecimal, Integer, boolean) ConsultaDeudaTipo
+        }
+        class UbicacionNombrePort {
+            << interface >>
+            +findProvinciaNombre(Integer, Integer) Optional~String~
+            +findLocalidadNombre(Integer, Integer, Integer) Optional~String~
+        }
     }
 
     namespace application {
         class GetConsultaPersonaUseCaseImpl {
-            -PersonaService personaService
-            -DomicilioService domicilioService
-            -DocumentoService documentoService
+            -ConsultaPersonaGateway consultaPersonaGateway
             -UbicacionNombrePort ubicacionNombrePort
         }
         class GetConsultaDeudaUseCaseImpl {
             -GetConsultaPersonaUseCase personaUseCase
-            -GetDeudaPersonaUseCase deudaUseCase
+            -ConsultaDeudaGateway deudaGateway
         }
         class ConsultaPersonaDeudaService {
             +findPersona(BigDecimal) Optional~ConsultaPersona~
@@ -107,10 +178,13 @@ classDiagram
         }
         class ConsultaPersonaResponse
         class ConsultaDeudaResponse
-        class UbicacionNombrePort {
-            << interface >>
-            +findProvinciaNombre(Integer, Integer) Optional~String~
-            +findLocalidadNombre(Integer, Integer, Integer) Optional~String~
+        class ConsultaPersonaGatewayAdapter {
+            -GetPersonasByNumeroUseCase getPersonasByNumeroUseCase
+            -GetDocumentoByIdUseCase getDocumentoByIdUseCase
+            -GetDomicilioByPersonaIdUseCase getDomicilioByPersonaIdUseCase
+        }
+        class ConsultaDeudaGatewayAdapter {
+            -GetDeudaPersonaUseCase getDeudaPersonaUseCase
         }
         class UbicacionNombreAdapter {
             +findProvinciaNombre(Integer, Integer) Optional~String~
@@ -119,30 +193,30 @@ classDiagram
     }
 
     namespace external {
-        class PersonaService {
-            << external >>
+        class GetPersonasByNumeroUseCase {
+            << external interface >>
             +findAllByNumeroDocumento(BigDecimal) List~Persona~
         }
-        class DomicilioService {
-            << external >>
-            +findFirstByPersonaId(BigDecimal) Optional~Domicilio~
+        class GetDocumentoByIdUseCase {
+            << external interface >>
+            +getDocumentoById(Integer) Optional~Documento~
         }
-        class DocumentoService {
-            << external >>
-            +findByDocumentoId(Integer) Documento
-        }
-        class ProvinciaService {
-            << external >>
-            +findByUnique(Integer, Integer) Provincia
-        }
-        class LocalidadService {
-            << external >>
-            +findByUnique(Integer, Integer, Integer) Localidad
+        class GetDomicilioByPersonaIdUseCase {
+            << external interface >>
+            +getFirstByPersonaId(BigDecimal) Optional~Domicilio~
         }
         class GetDeudaPersonaUseCase {
-            << external >>
-            +deudaByPersona(BigDecimal, Integer) DeudaPersonaDto
-            +deudaByPersonaExtended(BigDecimal, Integer) DeudaPersonaDto
+            << external interface >>
+            +deudaByPersona(BigDecimal, Integer) PersonaDeuda
+            +deudaByPersonaExtended(BigDecimal, Integer) PersonaDeuda
+        }
+        class FindProvinciaByUniqueUseCase {
+            << external interface >>
+            +findByUnique(Integer, Integer) Optional~Provincia~
+        }
+        class FindLocalidadByUniqueUseCase {
+            << external interface >>
+            +findByUnique(Integer, Integer, Integer) Optional~Localidad~
         }
     }
 
@@ -154,17 +228,28 @@ classDiagram
     ConsultaPersonaDeudaController --> ConsultaDtoMapper
     ConsultaDtoMapper --> ConsultaPersonaResponse
     ConsultaDtoMapper --> ConsultaDeudaResponse
-    GetConsultaPersonaUseCaseImpl --> PersonaService : personas slice
-    GetConsultaPersonaUseCaseImpl --> DomicilioService : personas slice
-    GetConsultaPersonaUseCaseImpl --> DocumentoService : personas slice
+    GetConsultaPersonaUseCaseImpl --> ConsultaPersonaGateway : usa
     GetConsultaPersonaUseCaseImpl --> UbicacionNombrePort : usa
-    UbicacionNombreAdapter ..|> UbicacionNombrePort : implementa
-    UbicacionNombreAdapter --> ProvinciaService : puerto publico slice provincia
-    UbicacionNombreAdapter --> LocalidadService : puerto publico slice localidad
-    GetConsultaDeudaUseCaseImpl --> GetDeudaPersonaUseCase : personas slice
+    GetConsultaDeudaUseCaseImpl --> ConsultaDeudaGateway : usa
     GetConsultaDeudaUseCaseImpl --> GetConsultaPersonaUseCase : usa
+    ConsultaPersonaGatewayAdapter ..|> ConsultaPersonaGateway : implementa
+    ConsultaPersonaGatewayAdapter --> GetPersonasByNumeroUseCase : puerto publico
+    ConsultaPersonaGatewayAdapter --> GetDocumentoByIdUseCase : puerto publico
+    ConsultaPersonaGatewayAdapter --> GetDomicilioByPersonaIdUseCase : puerto publico
+    ConsultaDeudaGatewayAdapter ..|> ConsultaDeudaGateway : implementa
+    ConsultaDeudaGatewayAdapter --> GetDeudaPersonaUseCase : puerto publico
+    UbicacionNombreAdapter ..|> UbicacionNombrePort : implementa
+    UbicacionNombreAdapter --> FindProvinciaByUniqueUseCase : puerto publico slice provincia
+    UbicacionNombreAdapter --> FindLocalidadByUniqueUseCase : puerto publico slice localidad
     GetConsultaPersonaUseCaseImpl ..> ConsultaPersona : devuelve
     GetConsultaPersonaUseCaseImpl ..> ConsultaDomicilio : devuelve
+    GetConsultaPersonaUseCaseImpl ..> ConsultaPersonaDatos : lee
+    GetConsultaPersonaUseCaseImpl ..> ConsultaDomicilioDatos : lee
     GetConsultaDeudaUseCaseImpl ..> ConsultaDeuda : devuelve
+    GetConsultaDeudaUseCaseImpl ..> ConsultaDeudaTipo : fusiona
     ConsultaPersona *-- TipoDocumentoConsulta
     ConsultaPersona *-- ConsultaDomicilio
+    ConsultaDeuda *-- ConsultaDeudaChequera
+    ConsultaDeuda *-- ConsultaVencimiento
+    ConsultaDeudaTipo *-- ConsultaDeudaChequera
+    ConsultaDeudaTipo *-- ConsultaVencimiento

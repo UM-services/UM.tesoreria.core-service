@@ -49,4 +49,21 @@ class DebitoServiceTest {
         assertThatThrownBy(() -> new DebitoService(repository).findByDebitoId(7L))
                 .isInstanceOf(DebitoException.class);
     }
+
+    @Test
+    void marcaArchivoYRechazadoYListaPorArchivoUsandoElPuertoPublico() {
+        Debito debito = Debito.builder().debitoId(9L).facultadId(1).build();
+        when(repository.findByDebitoId(9L)).thenReturn(Optional.of(debito));
+        when(repository.findAllByArchivoBancoIdIn(List.of(4L, 5L))).thenReturn(List.of(debito));
+        DebitoService service = new DebitoService(repository);
+
+        service.marcarArchivoBanco(9L, 4L);
+        assertThat(debito.getArchivoBancoId()).isEqualTo(4L);
+
+        service.marcarRechazado(9L, "TARJETA VENCIDA", 5L);
+        assertThat(debito.getRechazado()).isEqualTo((byte) 1);
+        assertThat(debito.getMotivoRechazo()).isEqualTo("TARJETA VENCIDA");
+        assertThat(debito.getArchivoBancoId()).isEqualTo(5L);
+        assertThat(service.findAllByArchivoBancoIds(List.of(4L, 5L))).containsExactly(debito);
+    }
 }

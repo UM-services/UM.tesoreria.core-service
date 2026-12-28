@@ -6,34 +6,32 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.domain.model.Baja;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FiltroIncompletas;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasTareaEstado;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoIncompleta;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieIncompletaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
-import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieIncompletasUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionBajaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionProcesoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -44,36 +42,33 @@ import static org.mockito.Mockito.when;
 class CompletarChequerasIncompletasServiceTest {
 
     @Mock
-    private GetChequeraSerieIncompletasUseCase chequeraIncompletaService;
+    private EmisionSerieGateway serieGateway;
     @Mock
-    private BajaService bajaService;
+    private EmisionBajaGateway bajaGateway;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
+    private EmisionCuotaGateway cuotaGateway;
     @Mock
-    private ChequeraCuotaService chequeraCuotaService;
+    private EmisionCatalogoGateway catalogoGateway;
     @Mock
-    private LectivoCuotaService lectivoCuotaService;
+    private EmisionProcesoGateway procesoGateway;
     @Mock
     private BorradorEmisionService borradorEmisionService;
     @Mock
     private BorradorChequeraRepository borradorRepository;
     @Mock
     private EmisionChequeraService emisionChequeraService;
-    @Mock
-    private ChequeraFacadeUseCase chequeraService;
 
     @InjectMocks
     private CompletarChequerasIncompletasService service;
 
     @Test
     void seleccionarExcluyeEnviadasYBajasYOrdenaElPadron() {
-        ChequeraIncompleta primera = incompleta(1L, (byte) 0, "Pérez", "Ana");
-        ChequeraIncompleta enviada = incompleta(2L, (byte) 1, "Gómez", "Luis");
-        ChequeraIncompleta deBaja = incompleta(3L, (byte) 0, "Ruiz", "Eva");
-        when(chequeraIncompletaService.getAllIncompletas(38, 5, 1, 2))
+        SerieIncompletaEmision primera = incompleta(1L, 0, "Pérez", "Ana");
+        SerieIncompletaEmision enviada = incompleta(2L, 1, "Gómez", "Luis");
+        SerieIncompletaEmision deBaja = incompleta(3L, 0, "Ruiz", "Eva");
+        when(serieGateway.incompletas(38, 5, 1, 2))
                 .thenReturn(List.of(primera, enviada, deBaja));
-        when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of(
-                Baja.builder().chequeraId(3L).build()));
+        when(bajaGateway.chequeraIdsConBaja(any())).thenReturn(Set.of(3L));
 
         List<IncompletasJobTarea> tareas = service.seleccionar(filtro(true, null));
 
@@ -84,10 +79,10 @@ class CompletarChequerasIncompletasServiceTest {
 
     @Test
     void seleccionarRespetaLaListaExplicitaDeChequeras() {
-        when(chequeraIncompletaService.getAllIncompletas(38, 5, 1, 2))
-                .thenReturn(List.of(incompleta(1L, (byte) 0, "Pérez", "Ana"),
-                        incompleta(2L, (byte) 0, "Gómez", "Luis")));
-        when(bajaService.findAllByChequeraIdIn(any())).thenReturn(List.of());
+        when(serieGateway.incompletas(38, 5, 1, 2))
+                .thenReturn(List.of(incompleta(1L, 0, "Pérez", "Ana"),
+                        incompleta(2L, 0, "Gómez", "Luis")));
+        when(bajaGateway.chequeraIdsConBaja(any())).thenReturn(Set.of());
 
         List<IncompletasJobTarea> tareas = service.seleccionar(filtro(false, List.of(2L)));
 
@@ -97,10 +92,10 @@ class CompletarChequerasIncompletasServiceTest {
 
     @Test
     void omiteSeriesTotalmentePagadas() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of(ChequeraCuota.builder().pagado((byte) 1).build()));
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1))
+                .thenReturn(List.of(CuotaEmision.builder().pagado((byte) 1).build()));
 
         ResultadoIncompleta resultado = service.prepararBorrador(tarea(100L), "tester");
 
@@ -110,24 +105,22 @@ class CompletarChequerasIncompletasServiceTest {
 
     @Test
     void omiteSeriesSinDisenoDeCuotas() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2)).thenReturn(List.of());
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(5, 38, 2)).thenReturn(List.of());
 
         assertEquals("SIN_DISENO", service.prepararBorrador(tarea(100L), "tester").getCodigo());
     }
 
     @Test
     void creaElBorradorConLosDatosDeLaSerie() {
-        ChequeraSerie serie = serie();
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie);
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2))
-                .thenReturn(List.of(LectivoCuota.builder().productoId(3).cuotaId(1).build()));
+        SerieEmision serie = serie();
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie);
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(5, 38, 2))
+                .thenReturn(List.of(LectivoCuotaEmision.builder().productoId(3).cuotaId(1).build()));
         when(borradorRepository.findAbiertoBySerie(5, 2, 10L)).thenReturn(Optional.empty());
         when(borradorEmisionService.crearBorrador(any(), eq("operador")))
                 .thenReturn(BorradorChequera.builder().borradorId(77L).build());
@@ -150,12 +143,11 @@ class CompletarChequerasIncompletasServiceTest {
 
     @Test
     void reutilizaElBorradorAbiertoYLoCompleta() {
-        when(chequeraSerieService.findByChequeraId(100L)).thenReturn(serie());
-        when(bajaService.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
-        when(chequeraCuotaService.findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(5, 2, 10L, 1))
-                .thenReturn(List.of());
-        when(lectivoCuotaService.findAllByFacultadLectivoTipo(5, 38, 2))
-                .thenReturn(List.of(LectivoCuota.builder().productoId(3).cuotaId(1).build()));
+        when(serieGateway.serieByChequeraId(100L)).thenReturn(serie());
+        when(bajaGateway.findDatosByUnique(5, 2, 10L)).thenReturn(Optional.empty());
+        when(cuotaGateway.cuotasBySerieAlternativa(5, 2, 10L, 1)).thenReturn(List.of());
+        when(catalogoGateway.diseno(5, 38, 2))
+                .thenReturn(List.of(LectivoCuotaEmision.builder().productoId(3).cuotaId(1).build()));
         BorradorChequera abierto = BorradorChequera.builder()
                 .borradorId(55L)
                 .estado(EstadoBorrador.ABIERTO)
@@ -192,7 +184,7 @@ class CompletarChequerasIncompletasServiceTest {
         ResultadoIncompleta resultado = service.emitir(tareaConBorrador(100L, 55L), null);
 
         assertEquals(IncompletasTareaEstado.EMITIDA, resultado.getEstado());
-        verify(chequeraService).extendDebito(5, 2, 10L);
+        verify(procesoGateway).extenderDebito(5, 2, 10L);
     }
 
     @Test
@@ -216,21 +208,13 @@ class CompletarChequerasIncompletasServiceTest {
                 .build();
     }
 
-    private static ChequeraIncompleta incompleta(Long chequeraId, byte enviado, String apellido, String nombre) {
-        ChequeraIncompleta serie = new ChequeraIncompleta();
-        serie.setChequeraId(chequeraId);
-        serie.setPersonaId(new BigDecimal("49024730"));
-        serie.setDocumentoId(1);
-        serie.setFacultadId(5);
-        serie.setTipoChequeraId(2);
-        serie.setChequeraSerieId(10L);
-        serie.setEnviado(enviado);
-        serie.setPersona(ChequeraIncompleta.PersonaResumen.builder().apellido(apellido).nombre(nombre).build());
-        return serie;
+    private static SerieIncompletaEmision incompleta(Long chequeraId, int enviado, String apellido, String nombre) {
+        return new SerieIncompletaEmision(chequeraId, 5, 2, 10L, new BigDecimal("49024730"), 1,
+                enviado, apellido, nombre);
     }
 
-    private static ChequeraSerie serie() {
-        return ChequeraSerie.builder()
+    private static SerieEmision serie() {
+        return SerieEmision.builder()
                 .chequeraId(100L)
                 .facultadId(5)
                 .tipoChequeraId(2)

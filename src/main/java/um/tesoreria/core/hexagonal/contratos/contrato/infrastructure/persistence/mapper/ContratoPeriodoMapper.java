@@ -9,6 +9,7 @@ import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence
 @RequiredArgsConstructor
 public class ContratoPeriodoMapper {
     private final ContratoMapper contratoMapper;
+    private final ContratoEnricher contratoEnricher;
 
     public ContratoPeriodo toDomain(ContratoPeriodoEntity e) {
         if (e == null) return null;
@@ -17,7 +18,7 @@ public class ContratoPeriodoMapper {
                 .anho(e.getAnho()).mes(e.getMes()).contratoFacturaId(e.getContratoFacturaId())
                 .contratoChequeId(e.getContratoChequeId()).importe(e.getImporte())
                 .marcaTemporal(e.getMarcaTemporal())
-                .contrato(contratoMapper.toDomainModel(e.getContrato()))
+                .contrato(contratoEnricher.enrich(contratoMapper.toDomainModel(e.getContrato())))
                 .created(e.getCreated()).updated(e.getUpdated()).build();
     }
 

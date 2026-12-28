@@ -21,8 +21,8 @@ import um.tesoreria.core.hexagonal.compras.articulo.application.exception.Articu
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloException;
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloValidationException;
 import um.tesoreria.core.hexagonal.compras.articulo.application.service.ArticuloService;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.GetArticuloCuentaByNumeroUseCase;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloPaginatedResponse;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloPageRequest;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.dto.ArticuloRequest;
@@ -44,7 +44,7 @@ public class ArticuloController {
 
     private final ArticuloService articuloService;
     private final ArticuloDtoMapper articuloDtoMapper;
-    private final CuentaService cuentaService;
+    private final GetArticuloCuentaByNumeroUseCase getArticuloCuentaByNumeroUseCase;
     
 
     @Operation(summary = "Alta de artículo",
@@ -73,7 +73,7 @@ public class ArticuloController {
                 .map(domain -> {
                     ArticuloResponse dto = articuloDtoMapper.toResponse(domain);
                     if (dto.getNumeroCuenta() != null) {
-                        cuentaService.findByNumeroCuenta(dto.getNumeroCuenta())
+                        getArticuloCuentaByNumeroUseCase.findByNumeroCuenta(dto.getNumeroCuenta())
                                 .ifPresent(dto::setCuenta);
                     }
                     return ResponseEntity.ok(dto);
@@ -87,7 +87,7 @@ public class ArticuloController {
                 .map(domain -> {
                     ArticuloSearchResponse dto = articuloDtoMapper.toSearchResponse(domain);
                     if (dto.getNumeroCuenta() != null) {
-                        cuentaService.findByNumeroCuenta(dto.getNumeroCuenta())
+                        getArticuloCuentaByNumeroUseCase.findByNumeroCuenta(dto.getNumeroCuenta())
                                 .ifPresent(dto::setCuenta);
                     }
                     return dto;
@@ -117,7 +117,7 @@ public class ArticuloController {
                 .map(domain -> {
                     ArticuloResponse dto = articuloDtoMapper.toResponse(domain);
                     if (dto.getNumeroCuenta() != null) {
-                        cuentaService.findByNumeroCuenta(dto.getNumeroCuenta())
+                        getArticuloCuentaByNumeroUseCase.findByNumeroCuenta(dto.getNumeroCuenta())
                                 .ifPresent(dto::setCuenta);
                     }
                     return dto;

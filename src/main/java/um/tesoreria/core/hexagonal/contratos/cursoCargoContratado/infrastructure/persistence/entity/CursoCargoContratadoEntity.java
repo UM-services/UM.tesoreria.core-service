@@ -3,8 +3,6 @@ package um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructur
 import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.entity.ContratadoPersonaEntity;
-import um.tesoreria.core.util.Jsonifier;
 
 import java.math.BigDecimal;
 
@@ -38,17 +36,6 @@ public class CursoCargoContratadoEntity extends Auditable {
     private Integer categoriaId = null;
     private Long cursoCargoNovedadId = null;
     private Byte acreditado = 0;
-
-    @OneToOne(optional = true)
-    @JoinColumns({
-            @JoinColumn(name = "personaId", referencedColumnName = "personaId", insertable = false, updatable = false),
-            @JoinColumn(name = "documentoId", referencedColumnName = "documentoId", insertable = false, updatable = false)
-    })
-    private ContratadoPersonaEntity contratadoPersona = null;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 
     public String getPeriodo() {
         return this.anho + "." + this.mes;

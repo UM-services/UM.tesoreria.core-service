@@ -7,29 +7,22 @@ import org.springframework.transaction.annotation.Transactional;
 import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.BulkContext;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoRepository;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCalculo;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContexto;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContextoMercadoPago;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetalle;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaMotivo;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaPersonaResultado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaResultado;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaSerie;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.AplicarPoliticaPersonaUseCase;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCuotaGateway;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaDetalleRepository;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaProcesoGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service.PoliticaArancelariaElegibilidad;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoContextRepository;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 import um.tesoreria.core.util.CodigoI2of5;
 
 import java.math.BigDecimal;
@@ -60,18 +53,12 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
     private static final byte CONTEXTO_ACTIVO = 1;
     private static final byte CONTEXTO_PENDIENTE = 1;
 
-    private final PersonaService personaService;
-    private final ChequeraSerieRepository chequeraSerieRepository;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraCuotaRepository chequeraCuotaRepository;
-    private final ChequeraPagoRepository chequeraPagoRepository;
-    private final BajaService bajaService;
-    private final BorradorChequeraRepository borradorRepository;
+    private final PoliticaArancelariaProcesoGateway procesoGateway;
+    private final PoliticaArancelariaSerieGateway serieGateway;
+    private final PoliticaArancelariaCuotaGateway cuotaGateway;
     private final PoliticaArancelariaCalculoService calculoService;
-    private final UpdateBarrasUseCase updateBarrasUseCase;
     private final PoliticaArancelariaDetalleRepository detalleRepository;
     private final AuditBulkService auditBulkService;
-    private final MercadoPagoContextRepository mercadoPagoContextRepository;
 
     @Override
     @Transactional
@@ -131,24 +118,16 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
             return;
         }
 
-        var activos = mercadoPagoContextRepository.findAllByChequeraCuotaIdInAndActivo(
-                new ArrayList<>(detallesOk.keySet()), CONTEXTO_ACTIVO);
-        Set<Long> conContexto = new HashSet<>();
-        List<MercadoPagoContext> aGuardar = new ArrayList<>();
-        for (var activo : activos) {
-            conContexto.add(activo.getChequeraCuotaId());
-            if (!Byte.valueOf(CONTEXTO_PENDIENTE).equals(activo.getChanged())) {
-                activo.setChanged(CONTEXTO_PENDIENTE);
-                aGuardar.add(activo);
-            }
-        }
+        Set<Long> conContexto = procesoGateway.marcarContextosPendientes(
+                new ArrayList<>(detallesOk.keySet()));
+        List<PoliticaArancelariaContextoMercadoPago> aGuardar = new ArrayList<>();
         for (var detalle : detallesOk.values()) {
             if (conContexto.contains(detalle.getChequeraCuotaId())
                     || detalle.getVencimiento3Despues() == null
                     || detalle.getImporte3Despues() == null) {
                 continue;
             }
-            aGuardar.add(MercadoPagoContext.builder()
+            aGuardar.add(PoliticaArancelariaContextoMercadoPago.builder()
                     .chequeraCuotaId(detalle.getChequeraCuotaId())
                     .fechaVencimiento(detalle.getVencimiento3Despues())
                     .importe(detalle.getImporte3Despues())
@@ -158,40 +137,37 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                     .build());
         }
         if (!aGuardar.isEmpty()) {
-            mercadoPagoContextRepository.saveAll(aGuardar);
+            procesoGateway.guardarContextosPendientes(aGuardar);
         }
     }
 
     private void procesarDocumento(BigDecimal personaId, Integer documentoId,
                                    PoliticaArancelariaContexto contexto,
                                    PoliticaArancelariaPersonaResultado resultado) {
-        List<ChequeraSerie> series = chequeraSerieRepository
+        List<PoliticaArancelariaSerie> series = serieGateway
                 .findPoliticaByPersonaIdAndDocumentoId(personaId, documentoId);
         if (series.isEmpty()) {
             return;
         }
 
         Set<Long> chequeraIds = series.stream()
-                .map(ChequeraSerie::getChequeraId)
+                .map(PoliticaArancelariaSerie::getChequeraId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(HashSet::new));
         Set<Long> conBaja = chequeraIds.isEmpty() ? Set.of()
-                : bajaService.findAllByChequeraIdIn(new ArrayList<>(chequeraIds)).stream()
-                .map(baja -> baja.getChequeraId())
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+                : procesoGateway.findChequeraIdsConBaja(new ArrayList<>(chequeraIds));
 
         Map<Integer, Set<Long>> conBorrador = series.stream()
                 .filter(serie -> serie.getFacultadId() != null && serie.getChequeraSerieId() != null)
-                .collect(Collectors.groupingBy(ChequeraSerie::getFacultadId,
-                        Collectors.mapping(ChequeraSerie::getChequeraSerieId, Collectors.toSet())))
+                .collect(Collectors.groupingBy(PoliticaArancelariaSerie::getFacultadId,
+                        Collectors.mapping(PoliticaArancelariaSerie::getChequeraSerieId, Collectors.toSet())))
                 .entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
-                        entry -> borradorRepository.findSeriesConBorradorAbierto(
+                        entry -> procesoGateway.findSeriesConBorradorAbierto(
                                 entry.getKey(), entry.getValue())));
 
-        List<ChequeraSerie> procesables = new ArrayList<>();
-        for (ChequeraSerie serie : series) {
+        List<PoliticaArancelariaSerie> procesables = new ArrayList<>();
+        for (PoliticaArancelariaSerie serie : series) {
             if (esBaja(serie, conBaja)) {
                 omitirSerie(resultado, serie, documentoId, PoliticaArancelariaMotivo.CHEQUERA_DE_BAJA);
                 continue;
@@ -213,33 +189,33 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
             procesables.add(serie);
         }
 
-        Map<GrupoKey, List<ChequeraSerie>> grupos = procesables.stream()
+        Map<GrupoKey, List<PoliticaArancelariaSerie>> grupos = procesables.stream()
                 .collect(Collectors.groupingBy(
                         serie -> new GrupoKey(serie.getFacultadId(), serie.getTipoChequeraId(),
                                 serie.getAlternativaId()),
                         LinkedHashMap::new, Collectors.toList()));
 
-        for (Map.Entry<GrupoKey, List<ChequeraSerie>> entry : grupos.entrySet()) {
+        for (Map.Entry<GrupoKey, List<PoliticaArancelariaSerie>> entry : grupos.entrySet()) {
             GrupoKey grupo = entry.getKey();
             List<Long> serieIds = entry.getValue().stream()
-                    .map(ChequeraSerie::getChequeraSerieId)
+                    .map(PoliticaArancelariaSerie::getChequeraSerieId)
                     .filter(Objects::nonNull)
                     .toList();
             if (serieIds.isEmpty()) {
                 continue;
             }
-            List<ChequeraCuota> cuotasGrupo = chequeraCuotaRepository.findAllPoliticaBySeries(
+            List<PoliticaArancelariaCuota> cuotasGrupo = cuotaGateway.findAllPoliticaBySeries(
                     grupo.facultadId(), grupo.tipoChequeraId(), serieIds, grupo.alternativaId());
-            Set<String> cuotasConPago = chequeraPagoRepository.findCuotaKeysBySeries(
+            Set<String> cuotasConPago = procesoGateway.findCuotaKeysBySeries(
                     grupo.facultadId(), grupo.tipoChequeraId(), serieIds);
-            Map<Long, List<ChequeraCuota>> cuotasPorSerie = cuotasGrupo.stream()
-                    .collect(Collectors.groupingBy(ChequeraCuota::getChequeraSerieId));
+            Map<Long, List<PoliticaArancelariaCuota>> cuotasPorSerie = cuotasGrupo.stream()
+                    .collect(Collectors.groupingBy(PoliticaArancelariaCuota::getChequeraSerieId));
 
-            for (ChequeraSerie serie : entry.getValue()) {
-                List<ChequeraCuota> cuotas = cuotasPorSerie.getOrDefault(
+            for (PoliticaArancelariaSerie serie : entry.getValue()) {
+                List<PoliticaArancelariaCuota> cuotas = cuotasPorSerie.getOrDefault(
                         serie.getChequeraSerieId(), List.of());
-                List<ChequeraCuota> cambiadas = new ArrayList<>();
-                for (ChequeraCuota cuota : cuotas) {
+                List<PoliticaArancelariaCuota> cambiadas = new ArrayList<>();
+                for (PoliticaArancelariaCuota cuota : cuotas) {
                     if (!PoliticaArancelariaElegibilidad.esCandidata(cuota, contexto.hoy())) {
                         continue;
                     }
@@ -249,23 +225,26 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                     acumular(resultado, detalle);
                 }
                 if (!cambiadas.isEmpty()) {
-                    chequeraCuotaService.saveAll(cambiadas);
+                    cuotaGateway.saveAll(cambiadas);
                 }
             }
         }
     }
 
-    private PoliticaArancelariaResultado procesarCuota(ChequeraSerie serie, ChequeraCuota candidata,
+    private PoliticaArancelariaResultado procesarCuota(PoliticaArancelariaSerie serie,
+                                                       PoliticaArancelariaCuota candidata,
                                                        Set<String> cuotasConPago, Integer documentoId,
                                                        PoliticaArancelariaContexto contexto,
-                                                       List<ChequeraCuota> cambiadas) {
-        ChequeraCuota cuota;
+                                                       List<PoliticaArancelariaCuota> cambiadas) {
+        PoliticaArancelariaCuota cuota;
         try {
             cuota = contexto.dryRun()
-                    ? chequeraCuotaService.findByChequeraCuotaId(candidata.getChequeraCuotaId())
-                    : chequeraCuotaRepository.findByChequeraCuotaIdForUpdate(candidata.getChequeraCuotaId())
-                    .orElseThrow(() -> new IllegalStateException("No existe la cuota "
-                            + candidata.getChequeraCuotaId()));
+                    ? cuotaGateway.findById(candidata.getChequeraCuotaId())
+                            .orElseThrow(() -> new IllegalStateException("No existe la cuota "
+                                    + candidata.getChequeraCuotaId()))
+                    : cuotaGateway.findByIdForUpdate(candidata.getChequeraCuotaId())
+                            .orElseThrow(() -> new IllegalStateException("No existe la cuota "
+                                    + candidata.getChequeraCuotaId()));
         } catch (RuntimeException e) {
             return omitida(candidata, documentoId, PoliticaArancelariaMotivo.SIN_SERIE);
         }
@@ -307,7 +286,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
             cuota.setManual((byte) 1);
         }
         try {
-            String codigo = updateBarrasUseCase.calculateCodigoBarras(cuota);
+            String codigo = cuotaGateway.calcularCodigoBarras(cuota);
             cuota.setCodigoBarras(codigo);
             cuota.setI2Of5(CodigoI2of5.codificar(codigo));
             resultado.setCodigoBarras(codigo);
@@ -324,7 +303,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
         return resultado;
     }
 
-    private PoliticaArancelariaResultado antesDespues(ChequeraCuota cuota, Integer documentoId,
+    private PoliticaArancelariaResultado antesDespues(PoliticaArancelariaCuota cuota, Integer documentoId,
                                                       PoliticaArancelariaCalculo calculo,
                                                       PoliticaArancelariaContexto contexto) {
         Byte manualDespues = contexto.marcarManual() ? (byte) 1 : cuota.getManual();
@@ -353,7 +332,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                 .build();
     }
 
-    private PoliticaArancelariaResultado omitida(ChequeraCuota cuota, Integer documentoId,
+    private PoliticaArancelariaResultado omitida(PoliticaArancelariaCuota cuota, Integer documentoId,
                                                  PoliticaArancelariaMotivo motivo) {
         return PoliticaArancelariaResultado.builder()
                 .chequeraCuotaId(cuota.getChequeraCuotaId())
@@ -375,7 +354,7 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
                 .build();
     }
 
-    private void omitirSerie(PoliticaArancelariaPersonaResultado resultado, ChequeraSerie serie,
+    private void omitirSerie(PoliticaArancelariaPersonaResultado resultado, PoliticaArancelariaSerie serie,
                              Integer documentoId, PoliticaArancelariaMotivo motivo) {
         resultado.setSeriesOmitidas(resultado.getSeriesOmitidas() + 1);
         resultado.getDetalles().add(PoliticaArancelariaResultado.builder()
@@ -439,19 +418,15 @@ public class PoliticaArancelariaPersonaService implements AplicarPoliticaPersona
     }
 
     private List<Integer> resolverDocumentos(BigDecimal personaId) {
-        return personaService.findAllByNumeroDocumento(personaId).stream()
-                .map(Persona::getDocumentoId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
+        return procesoGateway.findDocumentosPorPersona(personaId);
     }
 
-    private boolean esBaja(ChequeraSerie serie, Set<Long> conBaja) {
+    private boolean esBaja(PoliticaArancelariaSerie serie, Set<Long> conBaja) {
         if (serie.getChequeraId() != null) {
             return conBaja.contains(serie.getChequeraId());
         }
-        return bajaService.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
-                serie.getChequeraSerieId()).isPresent();
+        return procesoGateway.tieneBaja(serie.getFacultadId(), serie.getTipoChequeraId(),
+                serie.getChequeraSerieId());
     }
 
     private record GrupoKey(Integer facultadId, Integer tipoChequeraId, Integer alternativaId) {

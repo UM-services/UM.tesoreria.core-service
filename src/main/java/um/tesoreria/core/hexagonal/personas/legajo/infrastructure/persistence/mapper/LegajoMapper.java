@@ -27,7 +27,6 @@ public class LegajoMapper {
                 .geograficaId(entity.getGeograficaId())
                 .contrasenha(entity.getContrasenha())
                 .intercambio(entity.getIntercambio())
-                .carrera(entity.toCarreraDomain())
                 .build();
     }
 
@@ -38,7 +37,7 @@ public class LegajoMapper {
 
     public LegajoEntity toEntity(Legajo domain) {
         if (domain == null) return null;
-        LegajoEntity entity = LegajoEntity.builder()
+        return LegajoEntity.builder()
                 .legajoId(domain.getLegajoId())
                 .personaId(domain.getPersonaId())
                 .documentoId(domain.getDocumentoId())
@@ -53,8 +52,6 @@ public class LegajoMapper {
                 .contrasenha(domain.getContrasenha())
                 .intercambio(domain.getIntercambio())
                 .build();
-        entity.setCarreraDomain(domain.getCarrera());
-        return entity;
     }
 
     public List<LegajoEntity> toEntity(List<Legajo> domains) {

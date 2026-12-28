@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByUniqueUseCase;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
+import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraClase;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.EstadoMaterias;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.FuenteMaterias;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.domain.model.PeriodoCursada;
@@ -52,7 +52,7 @@ class MateriasInscriptasGatewayAdapterTest {
                         .chequeraSerieId(12345L).lectivoId(37).geograficaId(4)
                         .personaId(new BigDecimal("30123456")).documentoId(2).build()));
         when(getTipoChequeraByIdUseCase.getTipoChequeraById(2)).thenReturn(Optional.of(TipoChequera.builder()
-                .tipoChequeraId(2).claseChequera(ClaseChequera.builder().grado((byte) 1).build()).build()));
+                .tipoChequeraId(2).claseChequera(TipoChequeraClase.builder().grado((byte) 1).build()).build()));
         when(findInscripcionMateriasUseCase.findByAlumno(1, 37, 4, new BigDecimal("30123456"), 2))
                 .thenReturn(Optional.of(new InscripcionMaterias(5, "Plan", "Carrera", "obs",
                         List.of(new MateriaCursada(1, 9, "A", "Materia", 5, 0)))));

@@ -8,13 +8,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEvento;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEventoTipo;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioEventoRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSolicitudRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.ChequeraMessageCheck;
@@ -45,7 +45,7 @@ class EnvioSolicitudServiceTest {
     @Mock
     private EnvioEventoRepository envioEventoRepository;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
+    private EnvioChequeraGateway chequeraGateway;
     @Mock
     private ChequeraMessageCheckService chequeraMessageCheckService;
     @Mock
@@ -62,7 +62,7 @@ class EnvioSolicitudServiceTest {
 
     @Test
     void creaPendienteCuandoLaSerieNoFueEnviada() {
-        when(chequeraSerieService.findByUnique(15, 400, 1567L)).thenReturn(serie((byte) 0));
+        when(chequeraGateway.findSerieByUnique(15, 400, 1567L)).thenReturn(serie((byte) 0));
         when(repository.findByChequeraId(331541L)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -78,7 +78,7 @@ class EnvioSolicitudServiceTest {
 
     @Test
     void creaEnviadaCuandoLaSerieYaTieneElFlag() {
-        when(chequeraSerieService.findByUnique(15, 400, 1567L)).thenReturn(serie((byte) 1));
+        when(chequeraGateway.findSerieByUnique(15, 400, 1567L)).thenReturn(serie((byte) 1));
         when(repository.findByChequeraId(331541L)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -92,7 +92,7 @@ class EnvioSolicitudServiceTest {
     @Test
     void noRepublicaUnaSolicitudYaEnviada() {
         var existente = solicitud(EnvioSolicitudEstado.ENVIADO, 1, null);
-        when(chequeraSerieService.findByUnique(15, 400, 1567L)).thenReturn(serie((byte) 0));
+        when(chequeraGateway.findSerieByUnique(15, 400, 1567L)).thenReturn(serie((byte) 0));
         when(repository.findByChequeraId(331541L)).thenReturn(Optional.of(existente));
 
         var creacion = service.crear(15, 400, 1567L, null, "MANUAL");
@@ -163,7 +163,7 @@ class EnvioSolicitudServiceTest {
 
         service.marcarEnviado(SOLICITUD_ID);
 
-        verify(chequeraSerieService).markSent(15, 400, 1567L);
+        verify(chequeraGateway).markSerieSent(15, 400, 1567L);
         verify(chequeraMessageCheckService).add(any(ChequeraMessageCheck.class));
         verify(envioJobService).registrarAcuse(7L, 331541L, EnvioTareaEstado.ENVIADA, true, null);
     }
@@ -175,7 +175,7 @@ class EnvioSolicitudServiceTest {
 
         service.marcarEnviado(SOLICITUD_ID);
 
-        verifyNoInteractions(chequeraSerieService, chequeraMessageCheckService, envioJobService);
+        verifyNoInteractions(chequeraGateway, chequeraMessageCheckService, envioJobService);
     }
 
     @Test
@@ -299,8 +299,8 @@ class EnvioSolicitudServiceTest {
         return captor.getValue();
     }
 
-    private static ChequeraSerie serie(byte enviado) {
-        return ChequeraSerie.builder()
+    private static EnvioChequeraSerie serie(byte enviado) {
+        return EnvioChequeraSerie.builder()
                 .chequeraId(331541L)
                 .facultadId(15)
                 .tipoChequeraId(400)

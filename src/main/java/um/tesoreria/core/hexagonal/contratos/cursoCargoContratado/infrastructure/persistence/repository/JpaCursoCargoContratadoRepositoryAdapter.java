@@ -27,6 +27,21 @@ public class JpaCursoCargoContratadoRepositoryAdapter implements CursoCargoContr
     }
 
     @Override
+    public List<CursoCargoContratado> findAllByPersonaIdAndDocumentoIdAndAnhoAndMes(BigDecimal personaId,
+                                                                                    Integer documentoId,
+                                                                                    Integer anho, Integer mes) {
+        return jpaCursoCargoContratadoRepository
+                .findAllByPersonaIdAndDocumentoIdAndAnhoAndMes(personaId, documentoId, anho, mes).stream()
+                .map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
+    public List<CursoCargoContratado> findAllByCursoIdAndAnhoAndMes(Long cursoId, Integer anho, Integer mes) {
+        return jpaCursoCargoContratadoRepository.findAllByCursoIdAndAnhoAndMes(cursoId, anho, mes).stream()
+                .map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
     public List<CursoCargoContratado> findAllByCursoIdAndContratoId(Long cursoId, Long contratoId) {
         return jpaCursoCargoContratadoRepository.findAllByCursoIdAndContratoId(cursoId, contratoId).stream()
                 .map(cursoCargoContratadoMapper::toDomainModel).toList();
@@ -45,10 +60,21 @@ public class JpaCursoCargoContratadoRepositoryAdapter implements CursoCargoContr
     }
 
     @Override
+    public CursoCargoContratado save(CursoCargoContratado cargo) {
+        return cursoCargoContratadoMapper.toDomainModel(
+                jpaCursoCargoContratadoRepository.save(cursoCargoContratadoMapper.toEntity(cargo)));
+    }
+
+    @Override
     public List<CursoCargoContratado> saveAll(List<CursoCargoContratado> cargos) {
         return jpaCursoCargoContratadoRepository.saveAll(cargos.stream()
                         .map(cursoCargoContratadoMapper::toEntity).toList())
                 .stream().map(cursoCargoContratadoMapper::toDomainModel).toList();
+    }
+
+    @Override
+    public void deleteByCursoCargoContratadoId(Long cursoCargoContratadoId) {
+        jpaCursoCargoContratadoRepository.deleteByCursoCargoContratadoId(cursoCargoContratadoId);
     }
 
     @Override

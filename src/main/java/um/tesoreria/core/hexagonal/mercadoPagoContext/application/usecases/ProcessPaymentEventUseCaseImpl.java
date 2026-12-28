@@ -1,17 +1,13 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.application.usecases;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.event.PaymentProcessedEvent;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.PagoProcesadoEvento;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.FindByMercadoPagoContextIdUseCase;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.ProcessPaymentEventUseCase;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.in.UpdateMercadoPagoContextUseCase;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.FindReservaVacanteUseCase;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.UpdateReservaVacanteUseCase;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
-import um.tesoreria.core.hexagonal.pagos.pago.domain.ports.in.PagoConsultaUseCase;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPagoGateway;
 
 import java.util.Objects;
 
@@ -21,21 +17,15 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
 
     private final FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase;
     private final UpdateMercadoPagoContextUseCase updateMercadoPagoContextUseCase;
-    private final PagoConsultaUseCase pagoConsultaUseCase;
-    private final FindReservaVacanteUseCase findReservaVacanteUseCase;
-    private final UpdateReservaVacanteUseCase updateReservaVacanteUseCase;
+    private final MercadoPagoPagoGateway pagoGateway;
 
     public ProcessPaymentEventUseCaseImpl(
             FindByMercadoPagoContextIdUseCase findByMercadoPagoContextIdUseCase,
             UpdateMercadoPagoContextUseCase updateMercadoPagoContextUseCase,
-            @Lazy PagoConsultaUseCase pagoConsultaUseCase,
-            FindReservaVacanteUseCase findReservaVacanteUseCase,
-            UpdateReservaVacanteUseCase updateReservaVacanteUseCase) {
+            MercadoPagoPagoGateway pagoGateway) {
         this.findByMercadoPagoContextIdUseCase = findByMercadoPagoContextIdUseCase;
         this.updateMercadoPagoContextUseCase = updateMercadoPagoContextUseCase;
-        this.pagoConsultaUseCase = pagoConsultaUseCase;
-        this.findReservaVacanteUseCase = findReservaVacanteUseCase;
-        this.updateReservaVacanteUseCase = updateReservaVacanteUseCase;
+        this.pagoGateway = pagoGateway;
     }
 
     /**
@@ -55,7 +45,7 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
      * descarta (ver {@link #eventoDesactualizado}).
      */
     @Override
-    public void processPaymentEvent(PaymentProcessedEvent event) {
+    public void processPaymentEvent(PagoProcesadoEvento event) {
         log.debug("\n\nProcessing payment event for contextId: {}\n\n", event.getMercadoPagoContextId());
         var context = findByMercadoPagoContextIdUseCase.findByMercadoPagoContextId(event.getMercadoPagoContextId());
 
@@ -69,7 +59,7 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
         if (context.getReservaVacanteId() != null) {
             // Es un pago de reserva de vacante
             if (!Objects.equals(context.getReservaVacanteId(), event.getReservaVacanteId())) {
-                log.error("Mismatch reservaVacanteId for contextId: {} (context: {}, event: {})", 
+                log.error("Mismatch reservaVacanteId for contextId: {} (context: {}, event: {})",
                         event.getMercadoPagoContextId(), context.getReservaVacanteId(), event.getReservaVacanteId());
                 return;
             }
@@ -77,9 +67,7 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
             context = aplicarDatosDelPago(context, event);
 
             if ("approved".equals(context.getStatus())) {
-                ReservaVacante reservaVacante = findReservaVacanteUseCase.findByReservaVacanteId(context.getReservaVacanteId());
-                reservaVacante.setEstado("pagado");
-                updateReservaVacanteUseCase.update(reservaVacante, context.getReservaVacanteId());
+                pagoGateway.marcarReservaComoPagada(context.getReservaVacanteId());
                 log.info("ReservaVacante {} marked as paid.", context.getReservaVacanteId());
             }
         } else {
@@ -92,12 +80,12 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
             context = aplicarDatosDelPago(context, event);
 
             if ("approved".equals(context.getStatus())) {
-                pagoConsultaUseCase.registraPagoMP(context.getMercadoPagoContextId());
+                pagoGateway.registrarPagoMercadoPago(context.getMercadoPagoContextId());
             }
         }
     }
 
-    private MercadoPagoContext aplicarDatosDelPago(MercadoPagoContext context, PaymentProcessedEvent event) {
+    private MercadoPagoContext aplicarDatosDelPago(MercadoPagoContext context, PagoProcesadoEvento event) {
         context.setIdMercadoPago(event.getPaymentId());
         context.setPayment(event.getPaymentJson());
         context.setImportePagado(event.getTransactionAmount());
@@ -116,7 +104,7 @@ public class ProcessPaymentEventUseCaseImpl implements ProcessPaymentEventUseCas
      * Un evento es viejo si trae {@code dateLastUpdated} y es anterior al último aplicado. Los
      * eventos sin el campo (productor anterior a la fase 3) se aplican como siempre.
      */
-    private boolean eventoDesactualizado(MercadoPagoContext context, PaymentProcessedEvent event) {
+    private boolean eventoDesactualizado(MercadoPagoContext context, PagoProcesadoEvento event) {
         return event.getDateLastUpdated() != null
                 && context.getDateLastUpdated() != null
                 && event.getDateLastUpdated().isBefore(context.getDateLastUpdated());

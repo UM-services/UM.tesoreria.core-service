@@ -4,13 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuotaInconsistencia;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.exception.CodigosBarrasInconsistentesException;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.ClickPagosLayout;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.application.layout.DebitoDirectoLayout;
@@ -25,6 +18,9 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Cuota
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.CuotaReferencia;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.DebitoPendiente;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.FilaPublicacionSantander;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionCuota;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionInconsistenciaCuota;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.GeneracionSerie;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.InconsistenciaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.LineaGeneracion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.PreviewGeneracion;
@@ -36,6 +32,7 @@ import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.Solic
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.model.SolicitudReprogramacion;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.CuotaDeudaRepository;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.DebitoGeneracionRepository;
+import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.GeneracionArchivoGateway;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PagarFileGenerator;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.PayPerTicFileGenerator;
 import um.tesoreria.core.hexagonal.cobranza.generacionArchivo.domain.ports.out.SantanderEfectivoFileGenerator;
@@ -76,9 +73,7 @@ public class GeneracionArchivoService {
     private final PagarFileGenerator pagarFileGenerator;
     private final PayPerTicFileGenerator payPerTicFileGenerator;
     private final SantanderEfectivoFileGenerator santanderEfectivoFileGenerator;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraPagoService chequeraPagoService;
+    private final GeneracionArchivoGateway gateway;
 
     public PreviewGeneracion preview(SolicitudGeneracion solicitud) {
         validarPeriodo(solicitud);
@@ -155,7 +150,7 @@ public class GeneracionArchivoService {
         for (DebitoPendiente debito : debitoGeneracionRepository.findPendientes(
                 solicitud.desde(), solicitud.hasta(), solicitud.soloSantander(),
                 solicitud.soloOtrosBancos(), DEBITO_TIPO_DIRECTO)) {
-            ChequeraCuota cuota = buscarCuota(debito);
+            GeneracionCuota cuota = buscarCuota(debito);
             if (cuota == null || tienePago(debito) || cuota.getVencimiento1() == null
                     || cuota.getVencimiento1().isAfter(solicitud.fechaVencimiento())) {
                 omitidos++;
@@ -170,7 +165,8 @@ public class GeneracionArchivoService {
                     || cuota.getVencimiento3().isBefore(cuota.getVencimiento2().plusDays(1))) {
                 cuota.setVencimiento3(cuota.getVencimiento2().plusDays(1));
             }
-            chequeraCuotaService.update(cuota, cuota.getChequeraCuotaId());
+            gateway.actualizarVencimientosCuota(cuota.getChequeraCuotaId(), cuota.getVencimiento1(),
+                    cuota.getVencimiento2(), cuota.getVencimiento3());
             debitoGeneracionRepository.findAllAsociados(debito.getFacultadId(), debito.getTipoChequeraId(),
                             debito.getChequeraSerieId(), debito.getProductoId(), debito.getAlternativaId(),
                             debito.getCuotaId())
@@ -207,7 +203,7 @@ public class GeneracionArchivoService {
         for (DebitoPendiente debito : debitoGeneracionRepository.findPendientes(
                 solicitud.desde(), solicitud.hasta(), solicitud.soloSantander(),
                 solicitud.soloOtrosBancos(), DEBITO_TIPO_DIRECTO)) {
-            ChequeraCuota cuota = buscarCuota(debito);
+            GeneracionCuota cuota = buscarCuota(debito);
             if (cuota == null) {
                 inconsistencias.add(InconsistenciaGeneracion.datosDebito(debito.getDebitoId(),
                         "No existe la cuota del débito", referencia(debito, null)));
@@ -235,7 +231,7 @@ public class GeneracionArchivoService {
         int excluidos = 0;
         for (DebitoPendiente debito : debitoGeneracionRepository.findNoEnviadosAltas(
                 solicitud.desde(), solicitud.hasta(), DEBITO_TIPO_VISA)) {
-            ChequeraCuota cuota = buscarCuota(debito);
+            GeneracionCuota cuota = buscarCuota(debito);
             if (cuota == null) {
                 inconsistencias.add(InconsistenciaGeneracion.datosDebito(debito.getDebitoId(),
                         "No existe la cuota del débito", referencia(debito, null)));
@@ -382,7 +378,7 @@ public class GeneracionArchivoService {
         for (DebitoPendiente debito : debitoGeneracionRepository.findPendientes(
                 solicitud.desde(), solicitud.hasta(), solicitud.soloSantander(),
                 solicitud.soloOtrosBancos(), DEBITO_TIPO_DIRECTO)) {
-            ChequeraCuota cuota = buscarCuota(debito);
+            GeneracionCuota cuota = buscarCuota(debito);
             if (cuota == null || (cuota.getBaja() != null && cuota.getBaja() != 0)
                     || cuota.getImporte1() == null || cuota.getImporte1().compareTo(BigDecimal.ZERO) <= 0
                     || tienePago(debito)) {
@@ -393,7 +389,7 @@ public class GeneracionArchivoService {
                 debitoGeneracionRepository.actualizarCbu(debito.getDebitoId(), cbu);
                 debito.setCbu(cbu);
             }
-            ChequeraSerie serie = buscarSerie(debito);
+            GeneracionSerie serie = buscarSerie(debito);
             String documentoId = serie == null || serie.getDocumentoId() == null
                     ? "" : String.valueOf(serie.getDocumentoId());
             String personaId = serie == null || serie.getPersonaId() == null
@@ -419,11 +415,11 @@ public class GeneracionArchivoService {
         lineas.add(DebitoVisaLayout.header(hoy, hora));
         for (DebitoPendiente debito : debitoGeneracionRepository.findNoEnviadosAltas(
                 solicitud.desde(), solicitud.hasta(), DEBITO_TIPO_VISA)) {
-            ChequeraCuota cuota = buscarCuota(debito);
+            GeneracionCuota cuota = buscarCuota(debito);
             if (cuota == null || (cuota.getBaja() != null && cuota.getBaja() != 0)) {
                 continue;
             }
-            ChequeraSerie serie = buscarSerie(debito);
+            GeneracionSerie serie = buscarSerie(debito);
             Integer claseChequeraId = serie == null || serie.getTipoChequera() == null
                     ? null : serie.getTipoChequera().getClaseChequeraId();
             boolean primerEnvio = !debitoGeneracionRepository.existsEnviadoByCuota(
@@ -441,27 +437,27 @@ public class GeneracionArchivoService {
                 BigDecimal.valueOf(totalImporte));
     }
 
-    private ChequeraCuota buscarCuota(DebitoPendiente debito) {
+    private GeneracionCuota buscarCuota(DebitoPendiente debito) {
         try {
-            return chequeraCuotaService.findByUnique(debito.getFacultadId(), debito.getTipoChequeraId(),
+            return gateway.findCuotaByUnique(debito.getFacultadId(), debito.getTipoChequeraId(),
                     debito.getChequeraSerieId(), debito.getProductoId(), debito.getAlternativaId(),
-                    debito.getCuotaId());
+                    debito.getCuotaId()).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private ChequeraSerie buscarSerie(DebitoPendiente debito) {
+    private GeneracionSerie buscarSerie(DebitoPendiente debito) {
         try {
-            return chequeraSerieService.findByUnique(debito.getFacultadId(), debito.getTipoChequeraId(),
-                    debito.getChequeraSerieId());
-        } catch (ChequeraSerieException e) {
+            return gateway.findSerieByUnique(debito.getFacultadId(), debito.getTipoChequeraId(),
+                    debito.getChequeraSerieId()).orElse(null);
+        } catch (RuntimeException e) {
             return null;
         }
     }
 
     private boolean tienePago(DebitoPendiente debito) {
-        return chequeraPagoService.isPagado(debito.getFacultadId(), debito.getTipoChequeraId(),
+        return gateway.isPagado(debito.getFacultadId(), debito.getTipoChequeraId(),
                 debito.getChequeraSerieId(), debito.getProductoId(), debito.getAlternativaId(),
                 debito.getCuotaId());
     }
@@ -476,8 +472,8 @@ public class GeneracionArchivoService {
                 null, null, null, null);
     }
 
-    private LineaGeneracion linea(DebitoPendiente debito, ChequeraCuota cuota) {
-        ChequeraSerie serie = buscarSerie(debito);
+    private LineaGeneracion linea(DebitoPendiente debito, GeneracionCuota cuota) {
+        GeneracionSerie serie = buscarSerie(debito);
         return new LineaGeneracion(debito.getFacultadId(), debito.getTipoChequeraId(),
                 debito.getChequeraSerieId(), debito.getProductoId(), debito.getAlternativaId(),
                 debito.getCuotaId(), cuota.getMes(), cuota.getAnho(), cuota.getImporte1(),
@@ -492,7 +488,7 @@ public class GeneracionArchivoService {
                 debito.getFechaVencimiento());
     }
 
-    private String nombrePersona(ChequeraSerie serie) {
+    private String nombrePersona(GeneracionSerie serie) {
         if (serie == null || serie.getPersona() == null) {
             return null;
         }
@@ -542,7 +538,7 @@ public class GeneracionArchivoService {
      */
     public List<InconsistenciaGeneracion> inconsistenciasPeriodo(OffsetDateTime desde, OffsetDateTime hasta) {
         Map<Long, List<Deteccion>> detecciones = new LinkedHashMap<>();
-        for (ChequeraCuotaInconsistencia cuota : chequeraCuotaService.findAllInconsistenciasResumen(desde, hasta)) {
+        for (GeneracionInconsistenciaCuota cuota : gateway.findInconsistenciasResumen(desde, hasta)) {
             List<Deteccion> encontradas = detectar(cuota);
             if (!encontradas.isEmpty()) {
                 detecciones.put(cuota.chequeraCuotaId(), encontradas);
@@ -551,13 +547,13 @@ public class GeneracionArchivoService {
         if (detecciones.isEmpty()) {
             return List.of();
         }
-        Map<Long, ChequeraCuota> completas = chequeraCuotaService
-                .findAllById(new ArrayList<>(detecciones.keySet()))
+        Map<Long, GeneracionCuota> completas = gateway
+                .findCuotasByIds(new ArrayList<>(detecciones.keySet()))
                 .stream()
-                .collect(Collectors.toMap(ChequeraCuota::getChequeraCuotaId, cuota -> cuota));
+                .collect(Collectors.toMap(GeneracionCuota::getChequeraCuotaId, cuota -> cuota));
         List<InconsistenciaGeneracion> resultado = new ArrayList<>();
         detecciones.forEach((chequeraCuotaId, encontradas) -> {
-            ChequeraCuota completa = completas.get(chequeraCuotaId);
+            GeneracionCuota completa = completas.get(chequeraCuotaId);
             CuotaReferencia referencia = completa == null ? null : referencia(completa);
             for (Deteccion deteccion : encontradas) {
                 resultado.add(new InconsistenciaGeneracion(chequeraCuotaId, null,
@@ -567,7 +563,7 @@ public class GeneracionArchivoService {
         return resultado;
     }
 
-    private List<Deteccion> detectar(ChequeraCuotaInconsistencia cuota) {
+    private List<Deteccion> detectar(GeneracionInconsistenciaCuota cuota) {
         List<Deteccion> resultado = new ArrayList<>();
         for (String descripcion : FacturacionBarcodeValidator.inconsistencias(aCuotaDeuda(cuota))) {
             resultado.add(new Deteccion(descripcion, SeveridadInconsistencia.BLOQUEANTE,
@@ -603,7 +599,7 @@ public class GeneracionArchivoService {
         }
     }
 
-    private CuotaDeuda aCuotaDeuda(ChequeraCuotaInconsistencia cuota) {
+    private CuotaDeuda aCuotaDeuda(GeneracionInconsistenciaCuota cuota) {
         return CuotaDeuda.builder()
                 .chequeraCuotaId(cuota.chequeraCuotaId())
                 .chequeraId(cuota.chequeraId())
@@ -713,7 +709,7 @@ public class GeneracionArchivoService {
                 cuota.getAnho(), cuota.getVencimiento1(), cuota.getImporte1(), cuota.getCodigoBarras());
     }
 
-    private CuotaReferencia referencia(ChequeraCuota cuota) {
+    private CuotaReferencia referencia(GeneracionCuota cuota) {
         var serie = cuota.getChequeraSerie();
         return new CuotaReferencia(cuota.getChequeraId(), cuota.getFacultadId(),
                 cuota.getFacultad() == null ? null : cuota.getFacultad().getNombre(),
@@ -733,8 +729,8 @@ public class GeneracionArchivoService {
                 cuota.getVencimiento1(), cuota.getImporte1(), cuota.getCodigoBarras());
     }
 
-    private CuotaReferencia referencia(DebitoPendiente debito, ChequeraCuota cuota) {
-        ChequeraSerie serie = buscarSerie(debito);
+    private CuotaReferencia referencia(DebitoPendiente debito, GeneracionCuota cuota) {
+        GeneracionSerie serie = buscarSerie(debito);
         return new CuotaReferencia(serie == null ? null : serie.getChequeraId(),
                 debito.getFacultadId(),
                 serie == null || serie.getFacultad() == null ? null : serie.getFacultad().getNombre(),

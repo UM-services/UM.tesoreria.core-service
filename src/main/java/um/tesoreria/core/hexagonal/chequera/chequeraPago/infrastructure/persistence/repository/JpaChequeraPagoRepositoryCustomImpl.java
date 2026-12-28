@@ -4,22 +4,28 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Repository;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPagoPlanilla;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.persistence.entity.ChequeraPagoEntity;
+import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.ports.in.GetAllTipoPagoUseCase;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class JpaChequeraPagoRepositoryCustomImpl implements JpaChequeraPagoRepositoryCustom {
 
     private final EntityManager entityManager;
+    private final ObjectProvider<GetAllTipoPagoUseCase> getAllTipoPagoUseCaseProvider;
 
-    public JpaChequeraPagoRepositoryCustomImpl(EntityManager entityManager) {
+    public JpaChequeraPagoRepositoryCustomImpl(EntityManager entityManager,
+                                               ObjectProvider<GetAllTipoPagoUseCase> getAllTipoPagoUseCaseProvider) {
         this.entityManager = entityManager;
+        this.getAllTipoPagoUseCaseProvider = getAllTipoPagoUseCaseProvider;
     }
 
     @Override
@@ -31,12 +37,12 @@ public class JpaChequeraPagoRepositoryCustomImpl implements JpaChequeraPagoRepos
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<ChequeraPagoEntity> query = cb.createQuery(ChequeraPagoEntity.class);
         Root<ChequeraPagoEntity> pago = query.from(ChequeraPagoEntity.class);
-        Join<ChequeraPagoEntity, Object> cuota = pago.join("chequeraCuota", JoinType.INNER);
         query.select(pago).distinct(true);
         query.where(
                 cb.equal(pago.get("facultadId"), facultadId),
                 cb.equal(pago.get("tipoChequeraId"), tipoChequeraId),
-                cuota.get("chequeraSerieId").in(chequeraSerieIds));
+                pago.get("chequeraSerieId").in(chequeraSerieIds),
+                cb.isNotNull(pago.get("chequeraCuotaId")));
 
         return entityManager.createQuery(query).getResultList();
     }
@@ -47,11 +53,18 @@ public class JpaChequeraPagoRepositoryCustomImpl implements JpaChequeraPagoRepos
         if (chequeraSerieIds == null || chequeraSerieIds.isEmpty()) {
             return List.of();
         }
+        Map<Integer, String> tiposPago = new HashMap<>();
+        var tipoPagoUseCase = getAllTipoPagoUseCaseProvider.getIfAvailable();
+        if (tipoPagoUseCase != null) {
+            for (var tipo : tipoPagoUseCase.getAllTipoPago()) {
+                if (tipo.getTipoPagoId() != null) {
+                    tiposPago.put(tipo.getTipoPagoId(), tipo.getNombre());
+                }
+            }
+        }
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = cb.createTupleQuery();
         Root<ChequeraPagoEntity> pago = query.from(ChequeraPagoEntity.class);
-        Join<ChequeraPagoEntity, Object> tipoPago = pago.join("tipoPago", JoinType.LEFT);
-        Join<ChequeraPagoEntity, Object> cuota = pago.join("chequeraCuota", JoinType.INNER);
 
         query.multiselect(
                 pago.get("chequeraPagoId").alias("chequeraPagoId"),
@@ -72,19 +85,23 @@ public class JpaChequeraPagoRepositoryCustomImpl implements JpaChequeraPagoRepos
                 pago.get("anho").alias("anho"),
                 pago.get("fecha").alias("fecha"),
                 pago.get("importe").alias("importe"),
-                tipoPago.get("nombre").alias("tipoPagoNombre"),
+                pago.get("tipoPagoId").alias("tipoPagoId"),
                 cb.nullLiteral(String.class).alias("emailInstitucional"),
                 cb.nullLiteral(String.class).alias("emailPersonal"));
 
         query.where(
                 cb.equal(pago.get("facultadId"), facultadId),
                 cb.equal(pago.get("tipoChequeraId"), tipoChequeraId),
-                cuota.get("chequeraSerieId").in(chequeraSerieIds));
+                pago.get("chequeraSerieId").in(chequeraSerieIds),
+                cb.isNotNull(pago.get("chequeraCuotaId")));
 
-        return entityManager.createQuery(query).getResultList().stream().map(this::toPlanilla).toList();
+        return entityManager.createQuery(query).getResultList().stream()
+                .map(row -> toPlanilla(row, tiposPago))
+                .toList();
     }
 
-    private ChequeraPagoPlanilla toPlanilla(Tuple row) {
+    private ChequeraPagoPlanilla toPlanilla(Tuple row, Map<Integer, String> tiposPago) {
+        Integer tipoPagoId = row.get("tipoPagoId", Integer.class);
         return ChequeraPagoPlanilla.builder()
                 .chequeraPagoId(row.get("chequeraPagoId", Long.class))
                 .facultadId(row.get("facultadId", Integer.class))
@@ -104,7 +121,7 @@ public class JpaChequeraPagoRepositoryCustomImpl implements JpaChequeraPagoRepos
                 .anho(row.get("anho", Integer.class))
                 .fecha(row.get("fecha", java.time.OffsetDateTime.class))
                 .importe(row.get("importe", java.math.BigDecimal.class))
-                .tipoPagoNombre(orEmpty(row.get("tipoPagoNombre", String.class)))
+                .tipoPagoNombre(orEmpty(tipoPagoId == null ? null : tiposPago.get(tipoPagoId)))
                 .emailInstitucional(orEmpty(row.get("emailInstitucional", String.class)))
                 .emailPersonal(orEmpty(row.get("emailPersonal", String.class)))
                 .build();

@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.emision.application.service.CuotaReferenciaService;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.exception.PoliticaArancelariaException;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaAltaResumen;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetalleFiltro;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaDetallePage;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaFiltro;
@@ -14,12 +14,10 @@ import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.Pol
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaJobTarea;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.PoliticaArancelariaMasivaUseCase;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCalculoGateway;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaDetalleRepository;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaJobRepository;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraAltaResumen;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieAltaService;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -39,9 +37,8 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
 
     private final PoliticaArancelariaJobRepository jobRepository;
     private final PoliticaArancelariaDetalleRepository detalleRepository;
-    private final ChequeraSerieAltaService chequeraSerieAltaService;
-    private final LectivoService lectivoService;
-    private final CuotaReferenciaService cuotaReferenciaService;
+    private final PoliticaArancelariaSerieGateway serieGateway;
+    private final PoliticaArancelariaCalculoGateway calculoGateway;
     private final PoliticaArancelariaCalculoService calculoService;
     private final PoliticaArancelariaMasivaProperties properties;
     private final Clock clock;
@@ -55,12 +52,12 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
             throw new PoliticaArancelariaException(PoliticaArancelariaException.CORRIDA_EN_CURSO,
                     "Ya hay una corrida de P.A. pendiente o en proceso");
         }
-        cuotaReferenciaService.invalidar();
+        calculoGateway.invalidarReferencias();
         calculoService.limpiarCache();
 
         Map<PersonaKey, PersonaKey> personas = new LinkedHashMap<>();
-        List<ChequeraAltaResumen> altas = chequeraSerieAltaService.findAllByLectivoId(lectivoId);
-        for (ChequeraAltaResumen alta : altas) {
+        List<PoliticaArancelariaAltaResumen> altas = serieGateway.findAllAltasResumenByLectivoId(lectivoId);
+        for (PoliticaArancelariaAltaResumen alta : altas) {
             if (filtro.getFacultadId() != null
                     && !Objects.equals(filtro.getFacultadId(), alta.getFacultadId())) {
                 continue;
@@ -172,10 +169,9 @@ public class PoliticaArancelariaMasivaService implements PoliticaArancelariaMasi
             return pedido;
         }
         try {
-            return lectivoService.findByFecha(OffsetDateTime.now(clock)).getLectivoId();
+            return calculoGateway.findLectivoIdByFecha(OffsetDateTime.now(clock));
         } catch (RuntimeException e) {
-            return lectivoService.findLast()
-                    .map(Lectivo::getLectivoId)
+            return calculoGateway.findLastLectivoId()
                     .orElseThrow(() -> new PoliticaArancelariaException(
                             PoliticaArancelariaException.SIN_LECTIVO,
                             "No se pudo resolver el lectivo corriente"));

@@ -1,14 +1,14 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.comprobante.infrastructure.web.mapper.ComprobanteDtoMapper;
-import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.mapper.ProveedorDtoMapper;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.CompraImpresion;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoDetalle;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.AnulacionComprobanteResponse;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.CompraImpresionResponse;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.OrdenPagoImpresionResponse;
@@ -18,9 +18,6 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.we
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.ProveedorMovimientoResumenResponse;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.ProveedorPagoAplicadoResponse;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.dto.ProveedorValorResponse;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -28,16 +25,6 @@ import java.util.stream.Collectors;
 
 @Component
 public class ProveedorMovimientoDtoMapper {
-
-    private final ComprobanteDtoMapper comprobanteDtoMapper;
-    private final ProveedorDtoMapper proveedorDtoMapper;
-    private final GeograficaDtoMapper geograficaDtoMapper;
-
-    public ProveedorMovimientoDtoMapper(ComprobanteDtoMapper comprobanteDtoMapper, ProveedorDtoMapper proveedorDtoMapper, GeograficaDtoMapper geograficaDtoMapper) {
-        this.comprobanteDtoMapper = comprobanteDtoMapper;
-        this.proveedorDtoMapper = proveedorDtoMapper;
-        this.geograficaDtoMapper = geograficaDtoMapper;
-    }
 
     public ProveedorMovimiento toDomain(ProveedorMovimientoRequest request) {
         if (request == null) return null;
@@ -87,11 +74,13 @@ public class ProveedorMovimientoDtoMapper {
                 .conCargo(domain.getConCargo())
                 .solicitaFactura(domain.getSolicitaFactura())
                 .geograficaId(domain.getGeograficaId())
-                .comprobante(comprobanteDtoMapper.toResponse(domain.getComprobante()))
-                .proveedor(proveedorDtoMapper.toResponse(domain.getProveedor()))
-                .geografica(geograficaDtoMapper.toResponse(domain.getGeografica()))
-                .proveedorArticulos(domain.getProveedorArticulos() != null ? domain.getProveedorArticulos().stream().map(a -> a).collect(Collectors.toList()) : null)
-                .ordenPagos(domain.getOrdenPagos() != null ? domain.getOrdenPagos().stream().map(p -> p).collect(Collectors.toList()) : null)
+                .comprobante(domain.getComprobante())
+                .proveedor(domain.getProveedor())
+                .geografica(domain.getGeografica())
+                .proveedorArticulos(domain.getProveedorArticulos() != null
+                        ? domain.getProveedorArticulos().stream().map(a -> a).collect(Collectors.toList()) : null)
+                .ordenPagos(domain.getOrdenPagos() != null
+                        ? domain.getOrdenPagos().stream().map(p -> p).collect(Collectors.toList()) : null)
                 .build();
     }
 

@@ -70,15 +70,17 @@ class JpaChequeraPagoRepositoryQueryTest {
     }
 
     @Test
-    void laConsultaConGrafoDevuelveLaCuota() {
+    void laConsultaPorClavesDevuelveLosPagosDeLaSerie() {
         seedPago();
         entityManager.clear();
 
         var pagos = repository
                 .findWithGraphByFacultadIdAndTipoChequeraIdAndChequeraSerieIdIn(14, 38, List.of(5L));
 
-        assertThat(pagos).singleElement().satisfies(pago ->
-                assertThat(pago.getChequeraCuota().getChequeraSerieId()).isEqualTo(5L));
+        assertThat(pagos).singleElement().satisfies(pago -> {
+            assertThat(pago.getChequeraCuotaId()).isNotNull();
+            assertThat(pago.getChequeraSerieId()).isEqualTo(5L);
+        });
     }
 
     private ChequeraCuotaEntity seedPago() {

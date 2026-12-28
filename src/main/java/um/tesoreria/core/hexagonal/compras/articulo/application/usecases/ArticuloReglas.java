@@ -2,7 +2,7 @@ package um.tesoreria.core.hexagonal.compras.articulo.application.usecases;
 
 import um.tesoreria.core.hexagonal.compras.articulo.application.exception.ArticuloValidationException;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.out.ArticuloCuentaGateway;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -124,9 +124,9 @@ final class ArticuloReglas {
      * {@link #normalizarNumeros}: la cuenta se busca por id y un BigDecimal con otra escala no sería igual.
      * La FK {@code articulos_ibfk_1} sigue de respaldo si otro borra la cuenta entre la consulta y la escritura.
      */
-    static void validarCuentaExistente(Articulo articulo, GetCuentaByNumeroCuentaUseCase cuentas) {
+    static void validarCuentaExistente(Articulo articulo, ArticuloCuentaGateway cuentas) {
         var numeroCuenta = articulo.getNumeroCuenta();
-        if (numeroCuenta != null && cuentas.getCuentaByNumeroCuenta(numeroCuenta).isEmpty()) {
+        if (numeroCuenta != null && cuentas.findByNumeroCuenta(numeroCuenta).isEmpty()) {
             throw new ArticuloValidationException("numeroCuenta", ArticuloValidationException.CUENTA_INEXISTENTE);
         }
     }

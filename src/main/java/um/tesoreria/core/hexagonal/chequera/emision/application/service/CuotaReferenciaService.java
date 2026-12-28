@@ -3,22 +3,20 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuotaDiseno;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuotaReal;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionReferencia;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoReferenciaCandidato;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.in.CuotaReferenciaUseCase;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReferenciaCuotaResolver;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequeraLectivoSede;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.ports.in.TipoChequeraLectivoSedeUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,17 +39,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class CuotaReferenciaService {
+public class CuotaReferenciaService implements CuotaReferenciaUseCase {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraSerieService chequeraSerieService;
-    private final LectivoCuotaService lectivoCuotaService;
-    private final LectivoService lectivoService;
-    private final ArancelPorcentajeService arancelPorcentajeService;
-    // Vista legacy de tipos con diseño por facultad/lectivo/sede (sólo lectura).
-    private final TipoChequeraLectivoSedeUseCase tipoChequeraLectivoSedeService;
+    private final EmisionCuotaGateway cuotaGateway;
+    private final EmisionSerieGateway serieGateway;
+    private final EmisionCatalogoGateway catalogoGateway;
 
     private final Map<String, Candidatos> candidatosCache = new ConcurrentHashMap<>();
     private final Map<String, BigDecimal> porcentajesCache = new ConcurrentHashMap<>();
@@ -59,6 +53,20 @@ public class CuotaReferenciaService {
     public ReferenciaCuota resolver(SeleccionReferencia seleccion, LocalDate hoy,
                                     Integer lectivoCorriente) {
         return resolver(seleccion, hoy, lectivoCorriente, null);
+    }
+
+    @Override
+    public Referencia resolver(Seleccion seleccion, LocalDate hoy, Integer lectivoCorriente) {
+        if (seleccion == null) {
+            return Referencia.sinReferencia();
+        }
+        ReferenciaCuota resultado = resolver(new SeleccionReferencia(
+                seleccion.personaId(), seleccion.documentoId(), seleccion.facultadId(),
+                seleccion.tipoChequeraId(), seleccion.alternativaId(), seleccion.chequeraSerieId(),
+                seleccion.productoId(), seleccion.cuotaId(), seleccion.arancelTipoId(),
+                seleccion.arancelTipoSerieId(), seleccion.becaPorcentaje()), hoy, lectivoCorriente);
+        return new Referencia(resultado.chequeraCuotaId(), resultado.key(), resultado.regla(),
+                resultado.origen(), resultado.valor());
     }
 
     public ReferenciaCuota resolver(SeleccionReferencia seleccion, LocalDate hoy,
@@ -98,15 +106,15 @@ public class CuotaReferenciaService {
         }
         Integer lectivo = lectivoCorriente != null ? lectivoCorriente : resolverLectivo(hoy);
         int geo = geograficaId == null ? 0 : geograficaId;
-        return tipoChequeraLectivoSedeService
-                .findAllByDisenho(seleccion.facultadId(), lectivo, geo)
+        return catalogoGateway.tiposReferencia(seleccion.facultadId(), lectivo, geo)
                 .stream()
                 .filter(tipo -> !Objects.equals(tipo.getTipoChequeraId(), seleccion.tipoChequeraId()))
-                .sorted(Comparator.comparing(TipoChequeraLectivoSede::getTipoChequeraId))
+                .sorted(Comparator.comparing(TipoChequeraEmision::getTipoChequeraId))
                 .map(tipo -> candidato(seleccion, tipo, lectivo, hoy))
                 .toList();
     }
 
+    @Override
     public void invalidar() {
         candidatosCache.clear();
         porcentajesCache.clear();
@@ -115,13 +123,13 @@ public class CuotaReferenciaService {
     private Candidatos cargar(SeleccionReferencia seleccion, Integer lectivo, Integer tipoDiseno) {
         List<ReferenciaCuotaReal> mismaSerie = new ArrayList<>();
         if (seleccion.chequeraSerieId() != null) {
-            ChequeraSerie serie = chequeraSerieService.findByUnique(seleccion.facultadId(),
+            SerieEmision serie = serieGateway.serieByUnique(seleccion.facultadId(),
                     seleccion.tipoChequeraId(), seleccion.chequeraSerieId());
             mismaSerie.addAll(reales(seleccion, serie));
         }
 
-        List<ReferenciaCuotaDiseno> diseno = lectivoCuotaService
-                .findAllByFacultadLectivoTipo(seleccion.facultadId(), lectivo, tipoDiseno)
+        List<ReferenciaCuotaDiseno> diseno = catalogoGateway
+                .diseno(seleccion.facultadId(), lectivo, tipoDiseno)
                 .stream()
                 .filter(cuota -> Objects.equals(cuota.getAlternativaId(), seleccion.alternativaId()))
                 .map(this::diseno)
@@ -131,11 +139,10 @@ public class CuotaReferenciaService {
     }
 
     private TipoReferenciaCandidato candidato(SeleccionReferencia seleccion,
-                                              TipoChequeraLectivoSede tipo, Integer lectivo,
+                                              TipoChequeraEmision tipo, Integer lectivo,
                                               LocalDate hoy) {
-        List<ReferenciaCuotaDiseno> diseno = lectivoCuotaService
-                .findAllByFacultadLectivoTipo(seleccion.facultadId(), lectivo,
-                        tipo.getTipoChequeraId())
+        List<ReferenciaCuotaDiseno> diseno = catalogoGateway
+                .diseno(seleccion.facultadId(), lectivo, tipo.getTipoChequeraId())
                 .stream()
                 .filter(cuota -> Objects.equals(cuota.getAlternativaId(), seleccion.alternativaId()))
                 .map(this::diseno)
@@ -147,13 +154,12 @@ public class CuotaReferenciaService {
                 tipo.getSede(), seleccion.alternativaId(), valor, referencia.presente());
     }
 
-    private List<ReferenciaCuotaReal> reales(SeleccionReferencia seleccion, ChequeraSerie serie) {
+    private List<ReferenciaCuotaReal> reales(SeleccionReferencia seleccion, SerieEmision serie) {
         if (serie == null || serie.getChequeraSerieId() == null) {
             return List.of();
         }
-        return chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                        seleccion.facultadId(), seleccion.tipoChequeraId(),
+        return cuotaGateway
+                .cuotasBySerieAlternativa(seleccion.facultadId(), seleccion.tipoChequeraId(),
                         serie.getChequeraSerieId(), seleccion.alternativaId())
                 .stream()
                 .filter(Objects::nonNull)
@@ -161,7 +167,7 @@ public class CuotaReferenciaService {
                 .toList();
     }
 
-    private ReferenciaCuotaReal real(ChequeraCuota cuota, ChequeraSerie serie) {
+    private ReferenciaCuotaReal real(CuotaEmision cuota, SerieEmision serie) {
         Integer arancelTipoId = cuota.getArancelTipoId() != null
                 ? cuota.getArancelTipoId() : serie.getArancelTipoId();
         return new ReferenciaCuotaReal(
@@ -180,7 +186,7 @@ public class CuotaReferenciaService {
                 serie.getBecaPorcentaje());
     }
 
-    private ReferenciaCuotaDiseno diseno(LectivoCuota cuota) {
+    private ReferenciaCuotaDiseno diseno(LectivoCuotaEmision cuota) {
         return new ReferenciaCuotaDiseno(
                 cuota.getFacultadId(),
                 cuota.getLectivoId(),
@@ -204,8 +210,7 @@ public class CuotaReferenciaService {
 
     private BigDecimal consultarPorcentaje(Integer arancelTipoId, Integer productoId) {
         try {
-            BigDecimal porcentaje = arancelPorcentajeService.findByUnique(arancelTipoId, productoId)
-                    .getPorcentaje();
+            BigDecimal porcentaje = catalogoGateway.porcentajeArancel(arancelTipoId, productoId);
             return porcentaje == null ? CIEN : porcentaje;
         } catch (RuntimeException e) {
             log.warn("P.A. - sin arancel_porcentaje para {}.{}; se usa 100", arancelTipoId, productoId);
@@ -214,7 +219,8 @@ public class CuotaReferenciaService {
     }
 
     private Integer resolverLectivo(LocalDate hoy) {
-        return lectivoService.findByFecha(hoy.atStartOfDay().atOffset(ZoneOffset.UTC)).getLectivoId();
+        return catalogoGateway.lectivoIdByFecha(hoy.atStartOfDay().atOffset(ZoneOffset.UTC))
+                .orElseThrow(() -> new IllegalStateException("No existe lectivo para la fecha " + hoy));
     }
 
     private String clave(SeleccionReferencia seleccion, Integer lectivo, Integer tipoDiseno) {

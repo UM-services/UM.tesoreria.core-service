@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifier;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -119,10 +118,6 @@ public class ChequeraCuotaEntity extends Auditable {
     public String cuotaKey() {
         return this.facultadId + "." + this.tipoChequeraId + "." + this.chequeraSerieId + "." + this.productoId + "."
                 + this.alternativaId + "." + this.cuotaId;
-    }
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
     }
 
 }

@@ -5,9 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.hexagonal.pagos.tipoPago.domain.model.TipoPago;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -60,9 +57,9 @@ public class ChequeraPago {
     private Integer tipoPagoId;
     private String idMercadoPago;
 
-    private TipoPago tipoPago;
-    private Producto producto;
-    private ChequeraCuota chequeraCuota;
+    private ChequeraPagoTipoPago tipoPago;
+    private ChequeraPagoProducto producto;
+    private ChequeraPagoCuota chequeraCuota;
 
     public String getCuotaKey() {
         return this.facultadId + "." + this.tipoChequeraId + "." + this.chequeraSerieId + "." + this.productoId + "."

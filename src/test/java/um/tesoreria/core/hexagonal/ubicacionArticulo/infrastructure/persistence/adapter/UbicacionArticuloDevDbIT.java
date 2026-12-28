@@ -22,9 +22,11 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import um.tesoreria.core.hexagonal.compras.articulo.application.usecases.GetArticuloByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.adapter.ArticuloCuentaGatewayAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.adapter.JpaArticuloRepositoryAdapter;
 import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.mapper.ArticuloMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentaByNumeroCuentaUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentasByNumeroCuentaInUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepositoryAdapter;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.application.usecases.GetUbicacionByIdUseCaseImpl;
@@ -34,6 +36,11 @@ import um.tesoreria.core.hexagonal.dependencias.dependencia.application.usecases
 import um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.persistence.adapter.JpaDependenciaRepositoryAdapter;
 import um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.persistence.mapper.DependenciaMapper;
 import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper;
+import um.tesoreria.core.hexagonal.dependencias.geografica.application.usecases.GetGeograficaByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.repository.JpaGeograficaRepositoryAdapter;
+import um.tesoreria.core.hexagonal.dependencias.facultad.application.usecases.GetFacultadByIdUseCaseImpl;
+import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.adapter.JpaFacultadRepositoryAdapter;
+import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.mapper.FacultadMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.service.EscrituraHistorialService;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
@@ -82,8 +89,11 @@ import static org.assertj.core.api.Assertions.catchRuntimeException;
         JpaUbicacionArticuloRepositoryAdapter.class, UbicacionArticuloMapper.class, RegistroHistorialUbicacionArticuloAdapter.class, UbicacionArticuloReferenciasGatewayAdapter.class, UbicacionMapper.class,
         ArticuloMapper.class, CuentaMapper.class, UbicacionArticuloDevDbIT.Auditoria.class,
         GetUbicacionByIdUseCaseImpl.class, JpaUbicacionRepositoryAdapter.class, GetDependenciaByIdUseCaseImpl.class, JpaDependenciaRepositoryAdapter.class, DependenciaMapper.class, GeograficaMapper.class,
-        GetArticuloByIdUseCaseImpl.class, JpaArticuloRepositoryAdapter.class,
-        GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaSearchRepository.class,
+        GetFacultadByIdUseCaseImpl.class, JpaFacultadRepositoryAdapter.class, FacultadMapper.class,
+        GetGeograficaByIdUseCaseImpl.class, JpaGeograficaRepositoryAdapter.class,
+        GetArticuloByIdUseCaseImpl.class, JpaArticuloRepositoryAdapter.class, ArticuloCuentaGatewayAdapter.class,
+        GetCuentaByNumeroCuentaUseCaseImpl.class, GetCuentasByNumeroCuentaInUseCaseImpl.class,
+        JpaCuentaRepositoryAdapter.class, CuentaSearchRepository.class,
         EscrituraHistorialService.class, JpaEscrituraHistorialRepositoryAdapter.class, EscrituraHistorialMapper.class,
         JacksonEscrituraValorSerializer.class})
 @Slf4j

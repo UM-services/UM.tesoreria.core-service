@@ -138,13 +138,13 @@ public class PersonaController {
 	@GetMapping("/deuda/{personaId}/{documentoId}")
 	public ResponseEntity<DeudaPersonaDto> deudaByPersona(@PathVariable BigDecimal personaId,
                                                           @PathVariable Integer documentoId) {
-		return ResponseEntity.ok(service.deudaByPersona(personaId, documentoId));
+		return ResponseEntity.ok(dtoMapper.toDeudaPersonaDto(service.deudaByPersona(personaId, documentoId)));
 	}
 
 	@GetMapping("/deudaextended/{personaId}/{documentoId}")
 	public ResponseEntity<DeudaPersonaDto> deudaByPersonaExtended(@PathVariable BigDecimal personaId,
                                                                   @PathVariable Integer documentoId) {
-		return ResponseEntity.ok(service.deudaByPersonaExtended(personaId, documentoId));
+		return ResponseEntity.ok(dtoMapper.toDeudaPersonaDto(service.deudaByPersonaExtended(personaId, documentoId)));
 	}
 
 	@GetMapping("/deudaExamen/facultad/{facultadId}/persona/{personaId}/{documentoId}/fecha/{fechaExamen}")
@@ -169,7 +169,7 @@ public class PersonaController {
 	@GetMapping("/inscripcion/full/{facultadId}/{personaId}/{documentoId}/{lectivoId}")
 	public ResponseEntity<InscripcionFullDto> findInscripcionFull(@PathVariable Integer facultadId, @PathVariable BigDecimal personaId, @PathVariable Integer documentoId, @PathVariable Integer lectivoId) {
         try {
-            return ResponseEntity.ok(service.findInscripcionFull(facultadId, personaId, documentoId, lectivoId));
+            return ResponseEntity.ok(dtoMapper.toInscripcionFullDto(service.findInscripcionFull(facultadId, personaId, documentoId, lectivoId)));
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }

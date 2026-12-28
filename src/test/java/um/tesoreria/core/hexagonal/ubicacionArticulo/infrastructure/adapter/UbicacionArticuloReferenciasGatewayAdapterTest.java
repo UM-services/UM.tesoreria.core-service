@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.GetArticuloByIdUseCase;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
@@ -46,7 +47,12 @@ class UbicacionArticuloReferenciasGatewayAdapterTest {
         var articulo = Articulo.builder().articuloId(1L).nombre("Papel").descripcion("A4").unidad("resma")
                 .precio(new BigDecimal("100.50")).inventariable((byte) 1).stockMinimo(5L)
                 .numeroCuenta(cuenta.getNumeroCuenta()).tipo("gasto").directo((byte) 0).habilitado((byte) 1)
-                .cuenta(cuenta).build();
+                .cuenta(ArticuloCuenta.builder().numeroCuenta(cuenta.getNumeroCuenta()).nombre(cuenta.getNombre())
+                        .integradora(cuenta.getIntegradora()).grado(cuenta.getGrado()).grado1(cuenta.getGrado1())
+                        .grado2(cuenta.getGrado2()).grado3(cuenta.getGrado3()).grado4(cuenta.getGrado4())
+                        .geograficaId(cuenta.getGeograficaId()).fechaBloqueo(cuenta.getFechaBloqueo())
+                        .visible(cuenta.getVisible()).cuentaContableId(cuenta.getCuentaContableId())
+                        .created(cuenta.getCreated()).updated(cuenta.getUpdated()).build()).build();
         when(getUbicacionByIdUseCase.getUbicacionById(3)).thenReturn(Optional.of(ubicacion));
         when(getArticuloByIdUseCase.getArticuloById(1L)).thenReturn(Optional.of(articulo));
         when(getCuentaByNumeroCuentaUseCase.getCuentaByNumeroCuenta(cuenta.getNumeroCuenta()))

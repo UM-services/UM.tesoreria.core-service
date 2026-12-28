@@ -21,8 +21,4 @@ public class DocumentoPrincipalGuarani {
     private LocalDate fechaVencimiento;
     private String validadoConRenaper;
 
-    public String jsonify() {
-        return um.tesoreria.core.util.Jsonifier.builder(this).build();
-    }
-
 }

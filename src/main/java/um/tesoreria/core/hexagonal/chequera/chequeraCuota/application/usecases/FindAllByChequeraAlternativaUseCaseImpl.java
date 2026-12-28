@@ -10,7 +10,6 @@ import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.Chequ
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
 
 import jakarta.transaction.Transactional;
-import um.tesoreria.core.util.Jsonifier;
 
 import java.util.List;
 
@@ -33,7 +32,7 @@ public class FindAllByChequeraAlternativaUseCaseImpl implements FindAllByChequer
         // de backfill (no de una lectura).
         var cuotas = repository.findAllByChequeraAlternativa(facultadId, tipoChequeraId, chequeraSerieId, alternativaId);
         cuotas.forEach(cuota -> cuota.setChequeraId(chequeraId));
-        log.debug("\n\nFindAllByChequeraAlternativaUseCaseImpl.findAllByChequeraAlternativa.cuotas -> {}\n\n", Jsonifier.builder(cuotas).build());
+        log.debug("\n\nFindAllByChequeraAlternativaUseCaseImpl.findAllByChequeraAlternativa.cuotas -> {}\n\n", cuotas);
         return cuotas;
     }
 }

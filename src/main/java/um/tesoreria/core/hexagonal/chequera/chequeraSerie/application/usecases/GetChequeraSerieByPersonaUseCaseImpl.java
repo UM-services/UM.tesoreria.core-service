@@ -56,6 +56,11 @@ public class GetChequeraSerieByPersonaUseCaseImpl implements GetChequeraSerieByP
         return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, orden);
     }
 
+    @Override
+    public List<ChequeraSerie> getAllByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId) {
+        return repository.findAllByPersonaIdAndDocumentoId(personaId, documentoId, ChequeraSerieOrden.LECTIVO_DESC);
+    }
+
     private void setDeuda(ChequeraSerie chequera) {
         var deuda = gateway.calcularDeuda(chequera);
         chequera.setCuotasDeuda(deuda.cuotas());

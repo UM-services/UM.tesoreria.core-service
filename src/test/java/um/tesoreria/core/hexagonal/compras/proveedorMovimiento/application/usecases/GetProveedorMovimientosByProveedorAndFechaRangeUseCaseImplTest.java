@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoComprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
@@ -51,7 +51,7 @@ class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImplTest {
                 .importe(new BigDecimal(importe))
                 .cancelado(new BigDecimal(cancelado))
                 .fechaAnulacion(fechaAnulacion)
-                .comprobante(Comprobante.builder()
+                .comprobante(MovimientoComprobante.builder()
                         .comprobanteId(1)
                         .descripcion(ordenPago != null && ordenPago != 0 ? "Orden de Pago" : "Factura A")
                         .ordenPago(ordenPago)

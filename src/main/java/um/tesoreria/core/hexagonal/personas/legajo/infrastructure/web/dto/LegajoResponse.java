@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
-import um.tesoreria.core.hexagonal.academico.carrera.domain.model.Carrera;
+import um.tesoreria.core.hexagonal.personas.legajo.domain.model.LegajoCarrera;
 
 @Data
 @Builder
@@ -28,5 +28,5 @@ public class LegajoResponse {
     private Integer geograficaId;
     private String contrasenha;
     private Byte intercambio;
-    private Carrera carrera;
+    private LegajoCarrera carrera;
 }

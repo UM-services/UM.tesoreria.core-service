@@ -51,6 +51,24 @@ public class UpdateProveedorUseCaseImpl implements UpdateProveedorUseCase {
         });
     }
 
+    @Override
+    public void updateEmails(Integer proveedorId, String email, String emailInterno) {
+        repository.findByProveedorId(proveedorId).ifPresent(actual -> {
+            boolean cambio = false;
+            if (email != null && !email.isBlank() && !email.equals(actual.getEmail())) {
+                actual.setEmail(email);
+                cambio = true;
+            }
+            if (emailInterno != null && !emailInterno.isBlank() && !emailInterno.equals(actual.getEmailInterno())) {
+                actual.setEmailInterno(emailInterno);
+                cambio = true;
+            }
+            if (cambio) {
+                updateProveedor(proveedorId, actual);
+            }
+        });
+    }
+
     /** El CUIT cambió respecto del guardado y trae dato: solo en ese caso se controla el duplicado. */
     private static boolean cuitControlable(Proveedor guardado, Proveedor nuevo) {
         String cuitNuevo = ProveedorCuit.clave(nuevo.getCuit());

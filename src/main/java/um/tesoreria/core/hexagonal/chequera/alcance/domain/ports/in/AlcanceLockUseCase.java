@@ -11,6 +11,8 @@ public interface AlcanceLockUseCase {
 
     void liberar(Alcance alcance);
 
+    void liberarSiCorresponde(Alcance alcance);
+
     List<Lock> todos();
 
     record Alcance(Integer lectivoId, Integer facultadId, Integer geograficaId) {

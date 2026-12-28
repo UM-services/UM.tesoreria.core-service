@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.EstadoConsistencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaEstadoConsistencia;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -18,7 +18,7 @@ public class PoliticaArancelariaPreferenciaResponse {
 
     private Long chequeraCuotaId;
     private String cuotaKey;
-    private EstadoConsistencia estado;
+    private PoliticaArancelariaEstadoConsistencia estado;
     private String preferenceId;
     private String initPoint;
     private BigDecimal importeAntes;

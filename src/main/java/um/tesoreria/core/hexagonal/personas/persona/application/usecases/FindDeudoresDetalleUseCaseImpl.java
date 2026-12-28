@@ -3,14 +3,14 @@ package um.tesoreria.core.hexagonal.personas.persona.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.DeudorChequera;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaChequeraCuota;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaChequeraSerie;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.FindDeudoresDetalleUseCase;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaChequeraGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaCuotaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -28,8 +28,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCase {
 
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraCuotaService chequeraCuotaService;
+    private final PersonaChequeraGateway chequeraGateway;
+    private final PersonaCuotaGateway cuotaGateway;
     private final PersonaKeyService personaKeyService;
 
     @Override
@@ -38,16 +38,16 @@ public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCas
         OffsetDateTime referencia = OffsetDateTime.now();
         int minimoCuotas = cuotas == null ? 0 : cuotas;
 
-        List<ChequeraSerieDeudor> series = chequeraSerieService
+        List<PersonaChequeraSerie> series = chequeraGateway
                 .findDeudoresByLectivoIdAndFacultadIdAndGeograficaId(lectivoId, facultadId, geograficaId);
         if (series.isEmpty()) {
             return List.of();
         }
-        Map<String, ChequeraSerieDeudor> seriesPorClave = series.stream()
+        Map<String, PersonaChequeraSerie> seriesPorClave = series.stream()
                 .collect(Collectors.toMap(this::clave, Function.identity(), (a, b) -> a));
 
         // Una sola consulta de cuotas vencidas para toda la facultad/lectivo/sede: evita el N+1 por chequera.
-        Map<String, List<ChequeraCuota>> cuotasPorChequera = chequeraCuotaService
+        Map<String, List<PersonaChequeraCuota>> cuotasPorChequera = cuotaGateway
                 .findAllDebidasByFacultadAndLectivoAndGeografica(facultadId,
                         tipoChequeraId == null ? 0 : tipoChequeraId, lectivoId, geograficaId, referencia)
                 .stream()
@@ -57,7 +57,7 @@ public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCas
         var unifieds = new LinkedHashSet<String>();
 
         for (var entry : cuotasPorChequera.entrySet()) {
-            ChequeraSerieDeudor serie = seriesPorClave.get(entry.getKey());
+            PersonaChequeraSerie serie = seriesPorClave.get(entry.getKey());
             if (serie == null) {
                 continue;
             }
@@ -65,7 +65,7 @@ public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCas
                     && !tipoChequeraId.equals(serie.getTipoChequeraId())) {
                 continue;
             }
-            List<ChequeraCuota> cuotasSerie = entry.getValue().stream()
+            List<PersonaChequeraCuota> cuotasSerie = entry.getValue().stream()
                     .filter(cuota -> Objects.equals(cuota.getAlternativaId(), serie.getAlternativaId()))
                     .toList();
             if (cuotasSerie.isEmpty() || cuotasSerie.size() < minimoCuotas) {
@@ -73,7 +73,7 @@ public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCas
             }
 
             BigDecimal importeDeuda = cuotasSerie.stream()
-                    .map(ChequeraCuota::getImporte1)
+                    .map(PersonaChequeraCuota::getImporte1)
                     .filter(Objects::nonNull)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -122,11 +122,11 @@ public class FindDeudoresDetalleUseCaseImpl implements FindDeudoresDetalleUseCas
         return deudores;
     }
 
-    private String clave(ChequeraSerieDeudor serie) {
+    private String clave(PersonaChequeraSerie serie) {
         return serie.getTipoChequeraId() + "." + serie.getChequeraSerieId();
     }
 
-    private String clave(ChequeraCuota cuota) {
+    private String clave(PersonaChequeraCuota cuota) {
         return cuota.getTipoChequeraId() + "." + cuota.getChequeraSerieId();
     }
 

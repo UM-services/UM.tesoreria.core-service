@@ -39,4 +39,6 @@ public interface JpaChequeraSerieRepositoryCustom {
             Integer lectivoId, List<Integer> facultadIds, List<Integer> geograficaIds,
             List<Integer> tipoChequeraIds, BigDecimal personaId, Integer documentoId, Pageable pageable);
 
+    List<String> findPersonaKeysByFacultadIdIn(List<Integer> facultadIds);
+
 }

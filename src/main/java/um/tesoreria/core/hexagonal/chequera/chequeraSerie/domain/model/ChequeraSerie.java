@@ -59,10 +59,6 @@ public class ChequeraSerie {
     @Builder.Default
     private Boolean justCreated = false;
 
-    public String jsonify() {
-        return toString();
-    }
-
     public String getPersonaKey() {
         return this.personaId.toString() + "." + this.documentoId;
     }

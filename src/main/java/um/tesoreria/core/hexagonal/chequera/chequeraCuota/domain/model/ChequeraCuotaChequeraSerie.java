@@ -91,7 +91,4 @@ public class ChequeraCuotaChequeraSerie {
         this.auditUpdated = updated;
     }
 
-    public String jsonify() {
-        return toString();
-    }
 }

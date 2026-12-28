@@ -4,9 +4,6 @@ import java.time.LocalDateTime;
 
 import lombok.*;
 import lombok.AccessLevel;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.model.ClaseChequera;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.util.Jsonifier;
 
 @Getter
 @Setter
@@ -23,12 +20,9 @@ public class TipoChequera {
     private Byte contado;
     private Byte multiple;
     private String emailCopia;
-    private Geografica geografica;
-    private ClaseChequera claseChequera;
+    private TipoChequeraGeografica geografica;
+    private TipoChequeraClase claseChequera;
 
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
     private LocalDateTime auditCreated;

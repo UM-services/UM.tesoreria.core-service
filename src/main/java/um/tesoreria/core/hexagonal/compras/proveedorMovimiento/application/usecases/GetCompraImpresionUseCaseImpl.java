@@ -2,19 +2,18 @@ package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.usec
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.FindAllByAsientoUseCase;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.FindAllByProveedorMovimientoIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ComprobanteEsOrdenPagoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.CompraImpresion;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.CompraImpresion.AsientoLinea;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.CompraImpresion.DetalleImpreso;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoAsientoCuenta;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetCompraImpresionUseCase;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorArticuloCompraRepository;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoAsientoGateway;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -38,8 +37,7 @@ public class GetCompraImpresionUseCaseImpl implements GetCompraImpresionUseCase 
 
     private final ProveedorMovimientoRepository repository;
     private final ProveedorArticuloCompraRepository proveedorArticuloCompraRepository;
-    private final FindAllByAsientoUseCase findAllByAsientoUseCase;
-    private final FindAllByProveedorMovimientoIdUseCase findAllByProveedorMovimientoIdUseCase;
+    private final ProveedorMovimientoAsientoGateway asientoGateway;
 
     @Override
     public CompraImpresion getCompraImpresion(Long proveedorMovimientoId) {
@@ -99,22 +97,22 @@ public class GetCompraImpresionUseCaseImpl implements GetCompraImpresionUseCase 
      * Las cuentas que se compensan (mismo importe en el debe y en el haber) no se imprimen. El debe va primero.
      */
     private List<AsientoLinea> asiento(ProveedorMovimiento compra) {
-        List<CuentaMovimiento> movimientos =
-                findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(compra.getProveedorMovimientoId());
+        List<MovimientoAsientoCuenta> movimientos =
+                asientoGateway.findMovimientosByProveedorMovimientoId(compra.getProveedorMovimientoId());
         if (movimientos.isEmpty() && compra.getFechaContable() != null && compra.getOrdenContable() != null) {
-            movimientos = findAllByAsientoUseCase.findAllByAsiento(
+            movimientos = asientoGateway.findMovimientosByAsiento(
                     compra.getFechaContable(), compra.getOrdenContable(), DESDE_EL_PRIMER_ITEM, DEBE_Y_HABER);
         }
 
         // neto por cuenta (debe positivo, haber negativo), en el orden en que aparece cada cuenta
         Map<BigDecimal, BigDecimal> netos = new LinkedHashMap<>();
         Map<BigDecimal, String> nombres = new LinkedHashMap<>();
-        for (CuentaMovimiento movimiento : movimientos) {
+        for (MovimientoAsientoCuenta movimiento : movimientos) {
             BigDecimal importe = ComprobanteFormato.valor(movimiento.getImporte());
             boolean debe = movimiento.getDebita() != null && movimiento.getDebita() == DEBITA;
             netos.merge(movimiento.getNumeroCuenta(), debe ? importe : importe.negate(), BigDecimal::add);
-            if (movimiento.getCuenta() != null) {
-                nombres.putIfAbsent(movimiento.getNumeroCuenta(), movimiento.getCuenta().getNombre());
+            if (movimiento.getCuentaNombre() != null) {
+                nombres.putIfAbsent(movimiento.getNumeroCuenta(), movimiento.getCuentaNombre());
             }
         }
 

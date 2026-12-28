@@ -2,11 +2,6 @@ package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model;
 
 import lombok.*;
 
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.model.ProveedorArticulo;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -39,10 +34,10 @@ public class ProveedorMovimiento {
     private Byte solicitaFactura;
     private Integer geograficaId;
 
-    private Comprobante comprobante;
-    private Proveedor proveedor;
-    private Geografica geografica;
-    private List<ProveedorArticulo> proveedorArticulos;
+    private MovimientoComprobante comprobante;
+    private MovimientoProveedor proveedor;
+    private MovimientoGeografica geografica;
+    private List<MovimientoArticulo> proveedorArticulos;
     private List<PagoAplicado> ordenPagos;
     private LocalDateTime created;
     private LocalDateTime updated;

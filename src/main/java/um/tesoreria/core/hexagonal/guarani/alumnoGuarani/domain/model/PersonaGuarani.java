@@ -1,8 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -12,7 +10,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class PersonaGuarani implements Jsonifyable {
+public class PersonaGuarani {
 
     private Long persona;
     private String apellido;
@@ -30,12 +28,10 @@ public class PersonaGuarani implements Jsonifyable {
     private Integer identidadGenero;
     private String identidadGeneroOtro;
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate fechaNacimiento;
     private String localidadNacimiento;
     private Integer nacionalidad;
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate fechaIngresoPais;
     private String paisOrigen;
     private Long documentoPrincipal;
@@ -45,7 +41,6 @@ public class PersonaGuarani implements Jsonifyable {
     private String usuario;
     private String clave;
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate fechaVencimientoClave;
     private String autenticacion;
     private Integer bloqueado;

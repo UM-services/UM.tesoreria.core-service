@@ -6,7 +6,9 @@ import um.tesoreria.core.hexagonal.contratos.contrato.domain.model.ContratadoPer
 import um.tesoreria.core.hexagonal.contratos.contrato.domain.ports.in.GetAllContratadoPersonaUseCase;
 import um.tesoreria.core.hexagonal.contratos.contrato.domain.ports.out.ContratadoPersonaRepository;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -17,6 +19,11 @@ public class GetAllContratadoPersonaUseCaseImpl implements GetAllContratadoPerso
     @Override
     public List<ContratadoPersona> getAllContratadoPersona() {
         return repository.findAll();
+    }
+
+    @Override
+    public Optional<ContratadoPersona> findByPersonaIdAndDocumentoId(BigDecimal personaId, Integer documentoId) {
+        return repository.findByPersonaIdAndDocumentoId(personaId, documentoId);
     }
 
 }

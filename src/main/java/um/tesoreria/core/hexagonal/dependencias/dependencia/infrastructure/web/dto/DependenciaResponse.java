@@ -4,9 +4,10 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.dependencias.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.model.DependenciaCuenta;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.model.DependenciaFacultad;
+import um.tesoreria.core.hexagonal.dependencias.dependencia.domain.model.DependenciaGeografica;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
@@ -23,7 +24,7 @@ public class DependenciaResponse {
     private BigDecimal cuentaHonorariosPagar;
     private OffsetDateTime fechaAuditoria;
     private String usuarioAuditoria;
-    private FacultadEntity facultad;
-    private Geografica geografica;
-    private Cuenta cuenta;
+    private DependenciaFacultad facultad;
+    private DependenciaGeografica geografica;
+    private DependenciaCuenta cuenta;
 }

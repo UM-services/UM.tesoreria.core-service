@@ -3,20 +3,17 @@ package um.tesoreria.core.hexagonal.personas.persona.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.extern.consumer.InscripcionFacultadConsumer;
-import um.tesoreria.core.extern.consumer.LegajoFacultadConsumer;
-import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.InscripcionFacultad;
-import um.tesoreria.core.hexagonal.extern.facultad.modelo.domain.model.LegajoFacultad;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaKeyService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.PendienteChequera;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaCarrera;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaInscripcionFacultad;
 import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaKey;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaLegajoFacultad;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PersonaPlan;
+import um.tesoreria.core.hexagonal.personas.persona.domain.model.PendienteChequera;
 import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.FindPendientesGradoUseCase;
-import um.tesoreria.core.hexagonal.academico.carrera.domain.model.Carrera;
-import um.tesoreria.core.hexagonal.academico.plan.domain.model.Plan;
-import um.tesoreria.core.hexagonal.academico.carrera.application.service.CarreraService;
-import um.tesoreria.core.hexagonal.academico.plan.application.service.PlanService;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaAcademicoGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaChequeraGateway;
+import um.tesoreria.core.hexagonal.personas.persona.domain.ports.out.PersonaFacultadGateway;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,27 +28,25 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FindPendientesGradoUseCaseImpl implements FindPendientesGradoUseCase {
 
-    private final InscripcionFacultadConsumer inscripcionFacultadConsumer;
-    private final LegajoFacultadConsumer legajoFacultadConsumer;
-    private final ChequeraSerieService chequeraSerieService;
+    private final PersonaFacultadGateway personaFacultadGateway;
+    private final PersonaChequeraGateway personaChequeraGateway;
     private final PersonaKeyService personaKeyService;
-    private final PlanService planService;
-    private final CarreraService carreraService;
+    private final PersonaAcademicoGateway personaAcademicoGateway;
 
     @Override
     public List<PendienteChequera> findPendientes(Integer facultadId, Integer lectivoId, Integer geograficaId,
                                                   Integer curso) {
-        List<InscripcionFacultad> inscriptos = inscripcionFacultadConsumer
-                .findAllByCursoSinProvisoria(facultadId, lectivoId, geograficaId, curso);
+        List<PersonaInscripcionFacultad> inscriptos = personaFacultadGateway
+                .findInscriptosByCursoSinProvisoria(facultadId, lectivoId, geograficaId, curso);
 
-        Map<String, InscripcionFacultad> pendientes = new LinkedHashMap<>();
-        for (InscripcionFacultad inscripto : inscriptos) {
+        Map<String, PersonaInscripcionFacultad> pendientes = new LinkedHashMap<>();
+        for (PersonaInscripcionFacultad inscripto : inscriptos) {
             if (tieneChequera(inscripto, facultadId, lectivoId, geograficaId)) {
                 continue;
             }
-            LegajoFacultad legajo = null;
+            PersonaLegajoFacultad legajo = null;
             try {
-                legajo = legajoFacultadConsumer.findByPersona(facultadId, inscripto.getPersonaId(),
+                legajo = personaFacultadGateway.findLegajoByPersona(facultadId, inscripto.getPersonaId(),
                         inscripto.getDocumentoId());
             } catch (Exception e) {
                 log.debug("Sin legajo para {}/{}: {}", inscripto.getPersonaId(), inscripto.getDocumentoId(),
@@ -69,9 +64,9 @@ public class FindPendientesGradoUseCaseImpl implements FindPendientesGradoUseCas
 
         List<PersonaKey> personas = personaKeyService.findAllByUnifiedIn(new ArrayList<>(pendientes.keySet()),
                 List.of("apellido", "nombre"));
-        Map<Integer, Plan> planes = planService.findAllByFacultadId(facultadId).stream()
-                .collect(Collectors.toMap(Plan::getPlanId, Function.identity(), (a, b) -> a));
-        Map<String, Carrera> carreras = carreraService.findAllByFacultadId(facultadId).stream()
+        Map<Integer, PersonaPlan> planes = personaAcademicoGateway.findPlanesByFacultadId(facultadId).stream()
+                .collect(Collectors.toMap(PersonaPlan::getPlanId, Function.identity(), (a, b) -> a));
+        Map<String, PersonaCarrera> carreras = personaAcademicoGateway.findCarrerasByFacultadId(facultadId).stream()
                 .collect(Collectors.toMap(carrera -> carrera.getPlanId() + "." + carrera.getCarreraId(),
                         Function.identity(), (a, b) -> a));
 
@@ -80,14 +75,14 @@ public class FindPendientesGradoUseCaseImpl implements FindPendientesGradoUseCas
                 .toList();
     }
 
-    private PendienteChequera toPendiente(PersonaKey persona, Map<String, InscripcionFacultad> pendientes,
-                                          Map<Integer, Plan> planes, Map<String, Carrera> carreras) {
-        InscripcionFacultad inscripcion = pendientes.get(persona.getUnified());
+    private PendienteChequera toPendiente(PersonaKey persona, Map<String, PersonaInscripcionFacultad> pendientes,
+                                          Map<Integer, PersonaPlan> planes, Map<String, PersonaCarrera> carreras) {
+        PersonaInscripcionFacultad inscripcion = pendientes.get(persona.getUnified());
         if (inscripcion == null) {
             inscripcion = pendientes.get(persona.getPersonaId() + "." + persona.getDocumentoId());
         }
-        Plan plan = inscripcion == null ? null : planes.get(inscripcion.getPlanId());
-        Carrera carrera = inscripcion == null ? null
+        PersonaPlan plan = inscripcion == null ? null : planes.get(inscripcion.getPlanId());
+        PersonaCarrera carrera = inscripcion == null ? null
                 : carreras.get(inscripcion.getPlanId() + "." + inscripcion.getCarreraId());
 
         return PendienteChequera.builder()
@@ -105,20 +100,16 @@ public class FindPendientesGradoUseCaseImpl implements FindPendientesGradoUseCas
                 .build();
     }
 
-    private boolean tieneChequera(InscripcionFacultad inscripto, Integer facultadId, Integer lectivoId,
+    private boolean tieneChequera(PersonaInscripcionFacultad inscripto, Integer facultadId, Integer lectivoId,
                                   Integer geograficaId) {
-        try {
-            if (Objects.equals(facultadId, 15)) {
-                chequeraSerieService.findByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(
-                        inscripto.getPersonaId(), inscripto.getDocumentoId(), facultadId, lectivoId, geograficaId);
-            } else {
-                chequeraSerieService.findGradoByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(
-                        inscripto.getPersonaId(), inscripto.getDocumentoId(), facultadId, lectivoId, geograficaId);
-            }
-            return true;
-        } catch (ChequeraSerieException e) {
-            return false;
+        if (Objects.equals(facultadId, 15)) {
+            return personaChequeraGateway.findByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(
+                    inscripto.getPersonaId(), inscripto.getDocumentoId(), facultadId, lectivoId, geograficaId)
+                    .isPresent();
         }
+        return personaChequeraGateway.findGradoByPersonaIdAndDocumentoIdAndFacultadIdAndLectivoIdAndGeograficaId(
+                inscripto.getPersonaId(), inscripto.getDocumentoId(), facultadId, lectivoId, geograficaId)
+                .isPresent();
     }
 
 }

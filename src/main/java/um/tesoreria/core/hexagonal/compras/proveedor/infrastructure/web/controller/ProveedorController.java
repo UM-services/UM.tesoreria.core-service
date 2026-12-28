@@ -39,11 +39,11 @@ public class ProveedorController {
         int page = pageRequest == null || pageRequest.page() == null ? 0 : pageRequest.page();
         int size = pageRequest == null || pageRequest.size() == null ? 50 : pageRequest.size();
         var result = proveedorService.getPaginated(page, size);
-        List<ProveedorResponse> responses = result.getData().stream()
+        List<ProveedorResponse> responses = result.data().stream()
                 .map(proveedorDtoMapper::toResponse)
                 .collect(Collectors.toList());
         ProveedorPaginatedResponse<ProveedorResponse> paginatedResponse = new ProveedorPaginatedResponse<>(
-                responses, result.getTotalElements(), result.getTotalPages(), result.getCurrentPage(), result.getPageSize());
+                responses, result.totalElements(), result.totalPages(), result.currentPage(), result.pageSize());
         return ResponseEntity.ok(paginatedResponse);
     }
 

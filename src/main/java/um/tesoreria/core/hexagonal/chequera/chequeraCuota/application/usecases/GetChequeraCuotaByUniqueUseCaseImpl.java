@@ -25,7 +25,7 @@ public class GetChequeraCuotaByUniqueUseCaseImpl implements GetChequeraCuotaByUn
         Optional<ChequeraCuota> optionalCuota = repository.findByUnique(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId);
         if (optionalCuota.isPresent()) {
             ChequeraCuota chequeraCuota = optionalCuota.get();
-            log.debug("ChequeraCuota: {}", chequeraCuota.jsonify());
+            log.debug("ChequeraCuota: {}", chequeraCuota);
             if (chequeraCuota.getChequeraId() == null) {
                 Long chequeraId = referenciaGateway.findChequeraIdByUnique(facultadId, tipoChequeraId, chequeraSerieId)
                         .orElseThrow(() -> new ChequeraCuotaException(facultadId, tipoChequeraId, chequeraSerieId));

@@ -4,8 +4,6 @@ import java.time.LocalDateTime;
 
 import lombok.*;
 import lombok.AccessLevel;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
 
@@ -14,7 +12,7 @@ import java.math.BigDecimal;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Persona implements Jsonifyable {
+public class Persona {
     private Long uniqueId;
     private BigDecimal personaId;
     private Integer documentoId;

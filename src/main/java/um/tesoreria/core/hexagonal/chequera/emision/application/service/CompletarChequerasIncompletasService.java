@@ -4,28 +4,27 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ActualizarBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CrearBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FiltroIncompletas;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.FuenteCompletado;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.IncompletasJobTarea;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ResultadoIncompleta;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieIncompletaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SolicitudEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionBajaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionProcesoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraIncompleta;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieIncompletasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequera.domain.ports.in.ChequeraFacadeUseCase;
 
 import java.util.List;
 import java.util.Objects;
@@ -46,15 +45,14 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CompletarChequerasIncompletasService {
 
-    private final GetChequeraSerieIncompletasUseCase chequeraIncompletaService;
-    private final BajaService bajaService;
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final LectivoCuotaService lectivoCuotaService;
+    private final EmisionSerieGateway serieGateway;
+    private final EmisionBajaGateway bajaGateway;
+    private final EmisionCuotaGateway cuotaGateway;
+    private final EmisionCatalogoGateway catalogoGateway;
+    private final EmisionProcesoGateway procesoGateway;
     private final BorradorEmisionService borradorEmisionService;
     private final BorradorChequeraRepository borradorRepository;
     private final EmisionChequeraService emisionChequeraService;
-    private final ChequeraFacadeUseCase chequeraService;
 
     /**
      * Padrón del job: las series de la vista, menos las dadas de baja (la vista ya las excluye,
@@ -62,24 +60,24 @@ public class CompletarChequerasIncompletasService {
      */
     @Transactional(readOnly = true)
     public List<IncompletasJobTarea> seleccionar(FiltroIncompletas filtro) {
-        List<ChequeraIncompleta> incompletas = chequeraIncompletaService
-                .getAllIncompletas(filtro.getLectivoId(),
-                        filtro.getFacultadId(), filtro.getGeograficaId(), filtro.getClaseChequeraId());
+        List<SerieIncompletaEmision> incompletas = serieGateway.incompletas(
+                filtro.getLectivoId(), filtro.getFacultadId(), filtro.getGeograficaId(),
+                filtro.getClaseChequeraId());
 
         Set<Long> pedidas = filtro.getChequeraIds() == null || filtro.getChequeraIds().isEmpty() ? null
                 : Set.copyOf(filtro.getChequeraIds());
 
-        List<ChequeraIncompleta> candidatas = incompletas.stream()
+        List<SerieIncompletaEmision> candidatas = incompletas.stream()
                 .filter(serie -> !filtro.isSoloNoEnviadas() || !esEnviada(serie))
-                .filter(serie -> pedidas == null || pedidas.contains(serie.getChequeraId()))
+                .filter(serie -> pedidas == null || pedidas.contains(serie.chequeraId()))
                 .toList();
         if (candidatas.isEmpty()) {
             return List.of();
         }
 
-        Set<Long> conBaja = chequeraIdsConBaja(candidatas.stream().map(ChequeraIncompleta::getChequeraId).toList());
+        Set<Long> conBaja = chequeraIdsConBaja(candidatas.stream().map(SerieIncompletaEmision::chequeraId).toList());
         return candidatas.stream()
-                .filter(serie -> !conBaja.contains(serie.getChequeraId()))
+                .filter(serie -> !conBaja.contains(serie.chequeraId()))
                 .map(this::tareaDe)
                 .toList();
     }
@@ -93,21 +91,21 @@ public class CompletarChequerasIncompletasService {
      * motivo para dejar cuotas sin generar.</p>
      */
     public ResultadoIncompleta prepararBorrador(IncompletasJobTarea tarea, String usuarioLogin) {
-        ChequeraSerie serie;
+        SerieEmision serie;
         try {
-            serie = chequeraSerieService.findByChequeraId(tarea.getChequeraId());
+            serie = serieGateway.serieByChequeraId(tarea.getChequeraId());
         } catch (RuntimeException e) {
             return ResultadoIncompleta.error("NO_ENCONTRADA", "No existe la chequera " + tarea.getChequeraId());
         }
 
-        if (bajaService.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
+        if (bajaGateway.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
                 serie.getChequeraSerieId()).isPresent()) {
             return ResultadoIncompleta.omitida("BAJA", "La chequera está dada de baja");
         }
         if (esPagada(serie)) {
             return ResultadoIncompleta.omitida("PAGADA", "La chequera está totalmente paga");
         }
-        if (lectivoCuotaService.findAllByFacultadLectivoTipo(serie.getFacultadId(), serie.getLectivoId(),
+        if (catalogoGateway.diseno(serie.getFacultadId(), serie.getLectivoId(),
                 serie.getTipoChequeraId()).isEmpty()) {
             return ResultadoIncompleta.omitida("SIN_DISENO",
                     "No hay diseño de cuotas para la facultad/lectivo/tipo de chequera");
@@ -164,7 +162,7 @@ public class CompletarChequerasIncompletasService {
         }
     }
 
-    private CrearBorradorData datosDe(ChequeraSerie serie) {
+    private CrearBorradorData datosDe(SerieEmision serie) {
         return CrearBorradorData.builder()
                 .personaId(serie.getPersonaId())
                 .documentoId(serie.getDocumentoId())
@@ -192,7 +190,7 @@ public class CompletarChequerasIncompletasService {
      * Un borrador abierto creado a mano puede tener la beca vieja: la reparación la sincroniza con
      * la serie antes de recalcular las cuotas.
      */
-    private BorradorChequera sincronizarBeca(BorradorChequera borrador, ChequeraSerie serie) {
+    private BorradorChequera sincronizarBeca(BorradorChequera borrador, SerieEmision serie) {
         boolean cambia = !Objects.equals(borrador.getBecaPorcentaje(), serie.getBecaPorcentaje())
                 || !Objects.equals(borrador.getBecaResolucion(), serie.getBecaResolucion())
                 || !Objects.equals(borrador.getBecaFecha(), serie.getBecaFecha())
@@ -213,7 +211,7 @@ public class CompletarChequerasIncompletasService {
 
     private void extenderDebito(IncompletasJobTarea tarea) {
         try {
-            chequeraService.extendDebito(tarea.getFacultadId(), tarea.getTipoChequeraId(),
+            procesoGateway.extenderDebito(tarea.getFacultadId(), tarea.getTipoChequeraId(),
                     tarea.getChequeraSerieId());
         } catch (RuntimeException e) {
             // El legacy tampoco evaluaba el resultado de extendDebito.
@@ -222,41 +220,38 @@ public class CompletarChequerasIncompletasService {
         }
     }
 
-    private boolean esPagada(ChequeraSerie serie) {
-        List<ChequeraCuota> cuotas = chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(serie.getFacultadId(),
-                        serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
+    private boolean esPagada(SerieEmision serie) {
+        List<CuotaEmision> cuotas = cuotaGateway.cuotasBySerieAlternativa(serie.getFacultadId(),
+                serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
         return !cuotas.isEmpty() && cuotas.stream().allMatch(cuota -> BorradorCuota.esVerdadero(cuota.getPagado()));
     }
 
     private Set<Long> chequeraIdsConBaja(List<Long> chequeraIds) {
         try {
-            return bajaService.findAllByChequeraIdIn(chequeraIds).stream()
-                    .map(baja -> baja.getChequeraId())
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
+            return bajaGateway.chequeraIdsConBaja(chequeraIds);
         } catch (RuntimeException e) {
             log.warn("Incompletas: no se pudieron leer las bajas del padrón: {}", e.getMessage());
             return Set.of();
         }
     }
 
-    private IncompletasJobTarea tareaDe(ChequeraIncompleta serie) {
-        String nombre = serie.getPersona() == null ? null
-                : (serie.getPersona().getApellido() + ", " + serie.getPersona().getNombre()).trim();
+    private IncompletasJobTarea tareaDe(SerieIncompletaEmision serie) {
+        String nombre = serie.personaApellido() == null && serie.personaNombre() == null ? null
+                : ((serie.personaApellido() == null ? "" : serie.personaApellido()) + ", "
+                        + (serie.personaNombre() == null ? "" : serie.personaNombre())).trim();
         return IncompletasJobTarea.builder()
-                .chequeraId(serie.getChequeraId())
-                .personaId(serie.getPersonaId())
-                .documentoId(serie.getDocumentoId())
-                .facultadId(serie.getFacultadId())
-                .tipoChequeraId(serie.getTipoChequeraId())
-                .chequeraSerieId(serie.getChequeraSerieId())
+                .chequeraId(serie.chequeraId())
+                .personaId(serie.personaId())
+                .documentoId(serie.documentoId())
+                .facultadId(serie.facultadId())
+                .tipoChequeraId(serie.tipoChequeraId())
+                .chequeraSerieId(serie.chequeraSerieId())
                 .personaNombre(recortar(nombre, 120))
                 .build();
     }
 
-    private static boolean esEnviada(ChequeraIncompleta serie) {
-        return serie.getEnviado() != null && serie.getEnviado() == 1;
+    private static boolean esEnviada(SerieIncompletaEmision serie) {
+        return serie.enviado() != null && serie.enviado() == 1;
     }
 
     private static String recortar(String texto, int largo) {

@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
@@ -11,6 +10,7 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionReferencia;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoReferenciaCandidato;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 
 import java.math.BigDecimal;
@@ -33,7 +33,7 @@ public class PoliticaArancelariaBorradorService {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
-    private final ArancelPorcentajeService arancelPorcentajeService;
+    private final EmisionCatalogoGateway catalogoGateway;
     private final CuotaReferenciaService cuotaReferenciaService;
 
     public ResultadoPoliticaArancelaria calcular(BorradorChequera borrador, BorradorCuota cuota) {
@@ -149,8 +149,8 @@ public class PoliticaArancelariaBorradorService {
             return CIEN;
         }
         try {
-            BigDecimal porcentaje = arancelPorcentajeService.findByUnique(arancelTipoId,
-                    cuota.getProductoId()).getPorcentaje();
+            BigDecimal porcentaje = catalogoGateway.porcentajeArancel(arancelTipoId,
+                    cuota.getProductoId());
             return porcentaje == null ? CIEN : porcentaje;
         } catch (RuntimeException e) {
             log.warn("Politica - sin arancel_porcentaje para {}.{}; se usa 100",

@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.contratos.contrato.domain.model;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import lombok.*;
-import um.tesoreria.core.util.Jsonifier;
 
 @Getter
 @Setter
@@ -35,8 +34,4 @@ public class Contrato {
     private ContratoPersonaResumen persona;
     private ContratoFacultadResumen facultad;
     private ContratoGeograficaResumen geografica;
-
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 }

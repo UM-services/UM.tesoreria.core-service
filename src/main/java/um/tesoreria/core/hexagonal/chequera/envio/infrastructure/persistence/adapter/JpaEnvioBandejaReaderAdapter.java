@@ -4,13 +4,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
-import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ChequeraEnvioAlta;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioBandejaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioBandejaFiltro;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioBandejaItem;
@@ -24,12 +22,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.ent
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.entity.EnvioSolicitudEntity;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioJobRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.infrastructure.persistence.repository.JpaEnvioSolicitudRepository;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.persistence.entity.TipoChequeraEntity;
-import um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.persistence.entity.DomicilioEntity;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.tesoreria.core.hexagonal.sistema.tool.domain.ports.in.ToolUseCase;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,7 +47,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
 
-    private static final byte NO_ENVIADA = 0;
     private static final List<EnvioSolicitudEstado> OMITIDAS = List.of(
             EnvioSolicitudEstado.OMITIDA,
             EnvioSolicitudEstado.SIN_CORREOS,
@@ -62,23 +54,23 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
             EnvioSolicitudEstado.RETENIDA);
 
     private final EntityManager entityManager;
-    private final ToolUseCase toolService;
     private final JpaEnvioSolicitudRepository solicitudRepository;
     private final JpaEnvioJobRepository jobRepository;
+    private final ChequeraEnvioAltaEnricher enricher;
 
     @Override
     public List<EnvioBandejaResumen> resumen(Integer lectivoId, Integer facultadId, Integer geograficaId) {
-        List<AltaResumen> altas = leerAltas(lectivoId, facultadId, geograficaId);
+        List<ChequeraEnvioAlta> altas = leerAltas(lectivoId, facultadId, geograficaId);
         Map<Long, EnvioSolicitudEntity> solicitudes = leerSolicitudes(lectivoId, facultadId);
         Map<Alcance, EnvioJobEntity> jobs = leerJobsActivos(lectivoId, facultadId);
 
         Map<Alcance, Contadores> acumulados = new LinkedHashMap<>();
-        for (AltaResumen alta : altas) {
+        for (ChequeraEnvioAlta alta : altas) {
             Contadores contadores = acumulados.computeIfAbsent(
                     new Alcance(alta.facultadId(), alta.geograficaId()), clave -> new Contadores());
             contadores.total++;
             EnvioSolicitudEntity solicitud = solicitudes.get(alta.chequeraId());
-            if (alta.enviada()) {
+            if (alta.enviado()) {
                 contadores.enviadas++;
             } else if (esFallida(solicitud)) {
                 contadores.fallidas++;
@@ -86,7 +78,7 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
                 contadores.omitidas++;
             } else {
                 contadores.pendientes++;
-                if (!hayCorreoValido(alta.emailPersonal(), alta.emailInstitucional())) {
+                if (!alta.hayCorreoValido()) {
                     contadores.sinCorreo++;
                 }
             }
@@ -137,43 +129,104 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
             }
         }
 
-        long total = contar(filtro, incluir, excluir);
+        final Set<Long> incluirFinal = incluir;
+        final Set<Long> excluirFinal = excluir;
+        List<ChequeraEnvioAlta> filtradas = leerAltas(filtro.getLectivoId(), filtro.getFacultadId(),
+                filtro.getGeograficaId()).stream()
+                .filter(alta -> cumpleEstado(alta, filtro.getEstado(), incluirFinal, excluirFinal))
+                .filter(alta -> cumpleTexto(alta, filtro.getTexto()))
+                .sorted(ChequeraEnvioAltaEnricher.ORDEN)
+                .toList();
+        long total = filtradas.size();
         if (total == 0) {
             return EnvioBandejaPagina.vacia(filtro.getPage(), filtro.getSize());
         }
 
-        List<EnvioBandejaItem> items = leerPagina(filtro, incluir, excluir);
+        int desde = Math.min(filtro.getPage() * filtro.getSize(), filtradas.size());
+        int hasta = Math.min(desde + filtro.getSize(), filtradas.size());
+        List<ChequeraEnvioAlta> pagina = filtradas.subList(desde, hasta);
+        List<Long> ids = pagina.stream().map(ChequeraEnvioAlta::chequeraId).toList();
+        Map<Long, EnvioSolicitudEntity> solicitudes = ids.isEmpty()
+                ? Map.of()
+                : solicitudRepository.findAllByChequeraIdIn(ids).stream().collect(Collectors.toMap(
+                EnvioSolicitudEntity::getChequeraId, Function.identity(), (uno, otro) -> uno));
+
+        List<EnvioBandejaItem> items = new ArrayList<>(pagina.size());
+        for (ChequeraEnvioAlta alta : pagina) {
+            boolean enviada = alta.enviado();
+            EnvioSolicitudEntity solicitud = solicitudes.get(alta.chequeraId());
+            items.add(new EnvioBandejaItem(
+                    alta.chequeraId(),
+                    alta.facultadId(),
+                    alta.tipoChequeraId(),
+                    alta.chequeraSerieId(),
+                    alta.geograficaId(),
+                    alta.personaId(),
+                    alta.documentoId(),
+                    nombre(alta.apellido(), alta.nombre()),
+                    alta.tipoChequera(),
+                    alta.emailPersonal(),
+                    alta.emailInstitucional(),
+                    alta.emailPersonalValido(),
+                    alta.emailInstitucionalValido(),
+                    estado(enviada, solicitud),
+                    motivo(enviada, solicitud),
+                    solicitud == null ? null : solicitud.getEnviadoAt(),
+                    origen(enviada, solicitud),
+                    solicitud == null ? 0 : solicitud.getIntentos(),
+                    solicitud == null ? null : solicitud.getUltimoError()));
+        }
         int totalPaginas = (int) Math.ceil((double) total / filtro.getSize());
         return new EnvioBandejaPagina(items, filtro.getPage(), filtro.getSize(), total, totalPaginas);
     }
 
-    private List<AltaResumen> leerAltas(Integer lectivoId, Integer facultadId, Integer geograficaId) {
+    private List<ChequeraEnvioAlta> leerAltas(Integer lectivoId, Integer facultadId, Integer geograficaId) {
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = builder.createTupleQuery();
         Root<ChequeraEnvioAltaEntity> alta = query.from(ChequeraEnvioAltaEntity.class);
-        Join<ChequeraEnvioAltaEntity, DomicilioEntity> domicilio = alta.join("domicilio", JoinType.LEFT);
-
+        List<jakarta.persistence.criteria.Predicate> predicados = new ArrayList<>();
+        predicados.add(builder.equal(alta.get("lectivoId"), lectivoId));
+        if (facultadId != null) {
+            predicados.add(builder.equal(alta.get("facultadId"), facultadId));
+        }
+        if (geograficaId != null) {
+            predicados.add(builder.equal(alta.get("geograficaId"), geograficaId));
+        }
         query.multiselect(
                         alta.get("chequeraId").alias("chequeraId"),
                         alta.get("facultadId").alias("facultadId"),
+                        alta.get("tipoChequeraId").alias("tipoChequeraId"),
+                        alta.get("chequeraSerieId").alias("chequeraSerieId"),
+                        alta.get("alternativaId").alias("alternativaId"),
+                        alta.get("personaId").alias("personaId"),
+                        alta.get("documentoId").alias("documentoId"),
+                        alta.get("lectivoId").alias("lectivoId"),
                         alta.get("geograficaId").alias("geograficaId"),
-                        domicilio.get("emailPersonal").alias("emailPersonal"),
-                        domicilio.get("emailInstitucional").alias("emailInstitucional"),
+                        alta.get("arancelTipoId").alias("arancelTipoId"),
                         alta.get("enviado").alias("enviado"))
-                .where(alcance(builder, alta, lectivoId, facultadId, geograficaId));
+                .where(builder.and(predicados.toArray(jakarta.persistence.criteria.Predicate[]::new)));
 
-        List<AltaResumen> altas = new ArrayList<>();
+        List<ChequeraEnvioAltaEntity> entities = new ArrayList<>();
         for (Tuple fila : entityManager.createQuery(query).getResultList()) {
-            Byte enviado = fila.get("enviado", Byte.class);
-            altas.add(new AltaResumen(
-                    fila.get("chequeraId", Long.class),
-                    fila.get("facultadId", Integer.class),
-                    fila.get("geograficaId", Integer.class),
-                    fila.get("emailPersonal", String.class),
-                    fila.get("emailInstitucional", String.class),
-                    enviado != null && enviado != NO_ENVIADA));
+            entities.add(entity(fila));
         }
-        return altas;
+        return enricher.enrich(entities);
+    }
+
+    private ChequeraEnvioAltaEntity entity(Tuple fila) {
+        return ChequeraEnvioAltaEntity.builder()
+                .chequeraId(fila.get("chequeraId", Long.class))
+                .facultadId(fila.get("facultadId", Integer.class))
+                .tipoChequeraId(fila.get("tipoChequeraId", Integer.class))
+                .chequeraSerieId(fila.get("chequeraSerieId", Long.class))
+                .alternativaId(fila.get("alternativaId", Integer.class))
+                .personaId(fila.get("personaId", java.math.BigDecimal.class))
+                .documentoId(fila.get("documentoId", Integer.class))
+                .lectivoId(fila.get("lectivoId", Integer.class))
+                .geograficaId(fila.get("geograficaId", Integer.class))
+                .arancelTipoId(fila.get("arancelTipoId", Integer.class))
+                .enviado(fila.get("enviado", Byte.class))
+                .build();
     }
 
     private Map<Long, EnvioSolicitudEntity> leerSolicitudes(Integer lectivoId, Integer facultadId) {
@@ -207,140 +260,32 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
                 .collect(Collectors.toSet());
     }
 
-    private long contar(EnvioBandejaFiltro filtro, Set<Long> incluir, Set<Long> excluir) {
-        CriteriaBuilder builder = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Long> query = builder.createQuery(Long.class);
-        Root<ChequeraEnvioAltaEntity> alta = query.from(ChequeraEnvioAltaEntity.class);
-        Join<ChequeraEnvioAltaEntity, PersonaEntity> persona = alta.join("persona", JoinType.INNER);
-
-        query.select(builder.count(alta))
-                .where(predicados(builder, alta, persona, filtro, incluir, excluir));
-        return entityManager.createQuery(query).getSingleResult();
+    private boolean cumpleEstado(ChequeraEnvioAlta alta, EnvioBandejaEstado estado,
+                                 Set<Long> incluir, Set<Long> excluir) {
+        if (estado == null) {
+            return true;
+        }
+        return switch (estado) {
+            case ENVIADA -> alta.enviado();
+            case PENDIENTE -> !alta.enviado() && (excluir == null || !excluir.contains(alta.chequeraId()));
+            case FALLIDA, OMITIDA -> !alta.enviado()
+                    && (incluir == null || incluir.contains(alta.chequeraId()));
+        };
     }
 
-    private List<EnvioBandejaItem> leerPagina(EnvioBandejaFiltro filtro, Set<Long> incluir,
-                                              Set<Long> excluir) {
-        CriteriaBuilder builder = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Tuple> query = builder.createTupleQuery();
-        Root<ChequeraEnvioAltaEntity> alta = query.from(ChequeraEnvioAltaEntity.class);
-        Join<ChequeraEnvioAltaEntity, PersonaEntity> persona = alta.join("persona", JoinType.INNER);
-        Join<ChequeraEnvioAltaEntity, TipoChequeraEntity> tipoChequera =
-                alta.join("tipoChequera", JoinType.INNER);
-        Join<ChequeraEnvioAltaEntity, DomicilioEntity> domicilio =
-                alta.join("domicilio", JoinType.LEFT);
-
-        query.multiselect(
-                        alta.get("chequeraId").alias("chequeraId"),
-                        alta.get("facultadId").alias("facultadId"),
-                        alta.get("tipoChequeraId").alias("tipoChequeraId"),
-                        alta.get("chequeraSerieId").alias("chequeraSerieId"),
-                        alta.get("geograficaId").alias("geograficaId"),
-                        alta.get("personaId").alias("personaId"),
-                        alta.get("documentoId").alias("documentoId"),
-                        persona.get("apellido").alias("apellido"),
-                        persona.get("nombre").alias("nombre"),
-                        tipoChequera.get("nombre").alias("tipoChequera"),
-                        domicilio.get("emailPersonal").alias("emailPersonal"),
-                        domicilio.get("emailInstitucional").alias("emailInstitucional"),
-                        alta.get("enviado").alias("enviado"))
-                .where(predicados(builder, alta, persona, filtro, incluir, excluir))
-                .orderBy(builder.asc(persona.get("apellido")),
-                        builder.asc(persona.get("nombre")),
-                        builder.asc(alta.get("chequeraSerieId")));
-
-        List<Tuple> filas = entityManager.createQuery(query)
-                .setFirstResult(filtro.getPage() * filtro.getSize())
-                .setMaxResults(filtro.getSize())
-                .getResultList();
-
-        List<Long> ids = filas.stream().map(fila -> fila.get("chequeraId", Long.class)).toList();
-        Map<Long, EnvioSolicitudEntity> solicitudes = ids.isEmpty()
-                ? Map.of()
-                : solicitudRepository.findAllByChequeraIdIn(ids).stream().collect(Collectors.toMap(
-                EnvioSolicitudEntity::getChequeraId, Function.identity(), (uno, otro) -> uno));
-
-        List<EnvioBandejaItem> items = new ArrayList<>(filas.size());
-        for (Tuple fila : filas) {
-            Long chequeraId = fila.get("chequeraId", Long.class);
-            Byte enviado = fila.get("enviado", Byte.class);
-            boolean enviada = enviado != null && enviado != NO_ENVIADA;
-            EnvioSolicitudEntity solicitud = solicitudes.get(chequeraId);
-            String emailPersonal = fila.get("emailPersonal", String.class);
-            String emailInstitucional = fila.get("emailInstitucional", String.class);
-            items.add(new EnvioBandejaItem(
-                    chequeraId,
-                    fila.get("facultadId", Integer.class),
-                    fila.get("tipoChequeraId", Integer.class),
-                    fila.get("chequeraSerieId", Long.class),
-                    fila.get("geograficaId", Integer.class),
-                    fila.get("personaId", BigDecimal.class),
-                    fila.get("documentoId", Integer.class),
-                    nombre(fila.get("apellido", String.class), fila.get("nombre", String.class)),
-                    fila.get("tipoChequera", String.class),
-                    emailPersonal,
-                    emailInstitucional,
-                    esValido(emailPersonal),
-                    esValido(emailInstitucional),
-                    estado(enviada, solicitud),
-                    motivo(enviada, solicitud),
-                    solicitud == null ? null : solicitud.getEnviadoAt(),
-                    origen(enviada, solicitud),
-                    solicitud == null ? 0 : solicitud.getIntentos(),
-                    solicitud == null ? null : solicitud.getUltimoError()));
+    private boolean cumpleTexto(ChequeraEnvioAlta alta, String textoFiltro) {
+        String texto = textoFiltro == null ? null : textoFiltro.trim();
+        if (texto == null || texto.isEmpty()) {
+            return true;
         }
-        return items;
+        String patron = texto.toLowerCase();
+        boolean porNombre = contiene(alta.apellido(), patron) || contiene(alta.nombre(), patron);
+        Integer documento = entero(texto);
+        return porNombre || (documento != null && Objects.equals(alta.documentoId(), documento));
     }
 
-    private List<Predicate> predicados(CriteriaBuilder builder, Root<ChequeraEnvioAltaEntity> alta,
-                                       Join<ChequeraEnvioAltaEntity, PersonaEntity> persona,
-                                       EnvioBandejaFiltro filtro, Set<Long> incluir, Set<Long> excluir) {
-        List<Predicate> predicados = new ArrayList<>();
-        predicados.add(alcance(builder, alta, filtro.getLectivoId(), filtro.getFacultadId(),
-                filtro.getGeograficaId()));
-
-        if (filtro.getEstado() != null) {
-            switch (filtro.getEstado()) {
-                case ENVIADA -> predicados.add(builder.notEqual(alta.<Byte>get("enviado"), NO_ENVIADA));
-                case PENDIENTE -> {
-                    predicados.add(builder.equal(alta.<Byte>get("enviado"), NO_ENVIADA));
-                    if (excluir != null && !excluir.isEmpty()) {
-                        predicados.add(builder.not(alta.get("chequeraId").in(excluir)));
-                    }
-                }
-                case FALLIDA, OMITIDA -> {
-                    predicados.add(builder.equal(alta.<Byte>get("enviado"), NO_ENVIADA));
-                    if (incluir != null && !incluir.isEmpty()) {
-                        predicados.add(alta.get("chequeraId").in(incluir));
-                    }
-                }
-            }
-        }
-
-        String texto = filtro.getTexto() == null ? null : filtro.getTexto().trim();
-        if (texto != null && !texto.isEmpty()) {
-            String patron = "%" + texto.toLowerCase() + "%";
-            Predicate porNombre = builder.or(
-                    builder.like(builder.lower(persona.get("apellido")), patron),
-                    builder.like(builder.lower(persona.get("nombre")), patron));
-            Integer documento = entero(texto);
-            predicados.add(documento == null
-                    ? porNombre
-                    : builder.or(porNombre, builder.equal(alta.get("documentoId"), documento)));
-        }
-        return predicados;
-    }
-
-    private Predicate alcance(CriteriaBuilder builder, Root<ChequeraEnvioAltaEntity> alta,
-                              Integer lectivoId, Integer facultadId, Integer geograficaId) {
-        List<Predicate> predicados = new ArrayList<>();
-        predicados.add(builder.equal(alta.get("lectivoId"), lectivoId));
-        if (facultadId != null) {
-            predicados.add(builder.equal(alta.get("facultadId"), facultadId));
-        }
-        if (geograficaId != null) {
-            predicados.add(builder.equal(alta.get("geograficaId"), geograficaId));
-        }
-        return builder.and(predicados.toArray(Predicate[]::new));
+    private static boolean contiene(String valor, String patron) {
+        return valor != null && valor.toLowerCase().contains(patron);
     }
 
     private EnvioBandejaResumen resumen(Integer lectivoId, Alcance alcance, Contadores contadores) {
@@ -399,14 +344,6 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
         return solicitud != null && OMITIDAS.contains(solicitud.getEstado());
     }
 
-    private boolean hayCorreoValido(String emailPersonal, String emailInstitucional) {
-        return esValido(emailPersonal) || esValido(emailInstitucional);
-    }
-
-    private boolean esValido(String email) {
-        return email != null && !email.isBlank() && Boolean.TRUE.equals(toolService.mailValidate(email.trim()));
-    }
-
     private static String nombre(String apellido, String nombre) {
         String apellidoTexto = apellido == null ? "" : apellido.trim();
         String nombreTexto = nombre == null ? "" : nombre.trim();
@@ -425,10 +362,6 @@ public class JpaEnvioBandejaReaderAdapter implements EnvioBandejaReader {
     }
 
     private record Alcance(Integer facultadId, Integer geograficaId) {
-    }
-
-    private record AltaResumen(Long chequeraId, Integer facultadId, Integer geograficaId,
-                               String emailPersonal, String emailInstitucional, boolean enviada) {
     }
 
     private static final class Contadores {

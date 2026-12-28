@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Data
 @Builder
@@ -33,5 +34,12 @@ public class CursoCargoContratado {
     private Long cursoCargoNovedadId;
     @Builder.Default
     private Byte acreditado = 0;
+
+    private LocalDateTime created;
+    private LocalDateTime updated;
+
+    public String periodo() {
+        return this.anho + "." + this.mes;
+    }
 
 }

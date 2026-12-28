@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Usuario (v12.0.0)
+title: Arquitectura Hexagonal - Módulo Usuario (v16.0.6)
 ---
 
 classDiagram
@@ -38,6 +38,7 @@ classDiagram
             +findByGoogleMailAndActivo(String, Byte) Optional~Usuario~
             +save(Usuario) Usuario
             +updateLastLog(Long, OffsetDateTime) void
+            +updateCredentials(Long, String, String) void
         }
 
         class LoginGenerator {
@@ -78,6 +79,7 @@ classDiagram
 
     }
     namespace application_usecases {
+            class UsuarioAuthUseCaseImpl
             class CreateUsuarioUseCaseImpl
             class FindUsuarioByGoogleMailUseCaseImpl
             class FindUsuarioByLoginUseCaseImpl
@@ -115,6 +117,14 @@ classDiagram
         class SugerirLoginUseCase {
             << interface >>
             +sugerirLogin(String, String) String
+        }
+        class UsuarioAuthUseCase {
+            << interface >>
+            +findById(Long) Optional~Usuario~
+            +findByLogin(String) Optional~Usuario~
+            +findByPassword(String) Optional~Usuario~
+            +updateLastLog(Long, OffsetDateTime) void
+            +updateCredentials(Long, String, String) void
         }
     }
 
@@ -163,6 +173,7 @@ classDiagram
                 +findByGoogleMailAndActivo(String, Byte) Optional~Usuario~
                 +save(Usuario) Usuario
                 +updateLastLog(Long, OffsetDateTime) void
+                +updateCredentials(Long, String, String) void
             }
 
             class UsuarioMapper {
@@ -292,6 +303,8 @@ classDiagram
     UsuarioService --> ResetUsuarioPasswordUseCase : uses
     UsuarioService --> SugerirLoginUseCase : uses
 
+    UsuarioAuthUseCaseImpl ..|> UsuarioAuthUseCase : implements
+    UsuarioAuthUseCaseImpl --> UsuarioRepository : uses
     CreateUsuarioUseCaseImpl ..|> CreateUsuarioUseCase : implements
     FindUsuarioByGoogleMailUseCaseImpl ..|> FindUsuarioByGoogleMailUseCase : implements
     FindUsuarioByLoginUseCaseImpl ..|> FindUsuarioByLoginUseCase : implements

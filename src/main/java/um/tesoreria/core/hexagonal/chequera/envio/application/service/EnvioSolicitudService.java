@@ -5,9 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEvento;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioEventoTipo;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
@@ -16,6 +15,7 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudCre
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitudEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.EnvioSolicitudUseCase;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioEventoRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSolicitudRepository;
 import um.tesoreria.core.hexagonal.chequera.envio.auditoria.domain.model.ChequeraMessageCheck;
@@ -42,7 +42,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
 
     private final EnvioSolicitudRepository repository;
     private final EnvioEventoRepository envioEventoRepository;
-    private final ChequeraSerieService chequeraSerieService;
+    private final EnvioChequeraGateway chequeraGateway;
     private final ChequeraMessageCheckService chequeraMessageCheckService;
     private final EnvioJobService envioJobService;
 
@@ -56,13 +56,13 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
     @Transactional
     public EnvioSolicitudCreacion crear(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                         Long jobId, String origen) {
-        ChequeraSerie serie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        EnvioChequeraSerie serie = chequeraGateway.findSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
         return crear(serie, jobId, origen);
     }
 
     /** Variante para quien ya tiene la serie leída (envío individual y job). */
     @Transactional
-    public EnvioSolicitudCreacion crear(ChequeraSerie serie, Long jobId, String origen) {
+    public EnvioSolicitudCreacion crear(EnvioChequeraSerie serie, Long jobId, String origen) {
         return crear(serie, jobId, origen, null);
     }
 
@@ -71,7 +71,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
      * persona (auditoría o emisión individual).
      */
     @Transactional
-    public EnvioSolicitudCreacion crear(ChequeraSerie serie, Long jobId, String origen, String operador) {
+    public EnvioSolicitudCreacion crear(EnvioChequeraSerie serie, Long jobId, String origen, String operador) {
         var existente = repository.findByChequeraId(serie.getChequeraId());
         if (existente.isPresent()) {
             EnvioSolicitud solicitud = existente.get();
@@ -180,7 +180,7 @@ public class EnvioSolicitudService implements EnvioSolicitudUseCase {
         EnvioSolicitud enviada = repository.save(solicitud);
         registrarEvento(enviada, EnvioEventoTipo.ENVIADO, null, null);
 
-        chequeraSerieService.markSent(solicitud.getFacultadId(), solicitud.getTipoChequeraId(),
+        chequeraGateway.markSerieSent(solicitud.getFacultadId(), solicitud.getTipoChequeraId(),
                 solicitud.getChequeraSerieId());
         chequeraMessageCheckService.add(ChequeraMessageCheck.builder()
                 .chequeraMessageCheckId(UUID.randomUUID())

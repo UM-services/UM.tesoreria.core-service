@@ -4,20 +4,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.baja.application.service.BajaService;
-import um.tesoreria.core.hexagonal.chequera.baja.domain.model.DatosBaja;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ActualizarBorradorData;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.AlternativaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ArancelTipoEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.AvisoEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BajaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ContextoEmision;
@@ -32,25 +24,17 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PoliticaPreview;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SerieEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.BorradorChequeraRepository;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PersonaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.PlantillaArancelEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.TipoChequeraEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionBajaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.personas.domicilio.application.service.DomicilioService;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaPersonaDto;
-import um.tesoreria.core.hexagonal.setup.application.service.SetupService;
-import um.tesoreria.core.hexagonal.setup.domain.model.Setup;
-import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.domain.ports.in.GetPermisosEfectivosUseCase;
-import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.model.PlantillaArancel;
-import um.tesoreria.core.hexagonal.chequera.lectivoAlternativa.application.service.LectivoAlternativaService;
-import um.tesoreria.core.hexagonal.chequera.plantillaArancel.domain.ports.in.PlantillaArancelUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -71,22 +55,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class BorradorEmisionService {
 
-    private final PersonaService personaService;
-    private final DomicilioService domicilioService;
-    private final SetupService setupService;
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraPagoService chequeraPagoService;
-    private final BajaService bajaService;
-    private final LectivoCuotaService lectivoCuotaService;
-    private final LectivoAlternativaService lectivoAlternativaService;
-    private final TipoChequeraService tipoChequeraService;
-    private final FacultadService facultadService;
-    private final LectivoService lectivoService;
-    private final GeograficaService geograficaService;
-    private final ArancelTipoService arancelTipoService;
-    private final PlantillaArancelUseCase plantillaArancelService;
-    private final GetPermisosEfectivosUseCase getPermisosEfectivosUseCase;
+    private final EmisionPersonaGateway personaGateway;
+    private final EmisionCatalogoGateway catalogoGateway;
+    private final EmisionSerieGateway serieGateway;
+    private final EmisionCuotaGateway cuotaGateway;
+    private final EmisionBajaGateway bajaGateway;
     private final BorradorFactory borradorFactory;
     private final PoliticaArancelariaBorradorService politicaArancelariaBorradorService;
     private final BorradorChequeraRepository borradorRepository;
@@ -97,11 +70,10 @@ public class BorradorEmisionService {
 
     @Transactional(readOnly = true)
     public ContextoEmision contexto(BigDecimal personaId, Integer documentoId, Integer lectivoId, Long usuarioId) {
-        Persona persona = persona(personaId, documentoId);
-        Domicilio domicilio = domicilio(personaId, documentoId);
-        DeudaPersonaDto deuda = deuda(personaId, documentoId);
-        Setup setup = setup();
-        List<ChequeraSerie> series = chequeraSerieService.findAllByPersonaLectivo(personaId, documentoId, lectivoId);
+        PersonaEmision persona = persona(personaId, documentoId);
+        DomicilioEmision domicilio = personaGateway.findDomicilio(personaId, documentoId);
+        DeudaEmision deuda = personaGateway.deuda(personaId, documentoId);
+        List<SerieEmision> series = serieGateway.seriesByPersonaLectivo(personaId, documentoId, lectivoId);
 
         ContextoEmision contexto = ContextoEmision.builder()
                 .lectivoId(lectivoId)
@@ -111,8 +83,8 @@ public class BorradorEmisionService {
                         .apellido(persona == null ? null : persona.getApellido())
                         .nombre(persona == null ? null : persona.getNombre())
                         .build())
-                .domicilio(domicilioEmision(domicilio))
-                .deuda(deudaEmision(deuda, setup))
+                .domicilio(domicilio)
+                .deuda(deuda)
                 .permisos(permisos(usuarioId))
                 .series(series.stream().map(this::serieEmision).toList())
                 .build();
@@ -132,11 +104,11 @@ public class BorradorEmisionService {
             throw new EmisionException(ReglasEmision.SIN_DATOS,
                     "Faltan datos obligatorios: persona, documento, facultad, lectivo y tipo de chequera");
         }
-        Persona persona = persona(data.getPersonaId(), data.getDocumentoId());
-        TipoChequera tipo = tipoChequera(data.getTipoChequeraId());
-        List<ChequeraSerie> series = chequeraSerieService.findAllByPersonaLectivo(
+        PersonaEmision persona = persona(data.getPersonaId(), data.getDocumentoId());
+        TipoChequeraEmision tipo = tipoChequera(data.getTipoChequeraId());
+        List<SerieEmision> series = serieGateway.seriesByPersonaLectivo(
                 data.getPersonaId(), data.getDocumentoId(), data.getLectivoId());
-        ChequeraSerie serie = resolverSerie(series, data);
+        SerieEmision serie = resolverSerie(series, data);
         if (serie != null && data.getChequeraSerieId() != null && esDeBaja(serie)) {
             throw new EmisionException(ReglasEmision.CHEQUERA_DE_BAJA,
                     "La chequera " + serie.getChequeraSerieId()
@@ -159,20 +131,20 @@ public class BorradorEmisionService {
             return completarAlReutilizar(heredarArancelDeLaSerie(abierto.get(), serie), data.getFuente());
         }
 
-        Domicilio domicilio = domicilio(data.getPersonaId(), data.getDocumentoId());
+        DomicilioEmision domicilio = personaGateway.findDomicilio(data.getPersonaId(), data.getDocumentoId());
 
         Integer arancelTipoId = resolverArancelTipo(data.getArancelTipoId(), serie);
-        List<AlternativaEmision> alternativas = alternativas(data.getFacultadId(), data.getLectivoId(),
+        List<AlternativaEmision> alternativas = catalogoGateway.alternativas(data.getFacultadId(), data.getLectivoId(),
                 data.getTipoChequeraId());
         Integer alternativaId = Optional.ofNullable(data.getAlternativaId())
                 .orElseGet(() -> serie != null && serie.getAlternativaId() != null
                         ? serie.getAlternativaId()
                         : alternativas.stream().map(AlternativaEmision::getAlternativaId).findFirst().orElse(null));
 
-        List<LectivoCuota> diseno = lectivoCuotaService.findAllByFacultadLectivoTipo(
+        List<LectivoCuotaEmision> diseno = catalogoGateway.diseno(
                 data.getFacultadId(), data.getLectivoId(), data.getTipoChequeraId());
-        List<ChequeraCuota> persistidas = serie == null ? List.of()
-                : chequeraCuotaService.findAllByChequera(data.getFacultadId(), data.getTipoChequeraId(),
+        List<CuotaEmision> persistidas = serie == null ? List.of()
+                : cuotaGateway.cuotasByChequera(data.getFacultadId(), data.getTipoChequeraId(),
                         serie.getChequeraSerieId());
 
         // Beca y hpum son atributos de la serie: si el request no los trae se preservan. Una
@@ -435,7 +407,8 @@ public class BorradorEmisionService {
             throw new EmisionException(ReglasEmision.CUOTA_NO_APLICA_POLITICA,
                     "La cuota " + cuota.key() + " está pagada, de baja o compensada y no admite Aplicar P.A.");
         }
-        Integer lectivoCorriente = lectivoService.findByFecha(OffsetDateTime.now()).getLectivoId();
+        Integer lectivoCorriente = catalogoGateway.lectivoIdByFecha(OffsetDateTime.now())
+                .orElseThrow(() -> new IllegalStateException("No existe lectivo para la fecha actual"));
         boolean puedeElegir = usuarioId != null
                 && claves(usuarioId).contains(ReglasEmision.CLAVE_REFERENCIA_TIPO);
         return politicaArancelariaBorradorService.preview(borrador, cuota, puedeElegir,
@@ -462,10 +435,10 @@ public class BorradorEmisionService {
     }
 
     public DatosConstruccion datosConstruccion(BorradorChequera borrador) {
-        List<AlternativaEmision> alternativas = alternativas(borrador.getFacultadId(), borrador.getLectivoId(),
-                borrador.getTipoChequeraId());
+        List<AlternativaEmision> alternativas = catalogoGateway.alternativas(borrador.getFacultadId(),
+                borrador.getLectivoId(), borrador.getTipoChequeraId());
         Integer arancelTipoIdChequera = borrador.getChequeraSerieId() == null ? null : serie(borrador)
-                .map(ChequeraSerie::getArancelTipoId).orElse(null);
+                .map(SerieEmision::getArancelTipoId).orElse(null);
         return DatosConstruccion.builder()
                 .facultadId(borrador.getFacultadId())
                 .lectivoId(borrador.getLectivoId())
@@ -478,7 +451,7 @@ public class BorradorEmisionService {
                 .documentoId(borrador.getDocumentoId())
                 .enTerminoAnterior(enTerminoAnterior(borrador.getPersonaId(), borrador.getDocumentoId(),
                         borrador.getLectivoId() - 1))
-                .diseno(lectivoCuotaService.findAllByFacultadLectivoTipo(borrador.getFacultadId(),
+                .diseno(catalogoGateway.diseno(borrador.getFacultadId(),
                         borrador.getLectivoId(), borrador.getTipoChequeraId()))
                 .alternativas(alternativas)
                 .build();
@@ -497,7 +470,7 @@ public class BorradorEmisionService {
         borrador.setLectivoNombre(lectivoNombre(borrador.getLectivoId()));
         personaEmision(borrador);
         sedeEmision(borrador);
-        borrador.setAlternativas(alternativas(borrador.getFacultadId(), borrador.getLectivoId(),
+        borrador.setAlternativas(catalogoGateway.alternativas(borrador.getFacultadId(), borrador.getLectivoId(),
                 borrador.getTipoChequeraId()));
         borrador.setArancelTipos(arancelTipos(borrador.getLectivoId(), borrador.getArancelTipoId()));
         return borrador;
@@ -512,7 +485,7 @@ public class BorradorEmisionService {
         borrador.setLectivoNombre(lectivoNombre(borrador.getLectivoId()));
         personaEmision(borrador);
         sedeEmision(borrador);
-        borrador.setAlternativas(alternativas(borrador.getFacultadId(), borrador.getLectivoId(),
+        borrador.setAlternativas(catalogoGateway.alternativas(borrador.getFacultadId(), borrador.getLectivoId(),
                 borrador.getTipoChequeraId()));
         borrador.setArancelTipos(arancelTipos(borrador.getLectivoId(), borrador.getArancelTipoId()));
         borrador.setAvisos(avisosBorrador(borrador, datosConstruccionSeguro(borrador)));
@@ -579,10 +552,10 @@ public class BorradorEmisionService {
     }
 
     private void agregarDesdePlantilla(List<BorradorCuota> cuotas, DatosConstruccion datos, Integer arancelTipoId) {
-        List<PlantillaArancel> plantilla = plantillaArancelService.findAllByPlantilla(datos.getFacultadId(),
+        List<PlantillaArancelEmision> plantilla = catalogoGateway.plantilla(datos.getFacultadId(),
                 datos.getLectivoId(), datos.getTipoChequeraId(), arancelTipoId);
         CuotasIndex index = new CuotasIndex(cuotas);
-        for (PlantillaArancel fila : plantilla) {
+        for (PlantillaArancelEmision fila : plantilla) {
             if (index.contiene(fila.getProductoId(), fila.getAlternativaId(), fila.getCuotaId())) {
                 continue;
             }
@@ -590,7 +563,7 @@ public class BorradorEmisionService {
                     .filter(cuota -> Objects.equals(cuota.getProductoId(), fila.getProductoId())
                             && Objects.equals(cuota.getAlternativaId(), fila.getAlternativaId())
                             && Objects.equals(cuota.getCuotaId(), fila.getCuotaId()))
-                    .map(LectivoCuota::getTramoId)
+                    .map(LectivoCuotaEmision::getTramoId)
                     .findFirst().orElse(null);
             cuotas.add(nuevaDesdePlantilla(fila, datos, tramoId, arancelTipoId));
         }
@@ -601,7 +574,7 @@ public class BorradorEmisionService {
      * la serie. La plantilla sólo trae el arancel; sin este paso las cuotas faltantes quedaban a
      * precio de lista aunque la chequera tuviera beca.
      */
-    BorradorCuota nuevaDesdePlantilla(PlantillaArancel fila, DatosConstruccion datos, Integer tramoId,
+    BorradorCuota nuevaDesdePlantilla(PlantillaArancelEmision fila, DatosConstruccion datos, Integer tramoId,
                                       Integer arancelTipoId) {
         BigDecimal beca = ReglasEmision.becaAplicable(datos.getBecaPorcentaje(), fila.getProductoId());
         return BorradorCuota.builder()
@@ -699,32 +672,30 @@ public class BorradorEmisionService {
         if (lectivoId == null || lectivoId < 1) {
             return false;
         }
-        List<ChequeraSerie> series = chequeraSerieService.findAllByPersonaLectivo(personaId, documentoId, lectivoId);
+        List<SerieEmision> series = serieGateway.seriesByPersonaLectivo(personaId, documentoId, lectivoId);
         if (series.isEmpty()) {
             return false;
         }
-        ChequeraSerie serie = series.get(0);
-        List<ChequeraCuota> cuotas = chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(serie.getFacultadId(),
+        SerieEmision serie = series.get(0);
+        List<CuotaEmision> cuotas = cuotaGateway
+                .cuotasBySerieAlternativa(serie.getFacultadId(),
                         serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
-        for (ChequeraCuota cuota : cuotas) {
+        for (CuotaEmision cuota : cuotas) {
             if (!BorradorCuota.esVerdadero(cuota.getPagado()) && !BorradorCuota.esVerdadero(cuota.getBaja())) {
                 return false;
             }
-            List<ChequeraPago> pagos = chequeraPagoService.findAllByCuota(cuota.getFacultadId(),
+            Optional<OffsetDateTime> fechaPago = cuotaGateway.fechaPagoOrdenCero(cuota.getFacultadId(),
                     cuota.getTipoChequeraId(), cuota.getChequeraSerieId(), cuota.getProductoId(),
                     cuota.getAlternativaId(), cuota.getCuotaId());
-            Optional<ChequeraPago> pagoOrdenCero = pagos.stream()
-                    .filter(pago -> pago.getOrden() != null && pago.getOrden() == 0).findFirst();
-            if (pagoOrdenCero.isEmpty() || pagoOrdenCero.get().getFecha() == null
-                    || pagoOrdenCero.get().getFecha().isAfter(cuota.getVencimiento1())) {
+            if (fechaPago.isEmpty() || fechaPago.get() == null
+                    || fechaPago.get().isAfter(cuota.getVencimiento1())) {
                 return false;
             }
         }
         return true;
     }
 
-    private ChequeraSerie resolverSerie(List<ChequeraSerie> series, CrearBorradorData data) {
+    private SerieEmision resolverSerie(List<SerieEmision> series, CrearBorradorData data) {
         if (data.getChequeraSerieId() != null && data.getChequeraSerieId() > 0) {
             return series.stream()
                     .filter(serie -> Objects.equals(serie.getFacultadId(), data.getFacultadId())
@@ -748,7 +719,7 @@ public class BorradorEmisionService {
      * request no trae uno válido se hereda el de la serie: escribir {@code 0} en
      * {@code chequera_serie.ChS_ArT_ID} rompe la FK contra {@code arancel_tipo}.</p>
      */
-    private Integer resolverArancelTipo(Integer solicitado, ChequeraSerie serie) {
+    private Integer resolverArancelTipo(Integer solicitado, SerieEmision serie) {
         if (solicitado != null && solicitado > 0) {
             return solicitado;
         }
@@ -767,7 +738,7 @@ public class BorradorEmisionService {
      * {@code chequera_serie.ChS_ArT_ID} y {@code chequera_cuota.arancel_tipo_id} son FK a
      * {@code arancel_tipo}.
      */
-    private BorradorChequera heredarArancelDeLaSerie(BorradorChequera borrador, ChequeraSerie serie) {
+    private BorradorChequera heredarArancelDeLaSerie(BorradorChequera borrador, SerieEmision serie) {
         if (serie == null || serie.getArancelTipoId() == null || serie.getArancelTipoId() == 0
                 || borrador.getArancelTipoId() != null && borrador.getArancelTipoId() > 0) {
             return borrador;
@@ -788,11 +759,11 @@ public class BorradorEmisionService {
         return borradorRepository.save(borrador);
     }
 
-    private Optional<ChequeraSerie> serie(BorradorChequera borrador) {
+    private Optional<SerieEmision> serie(BorradorChequera borrador) {
         if (borrador.getChequeraSerieId() == null) {
             return Optional.empty();
         }
-        return chequeraSerieService.findAllByPersonaLectivo(borrador.getPersonaId(), borrador.getDocumentoId(),
+        return serieGateway.seriesByPersonaLectivo(borrador.getPersonaId(), borrador.getDocumentoId(),
                         borrador.getLectivoId()).stream()
                 .filter(serie -> Objects.equals(serie.getFacultadId(), borrador.getFacultadId())
                         && Objects.equals(serie.getTipoChequeraId(), borrador.getTipoChequeraId())
@@ -800,63 +771,30 @@ public class BorradorEmisionService {
                 .findFirst();
     }
 
-    private SerieEmision serieEmision(ChequeraSerie serie) {
-        TipoChequera tipo = tipoChequeraSeguro(serie.getTipoChequeraId());
-        Optional<DatosBaja> baja = bajaService.findDatosByUnique(serie.getFacultadId(),
+    private SerieEmision serieEmision(SerieEmision serie) {
+        Optional<BajaEmision> baja = bajaGateway.findDatosByUnique(serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId());
-        return SerieEmision.builder()
-                .chequeraId(serie.getChequeraId())
-                .facultadId(serie.getFacultadId())
-                .facultadNombre(serie.getFacultad() != null ? serie.getFacultad().getNombre() : null)
-                .tipoChequeraId(serie.getTipoChequeraId())
-                .tipoChequeraNombre(tipo != null ? tipo.getNombre() : null)
-                .chequeraSerieId(serie.getChequeraSerieId())
-                .claseChequeraId(tipo != null ? tipo.getClaseChequeraId() : null)
-                .geograficaId(serie.getGeograficaId() != null ? serie.getGeograficaId()
-                        : tipo != null ? tipo.getGeograficaId() : null)
-                .geograficaNombre(serie.getGeografica() != null ? serie.getGeografica().getNombre() : null)
-                .arancelTipoId(serie.getArancelTipoId())
-                .arancelTipoDescripcion(serie.getArancelTipo() != null
-                        ? serie.getArancelTipo().getDescripcion() : null)
-                .alternativaId(serie.getAlternativaId())
-                .cursoId(serie.getCursoId())
-                .becaPorcentaje(serie.getBecaPorcentaje())
-                .becaResolucion(serie.getBecaResolucion())
-                .becaFecha(serie.getBecaFecha())
-                .fecha(serie.getFecha())
-                .ultimoEnvio(serie.getUltimoEnvio())
-                .enviado(serie.getEnviado())
-                .retenida(serie.getRetenida())
-                .pagada(esPagada(serie))
-                .deBaja(baja.isPresent())
-                .bajaFecha(baja.map(DatosBaja::fecha).orElse(null))
-                .bajaObservaciones(baja.map(DatosBaja::observaciones).orElse(null))
-                .build();
+        serie.setPagada(esPagada(serie));
+        serie.setDeBaja(baja.isPresent());
+        serie.setBajaFecha(baja.map(BajaEmision::fecha).orElse(null));
+        serie.setBajaObservaciones(baja.map(BajaEmision::observaciones).orElse(null));
+        return serie;
     }
 
-    private boolean esDeBaja(ChequeraSerie serie) {
-        return bajaService.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
+    private boolean esDeBaja(SerieEmision serie) {
+        return bajaGateway.findDatosByUnique(serie.getFacultadId(), serie.getTipoChequeraId(),
                 serie.getChequeraSerieId()).isPresent();
     }
 
-    private boolean esPagada(ChequeraSerie serie) {
-        List<ChequeraCuota> cuotas = chequeraCuotaService
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(serie.getFacultadId(),
+    private boolean esPagada(SerieEmision serie) {
+        List<CuotaEmision> cuotas = cuotaGateway
+                .cuotasBySerieAlternativa(serie.getFacultadId(),
                         serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
         return !cuotas.isEmpty() && cuotas.stream().allMatch(cuota -> BorradorCuota.esVerdadero(cuota.getPagado()));
     }
 
     public List<AlternativaEmision> alternativas(Integer facultadId, Integer lectivoId, Integer tipoChequeraId) {
-        return lectivoAlternativaService.findAllByFacultadLectivoTipo(facultadId, lectivoId, tipoChequeraId)
-                .stream()
-                .map(alternativa -> AlternativaEmision.builder()
-                        .alternativaId(alternativa.getAlternativaId())
-                        .productoId(alternativa.getProductoId())
-                        .titulo(alternativa.getTitulo())
-                        .cuotas(alternativa.getCuotas())
-                        .descuentoPagoTermino(alternativa.getDescuentoPagoTermino())
-                        .build())
-                .toList();
+        return catalogoGateway.alternativas(facultadId, lectivoId, tipoChequeraId);
     }
 
     /**
@@ -869,27 +807,13 @@ public class BorradorEmisionService {
      */
     public List<ArancelTipoEmision> arancelTipos(Integer lectivoId, Integer arancelTipoIdActual) {
         boolean soloHabilitados = lectivoId != null && lectivoId >= ReglasEmision.LECTIVO_ARANCELES_HABILITADOS;
-        List<ArancelTipoEmision> tipos = new ArrayList<>((soloHabilitados
-                ? arancelTipoService.findAllHabilitados()
-                : arancelTipoService.findAll())
-                .stream()
-                .map(tipo -> ArancelTipoEmision.builder()
-                        .arancelTipoId(tipo.getArancelTipoId())
-                        .nombre(tipo.getDescripcion())
-                        .build())
-                .toList());
+        List<ArancelTipoEmision> tipos = new ArrayList<>(catalogoGateway.aranceles(soloHabilitados));
         if (arancelTipoIdActual != null && arancelTipoIdActual > 0
                 && tipos.stream().noneMatch(tipo -> Objects.equals(tipo.getArancelTipoId(), arancelTipoIdActual))) {
-            try {
-                var actual = arancelTipoService.findByArancelTipoId(arancelTipoIdActual);
-                tipos.add(ArancelTipoEmision.builder()
-                        .arancelTipoId(actual.getArancelTipoId())
-                        .nombre(actual.getDescripcion())
-                        .build());
-                tipos.sort(java.util.Comparator.comparing(ArancelTipoEmision::getArancelTipoId));
-            } catch (RuntimeException e) {
-                log.warn("El borrador referencia el arancel {} que no existe en arancel_tipo", arancelTipoIdActual);
-            }
+            catalogoGateway.findArancelTipo(arancelTipoIdActual).ifPresentOrElse(tipos::add, () ->
+                    log.warn("El borrador referencia el arancel {} que no existe en arancel_tipo",
+                            arancelTipoIdActual));
+            tipos.sort(java.util.Comparator.comparing(ArancelTipoEmision::getArancelTipoId));
         }
         return tipos;
     }
@@ -907,90 +831,34 @@ public class BorradorEmisionService {
     }
 
     public Set<String> claves(Long usuarioId) {
-        if (usuarioId == null) {
-            return Set.of();
-        }
+        return personaGateway.claves(usuarioId);
+    }
+
+    private PersonaEmision persona(BigDecimal personaId, Integer documentoId) {
         try {
-            var efectivo = getPermisosEfectivosUseCase.getPermisosEfectivos(usuarioId);
-            return efectivo.getPermisos() == null ? Set.of() : new java.util.LinkedHashSet<>(efectivo.getPermisos());
-        } catch (RuntimeException e) {
-            log.warn("No se pudieron obtener permisos del usuario {}: {}", usuarioId, e.getMessage());
-            return Set.of();
-        }
-    }
-
-    private DeudaEmision deudaEmision(DeudaPersonaDto deuda, Setup setup) {
-        int cuotas = deuda == null || deuda.getCuotas() == null ? 0 : deuda.getCuotas();
-        Integer permitidas = setup == null ? null : setup.getCuotasPermitidas();
-        return DeudaEmision.builder()
-                .cuotas(cuotas)
-                .importe(deuda == null ? BigDecimal.ZERO : nz(deuda.getDeuda()))
-                .cuotasPermitidas(permitidas)
-                .excedida(permitidas != null && cuotas > permitidas)
-                .build();
-    }
-
-    private DomicilioEmision domicilioEmision(Domicilio domicilio) {
-        if (domicilio == null) {
-            return null;
-        }
-        return DomicilioEmision.builder()
-                .domicilioId(domicilio.getDomicilioId())
-                .emailPersonal(domicilio.getEmailPersonal())
-                .emailInstitucional(domicilio.getEmailInstitucional())
-                .emailPagador(domicilio.getEmailPagador())
-                .emailPersonalValido(ReglasEmision.emailValido(domicilio.getEmailPersonal()))
-                .emailInstitucionalValido(ReglasEmision.emailValido(domicilio.getEmailInstitucional()))
-                .build();
-    }
-
-    private Persona persona(BigDecimal personaId, Integer documentoId) {
-        try {
-            return personaService.findByUnique(personaId, documentoId);
+            return personaGateway.findPersona(personaId, documentoId);
         } catch (RuntimeException e) {
             throw new EmisionException(ReglasEmision.SIN_DATOS,
                     "No existe la persona " + personaId + "/" + documentoId);
         }
     }
 
-    private Domicilio domicilio(BigDecimal personaId, Integer documentoId) {
+    private TipoChequeraEmision tipoChequera(Integer tipoChequeraId) {
         try {
-            return domicilioService.findByUnique(personaId, documentoId);
-        } catch (RuntimeException e) {
-            log.warn("Sin domicilio para {}/{}: {}", personaId, documentoId, e.getMessage());
-            return null;
-        }
-    }
-
-    private DeudaPersonaDto deuda(BigDecimal personaId, Integer documentoId) {
-        try {
-            return personaService.deudaByPersona(personaId, documentoId);
-        } catch (RuntimeException e) {
-            log.warn("No se pudo calcular la deuda de {}/{}: {}", personaId, documentoId, e.getMessage());
-            return null;
-        }
-    }
-
-    private Setup setup() {
-        try {
-            return setupService.findLastOrFail();
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    private TipoChequera tipoChequera(Integer tipoChequeraId) {
-        try {
-            return tipoChequeraService.findByTipoChequeraId(tipoChequeraId);
+            return catalogoGateway.findTipoChequera(tipoChequeraId)
+                    .orElseThrow(() -> new IllegalStateException("No existe el tipo " + tipoChequeraId));
         } catch (RuntimeException e) {
             throw new EmisionException(ReglasEmision.SIN_DATOS,
                     "No existe el tipo de chequera " + tipoChequeraId);
         }
     }
 
-    private TipoChequera tipoChequeraSeguro(Integer tipoChequeraId) {
+    private TipoChequeraEmision tipoChequeraSeguro(Integer tipoChequeraId) {
+        if (tipoChequeraId == null) {
+            return null;
+        }
         try {
-            return tipoChequeraService.findByTipoChequeraId(tipoChequeraId);
+            return catalogoGateway.findTipoChequera(tipoChequeraId).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }
@@ -1001,7 +869,7 @@ public class BorradorEmisionService {
             return null;
         }
         try {
-            return facultadService.findByFacultadId(facultadId).getNombre();
+            return catalogoGateway.facultadNombre(facultadId).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }
@@ -1011,11 +879,11 @@ public class BorradorEmisionService {
         if (tipoChequeraId == null) {
             return null;
         }
-        TipoChequera tipo = tipoChequeraSeguro(tipoChequeraId);
+        TipoChequeraEmision tipo = tipoChequeraSeguro(tipoChequeraId);
         return tipo == null ? null : tipo.getNombre();
     }
 
-    private static Byte hpum(Persona persona) {
+    private static Byte hpum(PersonaEmision persona) {
         return persona == null || persona.getHpum() == null ? 0 : persona.getHpum();
     }
 
@@ -1029,7 +897,7 @@ public class BorradorEmisionService {
 
     private String lectivoNombre(Integer lectivoId) {
         try {
-            return lectivoService.findByLectivoId(lectivoId).getNombre();
+            return catalogoGateway.lectivoNombre(lectivoId).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }
@@ -1041,7 +909,7 @@ public class BorradorEmisionService {
      */
     private void personaEmision(BorradorChequera borrador) {
         try {
-            var persona = personaService.findByUnique(borrador.getPersonaId(), borrador.getDocumentoId());
+            PersonaEmision persona = personaGateway.findPersona(borrador.getPersonaId(), borrador.getDocumentoId());
             borrador.setPersonaApellido(persona == null ? null : persona.getApellido());
             borrador.setPersonaNombre(persona == null ? null : persona.getNombre());
         } catch (RuntimeException e) {
@@ -1053,15 +921,13 @@ public class BorradorEmisionService {
      * Sede del borrador: la define el tipo de chequera (igual que {@code chequera_serie.geografica}).
      */
     private void sedeEmision(BorradorChequera borrador) {
-        TipoChequera tipo = tipoChequeraSeguro(borrador.getTipoChequeraId());
+        TipoChequeraEmision tipo = tipoChequeraSeguro(borrador.getTipoChequeraId());
         if (tipo == null || tipo.getGeograficaId() == null) {
             return;
         }
         borrador.setGeograficaId(tipo.getGeograficaId());
         try {
-            borrador.setGeograficaNombre(geograficaService.findByGeograficaId(tipo.getGeograficaId())
-                    .map(geografica -> geografica.getNombre())
-                    .orElse(null));
+            borrador.setGeograficaNombre(catalogoGateway.geograficaNombre(tipo.getGeograficaId()).orElse(null));
         } catch (RuntimeException e) {
             log.debug("Borrador {}: sin nombre de sede {}", borrador.getBorradorId(), tipo.getGeograficaId());
         }

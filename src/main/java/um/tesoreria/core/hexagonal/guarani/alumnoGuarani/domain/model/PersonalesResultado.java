@@ -5,8 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 
 @Getter
 @Setter
@@ -16,7 +14,7 @@ import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
 public class PersonalesResultado {
 
     private Boolean result;
-    private Persona persona;
-    private Domicilio domicilio;
+    private PersonalesPersona persona;
+    private PersonalesDomicilio domicilio;
 
 }

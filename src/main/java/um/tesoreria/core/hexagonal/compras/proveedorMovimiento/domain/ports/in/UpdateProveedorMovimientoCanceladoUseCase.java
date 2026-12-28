@@ -8,4 +8,6 @@ public interface UpdateProveedorMovimientoCanceladoUseCase {
     void updateCancelado(Long proveedorMovimientoId, BigDecimal cancelado);
 
     void updateFechaAnulacion(Long proveedorMovimientoId, OffsetDateTime fechaAnulacion);
+
+    void updateAsiento(Long proveedorMovimientoId, OffsetDateTime fechaContable, Integer ordenContable);
 }

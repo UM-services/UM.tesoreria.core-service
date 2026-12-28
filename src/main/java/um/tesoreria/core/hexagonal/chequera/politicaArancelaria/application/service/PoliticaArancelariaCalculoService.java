@@ -3,15 +3,14 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.ser
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.emision.application.service.CuotaReferenciaService;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.model.SeleccionReferencia;
-import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCalculo;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaContexto;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaReferencia;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaSeleccion;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaSerie;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCalculoGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.service.PoliticaArancelariaReglas;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -23,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Cálculo puro de la P.A. automática.
  *
  * <p>Sólo toca el 3.er importe: lo sanea desde {@code importe3Original} y le aplica el piso de la
- * referencia resuelta por {@link CuotaReferenciaService} (cuota real del alumno y fallback al
+ * referencia resuelta por el gateway de cuota de referencia (cuota real del alumno y fallback al
  * diseño del lectivo corriente). No persiste ni toca importe1/2 ni vencimiento1/2.</p>
  */
 @Service
@@ -33,25 +32,24 @@ public class PoliticaArancelariaCalculoService {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
-    private final ArancelPorcentajeService arancelPorcentajeService;
-    private final CuotaReferenciaService cuotaReferenciaService;
+    private final PoliticaArancelariaCalculoGateway calculoGateway;
     private final Map<String, BigDecimal> porcentajeCache = new ConcurrentHashMap<>();
 
-    public PoliticaArancelariaCalculo calcular(ChequeraCuota cuota, ChequeraSerie serie,
+    public PoliticaArancelariaCalculo calcular(PoliticaArancelariaCuota cuota, PoliticaArancelariaSerie serie,
                                                PoliticaArancelariaContexto ctx) {
-        BigDecimal beca = ReglasEmision.becaAplicable(serie.getBecaPorcentaje(), cuota.getProductoId());
+        BigDecimal beca = PoliticaArancelariaReglas.becaAplicable(serie.getBecaPorcentaje(), cuota.getProductoId());
         BigDecimal porcentaje = porcentaje(cuota, serie);
 
         BigDecimal original3 = cuota.getImporte3Original();
         BigDecimal saneado3 = (original3 != null && original3.signum() > 0)
-                ? ReglasEmision.aplicarBecaYArancel(original3, beca, porcentaje)
+                ? PoliticaArancelariaReglas.aplicarBecaYArancel(original3, beca, porcentaje)
                 : nz(cuota.getImporte3());
 
-        ReferenciaCuota referencia = ctx.usarReferencia()
-                ? cuotaReferenciaService.resolver(seleccion(cuota, serie), ctx.hoy(), ctx.lectivoId())
-                : ReferenciaCuota.sinReferencia();
+        PoliticaArancelariaReferencia referencia = ctx.usarReferencia()
+                ? calculoGateway.resolver(seleccion(cuota, serie), ctx.hoy(), ctx.lectivoId())
+                : PoliticaArancelariaReferencia.sinReferencia();
 
-        BigDecimal importe3 = ReglasEmision.redondear2(saneado3.max(referencia.valor()));
+        BigDecimal importe3 = PoliticaArancelariaReglas.redondear2(saneado3.max(referencia.valor()));
         String regla = referencia.regla();
 
         // Si el saneamiento dejaría el 3.º por debajo del 2.º, se conserva el importe
@@ -60,7 +58,7 @@ public class PoliticaArancelariaCalculoService {
         if (importe3.compareTo(importe2) < 0) {
             BigDecimal registrado = nz(cuota.getImporte3());
             if (registrado.compareTo(importe2) >= 0) {
-                importe3 = ReglasEmision.redondear2(registrado);
+                importe3 = PoliticaArancelariaReglas.redondear2(registrado);
                 regla = "IMPORTE_REGISTRADO";
             }
         }
@@ -72,10 +70,10 @@ public class PoliticaArancelariaCalculoService {
                 referencia.key(), regla);
     }
 
-    private SeleccionReferencia seleccion(ChequeraCuota cuota, ChequeraSerie serie) {
+    private PoliticaArancelariaSeleccion seleccion(PoliticaArancelariaCuota cuota, PoliticaArancelariaSerie serie) {
         Integer alternativaId = cuota.getAlternativaId() != null
                 ? cuota.getAlternativaId() : serie.getAlternativaId();
-        return new SeleccionReferencia(
+        return new PoliticaArancelariaSeleccion(
                 serie.getPersonaId(),
                 serie.getDocumentoId(),
                 serie.getFacultadId(),
@@ -89,7 +87,7 @@ public class PoliticaArancelariaCalculoService {
                 nz(serie.getBecaPorcentaje()));
     }
 
-    private BigDecimal porcentaje(ChequeraCuota cuota, ChequeraSerie serie) {
+    private BigDecimal porcentaje(PoliticaArancelariaCuota cuota, PoliticaArancelariaSerie serie) {
         Integer arancelTipoId = cuota.getArancelTipoId() != null
                 ? cuota.getArancelTipoId() : serie.getArancelTipoId();
         return porcentaje(arancelTipoId, cuota.getProductoId());
@@ -104,14 +102,12 @@ public class PoliticaArancelariaCalculoService {
     }
 
     private BigDecimal consultarPorcentaje(Integer arancelTipoId, Integer productoId) {
-        try {
-            BigDecimal porcentaje = arancelPorcentajeService
-                    .findByUnique(arancelTipoId, productoId).getPorcentaje();
-            return porcentaje == null ? CIEN : porcentaje;
-        } catch (RuntimeException e) {
-            log.warn("P.A. - sin arancel_porcentaje para {}.{}; se usa 100", arancelTipoId, productoId);
-            return CIEN;
-        }
+        return calculoGateway.findPorcentaje(arancelTipoId, productoId)
+                .filter(porcentaje -> porcentaje != null)
+                .orElseGet(() -> {
+                    log.warn("P.A. - sin arancel_porcentaje para {}.{}; se usa 100", arancelTipoId, productoId);
+                    return CIEN;
+                });
     }
 
     public void limpiarCache() {

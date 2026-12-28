@@ -4,7 +4,6 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceClient;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.application.exception.MercadoPagoContextException;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ChequeraCuotaCore;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
@@ -14,6 +13,7 @@ import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.SanitizacionC
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.VencimientoMercadoPago;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.ChequeraCuotaCorePort;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPreferenceGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -32,7 +32,7 @@ public class MercadoPagoCoreService {
     private final ChequeraCuotaCorePort chequeraCuotaCorePort;
     private final MercadoPagoContextService mercadoPagoContextService;
     private final VencimientoMercadoPagoResolver vencimientoMercadoPagoResolver;
-    private final PreferenceClient preferenceClient;
+    private final MercadoPagoPreferenceGateway preferenceGateway;
     private final CuotaLockRegistry cuotaLockRegistry;
 
     @Transactional
@@ -87,11 +87,11 @@ public class MercadoPagoCoreService {
         if (!needsPreference) {
             return response;
         }
-        var preference = preferenceClient.createPreference(response);
+        var preference = preferenceGateway.createPreference(response);
         if (preference != null) {
-            context.setPreferenceId(preference.getPreferenceId());
-            context.setInitPoint(preference.getInitPoint());
-            context.setPreference(preference.getPreference());
+            context.setPreferenceId(preference.preferenceId());
+            context.setInitPoint(preference.initPoint());
+            context.setPreference(preference.preference());
             context.setLastVencimientoUpdated(OffsetDateTime.now(ZoneOffset.UTC));
             context.setChanged((byte) 0);
         }

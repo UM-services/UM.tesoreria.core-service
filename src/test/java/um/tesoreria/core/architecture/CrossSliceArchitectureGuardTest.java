@@ -50,6 +50,22 @@ class CrossSliceArchitectureGuardTest {
     }
 
     @Test
+    void todosLosArchivosHexagonalesPertenecenAUnaCapaReconocida() throws IOException {
+        Set<String> invalidos = new LinkedHashSet<>();
+        for (Path file : javaFiles(HEXAGONAL_ROOT)) {
+            Path relative = HEXAGONAL_ROOT.relativize(file);
+            if (layerOf(parts(relative)) == null) {
+                invalidos.add(relative.toString().replace('\\', '/'));
+            }
+        }
+        assertThat(invalidos)
+                .withFailMessage("Archivos bajo hexagonal/ fuera de domain/application/infrastructure "
+                                + "(revisar directorios con puntos o nombres no estándar como application.service): %s",
+                        invalidos)
+                .isEmpty();
+    }
+
+    @Test
     void controllersHexagonalesNoImportanEntidadesNiModelosLegacy() throws IOException {
         Set<String> current = controllerEntityViolations();
         assertBaseline("controller-entity-baseline.txt", current,
@@ -140,6 +156,8 @@ class CrossSliceArchitectureGuardTest {
                     || imported.startsWith(ownPackage));
             case "application" -> (imported.startsWith("um.tesoreria.core.hexagonal.") && !imported.startsWith(ownPackage))
                     || imported.startsWith(ownPackage + "infrastructure.")
+                    || imported.startsWith("um.tesoreria.core.client.")
+                    || imported.startsWith("um.tesoreria.core.configuration.")
                     || isLegacyRootImport(imported);
             case "infrastructure" -> isForbiddenInfrastructureImport(ownPackage, imported);
             default -> false;

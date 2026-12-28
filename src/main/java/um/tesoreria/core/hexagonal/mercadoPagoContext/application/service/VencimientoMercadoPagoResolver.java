@@ -1,7 +1,8 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.application.service;
 
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ChequeraCuotaCore;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoChequeraCuota;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.VencimientoMercadoPago;
 
 import java.time.OffsetDateTime;
@@ -17,18 +18,7 @@ import java.util.Objects;
 @Component
 public class VencimientoMercadoPagoResolver {
 
-    public VencimientoMercadoPago seleccionar(ChequeraCuota cuota, OffsetDateTime hoy) {
-        if (hoy.isEqual(Objects.requireNonNull(cuota.getVencimiento1())) || hoy.isBefore(cuota.getVencimiento1())) {
-            return new VencimientoMercadoPago(cuota.getVencimiento1(), cuota.getImporte1());
-        }
-        if (hoy.isEqual(Objects.requireNonNull(cuota.getVencimiento2())) || hoy.isBefore(cuota.getVencimiento2())) {
-            return new VencimientoMercadoPago(cuota.getVencimiento2(), cuota.getImporte2());
-        }
-        return new VencimientoMercadoPago(cuota.getVencimiento3(), cuota.getImporte3());
-    }
-
-    public VencimientoMercadoPago seleccionar(um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model
-                                                      .ChequeraCuotaCore cuota, OffsetDateTime hoy) {
+    public VencimientoMercadoPago seleccionar(ChequeraCuotaCore cuota, OffsetDateTime hoy) {
         if (hoy.isEqual(Objects.requireNonNull(cuota.vencimiento1())) || hoy.isBefore(cuota.vencimiento1())) {
             return new VencimientoMercadoPago(cuota.vencimiento1(), cuota.importe1());
         }
@@ -36,6 +26,18 @@ public class VencimientoMercadoPagoResolver {
             return new VencimientoMercadoPago(cuota.vencimiento2(), cuota.importe2());
         }
         return new VencimientoMercadoPago(cuota.vencimiento3(), cuota.importe3());
+    }
+
+    public VencimientoMercadoPago seleccionar(MercadoPagoChequeraCuota cuota, OffsetDateTime hoy) {
+        if (hoy.isEqual(Objects.requireNonNull(cuota.getVencimiento1()))
+                || hoy.isBefore(cuota.getVencimiento1())) {
+            return new VencimientoMercadoPago(cuota.getVencimiento1(), cuota.getImporte1());
+        }
+        if (hoy.isEqual(Objects.requireNonNull(cuota.getVencimiento2()))
+                || hoy.isBefore(cuota.getVencimiento2())) {
+            return new VencimientoMercadoPago(cuota.getVencimiento2(), cuota.getImporte2());
+        }
+        return new VencimientoMercadoPago(cuota.getVencimiento3(), cuota.getImporte3());
     }
 
 }

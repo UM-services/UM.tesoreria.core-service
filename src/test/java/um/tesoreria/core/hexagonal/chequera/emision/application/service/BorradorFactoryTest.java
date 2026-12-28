@@ -2,15 +2,14 @@ package um.tesoreria.core.hexagonal.chequera.emision.application.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.AlternativaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.CuotaEmision;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.model.LectivoCuotaEmision;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.DatosConstruccion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -27,15 +26,15 @@ import static org.mockito.Mockito.when;
 
 class BorradorFactoryTest {
 
-    private ArancelPorcentajeService arancelPorcentajeService;
+    private EmisionCatalogoGateway catalogoGateway;
     private BorradorFactory factory;
 
     @BeforeEach
     void setUp() {
-        arancelPorcentajeService = mock(ArancelPorcentajeService.class);
-        when(arancelPorcentajeService.findByUnique(anyInt(), anyInt()))
-                .thenReturn(ArancelPorcentaje.builder().porcentaje(new BigDecimal("100")).build());
-        factory = new BorradorFactory(arancelPorcentajeService);
+        catalogoGateway = mock(EmisionCatalogoGateway.class);
+        when(catalogoGateway.porcentajeArancel(anyInt(), anyInt()))
+                .thenReturn(new BigDecimal("100"));
+        factory = new BorradorFactory(catalogoGateway);
     }
 
     @Test
@@ -71,7 +70,7 @@ class BorradorFactoryTest {
 
     @Test
     void respetaCuotaManualSinRecalculoDeBeca() {
-        ChequeraCuota persistida = persistida();
+        CuotaEmision persistida = persistida();
         persistida.setImporte1(new BigDecimal("700.00"));
         persistida.setManual((byte) 1);
 
@@ -83,7 +82,7 @@ class BorradorFactoryTest {
 
     @Test
     void recalculaBecaCuandoSePideExplicitamente() {
-        ChequeraCuota persistida = persistida();
+        CuotaEmision persistida = persistida();
         persistida.setImporte1(new BigDecimal("700.00"));
         persistida.setManual((byte) 1);
 
@@ -94,7 +93,7 @@ class BorradorFactoryTest {
 
     @Test
     void noPisaCuotasCompensadas() {
-        ChequeraCuota persistida = persistida();
+        CuotaEmision persistida = persistida();
         persistida.setCompensada((byte) 1);
         persistida.setImporte1(BigDecimal.ZERO);
         persistida.setImporte2(BigDecimal.ZERO);
@@ -215,7 +214,7 @@ class BorradorFactoryTest {
 
     @Test
     void laCuotaPagadaDeLaChequeraRealQuedaBloqueadaEnElBorrador() {
-        ChequeraCuota persistida = persistida();
+        CuotaEmision persistida = persistida();
         persistida.setPagado((byte) 1);
 
         List<BorradorCuota> cuotas = factory.construir(List.of(persistida), datos(BigDecimal.ZERO, false, 1));
@@ -225,7 +224,7 @@ class BorradorFactoryTest {
     }
 
     @Test
-    void conservaElChequeraCuotaIdDeLaCuotaPersistida() {
+    void conservaElCuotaEmisionIdDeLaCuotaPersistida() {
         List<BorradorCuota> cuotas = factory.construir(List.of(persistida()), datos(BigDecimal.ZERO, false, 1));
 
         assertEquals(1L, cuotas.get(0).getChequeraCuotaId());
@@ -281,7 +280,7 @@ class BorradorFactoryTest {
 
     @Test
     void completaFaltantesDelDisenoYConservaLasPersistidas() {
-        ChequeraCuota persistida = persistida();
+        CuotaEmision persistida = persistida();
         BorradorCuota extra = BorradorCuota.builder()
                 .productoId(9).alternativaId(1).cuotaId(1)
                 .importe1Original(BigDecimal.TEN).importe1Borrador(BigDecimal.TEN)
@@ -298,7 +297,7 @@ class BorradorFactoryTest {
 
     @Test
     void alineaElVencimientoDelBorradorConElDisenoAunqueLaCuotaTengaImporte() {
-        ChequeraCuota persistida = ChequeraCuota.builder()
+        CuotaEmision persistida = CuotaEmision.builder()
                 .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                 .productoId(1).alternativaId(1).cuotaId(1).mes(12).anho(2026)
                 .vencimiento1(OffsetDateTime.parse("2026-12-09T00:00:00Z"))
@@ -320,7 +319,7 @@ class BorradorFactoryTest {
 
     @Test
     void noAlineaElVencimientoDeUnaCuotaPagadaBajaOCompensada() {
-        ChequeraCuota pagada = ChequeraCuota.builder()
+        CuotaEmision pagada = CuotaEmision.builder()
                 .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                 .productoId(1).alternativaId(1).cuotaId(1).mes(12).anho(2026)
                 .vencimiento1(OffsetDateTime.parse("2026-12-09T00:00:00Z"))
@@ -350,7 +349,7 @@ class BorradorFactoryTest {
 
     @Test
     void completaImportesCeroYAlineaElVencimientoEnLaMismaPasada() {
-        ChequeraCuota sinImporte = ChequeraCuota.builder()
+        CuotaEmision sinImporte = CuotaEmision.builder()
                 .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                 .productoId(1).alternativaId(1).cuotaId(1).mes(12).anho(2026)
                 .vencimiento1(OffsetDateTime.parse("2026-12-09T00:00:00Z"))
@@ -370,7 +369,7 @@ class BorradorFactoryTest {
     void noModificaNiFechasNiImportesDeCuotasPagadasDeBajaOCompensadas() {
         byte[][] inmutables = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
         for (byte[] flags : inmutables) {
-            ChequeraCuota cuota = ChequeraCuota.builder()
+            CuotaEmision cuota = CuotaEmision.builder()
                     .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                     .productoId(1).alternativaId(1).cuotaId(1).mes(12).anho(2026)
                     .vencimiento1(OffsetDateTime.parse("2026-12-09T00:00:00Z"))
@@ -395,7 +394,7 @@ class BorradorFactoryTest {
 
     @Test
     void noAplicaBecaArancelNiDescuentoAUnaCuotaDeBajaBloqueadaOPagada() {
-        ChequeraCuota deBaja = ChequeraCuota.builder()
+        CuotaEmision deBaja = CuotaEmision.builder()
                 .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                 .productoId(1).alternativaId(1).cuotaId(1).mes(12).anho(2026)
                 .vencimiento1(OffsetDateTime.parse("2026-12-09T00:00:00Z"))
@@ -424,7 +423,7 @@ class BorradorFactoryTest {
         assertEquals(OffsetDateTime.parse("2026-12-09T00:00:00Z"), resultado.getVencimiento1());
     }
 
-    private DatosConstruccion datosDe(LectivoCuota diseno) {
+    private DatosConstruccion datosDe(LectivoCuotaEmision diseno) {
         return DatosConstruccion.builder()
                 .facultadId(1)
                 .lectivoId(37)
@@ -441,8 +440,8 @@ class BorradorFactoryTest {
                 .build();
     }
 
-    private LectivoCuota disenoDiciembre() {
-        return LectivoCuota.builder()
+    private LectivoCuotaEmision disenoDiciembre() {
+        return LectivoCuotaEmision.builder()
                 .facultadId(1).lectivoId(37).tipoChequeraId(1)
                 .productoId(1).alternativaId(1).cuotaId(1)
                 .mes(12).anho(2026)
@@ -497,12 +496,12 @@ class BorradorFactoryTest {
                 .build();
     }
 
-    private LectivoCuota cuotaDiseno(int mes, int anio) {
+    private LectivoCuotaEmision cuotaDiseno(int mes, int anio) {
         return cuotaDiseno(mes, anio, 1);
     }
 
-    private LectivoCuota cuotaDiseno(int mes, int anio, int productoId) {
-        return LectivoCuota.builder()
+    private LectivoCuotaEmision cuotaDiseno(int mes, int anio, int productoId) {
+        return LectivoCuotaEmision.builder()
                 .facultadId(1).lectivoId(2026).tipoChequeraId(1)
                 .productoId(productoId).alternativaId(1).cuotaId(1)
                 .mes(mes).anho(anio)
@@ -513,8 +512,8 @@ class BorradorFactoryTest {
                 .build();
     }
 
-    private ChequeraCuota persistida() {
-        return ChequeraCuota.builder()
+    private CuotaEmision persistida() {
+        return CuotaEmision.builder()
                 .chequeraCuotaId(1L).facultadId(1).tipoChequeraId(1).chequeraSerieId(1L)
                 .productoId(1).alternativaId(1).cuotaId(1).mes(3).anho(2026)
                 .vencimiento1(OffsetDateTime.parse("2026-03-01T00:00:00Z"))

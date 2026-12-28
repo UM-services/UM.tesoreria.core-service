@@ -36,7 +36,7 @@ flowchart TD
         DM[CuentaMovimientoDtoMapper<br/>Mapeador DTO]
         Req[CuentaMovimientoRequest<br/>DTO Entrada]
         Resp[CuentaMovimientoResponse<br/>DTO Salida con modelos locales]
-        ENT["CuentaMovimientoEntity<br/>escalar (sin asociaciones JPA ni Jsonifyable)"]
+        ENT["CuentaMovimientoEntity<br/>escalar (sin asociaciones JPA)"]
         PR[MovimientoImporteProjection<br/>cuenta, sentido e importe]
         PL[LineaMovimientoProjection<br/>columnas de movcon, rango semiabierto o asiento]
         CMA["CuentaMovimientoAsientoRepository / Adapter<br/>vw_cuenta_movimiento_asiento"]

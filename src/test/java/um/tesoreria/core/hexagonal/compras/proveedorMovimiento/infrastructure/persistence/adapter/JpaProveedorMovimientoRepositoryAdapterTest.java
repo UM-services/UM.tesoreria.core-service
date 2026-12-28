@@ -4,14 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorArticulosByProveedorMovimientoIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
-import um.tesoreria.core.hexagonal.pagos.entrega.domain.model.EntregaAjusteCosto;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.mapper.ProveedorMovimientoMapper;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.repository.JpaProveedorMovimientoRepository;
-import um.tesoreria.core.hexagonal.compras.proveedorArticulo.domain.ports.in.GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase;
+import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetComprobanteByIdUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.in.GetProveedorByIdUseCase;
 import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.GetClavesMovimientoContableUseCase;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
+import um.tesoreria.core.hexagonal.pagos.entrega.domain.model.EntregaAjusteCosto;
 import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.in.GetEntregasAjusteCostoUseCase;
 import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.model.ProveedorPago;
 import um.tesoreria.core.hexagonal.pagos.proveedorPago.domain.ports.in.GetProveedorPagosByProveedorMovimientoIdFacturaUseCase;
@@ -35,10 +39,12 @@ class JpaProveedorMovimientoRepositoryAdapterTest {
     @Mock GetEntregasAjusteCostoUseCase getEntregas;
     @Mock GetProveedorMovimientoIdsByProveedorArticuloIdsUseCase getMovimientosIds;
     @Mock GetClavesMovimientoContableUseCase getClaves;
-    ProveedorMovimientoMapper mapper = new ProveedorMovimientoMapper(
-            mock(um.tesoreria.core.hexagonal.comprobante.infrastructure.persistence.mapper.ComprobanteMapper.class),
-            mock(um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.mapper.ProveedorMapper.class),
-            mock(um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.mapper.GeograficaMapper.class));
+    ProveedorMovimientoMapper mapper = new ProveedorMovimientoMapper();
+    private final GetComprobanteByIdUseCase getComprobante = mock(GetComprobanteByIdUseCase.class);
+    private final GetProveedorByIdUseCase getProveedor = mock(GetProveedorByIdUseCase.class);
+    private final GetGeograficaByIdUseCase getGeografica = mock(GetGeograficaByIdUseCase.class);
+    private final GetProveedorArticulosByProveedorMovimientoIdUseCase getArticulos =
+            mock(GetProveedorArticulosByProveedorMovimientoIdUseCase.class);
 
     @Test
     void ajusteDeCostoConservaLasCondicionesDeLaConsultaAnterior() {
@@ -59,8 +65,7 @@ class JpaProveedorMovimientoRepositoryAdapterTest {
                 100L, fecha1.plusHours(1),
                 101L, fecha2,
                 102L, fecha3.plusHours(2)));
-        var adapter = new JpaProveedorMovimientoRepositoryAdapter(jpa, mapper, getPagos,
-                getEntregas, getMovimientosIds, getClaves);
+        var adapter = adapter();
 
         assertThat(adapter.findDistinctProveedorMovimientoIdsForCostAdjustment()).containsExactly(100L, 102L);
     }
@@ -78,7 +83,7 @@ class JpaProveedorMovimientoRepositoryAdapterTest {
                 new ProveedorPago(7L, 10L, 1L, new BigDecimal("40"),
                         OffsetDateTime.parse("2026-06-30T00:00:00Z"), (byte) 0)));
 
-        var adapter = new JpaProveedorMovimientoRepositoryAdapter(jpa, mapper, getPagos, getEntregas, getMovimientosIds, getClaves);
+        var adapter = adapter();
         ProveedorMovimiento movimiento = adapter.findById(1L).orElseThrow();
 
         assertThat(movimiento.getOrdenPagos()).hasSize(1);
@@ -90,5 +95,10 @@ class JpaProveedorMovimientoRepositoryAdapterTest {
         assertThat(pago.getOrdenPago().prefijo()).isEqualTo(14);
         assertThat(pago.getOrdenPago().numeroComprobante()).isEqualTo(126L);
         assertThat(pago.getOrdenPago().nombreBeneficiario()).isEqualTo("Proveedor SA");
+    }
+
+    private JpaProveedorMovimientoRepositoryAdapter adapter() {
+        return new JpaProveedorMovimientoRepositoryAdapter(jpa, mapper, getPagos, getEntregas, getMovimientosIds,
+                getClaves, getComprobante, getProveedor, getGeografica, getArticulos);
     }
 }

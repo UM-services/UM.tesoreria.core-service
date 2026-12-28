@@ -127,4 +127,6 @@ public interface ChequeraSerieRepository {
     List<ChequeraSerieLectivo> findLectivosByClaves(Collection<Integer> facultadIds,
                                                     Collection<Integer> tipoChequeraIds,
                                                     Collection<Long> chequeraSerieIds);
+
+    List<String> findPersonaKeysByFacultadIdIn(List<Integer> facultadIds);
 }

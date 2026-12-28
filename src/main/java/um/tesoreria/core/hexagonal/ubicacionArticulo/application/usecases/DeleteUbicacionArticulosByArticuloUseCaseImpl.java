@@ -4,8 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloEstado;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloResultUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.DeleteUbicacionArticulosByArticuloUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.RegistroHistorialUbicacionArticuloPort;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.out.UbicacionArticuloRepository;
@@ -18,7 +20,8 @@ import java.util.List;
  */
 @Component
 @RequiredArgsConstructor
-public class DeleteUbicacionArticulosByArticuloUseCaseImpl implements DeleteUbicacionArticulosByArticuloUseCase {
+public class DeleteUbicacionArticulosByArticuloUseCaseImpl implements DeleteUbicacionArticulosByArticuloUseCase,
+        DeleteUbicacionArticulosByArticuloResultUseCase {
     private final UbicacionArticuloRepository repository;
     private final RegistroHistorialUbicacionArticuloPort registroHistorial;
 
@@ -31,5 +34,16 @@ public class DeleteUbicacionArticulosByArticuloUseCaseImpl implements DeleteUbic
             registroHistorial.registrarBaja(UbicacionArticuloEstado.ENTIDAD, antes.clave(), antes);
         }
         return borrados;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Resultado eliminarPorArticulo(Long articuloId) {
+        try {
+            deleteByArticuloId(articuloId);
+            return Resultado.ok();
+        } catch (UbicacionArticuloConflictException ex) {
+            return Resultado.conflicto(ex.isReintentable(), ex.isBloqueado());
+        }
     }
 }

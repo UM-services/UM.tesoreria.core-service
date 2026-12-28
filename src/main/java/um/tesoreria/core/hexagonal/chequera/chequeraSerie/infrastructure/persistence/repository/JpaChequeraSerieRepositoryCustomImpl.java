@@ -31,6 +31,33 @@ public class JpaChequeraSerieRepositoryCustomImpl implements JpaChequeraSerieRep
     }
 
     @Override
+    public List<String> findPersonaKeysByFacultadIdIn(List<Integer> facultadIds) {
+        if (facultadIds == null || facultadIds.isEmpty()) {
+            return List.of();
+        }
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Tuple> query = cb.createTupleQuery();
+        Root<ChequeraSerieEntity> root = query.from(ChequeraSerieEntity.class);
+        query.multiselect(
+                        root.<BigDecimal>get("personaId").alias("personaId"),
+                        root.<Integer>get("documentoId").alias("documentoId"))
+                .distinct(true)
+                .where(root.<Integer>get("facultadId").in(facultadIds));
+        return entityManager.createQuery(query).getResultList().stream()
+                .map(row -> {
+                    BigDecimal personaId = row.get("personaId", BigDecimal.class);
+                    Integer documentoId = row.get("documentoId", Integer.class);
+                    if (personaId == null || documentoId == null) {
+                        return null;
+                    }
+                    return personaId.toPlainString() + "." + documentoId;
+                })
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    @Override
     public List<FacultadSedeChequera> findAllFacultadSedeByLectivo(Integer lectivoId) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Tuple> query = cb.createTupleQuery();

@@ -2,25 +2,23 @@ package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.application.use
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.application.service.LectivoCuotaService;
-import um.tesoreria.core.hexagonal.chequera.lectivoCuota.domain.model.LectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaLectivoCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaSerie;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.in.SanitizeChequeraCuotaArancelUseCase;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCalculoGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaCuotaGateway;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.ports.out.PoliticaArancelariaSerieGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -36,22 +34,19 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
     private static final Integer ALTERNATIVA_ID = 1;
     private static final Integer CUOTA_ID = 1;
 
-    private final ChequeraCuotaService chequeraCuotaService = mock(ChequeraCuotaService.class);
-    private final LectivoCuotaService lectivoCuotaService = mock(LectivoCuotaService.class);
-    private final LectivoService lectivoService = mock(LectivoService.class);
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
+    private final PoliticaArancelariaCuotaGateway cuotaGateway = mock(PoliticaArancelariaCuotaGateway.class);
+    private final PoliticaArancelariaSerieGateway serieGateway = mock(PoliticaArancelariaSerieGateway.class);
+    private final PoliticaArancelariaCalculoGateway calculoGateway = mock(PoliticaArancelariaCalculoGateway.class);
     private final SanitizeChequeraCuotaArancelUseCase sanitizeUseCase = mock(SanitizeChequeraCuotaArancelUseCase.class);
-    private final UpdateBarrasUseCase updateBarrasUseCase = mock(UpdateBarrasUseCase.class);
 
     private final RecalculateCuotaByUniqueIndexUseCaseImpl useCase = new RecalculateCuotaByUniqueIndexUseCaseImpl(
-            chequeraCuotaService, lectivoCuotaService, lectivoService, chequeraSerieService, sanitizeUseCase,
-            updateBarrasUseCase);
+            cuotaGateway, serieGateway, calculoGateway, sanitizeUseCase);
 
     /** Snapshot (importe1/importe3) de cada cuota en el momento de persistirse. */
-    private final List<ChequeraCuota> persistidos = new ArrayList<>();
+    private final List<PoliticaArancelariaCuota> persistidos = new ArrayList<>();
 
-    private ChequeraCuota.ChequeraCuotaBuilder cuota(Long id, Integer cuotaId, String importe1, String importe2, String importe3) {
-        return ChequeraCuota.builder()
+    private PoliticaArancelariaCuota.PoliticaArancelariaCuotaBuilder cuota(Long id, Integer cuotaId, String importe1, String importe2, String importe3) {
+        return PoliticaArancelariaCuota.builder()
                 .chequeraCuotaId(id)
                 .facultadId(FACULTAD_ID)
                 .tipoChequeraId(TIPO_CHEQUERA_ID)
@@ -71,7 +66,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
     /** Simula el saneamiento: aplica 50% y reporta corrección. */
     private void stubSaneamientoCorrige() {
         when(sanitizeUseCase.sanitize(any(), any(), any(), any())).thenAnswer(invocation -> {
-            ChequeraCuota cuota = invocation.getArgument(0);
+            PoliticaArancelariaCuota cuota = invocation.getArgument(0);
             cuota.aplicarPorcentajeArancel(new BigDecimal("50"));
             return true;
         });
@@ -83,32 +78,32 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
     }
 
     private void stubPersistencia() {
-        when(chequeraCuotaService.saveAll(any())).thenAnswer(invocation -> {
-            List<ChequeraCuota> cuotas = invocation.getArgument(0);
-            cuotas.forEach(c -> persistidos.add(ChequeraCuota.builder()
+        doAnswer(invocation -> {
+            List<PoliticaArancelariaCuota> cuotas = invocation.getArgument(0);
+            cuotas.forEach(c -> persistidos.add(PoliticaArancelariaCuota.builder()
                     .chequeraCuotaId(c.getChequeraCuotaId())
                     .cuotaId(c.getCuotaId())
                     .importe1(c.getImporte1())
                     .importe3(c.getImporte3())
                     .build()));
-            return cuotas;
-        });
+            return null;
+        }).when(cuotaGateway).saveAll(any());
     }
 
     private void stubSerie() {
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(ChequeraSerie.builder()
+        when(serieGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(Optional.of(PoliticaArancelariaSerie.builder()
                         .facultadId(FACULTAD_ID).tipoChequeraId(TIPO_CHEQUERA_ID).chequeraSerieId(CHEQUERA_SERIE_ID)
-                        .arancelTipoId(46).lectivoId(37).build());
+                        .arancelTipoId(46).lectivoId(37).build()));
     }
 
     private void stubCuotas() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
-                        .vencimiento3(OffsetDateTime.now().minusDays(30)).build());
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
-                        .vencimiento3(OffsetDateTime.now().plusDays(30)).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                        .vencimiento3(OffsetDateTime.now().minusDays(30)).build()));
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+                        .vencimiento3(OffsetDateTime.now().plusDays(30)).build()));
     }
 
     @Test
@@ -132,24 +127,24 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
                 .vencimiento2(OffsetDateTime.now().minusDays(45))
                 .vencimiento3(OffsetDateTime.now().minusDays(30))
                 .build();
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(revision);
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(revision));
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
                         .vencimiento1(OffsetDateTime.now().minusDays(30))
                         .vencimiento2(OffsetDateTime.now().minusDays(15))
                         .vencimiento3(OffsetDateTime.now().plusDays(30))
-                        .build());
+                        .build()));
         stubSerie();
         stubSaneamientoSinCambios();
         String codigoBarras = "2550235902550312261003172501012202609517021095170315";
-        when(updateBarrasUseCase.calculateCodigoBarras(revision)).thenReturn(codigoBarras);
+        when(cuotaGateway.calcularCodigoBarras(revision)).thenReturn(codigoBarras);
 
         var result = useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID,
                 ALTERNATIVA_ID, CUOTA_ID, 10);
 
         assertThat(result.getCodigoBarras()).isEqualTo(codigoBarras);
-        verify(updateBarrasUseCase).calculateCodigoBarras(revision);
+        verify(cuotaGateway).calcularCodigoBarras(revision);
     }
 
     @Test
@@ -179,63 +174,63 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
 
         useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
 
-        verify(chequeraCuotaService, never()).saveAll(any());
+        verify(cuotaGateway, never()).saveAll(any());
     }
 
     @Test
     void corteTempranoNoSaneaNiPersiste() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
-                        .vencimiento3(OffsetDateTime.now().plusDays(5)).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                        .vencimiento3(OffsetDateTime.now().plusDays(5)).build()));
 
         var result = useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
 
         assertThat(result.getImporte1()).isEqualByComparingTo("325000.0000");
         verify(sanitizeUseCase, never()).sanitize(any(), any(), any(), any());
-        verify(chequeraCuotaService, never()).saveAll(any());
+        verify(cuotaGateway, never()).saveAll(any());
     }
 
     @Test
     void noPersisteCuotasPagadasAunqueHayaCorreccion() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
-                        .vencimiento3(OffsetDateTime.now().minusDays(30)).pagado((byte) 1).build());
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
-                        .vencimiento3(OffsetDateTime.now().plusDays(30)).pagado((byte) 1).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                        .vencimiento3(OffsetDateTime.now().minusDays(30)).pagado((byte) 1).build()));
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+                        .vencimiento3(OffsetDateTime.now().plusDays(30)).pagado((byte) 1).build()));
         stubSerie();
         stubSaneamientoCorrige();
 
         useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
 
-        verify(chequeraCuotaService, never()).saveAll(any());
+        verify(cuotaGateway, never()).saveAll(any());
     }
 
     @Test
     void noPersisteCuotasDeBajaAunqueHayaCorreccion() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenReturn(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
-                        .vencimiento3(OffsetDateTime.now().minusDays(30)).baja((byte) 1).build());
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenReturn(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
-                        .vencimiento3(OffsetDateTime.now().plusDays(30)).baja((byte) 1).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.of(cuota(3167274L, 1, "325000.0000", "341250.0000", "357500.0000")
+                        .vencimiento3(OffsetDateTime.now().minusDays(30)).baja((byte) 1).build()));
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(cuota(3167281L, 8, "380000.0000", "391400.0000", "402800.0000")
+                        .vencimiento3(OffsetDateTime.now().plusDays(30)).baja((byte) 1).build()));
         stubSerie();
         stubSaneamientoCorrige();
 
         useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID, 10);
 
-        verify(chequeraCuotaService, never()).saveAll(any());
+        verify(cuotaGateway, never()).saveAll(any());
     }
 
     @Test
     void armaLaCuotaSinteticaDesdeLectivoConLosDatosDeIdentidadNecesarios() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenThrow(new ChequeraCuotaException(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID));
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenThrow(new ChequeraCuotaException(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID));
-        when(lectivoService.findByFecha(any())).thenReturn(Lectivo.builder().lectivoId(37).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.empty());
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(calculoGateway.findLectivoIdByFecha(any())).thenReturn(37);
         var vencimientoBase = OffsetDateTime.now().minusDays(1);
-        var lectivoCuota = LectivoCuota.builder()
+        var lectivoCuota = PoliticaArancelariaLectivoCuota.builder()
                 .facultadId(FACULTAD_ID).tipoChequeraId(TIPO_CHEQUERA_ID).productoId(PRODUCTO_ID)
                 .alternativaId(ALTERNATIVA_ID).cuotaId(CUOTA_ID).mes(1).anho(2027).tramoId(2)
                 .importe1(new BigDecimal("325000.0000")).importe2(new BigDecimal("341250.0000"))
@@ -244,11 +239,11 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
                 .vencimiento2(vencimientoBase.minusDays(15))
                 .vencimiento3(vencimientoBase)
                 .build();
-        when(lectivoCuotaService.findCuotaByFecha(any(), any(), any(), any(), any(), any())).thenReturn(lectivoCuota);
+        when(calculoGateway.findLectivoCuotaPorFecha(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(lectivoCuota));
         stubSerie();
         stubSaneamientoSinCambios();
         String codigoBarras = "2550235902550312261003172501012202609517021095170315";
-        when(updateBarrasUseCase.calculateCodigoBarras(any())).thenReturn(codigoBarras);
+        when(cuotaGateway.calcularCodigoBarras(any())).thenReturn(codigoBarras);
 
         var result = useCase.recalculateCuota(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID,
                 ALTERNATIVA_ID, CUOTA_ID, 10);
@@ -262,13 +257,13 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
 
     @Test
     void noCalculaCodigoDeBarrasSiLaCuotaSinteticaNoTieneDatosSuficientes() {
-        when(chequeraCuotaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
-                .thenThrow(new ChequeraCuotaException(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID));
-        when(chequeraCuotaService.getCuotaActual(any(), any(), any(), any(), any(), any()))
-                .thenThrow(new ChequeraCuotaException(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID));
-        when(lectivoService.findByFecha(any())).thenReturn(Lectivo.builder().lectivoId(37).build());
+        when(cuotaGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, PRODUCTO_ID, ALTERNATIVA_ID, CUOTA_ID))
+                .thenReturn(Optional.empty());
+        when(cuotaGateway.findCuotaActual(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(calculoGateway.findLectivoIdByFecha(any())).thenReturn(37);
         var vencimientoBase = OffsetDateTime.now().minusDays(1);
-        var lectivoCuota = LectivoCuota.builder()
+        var lectivoCuota = PoliticaArancelariaLectivoCuota.builder()
                 .facultadId(FACULTAD_ID).tipoChequeraId(TIPO_CHEQUERA_ID).productoId(PRODUCTO_ID)
                 .alternativaId(ALTERNATIVA_ID).cuotaId(CUOTA_ID)
                 .importe1(new BigDecimal("325000.0000")).importe2(new BigDecimal("341250.0000"))
@@ -277,7 +272,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
                 .vencimiento2(vencimientoBase.minusDays(15))
                 .vencimiento3(vencimientoBase)
                 .build();
-        when(lectivoCuotaService.findCuotaByFecha(any(), any(), any(), any(), any(), any())).thenReturn(lectivoCuota);
+        when(calculoGateway.findLectivoCuotaPorFecha(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(lectivoCuota));
         stubSerie();
         stubSaneamientoSinCambios();
 
@@ -285,16 +280,16 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
                 ALTERNATIVA_ID, CUOTA_ID, 10);
 
         assertThat(result.getCodigoBarras()).isNull();
-        verify(updateBarrasUseCase, never()).calculateCodigoBarras(any());
+        verify(cuotaGateway, never()).calcularCodigoBarras(any());
     }
 
     @Test
     void pasaLaBecaDeLaSerieAlSaneamiento() {
         stubCuotas();
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(ChequeraSerie.builder()
+        when(serieGateway.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(Optional.of(PoliticaArancelariaSerie.builder()
                         .facultadId(FACULTAD_ID).tipoChequeraId(TIPO_CHEQUERA_ID).chequeraSerieId(CHEQUERA_SERIE_ID)
-                        .arancelTipoId(46).lectivoId(37).becaPorcentaje(new BigDecimal("0.50")).build());
+                        .arancelTipoId(46).lectivoId(37).becaPorcentaje(new BigDecimal("0.50")).build()));
         stubSaneamientoSinCambios();
         var captor = ArgumentCaptor.forClass(BigDecimal.class);
 
@@ -311,7 +306,7 @@ class RecalculateCuotaByUniqueIndexUseCaseImplTest {
         stubSerie();
         // La revisión ya está bien; la referencia no.
         when(sanitizeUseCase.sanitize(any(), any(), any(), any())).thenAnswer(invocation -> {
-            ChequeraCuota cuota = invocation.getArgument(0);
+            PoliticaArancelariaCuota cuota = invocation.getArgument(0);
             if (cuota.getCuotaId() == 8) {
                 cuota.aplicarPorcentajeArancel(new BigDecimal("50"));
                 return true;

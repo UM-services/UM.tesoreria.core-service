@@ -17,7 +17,7 @@ flowchart TD
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
         Repo["JpaAsientoRepository"]
-        Ent["AsientoEntity<br/>escalar (sin TrackEntity ni Jsonifyable)"]
+        Ent["AsientoEntity<br/>escalar (sin asociaciones JPA)"]
         Adp["JpaAsientoRepositoryAdapter<br/>implementa AsientoRepository<br/>mapea AsientoEntity <-> Asiento"]
         AdpSec["JpaAsientoSecuenciaRepositoryAdapter"]
         RepoSec["JpaAsientoSecuenciaRepository<br/>@Lock PESSIMISTIC_WRITE"]

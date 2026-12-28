@@ -4,10 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.client.tesoreria.mercadopago.PreferenceClient;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.ChequeraCuotaCore;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.MercadoPagoContext;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.ChequeraCuotaCorePort;
+import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.ports.out.MercadoPagoPreferenceGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,7 +24,7 @@ class MercadoPagoCoreServiceTest {
     @Mock ChequeraCuotaCorePort cuotaPort;
     @Mock MercadoPagoContextService contextService;
     @Mock VencimientoMercadoPagoResolver resolver;
-    @Mock PreferenceClient preferenceClient;
+    @Mock MercadoPagoPreferenceGateway preferenceGateway;
 
     @Test
     void creaContextoParaReservaVacante() {
@@ -35,7 +35,7 @@ class MercadoPagoCoreServiceTest {
             c.setMercadoPagoContextId(5L);
             return c;
         });
-        var service = new MercadoPagoCoreService(cuotaPort, contextService, resolver, preferenceClient,
+        var service = new MercadoPagoCoreService(cuotaPort, contextService, resolver, preferenceGateway,
                 new CuotaLockRegistry());
 
         var result = service.createContextVacante(reservaId, vencimiento, new BigDecimal("100.00"));
@@ -67,7 +67,7 @@ class MercadoPagoCoreServiceTest {
             c.setMercadoPagoContextId(8L);
             return c;
         });
-        var service = new MercadoPagoCoreService(cuotaPort, contextService, resolver, preferenceClient,
+        var service = new MercadoPagoCoreService(cuotaPort, contextService, resolver, preferenceGateway,
                 new CuotaLockRegistry());
 
         var result = service.makeContextCuota(7L);

@@ -5,10 +5,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.model.Articulo;
+import um.tesoreria.core.hexagonal.compras.articulo.domain.model.ArticuloCuenta;
 import um.tesoreria.core.hexagonal.compras.articulo.domain.ports.in.GetAllArticulosUseCase;
 import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
 import um.tesoreria.core.hexagonal.comprobante.domain.ports.in.GetAllComprobantesUseCase;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.domain.model.Ubicacion;
 import um.tesoreria.core.hexagonal.dependencias.ubicacion.domain.ports.in.GetAllUbicacionesUseCase;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloArticulo;
@@ -37,7 +37,7 @@ class CostoParameterGatewayAdapterTest {
 
     @Test
     void mapeaCatalogosYRelacionesAnidadasAlModeloDelSlice() {
-        Cuenta cuenta = Cuenta.builder().numeroCuenta(new BigDecimal("20101090099"))
+        ArticuloCuenta cuenta = ArticuloCuenta.builder().numeroCuenta(new BigDecimal("20101090099"))
                 .nombre("Proveedores").build();
         Articulo articulo = Articulo.builder().articuloId(1L).nombre("Papel").numeroCuenta(
                 cuenta.getNumeroCuenta()).cuenta(cuenta).build();
