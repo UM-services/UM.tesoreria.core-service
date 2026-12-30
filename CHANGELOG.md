@@ -2,6 +2,23 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.0.8] - 2026-12-30
+
+### Fixed
+
+- **fix(chequera/politicaArancelaria)**: en `PoliticaArancelariaCalculoService`, cuando no hay referencia (`referencia.presente() == false`) y el `importe3` saneado desde `importe3Original` quedaría por debajo del `importe3` ya registrado en la cuota, se conserva el importe registrado y la regla pasa a `IMPORTE_CONSERVADO`; sólo se renueva la fecha (`vencimiento3Propuesto`). Si el saneado es igual o mayor al registrado se mantiene la regla `SIN_REFERENCIA`. La conservación por orden contra `importe2` sigue usando `IMPORTE_REGISTRADO`. Sin cambios de rutas, DTOs, contratos REST, permisos, DDL ni dependencias; los tests de `PoliticaArancelariaCalculoServiceTest` y `PoliticaArancelariaPersonaServiceTest` cubren la nueva regla y el caso con referencia.
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Sin cambios de estructura de capas ni de diagramas Mermaid: la lógica modificada vive dentro de `PoliticaArancelariaCalculoService` y el diagrama `docs/hexagonal-politicaArancelaria.mmd` sigue describiendo la estructura real. Se revalidó la sintaxis de los **154** archivos `docs/*.mmd` y el visor local (ver informe del release).
+- La URL de GitHub Pages puede corresponder a la publicación previa; no se publicó ni se hizo push.
+
+> Based on `git diff HEAD` (árbol de trabajo, 2026-12-30, sin commits): 3 archivos modificados en `src` (+75/−3) — `PoliticaArancelariaCalculoService` conserva el `importe3` registrado cuando no hay referencia y el saneado quedaría por debajo (regla `IMPORTE_CONSERVADO`), con tests nuevos en `PoliticaArancelariaCalculoServiceTest` y `PoliticaArancelariaPersonaServiceTest`; `pom.xml` promueve `16.0.7` → `16.0.8`; corrección de cálculo sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.7` → `16.0.8`). No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.0.7] - 2026-12-24
 
 ### Fixed
