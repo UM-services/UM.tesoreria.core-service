@@ -216,6 +216,31 @@ class PoliticaArancelariaPersonaServiceTest {
     }
 
     @Test
+    void conservaImporte3SinReferenciaYRenuevaFechaYMarcaContextos() {
+        PoliticaArancelariaCuota cuota = cuota();
+        cuota.setImporte2(new BigDecimal("44000.00"));
+        cuota.setImporte3(new BigDecimal("52000.00"));
+        cuota.setImporte3Original(new BigDecimal("46000.00"));
+        prepararSerieConCuota(cuota);
+        when(cuotaGateway.findByIdForUpdate(1L)).thenReturn(Optional.of(cuota));
+        when(calculoService.calcular(any(), any(), any())).thenReturn(
+                new PoliticaArancelariaCalculo(new BigDecimal("46000.00"), BigDecimal.ZERO,
+                        new BigDecimal("52000.00"), OffsetDateTime.parse("2026-12-17T00:00:00Z"),
+                        null, "IMPORTE_CONSERVADO"));
+        when(procesoGateway.marcarContextosPendientes(any())).thenReturn(Set.of(1L));
+
+        var resultado = service.procesar(PERSONA_ID, DOCUMENTO_ID,
+                PoliticaArancelariaContexto.manual(HOY, 37, false));
+
+        assertThat(resultado.getCuotasActualizadas()).isEqualTo(1);
+        assertThat(cuota.getImporte3()).isEqualByComparingTo("52000.00");
+        assertThat(cuota.getVencimiento3()).isEqualTo(OffsetDateTime.parse("2026-12-17T00:00:00Z"));
+        assertThat(resultado.getDetalles().get(0).getRegla()).isEqualTo("IMPORTE_CONSERVADO");
+        verify(cuotaGateway).saveAll(any());
+        verify(procesoGateway).marcarContextosPendientes(List.of(1L));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void creaContextoPendienteParaCuotaCorregidaSinContexto() {
         PoliticaArancelariaCuota cuota = cuota();
