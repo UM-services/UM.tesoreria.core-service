@@ -1,6 +1,8 @@
 # Diagramas de Documentación
 
-**Versión actual del servicio: 16.1.0** (actualizada: 2026-12-31)
+**Versión actual del servicio: 16.2.0** (actualizada: 2026-12-31)
+
+> **Release 16.2.0 (2026-12-31, minor)**: `contable/asientoInflacion` suma `POST /{ejercicioId}/{variante}` (`resultado`/`bienes-uso`) con resumen de líneas y validaciones `400`/`404`/`409` (ejercicio bloqueado no graba); ver `hexagonal-asientoInflacion.mmd`.
 
 > **Release 16.1.0 (2026-12-31, minor)**: `pagos/ordenPago` suma el listado de órdenes de pago (`POST .../ordenPago/search`) y la edición de beneficiario y concepto (`PUT .../ordenPago/{id}/datos`); ver `hexagonal-ordenPago.mmd`.
 
@@ -171,7 +173,7 @@ La allowlist shrink-only `src/test/resources/architecture/cross-slice-baseline.t
 - `hexagonal-tipoImpresion.mmd`: Slice `sistema/tipoImpresion` y puerto `TipoImpresionNombrePort`/`Adapter` en `estadoChequera` - Fase 5 parte 5b-2 (2026-12-20).
 - `hexagonal-pagarFile.mmd`: Slice `chequera/pagarFile` (`/pagarfile` + alias) con `PagarFileUseCase`/`Service`, gateway sobre `ChequeraCuotaDeudaQueryUseCase` y `PagarFileGeneratorAdapter` - Fase 5 parte 5b-2 (2026-12-20).
 - `hexagonal-payPerTic.mmd`: Slice `cobranza/payPerTic` (`/paypertic` y `/payperticfile` + alias) con persistencia `paypertic`/`vw_cuota_deuda_ppt`, gateway sobre puertos públicos y consumidores de importación/generación PAGAR - Fase 5 parte 5b-3 (2026-12-20).
-- `hexagonal-asientoInflacion.mmd`: Slice `contable/asientoInflacion` (`/asientoinflacion` + alias), `AsientoInflacionGatewayAdapter` sobre puertos públicos y `EjercicioExceptionAdvice` - Fase 5 parte 5b-4 (2026-12-20).
+- `hexagonal-asientoInflacion.mmd`: Slice `contable/asientoInflacion` (`/asientoinflacion` + alias; GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}`; POST `/{ejercicioId}/{variante}` con `resultado` o `bienes-uso`), `AsientoInflacionUseCase`/`GenerarAsientoInflacionUseCase`, `AsientoInflacionService`, `AsientoInflacionGateway`/`AsientoInflacionGatewayAdapter`, modelos locales de resultado/variante, DTO/mapper propios y `EjercicioExceptionAdvice` - Fase 5 parte 5b-4 (2026-12-20), ampliado con el alta con resumen y validaciones de ejercicio.
 - `hexagonal-ingresoPeriodo.mmd`: Slice `contable/ingresoPeriodo` (vista `vw_ingreso_periodo`) consumido por `SheetService` - Fase 5 parte 5b-4 (2026-12-20).
 - `hexagonal-plantillaArancel.mmd`: Slice `chequera/plantillaArancel` (`/plantillaarancel` + alias), gateway sobre `lectivoCuota`/`arancelPorcentaje` y `BorradorEmisionService` - Fase 5 parte 5b-4 (2026-12-20).
 - `hexagonal-contratoFactura.mmd`: Slice `contratos/contrato` — facturas, períodos, exclusión, envíos, ajuste, Río y acreditación Santander, con `ContratoExternoGatewayAdapter` - Fase 5 parte 5b-5 (2026-12-20).

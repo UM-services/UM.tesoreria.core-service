@@ -9,6 +9,9 @@ classDiagram
         class AsientoInflacionUseCase {
             << interface >>
         }
+        class GenerarAsientoInflacionUseCase {
+            << interface >>
+        }
         class AsientoInflacionGateway {
             << interface >>
         }
@@ -16,15 +19,22 @@ classDiagram
         class CoeficienteInflacionData
         class CuentaMensualInflacion
         class CuentaMovimientoInflacion
+        class AsientoInflacionLinea
+        class AsientoInflacionResultado
+        class VarianteInflacion
     }
 
     namespace application {
         class AsientoInflacionService
         class AsientoInflacionConflictoException
+        class AsientoInflacionException
     }
 
     namespace infrastructure {
         class AsientoInflacionController
+        class AsientoInflacionDtoMapper
+        class AsientoInflacionResponse
+        class AsientoInflacionLineaResponse
         class AsientoInflacionGatewayAdapter
     }
 
@@ -57,10 +67,20 @@ classDiagram
     }
 
     AsientoInflacionController --> AsientoInflacionUseCase
+    AsientoInflacionController --> GenerarAsientoInflacionUseCase
+    AsientoInflacionController --> AsientoInflacionDtoMapper
     AsientoInflacionController --> AsientoInflacionConflictoException
+    AsientoInflacionController --> AsientoInflacionException
+    AsientoInflacionDtoMapper --> AsientoInflacionResponse
+    AsientoInflacionDtoMapper --> AsientoInflacionLineaResponse
     AsientoInflacionService ..|> AsientoInflacionUseCase
+    AsientoInflacionService ..|> GenerarAsientoInflacionUseCase
     AsientoInflacionService --> AsientoInflacionGateway
     AsientoInflacionService --> AsientoInflacionConflictoException
+    AsientoInflacionService --> AsientoInflacionException
+    GenerarAsientoInflacionUseCase --> AsientoInflacionResultado
+    GenerarAsientoInflacionUseCase --> VarianteInflacion
+    AsientoInflacionResultado --> AsientoInflacionLinea
     AsientoInflacionGateway --> EjercicioInflacionData
     AsientoInflacionGateway --> CoeficienteInflacionData
     AsientoInflacionGateway --> CuentaMensualInflacion

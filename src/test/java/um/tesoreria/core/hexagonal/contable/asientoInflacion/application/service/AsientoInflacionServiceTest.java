@@ -6,9 +6,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionConflictoException;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException.Codigo;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.AsientoInflacionResultado;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.CoeficienteInflacionData;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.CuentaMensualInflacion;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.EjercicioInflacionData;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.VarianteInflacion;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.ports.out.AsientoInflacionGateway;
 
 import java.math.BigDecimal;
@@ -150,6 +154,43 @@ class AsientoInflacionServiceTest {
 
         verify(gateway).updateOrdenContableBienesUso(EJERCICIO, 41);
         verify(gateway, never()).updateOrdenContableResultado(eq(EJERCICIO), any());
+    }
+
+    @Test
+    void ejercicioBloqueadoNoGrabaNada() {
+        when(gateway.findEjercicio(EJERCICIO)).thenReturn(new EjercicioInflacionData(EJERCICIO, INICIO, FIN, 7, 8, (byte) 1));
+
+        assertThatThrownBy(() -> service.generar(EJERCICIO, VarianteInflacion.RESULTADO))
+                .isInstanceOfSatisfying(AsientoInflacionException.class,
+                        ex -> assertThat(ex.getCodigo()).isEqualTo(Codigo.EJERCICIO_BLOQUEADO));
+
+        verify(gateway, never()).reservarOrdenContable(any());
+        verify(gateway, never()).eliminarLineasAsiento(any(), any(), any());
+        verify(gateway, never()).guardarCabecera(any(), any(), any());
+        verify(gateway, never()).crearLinea(any());
+    }
+
+    @Test
+    void generarDevuelveElResumenConLineasYCuadre() {
+        when(gateway.findEjercicio(EJERCICIO)).thenReturn(ejercicio(5, 0));
+        when(gateway.findCoeficiente(2026, 3))
+                .thenReturn(Optional.of(new CoeficienteInflacionData(1L, 2026, 3, new BigDecimal("2"))));
+        when(gateway.findIngresosByMes(2026, 3)).thenReturn(List.of(
+                new CuentaMensualInflacion(new BigDecimal("30000000001"), "Ingreso", new BigDecimal("100"),
+                        new BigDecimal("40"))));
+        when(gateway.findGastosByMes(2026, 3)).thenReturn(List.of(
+                new CuentaMensualInflacion(new BigDecimal("40000000001"), "Gasto", new BigDecimal("30"),
+                        new BigDecimal("80"))));
+
+        AsientoInflacionResultado resultado = service.generar(EJERCICIO, VarianteInflacion.RESULTADO);
+
+        assertThat(resultado.fecha()).isEqualTo(FIN_TS);
+        assertThat(resultado.orden()).isEqualTo(5);
+        assertThat(resultado.vinculo()).isEqualTo("Asiento Inflación");
+        assertThat(resultado.lineas()).hasSize(2);
+        assertThat(resultado.totalDebe()).isEqualByComparingTo("60");
+        assertThat(resultado.totalHaber()).isEqualByComparingTo("50");
+        assertThat(resultado.cuadra()).isFalse();
     }
 
     @Test

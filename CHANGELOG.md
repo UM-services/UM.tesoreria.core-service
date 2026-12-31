@@ -2,6 +2,20 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.2.0] - 2026-12-31
+
+### Added
+
+- feat(contable/asientoInflacion): `POST /api/tesoreria/core/asientoInflacion/{ejercicioId}/{variante}` (también rutas cortas `/asientoinflacion` y alias con mayúscula `/asientoInflacion`) con `variante` `resultado` o `bienes-uso`; calcula y graba el asiento de inflación en un solo paso y devuelve el resumen (`fecha`, `orden`, `vinculo`, `totalDebe`, `totalHaber`, `cuadra`, `lineas`). Variante desconocida → `400 VARIANTE_INVALIDA`; ejercicio inexistente → `404 EJERCICIO_INEXISTENTE`; ejercicio bloqueado → `409 EJERCICIO_BLOQUEADO` sin grabar nada.
+- feat(contable/asientoInflacion): puerto `GenerarAsientoInflacionUseCase`, modelos `AsientoInflacionResultado`, `AsientoInflacionLinea` y `VarianteInflacion`, excepción local `AsientoInflacionException` y `AsientoInflacionDtoMapper` con `AsientoInflacionResponse`/`AsientoInflacionLineaResponse`; `EjercicioInflacionData` incorpora `bloqueado` y `AsientoInflacionGatewayAdapter` traduce `EjercicioNoEncontradoException` al error local.
+- test(contable/asientoInflacion): `AsientoInflacionControllerTest` (`@WebMvcTest`) cubre resumen, `bienes-uso`, `400`/`404`/`409`, conflicto y `204` de los GET existentes; `AsientoInflacionServiceTest` suma ejercicio bloqueado y resumen con cuadre.
+
+### Changed
+
+- refactor(contable/asientoInflacion): `AsientoInflacionService` unifica el cálculo de resultado y bienes de uso (`generar`), conserva el orden de cuentas por primera aparición, mantiene el orden contable reservado si existe, valida ejercicio bloqueado y devuelve el resumen; los GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}` conservan su comportamiento (`204`). Diagrama actualizado: `docs/hexagonal-asientoInflacion.mmd`.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-31, sin commits; base `16.1.0`): 15 archivos de código/documentación (`AsientoInflacionController`, `AsientoInflacionService`, gateway, modelos, DTOs, mapper, excepción y tests; diagrama y `docs/README.md`); nuevo endpoint `POST` y alias de ruta, sin cambios en los GET existentes ni DDL ⇒ **minor** (`16.1.0` → `16.2.0`); `pom.xml` fija `16.2.0`. No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.1.0] - 2026-12-31
 
 ### Added
