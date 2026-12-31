@@ -26,6 +26,16 @@ public class JpaProveedorValorRepositoryAdapter implements ProveedorValorReposit
     }
 
     @Override
+    public List<ProveedorValor> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds) {
+        if (proveedorMovimientoIds == null || proveedorMovimientoIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaProveedorValorRepository.findAllByProveedorMovimientoIdIn(proveedorMovimientoIds).stream()
+                .map(proveedorValorMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<ProveedorValor> findAllByValorMovimientoId(Long valorMovimientoId) {
         return jpaProveedorValorRepository.findAllByValorMovimientoId(valorMovimientoId).stream()
                 .map(proveedorValorMapper::toDomain)

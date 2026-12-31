@@ -2,7 +2,7 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
-## [16.2.0] - 2026-12-31
+## [16.3.0] - 2026-12-31
 
 ### Added
 
@@ -20,7 +20,21 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 - test(compras/compra): `OrdenPagoEliminacionServiceTest`, `OrdenPagoEliminacionControllerTest`, `OrdenPagoEliminacionBloqueoTest` (transacciones reales en H2: serialización sobre una factura compartida y bloqueo vencido traducido por Spring) y `OrdenPagoAltaBajaConcurrenteTest` (alta y baja reales simultáneas, en los dos órdenes, con debe/haber por asiento).
 - test(pagos/ordenPago): `CreateOrdenPagoUseCaseImplTest` (bloqueo antes de preparar y factura pendiente de asiento que no cuadra) y `OrdenPagoControllerConcurrenciaTest`.
 
-> Basado en `git diff` contra la rama de 16.1.0 (`391e97ab`, 2026-12-31): endpoints y clave nuevos más un alta más estricta sin cambio de contrato ⇒ **minor** (`16.1.0` → `16.2.0`).
+> Basado en `git diff` contra la develop 16.2.0 (`c96bf2e2`, 2026-12-31): endpoints y clave nuevos más un alta más estricta sin cambio de contrato ⇒ **minor** (`16.2.0` → `16.3.0`).
+
+## [16.2.0] - 2026-12-31
+
+### Added
+
+- feat(contable/asientoInflacion): `POST /api/tesoreria/core/asientoInflacion/{ejercicioId}/{variante}` (también rutas cortas `/asientoinflacion` y alias con mayúscula `/asientoInflacion`) con `variante` `resultado` o `bienes-uso`; calcula y graba el asiento de inflación en un solo paso y devuelve el resumen (`fecha`, `orden`, `vinculo`, `totalDebe`, `totalHaber`, `cuadra`, `lineas`). Variante desconocida → `400 VARIANTE_INVALIDA`; ejercicio inexistente → `404 EJERCICIO_INEXISTENTE`; ejercicio bloqueado → `409 EJERCICIO_BLOQUEADO` sin grabar nada.
+- feat(contable/asientoInflacion): puerto `GenerarAsientoInflacionUseCase`, modelos `AsientoInflacionResultado`, `AsientoInflacionLinea` y `VarianteInflacion`, excepción local `AsientoInflacionException` y `AsientoInflacionDtoMapper` con `AsientoInflacionResponse`/`AsientoInflacionLineaResponse`; `EjercicioInflacionData` incorpora `bloqueado` y `AsientoInflacionGatewayAdapter` traduce `EjercicioNoEncontradoException` al error local.
+- test(contable/asientoInflacion): `AsientoInflacionControllerTest` (`@WebMvcTest`) cubre resumen, `bienes-uso`, `400`/`404`/`409`, conflicto y `204` de los GET existentes; `AsientoInflacionServiceTest` suma ejercicio bloqueado y resumen con cuadre.
+
+### Changed
+
+- refactor(contable/asientoInflacion): `AsientoInflacionService` unifica el cálculo de resultado y bienes de uso (`generar`), conserva el orden de cuentas por primera aparición, mantiene el orden contable reservado si existe, valida ejercicio bloqueado y devuelve el resumen; los GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}` conservan su comportamiento (`204`). Diagrama actualizado: `docs/hexagonal-asientoInflacion.mmd`.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-31, sin commits; base `16.1.0`): 15 archivos de código/documentación (`AsientoInflacionController`, `AsientoInflacionService`, gateway, modelos, DTOs, mapper, excepción y tests; diagrama y `docs/README.md`); nuevo endpoint `POST` y alias de ruta, sin cambios en los GET existentes ni DDL ⇒ **minor** (`16.1.0` → `16.2.0`); `pom.xml` fija `16.2.0`. No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## [16.1.0] - 2026-12-31
 
@@ -31,11 +45,11 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 
 ### Tests
 
-- test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `JpaOrdenPagoConsultaRepositoryAdapterTest` y `OrdenPagoConsultaControllerTest`.
+- test(pagos/ordenPago): `SearchOrdenesPagoUseCaseImplTest`, `UpdateOrdenPagoDatosUseCaseImplTest`, `OrdenPagoConsultaGatewayAdapterTest` y `OrdenPagoConsultaControllerTest`; `JpaProveedorMovimientoOrdenPagoQueryTest` verifica con Criteria la consulta del slice dueño de `movprov`.
 
 ### Changed
 
-- refactor(pagos/ordenPago): la consulta de ids del listado pasó de `@Query` nativa a `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura) para cumplir la guarda de arquitectura de `@Query`.
+- refactor(pagos/ordenPago): el listado y la edición se resuelven con `OrdenPagoConsultaGatewayAdapter` y puertos públicos de los slices dueños (`SearchProveedorMovimientosOrdenPagoUseCase`, `GetProveedorMovimientoOrdenPagoByIdUseCase` y `UpdateProveedorMovimientoOrdenPagoDatosUseCase` en `compras/proveedorMovimiento`; `GetProveedorValoresByProveedorMovimientoIdsUseCase` en `pagos/proveedorValor`; `GetValorMovimientosByIdInUseCase`; `GetNombresByProveedorIdsUseCase`; `GetEjercicioByIdUseCase`), con consulta Criteria y proyección de tuplas en el slice dueño de `movprov`, sin entidad duplicada, sin SQL manual/JDBC y sin `@Formula`. `CrossSliceArchitectureGuardTest` prohíbe `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient`, `SimpleJdbcInsert`, `@Formula`, `createNativeQuery`, `createQuery` textual y `prepareStatement` en `hexagonal/`. Diagramas actualizados: `docs/hexagonal-ordenPago.mmd` y `docs/hexagonal-proveedorMovimiento.mmd`.
 
 > Basado en `git diff origin/develop` (2026-12-31, develop en 16.0.8): feature aditiva en `pagos/ordenPago` (dos endpoints y el permiso `pagos.orden_pago.editar`), sin cambios de rutas existentes ni DDL ⇒ **minor** (`16.0.8` → `16.1.0`); `pom.xml` fija `16.1.0`.
 

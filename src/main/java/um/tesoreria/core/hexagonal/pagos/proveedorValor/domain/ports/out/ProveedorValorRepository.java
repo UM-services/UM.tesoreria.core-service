@@ -9,6 +9,8 @@ public interface ProveedorValorRepository {
 
     List<ProveedorValor> findAllByProveedorMovimientoId(Long proveedorMovimientoId);
 
+    List<ProveedorValor> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
+
     List<ProveedorValor> findAllByValorMovimientoId(Long valorMovimientoId);
 
     Optional<ProveedorValor> findFirstByValorMovimientoId(Long valorMovimientoId);

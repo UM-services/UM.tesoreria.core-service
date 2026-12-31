@@ -58,6 +58,9 @@ public interface JpaProveedorMovimientoRepository extends JpaRepository<Proveedo
 
 	Optional<ProveedorMovimientoEntity> findByProveedorMovimientoId(Long proveedorMovimientoId);
 
+	Optional<ProveedorMovimientoEntity> findByProveedorMovimientoIdAndComprobanteId(Long proveedorMovimientoId,
+	                                                                                 Integer comprobanteId);
+
 	Optional<ProveedorMovimientoEntity> findByPrefijoAndNumeroComprobanteAndComprobanteIdIn(Integer prefijo, Long numeroComprobante, List<Integer> comprobanteIds);
 
 	Optional<ProveedorMovimientoEntity> findFirstByProveedorIdAndComprobanteIdAndPrefijoAndNumeroComprobante(

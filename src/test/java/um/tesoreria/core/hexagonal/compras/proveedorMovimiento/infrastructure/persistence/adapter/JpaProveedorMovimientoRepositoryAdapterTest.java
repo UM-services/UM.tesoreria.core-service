@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -95,6 +96,34 @@ class JpaProveedorMovimientoRepositoryAdapterTest {
         assertThat(pago.getOrdenPago().prefijo()).isEqualTo(14);
         assertThat(pago.getOrdenPago().numeroComprobante()).isEqualTo(126L);
         assertThat(pago.getOrdenPago().nombreBeneficiario()).isEqualTo("Proveedor SA");
+    }
+
+    @Test
+    void ordenPagoSeBuscaYEditaSoloLosDatosDescriptivos() {
+        ProveedorMovimientoEntity entity = ProveedorMovimientoEntity.builder()
+                .proveedorMovimientoId(10L)
+                .proveedorId(3)
+                .comprobanteId(6)
+                .prefijo(2025)
+                .numeroComprobante(15L)
+                .nombreBeneficiario("Viejo")
+                .concepto("Concepto viejo")
+                .importe(new BigDecimal("1500.00"))
+                .build();
+        when(jpa.findByProveedorMovimientoIdAndComprobanteId(10L, 6)).thenReturn(Optional.of(entity));
+        when(jpa.findByProveedorMovimientoIdAndComprobanteId(99L, 6)).thenReturn(Optional.empty());
+        when(jpa.saveAndFlush(any(ProveedorMovimientoEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var adapter = adapter();
+
+        assertThat(adapter.findOrdenPagoById(10L)).isPresent();
+        assertThat(adapter.findOrdenPagoById(99L)).isEmpty();
+
+        var actualizado = adapter.updateOrdenPagoDatos(10L, "Nuevo", "Concepto nuevo").orElseThrow();
+
+        assertThat(actualizado.nombreBeneficiario()).isEqualTo("Nuevo");
+        assertThat(actualizado.concepto()).isEqualTo("Concepto nuevo");
+        assertThat(actualizado.importe()).isEqualByComparingTo("1500.00");
     }
 
     private JpaProveedorMovimientoRepositoryAdapter adapter() {
