@@ -15,13 +15,22 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.2.0-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.2.1-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.2.0**
+**Versión actual (SemVer): 16.2.1**
+
+## Novedades 16.2.1 (verificado en código)
+
+- **fix(pagos/ordenPago)**: el texto del listado de órdenes de pago vuelve a ignorar tildes: beneficiario, concepto, titular y número de valor se filtran en la base, con Criteria en el slice dueño de cada tabla, y no en memoria. Entre slices viajan sólo ids acotados al ejercicio.
+- **fix(pagos/ordenPago)**: un período con sólo órdenes de pago directas ya no responde 500.
+- **Tests**: `OrdenPagoConsultaIT` (contra MySQL), `JpaValorMovimientoIdsQueryTest` y `JpaProveedorValorReferenciaQueryTest`.
+- **Sin cambios de rutas, contrato, permisos, orden ni DDL.** Diagramas actualizados: `docs/hexagonal-ordenPago.mmd` y `docs/hexagonal-proveedorMovimiento.mmd`.
+
+> Basado en `git diff origin/develop` (2026-12-31, develop en 16.2.0): corrección sin cambios de API pública ⇒ **patch** (`16.2.0` → `16.2.1`).
 
 ## Novedades 16.2.0 (verificado en código)
 
