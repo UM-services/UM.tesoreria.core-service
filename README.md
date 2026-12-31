@@ -30,7 +30,7 @@ Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0
 - **fix(pagos/ordenPago)**: el alta bloquea primero las facturas que cancela (`OrdenPagoReferenciaGateway.bloquearMovimientos`) y valida que cada asiento que va a grabar cuadre (422 sin efectos); el preview usa el mismo criterio y un bloqueo vencido en el alta responde 409.
 - Puertos públicos nuevos: `LockProveedorPagosByProveedorMovimientoIdPagoUseCase` (`pagos/proveedorPago`), `ExistsByProveedorMovimientoReferenciaUseCase` (`contable/cuentaMovimiento`) y `LockProveedorMovimientosByIdsUseCase` (`compras/proveedorMovimiento`); los bloqueos son consultas derivadas con `@Lock`, sin `@Query`. Sin DDL ni cambios de rutas existentes.
 
-> Basado en `git diff` contra `703-...` (16.1.0, 2026-12-28): endpoints y permiso nuevos, alta más estricta sin cambio de contrato ⇒ **minor** (`16.1.0` → `16.2.0`).
+> Basado en `git diff` contra `703-...` (16.1.0, 2026-12-31): endpoints y permiso nuevos, alta más estricta sin cambio de contrato ⇒ **minor** (`16.1.0` → `16.2.0`).
 
 ## Novedades 16.1.0 (verificado en código)
 
@@ -38,7 +38,15 @@ Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0
 - La consulta de ids vive en `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura), sin `@Query` ni `createNativeQuery`.
 - Sin cambios de DDL ni de rutas existentes.
 
-> Basado en `git diff origin/develop` (2026-12-28, develop en 16.0.7): feature aditiva en `pagos/ordenPago` con dos endpoints nuevos y un permiso nuevo ⇒ **minor** (`16.0.7` → `16.1.0`).
+> Basado en `git diff origin/develop` (2026-12-31, develop en 16.0.8): feature aditiva en `pagos/ordenPago` con dos endpoints nuevos y un permiso nuevo ⇒ **minor** (`16.0.8` → `16.1.0`).
+
+## Novedades 16.0.8 (verificado en código)
+
+- **fix(chequera/politicaArancelaria)**: `PoliticaArancelariaCalculoService` conserva el `importe3` registrado cuando no hay referencia y el importe saneado desde `importe3Original` quedaría por debajo; la regla devuelta pasa a `IMPORTE_CONSERVADO` y sólo se renueva el vencimiento (`vencimiento3Propuesto`). Si el saneado es igual o mayor al registrado se mantiene `SIN_REFERENCIA`; la guarda de orden contra `importe2` sigue usando `IMPORTE_REGISTRADO`. Sin cambios de rutas, DTOs, contratos REST, permisos, DDL ni dependencias.
+- **Tests**: `PoliticaArancelariaCalculoServiceTest` agrega casos sin referencia con saneado menor e igual al registrado y con referencia menor al registrado; `PoliticaArancelariaPersonaServiceTest` verifica que conserva importe, renueva fecha, guarda y marca contextos pendientes con `IMPORTE_CONSERVADO`.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters. Verificación Mermaid: 154/154 `docs/*.mmd` validados con `mmdc 11.15.0` y 154/154 diagramas renderizados como SVG visible en Chrome headless sobre el visor HTTP local (`http://127.0.0.1:8766/index.html`), 0 SVG de error, sin excepciones ni promesas rechazadas (sólo 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`). GitHub Pages aún sirve la publicación previa.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-30; sin commits): 3 archivos en `src` (+75/−3); `PoliticaArancelariaCalculoService` conserva el `importe3` registrado sin referencia cuando el saneado queda por debajo (`IMPORTE_CONSERVADO`) y `pom.xml` fija `16.0.8`; corrección de cálculo sin cambio de API pública ni capacidad nueva ⇒ **patch** (`16.0.7` → `16.0.8`). No ejecutado: pruebas realizadas previamente por el usuario.
 
 ## Novedades 16.0.7 (verificado en código)
 

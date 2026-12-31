@@ -31,6 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class PoliticaArancelariaCalculoService {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
+    private static final String REGLA_IMPORTE_CONSERVADO = "IMPORTE_CONSERVADO";
+    private static final String REGLA_IMPORTE_REGISTRADO = "IMPORTE_REGISTRADO";
 
     private final PoliticaArancelariaCalculoGateway calculoGateway;
     private final Map<String, BigDecimal> porcentajeCache = new ConcurrentHashMap<>();
@@ -51,15 +53,22 @@ public class PoliticaArancelariaCalculoService {
 
         BigDecimal importe3 = PoliticaArancelariaReglas.redondear2(saneado3.max(referencia.valor()));
         String regla = referencia.regla();
+        BigDecimal registrado = PoliticaArancelariaReglas.redondear2(nz(cuota.getImporte3()));
+
+        // Sin referencia, si el saneado dejaría el 3.º por debajo del importe ya registrado,
+        // se conserva el registrado y sólo se renueva la fecha.
+        if (!referencia.presente() && importe3.compareTo(registrado) < 0) {
+            importe3 = registrado;
+            regla = REGLA_IMPORTE_CONSERVADO;
+        }
 
         // Si el saneamiento dejaría el 3.º por debajo del 2.º, se conserva el importe
         // registrado (siempre que respete el orden). La fecha igual se renueva.
         BigDecimal importe2 = nz(cuota.getImporte2());
         if (importe3.compareTo(importe2) < 0) {
-            BigDecimal registrado = nz(cuota.getImporte3());
             if (registrado.compareTo(importe2) >= 0) {
-                importe3 = PoliticaArancelariaReglas.redondear2(registrado);
-                regla = "IMPORTE_REGISTRADO";
+                importe3 = registrado;
+                regla = REGLA_IMPORTE_REGISTRADO;
             }
         }
 
