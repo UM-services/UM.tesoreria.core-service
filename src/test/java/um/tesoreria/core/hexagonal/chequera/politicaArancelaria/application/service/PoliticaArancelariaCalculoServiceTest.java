@@ -184,4 +184,44 @@ class PoliticaArancelariaCalculoServiceTest {
         assertThat(resultado.regla()).isEqualTo("SIN_REFERENCIA");
         verify(calculoGateway, never()).resolver(any(), any(), any());
     }
+
+    @Test
+    void sinReferenciaConservaElImporteRegistradoSiElSaneadoEsMenor() {
+        porcentajeCien();
+        PoliticaArancelariaCuota seleccionada = cuota(3, "40000", "44000", "52000", "46000").build();
+        usarReferencia(PoliticaArancelariaReferencia.sinReferencia());
+
+        var resultado = service.calcular(seleccionada, serie(), contexto);
+
+        assertThat(resultado.importe3Saneado()).isEqualByComparingTo("46000.00");
+        assertThat(resultado.valorReferencia()).isEqualByComparingTo("0");
+        assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("52000.00");
+        assertThat(resultado.regla()).isEqualTo("IMPORTE_CONSERVADO");
+        assertThat(resultado.vencimiento3Propuesto()).isEqualTo(
+                OffsetDateTime.parse("2026-12-17T00:00:00Z"));
+    }
+
+    @Test
+    void sinReferenciaMantieneSinReferenciaSiElSaneadoEsIgualAlRegistrado() {
+        porcentajeCien();
+        PoliticaArancelariaCuota seleccionada = cuota(3, "40000", "44000", "46000", "46000").build();
+        usarReferencia(PoliticaArancelariaReferencia.sinReferencia());
+
+        var resultado = service.calcular(seleccionada, serie(), contexto);
+
+        assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("46000.00");
+        assertThat(resultado.regla()).isEqualTo("SIN_REFERENCIA");
+    }
+
+    @Test
+    void conReferenciaSiElSugeridoEsMenorQueElRegistradoLoActualiza() {
+        porcentajeCien();
+        PoliticaArancelariaCuota seleccionada = cuota(3, "40000", "44000", "52000", "46000").build();
+        usarReferencia(referencia("46000", "MISMO_PRODUCTO"));
+
+        var resultado = service.calcular(seleccionada, serie(), contexto);
+
+        assertThat(resultado.importe3Propuesto()).isEqualByComparingTo("46000.00");
+        assertThat(resultado.regla()).isEqualTo("MISMO_PRODUCTO");
+    }
 }
