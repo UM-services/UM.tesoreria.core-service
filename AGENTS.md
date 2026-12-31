@@ -25,7 +25,7 @@ Distributed context — who it talks to:
 ## 2. Stack (verified in `pom.xml`, the source of truth)
 
 - Java **25**, Spring Boot **4.2.0**, Spring Cloud **2026.0.0** (Consul discovery + OpenFeign + hc5)
-- Artifact version = service version: **16.1.0** (SemVer; bumped on release, §7)
+- Artifact version = service version: **16.2.0** (SemVer; bumped on release, §7)
 - Data: `spring-boot-starter-data-jpa` + `mysql-connector-j` (runtime) + `h2` (test) + `spring-boot-starter-jdbc`
 - Web: `starter-web` (MVC servlet) + `starter-webflux` (WebClient of the consumers) + `starter-validation` + `springdoc-openapi-starter-webmvc-ui` **3.3.0** (Swagger UI)
 - Security: `spring-security-oauth2-jose` (RS256 JWT signing/validation, JWKS) — no full Spring Security web chain
@@ -136,7 +136,7 @@ resources/        # bootstrap.yml (main config), permisos.yaml, roles.yaml, conf
 | `contable/` | `lectivoTotal` | `/lectivototal` + alias (consulta por tipo y producto; `lectivo_total`) |
 | `contable/` | `contabilidad` | `/contabilidad` + alias `/api/tesoreria/core/contabilidad` (ajuste de asiento de costo; base de saldos, asientos y bloqueo por ejercicio) |
 | `contable/` | `asientoIngreso` | `/api/tesoreria/core/asientoIngreso` + alias `/asientoIngreso` (consulta, regeneración y job masivo por rango) |
-| `contable/` | `asientoInflacion` | `/asientoinflacion` + alias (GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}`; `AsientoInflacionUseCase`, `AsientoInflacionGatewayAdapter` y `EjercicioExceptionAdvice` en `ejercicio` cubre ambos controllers) |
+| `contable/` | `asientoInflacion` | `/asientoinflacion` + alias (GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}`; POST `/{ejercicioId}/{variante}` con `resultado` o `bienes-uso`; `AsientoInflacionUseCase`, `AsientoInflacionGatewayAdapter` y `EjercicioExceptionAdvice` en `ejercicio` cubre ambos controllers) |
 | `contable/` | `ingresoPeriodo` | — no REST; vista `vw_ingreso_periodo` (`IngresoPeriodoUseCase`) consumida por `SheetService` |
 | `contable/` | `cuenta` | `/cuenta` + alias y `/cuentamensual` + alias (GET ingresos/gastos por mes; vistas `vw_cuenta_search`/`vw_cuentamensual`) |
 | `contable/` | `cuentaMovimiento` | `/cuentaMovimiento` + alias (incluye `entregaDetalle` sobre `vw_cuenta_movimiento_asiento`) |
