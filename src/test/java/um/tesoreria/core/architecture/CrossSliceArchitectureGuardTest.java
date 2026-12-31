@@ -96,6 +96,31 @@ class CrossSliceArchitectureGuardTest {
                 .isEmpty();
     }
 
+    @Test
+    void noSeUsanJdbcNiSqlManualNiFormulaEnHexagonal() throws IOException {
+        Set<String> violations = new LinkedHashSet<>();
+        Pattern sqlTextual = Pattern.compile("createQuery\\s*\\(\\s*\"");
+        for (Path file : javaFiles(HEXAGONAL_ROOT)) {
+            String content = Files.readString(file);
+            boolean prohibido = content.contains("NamedParameterJdbcTemplate")
+                    || content.contains("JdbcTemplate")
+                    || content.contains("JdbcClient")
+                    || content.contains("SimpleJdbcInsert")
+                    || content.contains("@Formula")
+                    || content.contains("createNativeQuery")
+                    || content.contains("prepareStatement")
+                    || sqlTextual.matcher(content).find();
+            if (prohibido) {
+                violations.add(HEXAGONAL_ROOT.relativize(file).toString().replace('\\', '/'));
+            }
+        }
+        assertThat(violations)
+                .withFailMessage("No se permiten JDBC, SQL manual ni @Formula en nuevos slices: usá "
+                                + "derived queries, Criteria API con proyección de tuplas en *CustomImpl "
+                                + "o puertos públicos de los slices dueños. Archivos: %s", violations)
+                .isEmpty();
+    }
+
     private void assertBaseline(String baselineFile, Set<String> current, String message) throws IOException {
         Set<String> baseline = readBaseline(baselineFile);
 

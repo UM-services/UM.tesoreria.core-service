@@ -37,7 +37,7 @@ flowchart TD
         C2["OrdenPagoConsultaController<br/>POST /pagos/ordenPago/search<br/>permiso pagos.orden_pago.consultar<br/>PUT /pagos/ordenPago/{id}/datos<br/>permiso pagos.orden_pago.editar"]
         DTO2["OrdenPagoSearchRequest<br/>OrdenPagoResumenResponse<br/>OrdenPagoDatosRequest"]
         DM2["OrdenPagoConsultaDtoMapper"]
-        JPA["JpaOrdenPagoConsultaRepositoryAdapter<br/>OrdenPagoConsultaEntity (movprov, DynamicUpdate)"]
+        GATE["OrdenPagoConsultaGatewayAdapter<br/>puertos públicos: proveedorMovimiento,<br/>proveedorValor, valorMovimiento,<br/>proveedor, ejercicio"]
         SED["OrdenPagoSedeAdapter<br/>SedeAccessValidator"]
         RA["OrdenPagoReferenciaGatewayAdapter"]
         CA["OrdenPagoContableGatewayAdapter"]
@@ -93,7 +93,9 @@ flowchart TD
     U6 --> OUT2
     U7 --> OUT2
     M6 --> U6
-    JPA -->|implementa| OUT2
+    GATE -->|implementa| OUT2
+    GATE --> P1
+    GATE --> P2
     SED -->|implementa| OUT2
     U6 --> E
     U7 --> E

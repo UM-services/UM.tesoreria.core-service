@@ -13,6 +13,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.Movi
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoProveedor;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoOrdenPago;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.mapper.ProveedorMovimientoMapper;
@@ -42,6 +43,7 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
 
     private static final OffsetDateTime FECHA_CORTE_AJUSTE_COSTO =
             OffsetDateTime.of(2023, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC);
+    private static final Integer COMPROBANTE_ORDEN_PAGO = 6;
 
     private final JpaProveedorMovimientoRepository jpaProveedorMovimientoRepository;
     private final ProveedorMovimientoMapper proveedorMovimientoMapper;
@@ -401,6 +403,55 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     @Override
     public List<FacturaPendienteMovimiento> findForFacturaPendiente(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
         return jpaProveedorMovimientoRepository.findForFacturaPendiente(fechaDesde, fechaHasta);
+    }
+
+    @Override
+    public List<ProveedorMovimientoOrdenPago> findOrdenesPago(OffsetDateTime fechaDesde,
+                                                              OffsetDateTime fechaHasta,
+                                                              OffsetDateTime desde,
+                                                              OffsetDateTime hastaExclusivo,
+                                                              Integer geograficaId,
+                                                              Integer proveedorId) {
+        return jpaProveedorMovimientoRepository.findOrdenesPago(
+                fechaDesde, fechaHasta, desde, hastaExclusivo, geograficaId, proveedorId);
+    }
+
+    @Override
+    public Optional<ProveedorMovimientoOrdenPago> findOrdenPagoById(Long proveedorMovimientoId) {
+        return jpaProveedorMovimientoRepository
+                .findByProveedorMovimientoIdAndComprobanteId(proveedorMovimientoId, COMPROBANTE_ORDEN_PAGO)
+                .map(JpaProveedorMovimientoRepositoryAdapter::toOrdenPago);
+    }
+
+    @Override
+    public Optional<ProveedorMovimientoOrdenPago> updateOrdenPagoDatos(Long proveedorMovimientoId,
+                                                                       String nombreBeneficiario,
+                                                                       String concepto) {
+        return jpaProveedorMovimientoRepository
+                .findByProveedorMovimientoIdAndComprobanteId(proveedorMovimientoId, COMPROBANTE_ORDEN_PAGO)
+                .map(entity -> {
+                    if (Objects.equals(entity.getNombreBeneficiario(), nombreBeneficiario)
+                            && Objects.equals(entity.getConcepto(), concepto)) {
+                        return toOrdenPago(entity);
+                    }
+                    entity.setNombreBeneficiario(nombreBeneficiario);
+                    entity.setConcepto(concepto);
+                    return toOrdenPago(jpaProveedorMovimientoRepository.saveAndFlush(entity));
+                });
+    }
+
+    private static ProveedorMovimientoOrdenPago toOrdenPago(ProveedorMovimientoEntity entity) {
+        return new ProveedorMovimientoOrdenPago(
+                entity.getProveedorMovimientoId(),
+                entity.getPrefijo(),
+                entity.getNumeroComprobante(),
+                entity.getProveedorId(),
+                entity.getNombreBeneficiario(),
+                entity.getConcepto(),
+                entity.getFechaComprobante(),
+                entity.getImporte(),
+                entity.getFechaAnulacion(),
+                entity.getGeograficaId());
     }
 
     @Override
