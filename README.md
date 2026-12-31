@@ -26,7 +26,7 @@ Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0
 ## Novedades 16.1.0 (verificado en código)
 
 - **feat(pagos/ordenPago)**: listado de órdenes de pago con `POST /api/tesoreria/core/pagos/ordenPago/search` (permiso `pagos.orden_pago.consultar`; comprobante 6 dentro del ejercicio, con al menos un valor, filtros por proveedor, fechas, número de valor y texto; un usuario de sede sólo ve su sede) y `PUT /api/tesoreria/core/pagos/ordenPago/{id}/datos` (permiso nuevo `pagos.orden_pago.editar`; sólo actualiza beneficiario y concepto).
-- La consulta de ids vive en `JpaOrdenPagoConsultaRepositoryCustomImpl` (`NamedParameterJdbcTemplate`, sólo lectura), sin `@Query` ni `createNativeQuery`.
+- La consulta y la edición usan `OrdenPagoConsultaGatewayAdapter` y puertos públicos de los slices dueños (`compras/proveedorMovimiento`, `pagos/proveedorValor`, `pagos/valorMovimiento`, `compras/proveedor` y `contable/ejercicio`), sin entidad duplicada sobre `movprov`, sin SQL manual/JDBC ni `@Formula`.
 - Sin cambios de DDL ni de rutas existentes.
 
 > Basado en `git diff origin/develop` (2026-12-31, develop en 16.0.8): feature aditiva en `pagos/ordenPago` con dos endpoints nuevos y un permiso nuevo ⇒ **minor** (`16.0.8` → `16.1.0`).
