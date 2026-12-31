@@ -15,13 +15,28 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.0.8-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-16.2.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.0.8**
+**Versión actual (SemVer): 16.2.0**
+
+## Novedades 16.2.0 (verificado en código)
+
+- **feat(contable/asientoInflacion)**: `POST /api/tesoreria/core/asientoInflacion/{ejercicioId}/{variante}` (rutas cortas `/asientoinflacion` y `/asientoInflacion`) con variante `resultado` o `bienes-uso`; calcula y graba el asiento en un solo paso y responde el resumen (`fecha`, `orden`, `vinculo`, `totalDebe`, `totalHaber`, `cuadra`, `lineas`). Variante desconocida → `400`, ejercicio inexistente → `404`, ejercicio bloqueado → `409` sin grabar nada.
+- **refactor(contable/asientoInflacion)**: `AsientoInflacionService` unifica el cálculo de ambas variantes (`GenerarAsientoInflacionUseCase`), conserva orden por primera aparición de cuenta y el orden contable existente; `AsientoInflacionException` local, `AsientoInflacionDtoMapper` y DTOs de respuesta. Los GET `/resultado/{ejercicioId}` y `/bienesuso/{ejercicioId}` conservan su `204`.
+- **Tests**: `AsientoInflacionControllerTest` y nuevos casos en `AsientoInflacionServiceTest`.
+- **Sin cambios de DDL ni de los GET existentes.** Diagrama actualizado: `docs/hexagonal-asientoInflacion.mmd`.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2026-12-31, sin commits; base `16.1.0`): nuevo endpoint `POST` con resumen y validaciones, sin cambios de contratos existentes ni DDL ⇒ **minor** (`16.1.0` → `16.2.0`). No ejecutado: pruebas realizadas previamente por el usuario.
+
+- **feat(pagos/ordenPago)**: listado de órdenes de pago con `POST /api/tesoreria/core/pagos/ordenPago/search` (permiso `pagos.orden_pago.consultar`; comprobante 6 dentro del ejercicio, con al menos un valor, filtros por proveedor, fechas, número de valor y texto; un usuario de sede sólo ve su sede) y `PUT /api/tesoreria/core/pagos/ordenPago/{id}/datos` (permiso nuevo `pagos.orden_pago.editar`; sólo actualiza beneficiario y concepto).
+- La consulta y la edición usan `OrdenPagoConsultaGatewayAdapter` y puertos públicos de los slices dueños (`compras/proveedorMovimiento`, `pagos/proveedorValor`, `pagos/valorMovimiento`, `compras/proveedor` y `contable/ejercicio`), sin entidad duplicada sobre `movprov`, sin SQL manual/JDBC ni `@Formula`.
+- Sin cambios de DDL ni de rutas existentes.
+
+> Basado en `git diff origin/develop` (2026-12-31, develop en 16.0.8): feature aditiva en `pagos/ordenPago` con dos endpoints nuevos y un permiso nuevo ⇒ **minor** (`16.0.8` → `16.1.0`).
 
 ## Novedades 16.0.8 (verificado en código)
 

@@ -1,11 +1,12 @@
 ---
-title: Arquitectura Hexagonal - ProveedorMovimiento (v16.0.6)
+title: Arquitectura Hexagonal - ProveedorMovimiento (v16.1.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         PM[ProveedorMovimiento<br/>Modelo de Dominio]
         PMR[ProveedorMovimientoResumen<br/>Modelo de Dominio]
         PMD[ProveedorMovimientoDetalle<br/>Modelo de Dominio]
+        PMO["ProveedorMovimientoOrdenPago<br/>Read Model local (comprobante 6)"]
         ANU[AnulacionComprobante<br/>Modelo de Dominio]
         MCOMP[MovimientoComprobante<br/>Read Model local]
         MPROV[MovimientoProveedor<br/>Read Model local]
@@ -38,6 +39,9 @@ flowchart TD
         UC15[GetProveedorMovimientoDetalleUseCase]
         UC16[GetOrdenPagoImpresionUseCase]
         UC17[GetCompraImpresionUseCase]
+        UC18["SearchProveedorMovimientosOrdenPagoUseCase<br/>listado de órdenes de pago (puerto público)"]
+        UC19["GetProveedorMovimientoOrdenPagoByIdUseCase<br/>orden de pago por id (puerto público)"]
+        UC20["UpdateProveedorMovimientoOrdenPagoDatosUseCase<br/>sólo beneficiario y concepto, @Transactional (puerto público)"]
         FMT[ComprobanteFormato<br/>Formato compartido]
     end
 
@@ -103,6 +107,12 @@ flowchart TD
     UC15 -->|consulta| PR
     UC16 -->|consulta| PR
     UC17 -->|consulta| PR
+    UC18 -->|consulta| PR
+    UC19 -->|consulta| PR
+    UC20 -->|actualiza| PR
+    UC18 -->|produce| PMO
+    UC19 -->|produce| PMO
+    UC20 -->|produce| PMO
     UC5 -->|comprobantes| COMPG
     UC6 -->|comprobantes| COMPG
     UC11 -->|comprobantes| COMPG
@@ -150,6 +160,7 @@ flowchart TD
     style PM fill:#e1f5fe
     style PMR fill:#e1f5fe
     style PMD fill:#e1f5fe
+    style PMO fill:#e1f5fe
     style ANU fill:#e1f5fe
     style MCOMP fill:#e1f5fe
     style MPROV fill:#e1f5fe

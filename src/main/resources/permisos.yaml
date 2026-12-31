@@ -627,6 +627,12 @@ permisos:
     activo: true
 
   - aplicacion: TESORERIA
+    clave: pagos.orden_pago.editar
+    modulo: pagos
+    descripcion: "Editar el beneficiario y el concepto de una orden de pago"
+    activo: true
+
+  - aplicacion: TESORERIA
     clave: pagos.traza.consultar
     modulo: pagos
     descripcion: "Consultar la traza contable de una orden de pago y su plan de reconstrucción"
