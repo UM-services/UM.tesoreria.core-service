@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.p
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
@@ -11,6 +12,7 @@ import java.time.OffsetDateTime;
 @Getter
 @Setter
 @Entity
+@DynamicUpdate
 @Table(name = "movprov")
 @EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor

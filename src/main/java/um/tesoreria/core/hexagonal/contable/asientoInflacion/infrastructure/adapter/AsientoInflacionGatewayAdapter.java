@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.AsientoHeaderUseCase;
 import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionConflictoException;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException;
+import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException.Codigo;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.CoeficienteInflacionData;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.CuentaMensualInflacion;
 import um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model.CuentaMovimientoInflacion;
@@ -35,10 +37,17 @@ public class AsientoInflacionGatewayAdapter implements AsientoInflacionGateway {
 
     @Override
     public EjercicioInflacionData findEjercicio(Integer ejercicioId) {
-        var ejercicio = ejercicioUseCase.getEjercicioById(ejercicioId);
-        return new EjercicioInflacionData(ejercicio.getEjercicioId(), ejercicio.getFechaInicio(),
-                ejercicio.getFechaFinal(), ejercicio.getOrdenContableResultado(),
-                ejercicio.getOrdenContableBienesUso());
+        try {
+            var ejercicio = ejercicioUseCase.getEjercicioById(ejercicioId);
+            return new EjercicioInflacionData(ejercicio.getEjercicioId(), ejercicio.getFechaInicio(),
+                    ejercicio.getFechaFinal(), ejercicio.getOrdenContableResultado(),
+                    ejercicio.getOrdenContableBienesUso(), ejercicio.getBloqueado());
+        } catch (RuntimeException e) {
+            if ("EjercicioNoEncontradoException".equals(e.getClass().getSimpleName())) {
+                throw new AsientoInflacionException(Codigo.EJERCICIO_INEXISTENTE, e.getMessage());
+            }
+            throw e;
+        }
     }
 
     @Override

@@ -12,6 +12,8 @@ public interface JpaProveedorValorRepository extends JpaRepository<ProveedorValo
 
     List<ProveedorValorEntity> findAllByProveedorMovimientoIdOrderByOrdenAsc(Long proveedorMovimientoId);
 
+    List<ProveedorValorEntity> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
+
     List<ProveedorValorEntity> findAllByValorMovimientoId(Long valorMovimientoId);
 
     Optional<ProveedorValorEntity> findFirstByValorMovimientoId(Long valorMovimientoId);
