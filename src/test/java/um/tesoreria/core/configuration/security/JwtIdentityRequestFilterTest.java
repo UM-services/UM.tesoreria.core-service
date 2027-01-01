@@ -52,18 +52,18 @@ class JwtIdentityRequestFilterTest {
     }
 
     @Test
-    void sinJwtConservaElHeaderLegacy() throws Exception {
+    void sinJwtOcultaElHeaderDeIdentidadDelCliente() throws Exception {
         MockHttpServletRequest request = request("59");
         AtomicReference<String> userId = new AtomicReference<>();
 
         filter().doFilter(request, new MockHttpServletResponse(), capturar(userId));
 
-        assertThat(userId.get()).isEqualTo("59");
+        assertThat(userId.get()).isNull();
         verify(jwtDecoder, org.mockito.Mockito.never()).decode(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
-    void jwtInvalidoCaeAlHeaderLegacy() throws Exception {
+    void jwtInvalidoNoCaeAlHeaderDeIdentidadDelCliente() throws Exception {
         when(jwtDecoder.decode("token-malo")).thenThrow(new JwtException("firma inválida"));
         MockHttpServletRequest request = request("59");
         request.addHeader("Authorization", "Bearer token-malo");
@@ -71,11 +71,11 @@ class JwtIdentityRequestFilterTest {
 
         filter().doFilter(request, new MockHttpServletResponse(), capturar(userId));
 
-        assertThat(userId.get()).isEqualTo("59");
+        assertThat(userId.get()).isNull();
     }
 
     @Test
-    void jwtConSubjectNoNumericoNoSeUsa() throws Exception {
+    void jwtConSubjectNoNumericoNoSeUsaYNoCaeAlHeader() throws Exception {
         when(jwtDecoder.decode("token-raro")).thenReturn(jwt("no-es-numero"));
         MockHttpServletRequest request = request("59");
         request.addHeader("Authorization", "Bearer token-raro");
@@ -83,7 +83,7 @@ class JwtIdentityRequestFilterTest {
 
         filter().doFilter(request, new MockHttpServletResponse(), capturar(userId));
 
-        assertThat(userId.get()).isEqualTo("59");
+        assertThat(userId.get()).isNull();
     }
 
     @Test

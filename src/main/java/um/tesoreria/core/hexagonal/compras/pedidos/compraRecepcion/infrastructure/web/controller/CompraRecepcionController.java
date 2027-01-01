@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,7 @@ public class CompraRecepcionController {
     private final CompraRecepcionService compraRecepcionService;
     private final CompraRecepcionDtoMapper compraRecepcionDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraRecepcionResponse>> findAll() {
         CompraRecepcionCriteria criteria = new CompraRecepcionCriteria(null, null, null, null, null);
@@ -43,6 +45,7 @@ public class CompraRecepcionController {
                 .toList());
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<CompraRecepcionResponse>> search(@RequestBody CompraRecepcionCriteriaRequest request) {
         CompraRecepcionCriteria criteria = new CompraRecepcionCriteria(request.getEjercicioId(),
@@ -54,12 +57,14 @@ public class CompraRecepcionController {
     }
 
     /** Órdenes de Compra del ejercicio en curso con recepción pendiente. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/pendientes")
     public ResponseEntity<List<CompraRecepcionPendienteResponse>> pendientes() {
         return pendientes(null);
     }
 
     /** Órdenes de Compra del ejercicio indicado con recepción pendiente. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/pendientes/{ejercicioId}")
     public ResponseEntity<List<CompraRecepcionPendienteResponse>> pendientes(
             @PathVariable Integer ejercicioId) {
@@ -69,6 +74,7 @@ public class CompraRecepcionController {
     }
 
     /** Recepciones y saldos de una Orden de Compra. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/por-formalizacion/{compraFormalizacionId}")
     public ResponseEntity<CompraRecepcionPendienteResponse> porFormalizacion(
             @PathVariable Long compraFormalizacionId) {
@@ -79,6 +85,7 @@ public class CompraRecepcionController {
                         "Orden de Compra no encontrada: " + compraFormalizacionId));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraRecepcionId}")
     public ResponseEntity<CompraRecepcionResponse> findById(@PathVariable Long compraRecepcionId) {
         return compraRecepcionService.getById(compraRecepcionId)
@@ -89,6 +96,7 @@ public class CompraRecepcionController {
     }
 
     /** Registra una entrega (total o parcial) contra una Orden de Compra. */
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraRecepcionResponse> registrar(@RequestBody CompraRecepcionRequest request) {
         if (request == null || request.getCompraFormalizacionId() == null) {
@@ -106,6 +114,7 @@ public class CompraRecepcionController {
     }
 
     /** Cierre manual de la recepción de una OC con saldo abierto (motivo obligatorio). */
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/formalizacion/{compraFormalizacionId}/cerrar")
     public ResponseEntity<Void> cerrar(@PathVariable Long compraFormalizacionId,
                                        @RequestBody CerrarCompraRecepcionRequest request) {

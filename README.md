@@ -15,13 +15,31 @@
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-blue)
 [![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-brightgreen.svg)](https://springdoc.org/)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?logo=springsecurity&logoColor=white)
-[![Versión](https://img.shields.io/badge/versión-16.2.1-blue.svg)]()
+[![Versión](https://img.shields.io/badge/versión-17.0.0-blue.svg)]()
 
 ## Descripción
 
 Servicio core para la gestión de tesorería, implementado con Spring Boot 4.2.0.
 
-**Versión actual (SemVer): 16.2.1**
+**Versión actual (SemVer): 17.0.0**
+
+## Novedades 17.0.0 (verificado en código)
+
+- **breaking(configuration/security)**: perímetro real con `spring-boot-starter-security` + `spring-boot-starter-oauth2-resource-server`. `CoreSecurityConfig` exige JWT en todas las rutas salvo la allowlist pública (`/actuator/health`, `/error`, `/api/tesoreria/core/auth/login`, `/jwks`, `/refresh`, `/logout` y `/service-token`); respuestas `401`/`403` en JSON. El header `X-User-Id`/`X-Usuario-Id` ya no se acepta como identidad si falta JWT. **Todo cliente debe enviar `Authorization: Bearer`**; los servicios internos usan token de servicio.
+- **breaking(auth)**: se elimina `PUT /usuario/password` y la búsqueda por contraseña (`FindUsuarioByPasswordUseCase`); el login sólo busca por `login` y devuelve el mismo `401` para usuario inexistente, clave incorrecta o inactivo. Se eliminan `app.security.internal-token`/`APP_INTERNAL_TOKEN`, `X-Internal-Token` y `app.permissions.enforce`/`APP_PERMISSIONS_ENFORCE`.
+- **feat(auth)**: contraseñas **Argon2id** (`PasswordHasher`, parámetros `app.security.password.argon2.*`); los hashes SHA-256 históricos se verifican y se rehashean en el próximo login exitoso. `docs/sql/V459__auth_password_argon2id.sql` amplía `usuario.password` a `VARCHAR(255)`.
+- **feat(auth)**: refresh token opaco con rotación de un solo uso (`RefreshTokenService`, tabla `auth_refresh_token` de `docs/sql/V460__auth_refresh_token.sql`). `POST /auth/login`, `/auth/refresh` (requiere cookie `refresh_token` + header `X-Refresh-Request: 1`) y `/auth/logout`; cookie `HttpOnly`, `SameSite=Strict`, path `/api/tesoreria/core/auth`. Reuso de token rotado revoca la familia; `change-password` revoca todas las sesiones y emite una nueva.
+- **feat(auth)**: access token de `900` s por defecto (`APP_JWT_TTL_SECONDS`), audiencias `APP_JWT_AUDIENCES` (default `tesoreria,tesoreria-core`), claves RSA PEM configurables (`APP_JWT_PRIVATE_KEY_LOCATION`, `APP_JWT_PUBLIC_KEY_LOCATION`, `APP_JWT_PREVIOUS_PUBLIC_KEY_LOCATIONS`, `APP_JWT_REQUIRE_CONFIGURED_KEY`), `kid` por thumbprint RFC 7638 y JWKS con clave activa + anteriores. En local, sin clave configurada, se sigue generando un par efímero.
+- **feat(auth)**: bloqueo de login por usuario (`LoginAttemptService`, 5 intentos/15 min por defecto; `429` y eventos `SECURITY_EVENT`).
+- **feat(configuration/security)**: tokens de servicio por cliente/audiencia (`POST /api/tesoreria/core/auth/service-token`, `app.security.service-clients`, TTL 300 s, `role SERVICE`); los clientes Feign a facturador, Mercado Pago y Guaraní los usan vía `InternalServiceTokenFeignConfig`/`ServiceTokenService`.
+- **feat(configuration/security)**: `@PublicoEndpoint`, `@AutenticadoEndpoint` y `@RequierePermiso` (con `permitirServicio`), `RequierePermisoInterceptor` fail-closed, `ScopeEnforcementInterceptor`/`ScopeValidator` (sede/facultad) y `SecurityCoverageGuardTest` que exige clasificar todos los handlers REST y usar claves existentes en `permisos.yaml`.
+- **feat(usuarios/permisos)**: `permisos.yaml` suma claves `administrador.usuarios.*` y de módulos (`chequeras.*`, `compras.*`, `contable.*`, `contratados.*`, `pagos.*`, `personas.*`, `sistema.*`, `umhub.*`, `auditoria.consultar`, `aura.checkout.generar`, `facturador.*`, `report.*`, `sender.*`); `roles.yaml` suma `AUDITORIA_LECTURA`, `OPERADOR_FACTURACION` y permisos en roles existentes. `GET /permisoEfectivo/usuario/{userId}` exige token propio o rol `ADMIN_TESORERIA`.
+- **breaking(configuration)**: actuator expone sólo `health,info` (health probes, `show-details: never`), sin `prometheus`; Swagger/OpenAPI queda deshabilitado por defecto (`APP_SWAGGER_ENABLED=false`); la base exige `APP_SERVER`/`APP_USER`/`APP_PASSWORD` sin defaults; logging default `info` (`APP_LOGGING`).
+- **DDL**: aplicar `docs/sql/V459__auth_password_argon2id.sql` y `docs/sql/V460__auth_refresh_token.sql` antes de desplegar (`ddl-auto: none`).
+- **Diagramas**: nuevos/actualizados `docs/security-perimeter.mmd`, `docs/hexagonal-auth.mmd`, `docs/hexagonal-usuario.mmd`, `docs/hexagonal-permisoEfectivo.mmd`, `docs/dependencies.mmd`, `docs/hexagonal-guaraniCursada.mmd` y `docs/auditoria.mmd`.
+- **Verificación no ejecutada en este flujo**: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters.
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2027-01-01; 241 archivos de código/configuración previos a esta preparación documental): seguridad JWT de perímetro, refresh/Argon2id, tokens de servicio, permisos obligatorios por endpoint y alcance, y endurecimiento de configuración; respecto de `16.2.1` es **major** (`16.2.1` → `17.0.0`) porque cierra endpoints, elimina `PUT /usuario/password` y retira el token interno/configuración previa.
 
 ## Novedades 16.2.1 (verificado en código)
 
@@ -2352,7 +2370,9 @@ Core solicita a B1 el año de `lectivo.fechaInicio`. No incluye cursadas de otro
 - Integración con Mercado Pago para tarjetas de crédito
 - Gestión de inscripciones y personas
 - Gestión de domicilios y documentos
-- Documentación automática con OpenAPI/Swagger
+- Seguridad JWT (Spring Security Resource Server), refresh tokens con rotación y contraseñas Argon2id
+- Permisos por endpoint (`@RequierePermiso`) y alcance por sede/facultad
+- Documentación OpenAPI/Swagger opcional (deshabilitada por defecto; `APP_SWAGGER_ENABLED=true`)
 - CI/CD con GitHub Actions
 - Soporte para Docker
 
@@ -2646,9 +2666,11 @@ La fuente de verdad de rutas es la tabla §5 de `AGENTS.md` y los `@RequestMappi
 
 ## Configuración
 El servicio requiere las siguientes configuraciones:
-- Base de datos MySQL 8.0 o superior (`APP_SERVER`, `APP_DATABASE`, `APP_USER`, `APP_PASSWORD`)
+- Base de datos MySQL 8.0 o superior (`APP_SERVER`, `APP_DATABASE`, `APP_USER`, `APP_PASSWORD`; `APP_SERVER`/`APP_USER`/`APP_PASSWORD` no tienen default desde 17.0.0)
 - Apache Kafka (`SPRING_KAFKA_BOOTSTRAP_SERVERS`) y descubrimiento Consul
 - Java 25 y Maven 3.8.8 o superior
+- Seguridad (17.0.0): JWT de sesión y refresh tokens (tablas `usuario.password` ampliada y `auth_refresh_token`, scripts `docs/sql/V459__auth_password_argon2id.sql` y `docs/sql/V460__auth_refresh_token.sql`). En producción configurar `APP_JWT_PRIVATE_KEY_LOCATION` (PEM PKCS#8) y `APP_JWT_REQUIRE_CONFIGURED_KEY=true`; sin clave se genera un par RSA efímero en memoria (sólo desarrollo/tests). Los clientes de servicio se definen con `app.security.service-clients` y sus secretos `TESORERIA_*_SERVICE_SECRET`.
+- Actuator expone sólo `health` e `info` (con probes y sin detalles); OpenAPI/Swagger queda deshabilitado salvo `APP_SWAGGER_ENABLED=true`.
 - El correo no se envía por SMTP: se publica por Kafka a través de `CorreoEventPublisher` (`send-correo`/`send-chequera`/`send-cuota`)
 
 ## Variables de Entorno
@@ -2657,10 +2679,47 @@ APP_SERVER=localhost
 APP_DATABASE=tesium
 APP_USER=root
 APP_PASSWORD=root
+APP_LOGGING=info
 HABERES_SERVICE_TOKEN=your_haberes_service_token
 ```
 
+Seguridad (17.0.0) — variables principales (todas con default en `bootstrap.yml` salvo los secretos de clientes, que quedan vacíos y deshabilitan la emisión si no se configuran):
+```properties
+APP_SECURITY_ENABLED=true
+APP_JWT_ISSUER=tesoreria-core
+APP_JWT_AUDIENCE=tesoreria
+APP_JWT_AUDIENCES=tesoreria,tesoreria-core
+APP_JWT_TTL_SECONDS=900
+APP_JWT_PRIVATE_KEY_LOCATION=/run/secrets/jwt-private.pem
+APP_JWT_PUBLIC_KEY_LOCATION=
+APP_JWT_PREVIOUS_PUBLIC_KEY_LOCATIONS=
+APP_JWT_REQUIRE_CONFIGURED_KEY=true
+APP_REFRESH_EXPIRATION_DAYS=7
+APP_COOKIE_SECURE=true
+APP_LOGIN_MAX_ATTEMPTS=5
+APP_LOGIN_LOCK_MINUTES=15
+APP_PASSWORD_ARGON2_SALT_LENGTH=16
+APP_PASSWORD_ARGON2_HASH_LENGTH=32
+APP_PASSWORD_ARGON2_PARALLELISM=1
+APP_PASSWORD_ARGON2_MEMORY_KB=65536
+APP_PASSWORD_ARGON2_ITERATIONS=3
+APP_SERVICE_TOKEN_TTL_SECONDS=300
+TESORERIA_CORE_SERVICE_SECRET=
+TESORERIA_COMPRAS_SERVICE_SECRET=
+TESORERIA_REPORT_SERVICE_SECRET=
+TESORERIA_SENDER_SERVICE_SECRET=
+TESORERIA_FACTURADOR_SERVICE_SECRET=
+TESORERIA_MERCADOPAGO_SERVICE_SECRET=
+TESORERIA_AURA_SERVICE_SECRET=
+TESORERIA_UMHUB_SERVICE_SECRET=
+TESORERIA_GUARANI_SERVICE_SECRET=
+TESORERIA_AUDITORIA_SERVICE_SECRET=
+APP_SWAGGER_ENABLED=false
+```
+
 `HABERES_SERVICE_TOKEN` (12.13.0) es opcional: si queda vacío, `CargoTipoClient` y `CursoClient` llaman a `haberes-core-service` sin `Authorization`, como antes.
+
+La API exige `Authorization: Bearer` salvo `/actuator/health`, `/error` y `/api/tesoreria/core/auth/{login,jwks,refresh,logout,service-token}`. Los servicios internos obtienen un JWT corto con `POST /api/tesoreria/core/auth/service-token` usando su `clientId`/`clientSecret` y la audiencia permitida.
 
 `MERCADO_PAGO_ACCESS_TOKEN` no se lee en este servicio: el token de Mercado Pago vive en `tesoreria-mercadopago-service`; el core integra preferencias por Feign a través de `MercadoPagoPreferenceGatewayAdapter` y eventos Kafka.
 

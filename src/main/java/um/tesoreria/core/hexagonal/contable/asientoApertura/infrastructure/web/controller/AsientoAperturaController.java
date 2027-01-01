@@ -35,14 +35,14 @@ public class AsientoAperturaController {
     }
 
     @PostMapping("/{ejercicioId}/preview")
-    @RequierePermiso("contable.asiento_apertura.calcular")
+    @RequierePermiso(value = "contable.asiento_apertura.calcular", permitirServicio = true)
     public ResponseEntity<AperturaResponse> preview(@PathVariable Integer ejercicioId,
                                                     @RequestBody AperturaPreviewRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, request.referencia())));
     }
 
     @PostMapping("/{ejercicioId}")
-    @RequierePermiso("contable.asiento_apertura.generar")
+    @RequierePermiso(value = "contable.asiento_apertura.generar", permitirServicio = true)
     public ResponseEntity<AperturaResponse> registrar(@PathVariable Integer ejercicioId,
                                                       @RequestBody AperturaRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(

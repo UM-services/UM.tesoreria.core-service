@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * Cliente interno core → facturador para la emisión unitaria y consulta de comprobantes AFIP.
  */
 @FeignClient(name = "tesoreria-facturador-service", contextId = "facturadorFacturacionClient",
-        path = "/api/tesoreria/facturador")
+        path = "/api/tesoreria/facturador", configuration = um.tesoreria.core.client.InternalServiceTokenFeignConfig.class)
 public interface FacturadorFacturacionClient {
 
     @PostMapping("/emitir")

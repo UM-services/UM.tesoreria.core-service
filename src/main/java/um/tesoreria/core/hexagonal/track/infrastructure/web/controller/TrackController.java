@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.track.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ public class TrackController {
     private final TrackService trackService;
     private final TrackDtoMapper trackDtoMapper;
 
+    @RequierePermiso(value = "sistema.track.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<TrackResponse>> findAll() {
         List<TrackResponse> responses = trackService.findAll().stream()
@@ -31,6 +33,7 @@ public class TrackController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "sistema.track.consultar", permitirServicio = true)
     @GetMapping("/{trackId}")
     public ResponseEntity<TrackResponse> findByTrackId(@PathVariable Long trackId) {
         try {
@@ -41,6 +44,7 @@ public class TrackController {
         }
     }
 
+    @RequierePermiso(value = "sistema.track.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<TrackResponse> add(@RequestBody TrackRequest trackRequest) {
         Track track = trackDtoMapper.toDomain(trackRequest);
@@ -48,6 +52,7 @@ public class TrackController {
         return ResponseEntity.ok(trackDtoMapper.toResponse(createdTrack));
     }
 
+    @RequierePermiso(value = "sistema.track.administrar", permitirServicio = true)
     @DeleteMapping("/{trackId}")
     public ResponseEntity<Void> deleteByTrackId(@PathVariable Long trackId) {
         trackService.deleteByTrackId(trackId);

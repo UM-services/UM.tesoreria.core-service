@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.util.List;
 
 import lombok.RequiredArgsConstructor;
@@ -29,21 +30,25 @@ public class GeograficaController {
 
 	private final GeograficaService service;
 
+	@RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
 	@GetMapping("/")
 	public ResponseEntity<List<Geografica>> findAll() {
         return ResponseEntity.ok(service.findAll());
 	}
 
+	@RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
 	@GetMapping("/sede/{geograficaId}")
 	public ResponseEntity<List<Geografica>> findAllBySede(@PathVariable Integer geograficaId) {
         return ResponseEntity.ok(service.findAllBySede(geograficaId));
 	}
 
+	@RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
 	@GetMapping("/lectivo/{lectivoId}")
 	public ResponseEntity<List<GeograficaLectivo>> findAllByLectivoId(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(service.findAllByLectivoId(lectivoId));
 	}
 
+	@RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
 	@GetMapping("/{geograficaId}")
 	public ResponseEntity<Geografica> findByGeograficaId(@PathVariable Integer geograficaId) {
         return service.findByGeograficaId(geograficaId)

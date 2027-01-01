@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.consultas.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,7 @@ public class ConsolidadoEmisionController {
 
     private final ConsolidadoEmisionUseCase useCase;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{anho}/{mes}/{plazo}")
     public ResponseEntity<List<ConsolidadoEmisionChequera>> consolidar(@PathVariable Integer anho,
                                                                        @PathVariable Integer mes,

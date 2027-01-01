@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.cuentaMovimiento.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -36,6 +37,7 @@ public class CuentaMovimientoController {
     private final CuentaMovimientoDtoMapper cuentaMovimientoDtoMapper;
     private final CuentaMovimientoAsientoDtoMapper cuentaMovimientoAsientoDtoMapper;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping({"/cuenta/{numeroCuenta}/{onlyOne}", "/{numeroCuenta}/{onlyOne}"})
     public ResponseEntity<List<CuentaMovimientoResponse>> findAllByNumeroCuenta(
             @PathVariable BigDecimal numeroCuenta, @PathVariable Boolean onlyOne) {
@@ -45,6 +47,7 @@ public class CuentaMovimientoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/asiento/{fechaContable}/{ordenContable}")
     public ResponseEntity<List<CuentaMovimientoResponse>> findAllByAsiento(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaContable,
@@ -55,6 +58,7 @@ public class CuentaMovimientoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/entregaDetalle/{proveedorMovimientoId}")
     public ResponseEntity<List<CuentaMovimientoAsientoResponse>> findAllEntregaDetalleByProveedorMovimientoId(
             @PathVariable Long proveedorMovimientoId) throws JacksonException {
@@ -62,6 +66,7 @@ public class CuentaMovimientoController {
                 .stream().map(cuentaMovimientoAsientoDtoMapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/entregaDetalle")
     public ResponseEntity<List<CuentaMovimientoAsientoResponse>> findAllEntregaDetalleByProveedorMovimientoIds(
             @RequestBody List<Long> proveedorMovimientoIds) throws JacksonException {
@@ -69,6 +74,7 @@ public class CuentaMovimientoController {
                 .stream().map(cuentaMovimientoAsientoDtoMapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/{cuentaMovimientoId}")
     public ResponseEntity<CuentaMovimientoResponse> findByCuentaMovimientoId(@PathVariable Long cuentaMovimientoId) {
         try {

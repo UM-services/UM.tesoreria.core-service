@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ public class ArancelPorcentajeController {
     private final ArancelPorcentajeService service;
     private final ArancelPorcentajeDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/aranceltipo/{aranceltipoId}")
     public ResponseEntity<List<ArancelPorcentajeResponse>> findAllByArancelTipoId(@PathVariable Integer aranceltipoId) {
         List<ArancelPorcentajeResponse> responses = service.findAllByArancelTipoId(aranceltipoId).stream()
@@ -31,6 +33,7 @@ public class ArancelPorcentajeController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unique/{aranceltipoId}/{productoId}")
     public ResponseEntity<ArancelPorcentajeResponse> findByUnique(@PathVariable Integer aranceltipoId,
                                                                    @PathVariable Integer productoId) {
@@ -42,6 +45,7 @@ public class ArancelPorcentajeController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ArancelPorcentajeResponse> add(@RequestBody ArancelPorcentajeRequest request) {
         ArancelPorcentaje domain = dtoMapper.toDomain(request);
@@ -49,6 +53,7 @@ public class ArancelPorcentajeController {
         return ResponseEntity.ok(dtoMapper.toResponse(created));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PutMapping("/{arancelporcentajeId}")
     public ResponseEntity<ArancelPorcentajeResponse> update(@RequestBody ArancelPorcentajeRequest request,
                                                              @PathVariable Long arancelporcentajeId) {

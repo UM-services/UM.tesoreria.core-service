@@ -37,7 +37,7 @@ public class ChequeraReemplazoController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @PostMapping
-    @RequierePermiso("chequeras.reemplazo.ejecutar")
+    @RequierePermiso(value = "chequeras.reemplazo.ejecutar", permitirServicio = true)
     public ResponseEntity<Void> reemplazar(@Valid @RequestBody ReemplazoChequeraRequest request,
                                            @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
                                                    required = false) Long userId) {
@@ -58,7 +58,7 @@ public class ChequeraReemplazoController {
     }
 
     @PostMapping("/deshacer/{chequeraReemplazoId}")
-    @RequierePermiso("chequeras.reemplazo.deshacer")
+    @RequierePermiso(value = "chequeras.reemplazo.deshacer", permitirServicio = true)
     public ResponseEntity<Void> deshacer(@PathVariable Long chequeraReemplazoId,
                                          @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
                                                  required = false) Long userId) {
@@ -76,7 +76,7 @@ public class ChequeraReemplazoController {
     }
 
     @GetMapping("/reemplazadas/{personaId}/{documentoId}/{lectivoId}")
-    @RequierePermiso("chequeras.reemplazo.consultar")
+    @RequierePermiso(value = "chequeras.reemplazo.consultar", permitirServicio = true)
     public ResponseEntity<List<ChequeraReemplazadaResponse>> reemplazadas(@PathVariable BigDecimal personaId,
                                                                          @PathVariable Integer documentoId,
                                                                          @PathVariable Integer lectivoId) {

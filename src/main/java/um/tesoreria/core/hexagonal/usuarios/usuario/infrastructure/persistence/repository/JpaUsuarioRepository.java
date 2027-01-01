@@ -17,8 +17,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface JpaUsuarioRepository extends JpaRepository<UsuarioEntity, Long>, JpaUsuarioRepositoryCustom {
 
-	Optional<UsuarioEntity> findByPassword(String password);
-
 	Optional<UsuarioEntity> findByLogin(String login);
 
 	boolean existsByLoginIgnoreCase(String login);

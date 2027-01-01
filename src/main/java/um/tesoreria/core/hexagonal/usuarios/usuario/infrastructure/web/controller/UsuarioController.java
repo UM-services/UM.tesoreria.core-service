@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,7 @@ public class UsuarioController {
     private final UsuarioDtoMapper dtoMapper;
 
     /** Búsqueda de usuarios activos por login o nombre (texto vacío = padrón completo). */
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/search")
     public ResponseEntity<List<UsuarioResponse>> search(@RequestParam(name = "q", required = false) String q) {
         List<UsuarioResponse> responses = service.search(q).stream()
@@ -39,18 +41,21 @@ public class UsuarioController {
     }
 
     /** Búsqueda por texto en la ruta, sin query params. */
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/search/{texto}")
     public ResponseEntity<List<UsuarioResponse>> searchPorTexto(@PathVariable String texto) {
         return search(texto);
     }
 
     /** Padrón completo de usuarios (activos e inactivos). */
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/searchTodos")
     public ResponseEntity<List<UsuarioResponse>> searchTodos() {
         return searchTodos(null);
     }
 
     /** Búsqueda por login o nombre incluyendo inactivos. */
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/searchTodos/{texto}")
     public ResponseEntity<List<UsuarioResponse>> searchTodos(@PathVariable String texto) {
         List<UsuarioResponse> responses = service.searchTodos(texto).stream()
@@ -59,6 +64,7 @@ public class UsuarioController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/usuario/id/{userId}")
     public ResponseEntity<UsuarioResponse> findByUserId(@PathVariable Long userId) {
         Usuario usuario = service.findByUserId(userId)
@@ -67,6 +73,7 @@ public class UsuarioController {
     }
 
     /** Edita la configuración (datos y flags) sin tocar login ni clave. */
+    @RequierePermiso("administrador.usuarios.administrar")
     @PutMapping("/usuario/{userId}/configuracion")
     public ResponseEntity<UsuarioResponse> updateConfiguracion(@Valid @RequestBody UsuarioConfiguracionRequest request,
                                                                @PathVariable Long userId) {
@@ -79,6 +86,7 @@ public class UsuarioController {
     }
 
     /** Habilita (1) o deshabilita (0) un usuario. */
+    @RequierePermiso("administrador.usuarios.administrar")
     @PutMapping("/usuario/{userId}/activo/{valor}")
     public ResponseEntity<UsuarioResponse> updateEstado(@PathVariable Long userId, @PathVariable Integer valor) {
         if (valor != 0 && valor != 1) {
@@ -92,6 +100,7 @@ public class UsuarioController {
     }
 
     /** Resetea la clave del usuario sin exigir la anterior (administración). */
+    @RequierePermiso("administrador.usuarios.administrar")
     @PutMapping("/usuario/{userId}/password")
     public ResponseEntity<UsuarioResponse> resetPassword(@Valid @RequestBody UsuarioPasswordRequest request,
                                                          @PathVariable Long userId) {
@@ -105,6 +114,7 @@ public class UsuarioController {
         }
     }
 
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/usuario/{login}")
     public ResponseEntity<UsuarioResponse> findByLogin(@PathVariable String login) {
         try {
@@ -116,6 +126,7 @@ public class UsuarioController {
     }
 
     /** Sugiere el login que se generaría para un nombre y apellido (sin crear nada). */
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/login-sugerido/{nombre}/{apellido}")
     public ResponseEntity<LoginSugeridoResponse> sugerirLogin(@PathVariable String nombre,
                                                               @PathVariable String apellido) {
@@ -130,6 +141,7 @@ public class UsuarioController {
         }
     }
 
+    @RequierePermiso("administrador.usuarios.administrar")
     @PostMapping("/usuario")
     public ResponseEntity<UsuarioResponse> add(@Valid @RequestBody UsuarioAltaRequest request) {
         if ((request.getLogin() == null || request.getLogin().isBlank())
@@ -148,6 +160,7 @@ public class UsuarioController {
         }
     }
 
+    @RequierePermiso("administrador.usuarios.administrar")
     @PutMapping("/usuario/{userId}")
     public ResponseEntity<UsuarioResponse> update(@Valid @RequestBody UsuarioRequest request, @PathVariable Long userId) {
         Usuario domain = dtoMapper.toDomain(request);
@@ -155,16 +168,7 @@ public class UsuarioController {
         return ResponseEntity.ok(dtoMapper.toResponse(updated));
     }
 
-    @PutMapping("/password")
-    public ResponseEntity<UsuarioResponse> findByPassword(@RequestBody UsuarioRequest request) {
-        try {
-            Usuario domain = service.findByPassword(request.getPassword());
-            return ResponseEntity.ok(dtoMapper.toResponse(domain));
-        } catch (UsuarioException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-    }
-
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/lastLog/{userId}")
     public ResponseEntity<UsuarioResponse> updateLastLog(@PathVariable Long userId) {
         try {
@@ -175,6 +179,7 @@ public class UsuarioController {
         }
     }
 
+    @RequierePermiso("administrador.usuarios.consultar")
     @GetMapping("/google/mail/{googleMail}")
     public ResponseEntity<UsuarioResponse> findByGoogleMail(@PathVariable String googleMail) {
         try {

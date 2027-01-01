@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -45,11 +46,13 @@ public class EjercicioController {
 	private final DeleteEjercicioUseCase deleteUseCase;
 	private final EjercicioDtoMapper dtoMapper;
 
+	@RequierePermiso(value = "contable.consultar", permitirServicio = true)
 	@GetMapping("/")
 	public ResponseEntity<List<EjercicioResponse>> findAll() {
 		return ResponseEntity.ok(service.findAll().stream().map(dtoMapper::toResponse).toList());
 	}
 	
+	@RequierePermiso(value = "contable.consultar", permitirServicio = true)
 	@GetMapping("/{ejercicioId}")
 	public ResponseEntity<EjercicioResponse> findByEjercicioId(@PathVariable Integer ejercicioId) {
 		try {
@@ -59,11 +62,13 @@ public class EjercicioController {
 		}
 	}
 	
+	@RequierePermiso(value = "contable.consultar", permitirServicio = true)
 	@GetMapping("/last")
 	public ResponseEntity<EjercicioResponse> findLast() {
 		return ResponseEntity.ok(dtoMapper.toResponse(service.findLast()));
 	}
 	
+	@RequierePermiso(value = "contable.consultar", permitirServicio = true)
 	@GetMapping("/fecha/{fecha}")
 	public ResponseEntity<EjercicioResponse> findByFecha(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha) {
 		try {
@@ -74,17 +79,20 @@ public class EjercicioController {
 	}
 	
 	// Escrituras: fachada del slice contable/ejercicio; sus errores los responde EjercicioExceptionAdvice.
+	@RequierePermiso(value = "contable.administrar", permitirServicio = true)
 	@PostMapping("/")
 	public ResponseEntity<EjercicioResponse> add(@RequestBody EjercicioRequest request) {
 		return ResponseEntity.ok(dtoMapper.toResponse(createUseCase.createEjercicio(dtoMapper.toDomain(request))));
 	}
 	
+	@RequierePermiso(value = "contable.administrar", permitirServicio = true)
 	@PutMapping("/{ejercicioId}")
 	public ResponseEntity<EjercicioResponse> update(@RequestBody EjercicioRequest request, @PathVariable Integer ejercicioId) {
 		return ResponseEntity.ok(dtoMapper.toResponse(
 				updateUseCase.updateEjercicio(ejercicioId, dtoMapper.toDomain(request))));
 	}
 	
+	@RequierePermiso(value = "contable.administrar", permitirServicio = true)
 	@DeleteMapping("/{ejercicioId}")
 	public ResponseEntity<Void> delete(@PathVariable Integer ejercicioId) {
 		deleteUseCase.deleteEjercicio(ejercicioId);

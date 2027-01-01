@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,12 +19,14 @@ public class CuentaMensualController {
 
     private final CuentaMensualUseCase service;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/ingresos/{anho}/{mes}")
     public ResponseEntity<List<CuentaMensual>> findIngresosByMes(@PathVariable Integer anho,
                                                                  @PathVariable Integer mes) {
         return ResponseEntity.ok(service.findIngresosByMes(anho, mes));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/gastos/{anho}/{mes}")
     public ResponseEntity<List<CuentaMensual>> findGastosByMes(@PathVariable Integer anho,
                                                                @PathVariable Integer mes) {

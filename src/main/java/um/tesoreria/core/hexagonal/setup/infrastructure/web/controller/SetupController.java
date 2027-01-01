@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.setup.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ public class SetupController {
     private final SetupService setupService;
     private final SetupDtoMapper setupDtoMapper;
 
+    @RequierePermiso(value = "sistema.setup.consultar", permitirServicio = true)
     @GetMapping("/last")
     public ResponseEntity<SetupResponse> findLast() {
         return setupService.findLast()

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.claseChequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ public class ClaseChequeraController {
     private final ClaseChequeraService claseChequeraService;
     private final ClaseChequeraDtoMapper claseChequeraDtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ClaseChequeraResponse>> findAll() {
         List<ClaseChequeraResponse> responses = claseChequeraService.findAll().stream()
@@ -29,6 +31,7 @@ public class ClaseChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/posgrado")
     public ResponseEntity<List<ClaseChequeraResponse>> findAllByPosgrado() {
         List<ClaseChequeraResponse> responses = claseChequeraService.findAllByPosgrado().stream()
@@ -37,6 +40,7 @@ public class ClaseChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/curso")
     public ResponseEntity<List<ClaseChequeraResponse>> findAllByCurso() {
         List<ClaseChequeraResponse> responses = claseChequeraService.findAllByCurso().stream()
@@ -45,6 +49,7 @@ public class ClaseChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/titulo")
     public ResponseEntity<List<ClaseChequeraResponse>> findAllByTitulo() {
         List<ClaseChequeraResponse> responses = claseChequeraService.findAllByTitulo().stream()
@@ -53,6 +58,7 @@ public class ClaseChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/tramite")
     public ResponseEntity<List<ClaseChequeraResponse>> findAllByTramite() {
         List<ClaseChequeraResponse> responses = claseChequeraService.findAllByTramite().stream()

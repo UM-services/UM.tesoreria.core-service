@@ -41,7 +41,7 @@ public class AuditoriaEnvioController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @PostMapping
-    @RequierePermiso("chequeras.auditoria.consultar")
+    @RequierePermiso(value = "chequeras.auditoria.consultar", permitirServicio = true)
     public ResponseEntity<List<AuditoriaEnvioResponse>> consultar(
             @RequestBody AuditoriaEnvioRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -54,7 +54,7 @@ public class AuditoriaEnvioController {
     }
 
     @PostMapping("/reenviar")
-    @RequierePermiso("chequeras.envio.ejecutar")
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     public ResponseEntity<ReenvioChequeraResponse> reenviar(
             @RequestBody ReenvioChequeraRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {

@@ -39,7 +39,7 @@ public class GeneracionBorradoresController {
 
     /** Vista previa del padrón de series que se van a procesar. */
     @PostMapping("/preview")
-    @RequierePermiso("chequeras.generacion.borradores")
+    @RequierePermiso(value = "chequeras.generacion.borradores", permitirServicio = true)
     public ResponseEntity<List<GeneracionPadronResponse>> preview(@RequestBody GeneracionFiltroRequest request) {
         return ResponseEntity.ok(useCase.preview(mapper.toFiltro(request)).stream()
                 .map(mapper::toResponse).toList());
@@ -47,7 +47,7 @@ public class GeneracionBorradoresController {
 
     /** Etapa A: crea o reutiliza un borrador por cada serie del padrón. */
     @PostMapping("/borradores")
-    @RequierePermiso("chequeras.generacion.borradores")
+    @RequierePermiso(value = "chequeras.generacion.borradores", permitirServicio = true)
     public ResponseEntity<GeneracionJobResponse> iniciarBorradores(@RequestBody GeneracionFiltroRequest request,
                                                                     HttpServletRequest http) {
         var job = useCase.iniciarBorradores(mapper.toFiltro(request), usuarioId(http));
@@ -56,7 +56,7 @@ public class GeneracionBorradoresController {
 
     /** Etapa B desde el job de borradores: emite todos o los indicados. */
     @PostMapping("/job/{jobId}/emision")
-    @RequierePermiso("chequeras.generacion.emision")
+    @RequierePermiso(value = "chequeras.generacion.emision", permitirServicio = true)
     public ResponseEntity<GeneracionJobResponse> iniciarEmision(@PathVariable Long jobId,
                                                                 @RequestBody(required = false) GeneracionEmisionRequest request,
                                                                 HttpServletRequest http) {
@@ -73,7 +73,7 @@ public class GeneracionBorradoresController {
      * pantalla de envío masivo como generación previa.
      */
     @PostMapping("/emision")
-    @RequierePermiso("chequeras.generacion.emision")
+    @RequierePermiso(value = "chequeras.generacion.emision", permitirServicio = true)
     public ResponseEntity<GeneracionJobResponse> iniciarEmisionDirecta(@RequestBody GeneracionFiltroRequest request,
                                                                        HttpServletRequest http) {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -81,19 +81,19 @@ public class GeneracionBorradoresController {
     }
 
     @GetMapping("/job/{jobId}")
-    @RequierePermiso("chequeras.generacion.borradores")
+    @RequierePermiso(value = "chequeras.generacion.borradores", permitirServicio = true)
     public ResponseEntity<GeneracionJobDetalleResponse> consultar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.consultar(jobId)));
     }
 
     @PostMapping("/job/{jobId}/cancelar")
-    @RequierePermiso("chequeras.generacion.borradores")
+    @RequierePermiso(value = "chequeras.generacion.borradores", permitirServicio = true)
     public ResponseEntity<GeneracionJobResponse> cancelar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.cancelar(jobId)));
     }
 
     @GetMapping("/job/pendientes")
-    @RequierePermiso("chequeras.generacion.borradores")
+    @RequierePermiso(value = "chequeras.generacion.borradores", permitirServicio = true)
     public ResponseEntity<List<GeneracionJobResponse>> pendientes() {
         return ResponseEntity.ok(useCase.pendientes().stream().map(mapper::toResponse).toList());
     }

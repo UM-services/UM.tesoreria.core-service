@@ -15,8 +15,6 @@ public interface UsuarioAuthUseCase {
 
     Optional<Usuario> findByLogin(String login);
 
-    Optional<Usuario> findByPassword(String password);
-
     void updateLastLog(Long userId, OffsetDateTime lastLog);
 
     void updateCredentials(Long userId, String password, String nombre);

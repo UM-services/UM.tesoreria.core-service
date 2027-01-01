@@ -2,6 +2,47 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [17.0.0] - 2027-01-01
+
+### Added
+
+- feat(configuration/security): perímetro real con `spring-boot-starter-security` y `spring-boot-starter-oauth2-resource-server`. `CoreSecurityConfig` define una cadena stateless que exige JWT en **todas** las rutas salvo la allowlist pública (`/actuator/health`, `/actuator/health/**`, `/error`, `/api/tesoreria/core/auth/login`, `/jwks`, `/refresh`, `/logout` y `/service-token`), con respuestas JSON `401`/`403`.
+- feat(auth): refresh token opaco con rotación de un solo uso (`RefreshToken`, `RefreshTokenRepository`, `JpaRefreshTokenRepositoryAdapter`, `RefreshTokenEntity`, `RefreshTokenService`, `RefreshTokenException`). `POST /api/tesoreria/core/auth/refresh` (cookie `refresh_token` + header `X-Refresh-Request: 1`) y `POST /api/tesoreria/core/auth/logout`; el reuso de un token ya rotado revoca toda la familia, `change-password` revoca todas las sesiones del usuario y abre una nueva, y el refresh se emite en cookie `HttpOnly`, `SameSite=Strict`, path `/api/tesoreria/core/auth` (duración `APP_REFRESH_EXPIRATION_DAYS`, `secure` por `APP_COOKIE_SECURE`).
+- feat(auth): hash de contraseñas con Argon2id (`PasswordHasher`, parámetros configurables `app.security.password.argon2.*`, `spring-security-crypto`). Los hashes históricos SHA-256 se verifican y se rehashean a Argon2id en el próximo login exitoso; alta, reset, edición y cambio de clave escriben Argon2id. `docs/sql/V459__auth_password_argon2id.sql` amplía `usuario.password` a `VARCHAR(255)` de forma idempotente; `docs/sql/V460__auth_refresh_token.sql` crea `auth_refresh_token`.
+- feat(auth): bloqueo temporal de login por usuario (`LoginAttemptService`, `APP_LOGIN_MAX_ATTEMPTS`/`APP_LOGIN_LOCK_MINUTES`, defaults 5 intentos y 15 minutos) con `429` y logs `SECURITY_EVENT` de login/refresh/cambio de clave.
+- feat(auth): JWT con claves RSA configurables por PEM (`APP_JWT_PRIVATE_KEY_LOCATION`, `APP_JWT_PUBLIC_KEY_LOCATION`, `APP_JWT_PREVIOUS_PUBLIC_KEY_LOCATIONS`, `APP_JWT_REQUIRE_CONFIGURED_KEY`), `kid` derivado del thumbprint RFC 7638, rotación con claves públicas anteriores en `JwtDecoder` y en `JWKS`, y validación de audiencia (`APP_JWT_AUDIENCES`, default `tesoreria,tesoreria-core`). El access token pasa a `900` s por defecto (`APP_JWT_TTL_SECONDS`).
+- feat(configuration/security): tokens de servicio con credenciales propias (`ServiceTokenController` + `ServiceTokenService`, `POST /api/tesoreria/core/auth/service-token`, `app.security.service-clients`, TTL `APP_SERVICE_TOKEN_TTL_SECONDS` 300 s, `roles=["SERVICE"]` y autoridades acotadas). Los clientes Feign internos (`FacturadorFacturacionClient`, `PreferenceClient`, `PreferenceVacanteClient`, `GuaraniArancelClient`, `GuaraniCursadaClient`) usan `InternalServiceTokenFeignConfig`/`ServiceTokenService` con audiencia del destino; se retira el token interno compartido.
+- feat(configuration/security): anotaciones `@PublicoEndpoint` y `@AutenticadoEndpoint` junto a `@RequierePermiso` (con `permitirServicio`), `RequierePermisoInterceptor` fail-closed basado en la `Authentication` de Spring Security, `ScopeEnforcementInterceptor`/`ScopeValidator` para validar `geograficaId`/`facultadId` contra la sede y facultad del usuario (caché 60 s), y `SecurityCoverageGuardTest`, que exige clasificar todos los handlers REST y referencia sólo claves existentes en `permisos.yaml`.
+- feat(usuarios/permisos): `permisos.yaml` suma las claves `administrador.usuarios.consultar`/`.administrar` y las claves de módulo `chequeras.*`, `compras.*`, `contable.*`, `contratados.*`, `pagos.*`, `personas.*`, `sistema.*`, `umhub.*`, `auditoria.consultar`, `aura.checkout.generar`, `facturador.*`, `report.*` y `sender.*`. `roles.yaml` suma `AUDITORIA_LECTURA` y `OPERADOR_FACTURACION` y amplía permisos de roles existentes (`OPERADOR_CHEQUERAS`, `OPERADOR_COMPRAS_PAGOS`, `OPERADOR_SEDE`, `OPERADOR_CONTRATOS`).
+- feat(observabilidad/config): `management.endpoints.web.exposure.include: health,info`, probes habilitados y `show-details: never`; `springdoc` deshabilitado por defecto (`APP_SWAGGER_ENABLED=false`); la base toma `APP_SERVER`/`APP_USER`/`APP_PASSWORD` sin credenciales hardcodeadas y `logging` pasa a `APP_LOGGING` default `info`.
+- test: `JwtConfigurationTest`, `ScopeEnforcementInterceptorTest`, `ScopeValidatorTest`, `SecurityCoverageGuardTest`, `ServiceTokenServiceTest`, `RefreshTokenServiceTest`, `LoginUseCaseImplTest`, `LoginAttemptServiceTest`, `PasswordHasherTest` y actualizaciones de pruebas de auth/usuarios/security.
+
+### Changed
+
+- breaking(configuration/security): la API deja de ser abierta por defecto. Todos los handlers requieren JWT salvo la allowlist pública y los anotados con permiso exigen la clave efectiva en el JWT verificado (`app.security.enabled=true`; en tests el perfil lo desactiva). `JwtIdentityRequestFilter` ya no acepta el fallback a `X-User-Id`/`X-Usuario-Id` si falta JWT: la identidad solicitada por header se descarta.
+- breaking(usuarios/usuario): se elimina `PUT /usuario/password` y la búsqueda `findByPassword` (`FindUsuarioByPasswordUseCase`, métodos en `UsuarioService`/`UsuarioAuthUseCase`/`UsuarioRepository`/`JpaUsuarioRepository`). El login sólo busca por `login` y ya no cae a búsqueda por clave hasheada; usuario inexistente, clave incorrecta o usuario inactivo responden el mismo `401`.
+- breaking(usuarios/permisoEfectivo): `GET /api/tesoreria/core/permisoEfectivo/usuario/{userId}` exige Bearer y sólo admite el propio `userId` o el rol `ADMIN_TESORERIA`.
+- breaking(configuration): se eliminan `app.security.internal-token` (`APP_INTERNAL_TOKEN`), `app.permissions.enforce` (`APP_PERMISSIONS_ENFORCE`), la exposición de actuator `*`/`prometheus` y la configuración de métricas Prometheus del YAML. Las llamadas entre servicios deben usar `/auth/service-token` o el secreto del cliente configurado; el token interno compartido y `X-Internal-Token` ya no se emiten ni aceptan.
+- breaking(configuration): el servicio ya no arranca con base `root/root` hardcodeada: `APP_SERVER`, `APP_USER` y `APP_PASSWORD` deben configurarse; `springdoc` queda apagado salvo `APP_SWAGGER_ENABLED=true`.
+- changed(auth): `login`, `refresh` y `change-password` devuelven `LoginResponse` con access token corto y setean cookie de refresh; `me/{userId}` y `change-password` validan el `sub` del JWT contra el `userId`/cuerpo; el cambio de clave exige JWT del mismo usuario.
+- changed(controllers): todos los controllers REST quedaron anotados con `@RequierePermiso` (con `permitirServicio = true` en los consumidos por otros servicios), `@AutenticadoEndpoint` o `@PublicoEndpoint`; las rutas, DTOs y contratos JSON existentes se conservan salvo las excepciones señaladas.
+- changed(configuration/audit): `AuditOutboxSender` agrega el header `X-Audit-Service: tesoreria-core` al enviar eventos al servicio de auditoría.
+
+### Removed
+
+- removed(usuarios/usuario): `FindUsuarioByPasswordUseCase`, `FindUsuarioByPasswordUseCaseImpl`, `findByPassword` en repositorios/adaptadores y `PUT /usuario/password`.
+- removed(configuration/security): token interno compartido `app.security.internal-token`/`APP_INTERNAL_TOKEN`, `X-Internal-Token` en clientes Feign y el switch `app.permissions.enforce`/`APP_PERMISSIONS_ENFORCE` (el enforcement de permisos es obligatorio con la seguridad activa).
+
+### Tests
+
+- No ejecutado: pruebas realizadas previamente por el usuario. No se ejecutaron `mvn`, tests, builds ni linters en este flujo.
+
+### Notes
+
+- Verificación Mermaid: **155/155** archivos `docs/*.mmd` validados con `mmdc 11.15.0` (el workflow usa `11.12.0`) y **155/155** diagramas renderizados como SVG visible en Chrome headless (`chrome-headless-shell 155.0.8059.39`) sobre el visor local `http://127.0.0.1:8771/index.html`; 0 SVG con `Syntax error in text`, sin errores de página ni promesas rechazadas; únicos 404 esperados de `dependency-tree.txt`, `issues.json`, `milestones.json` y `prs.json`. GitHub Pages sigue publicando la versión previa (no se hizo push).
+
+> Basado en `git diff HEAD` (árbol de trabajo, 2027-01-01; 241 archivos del cambio de código/configuración previos a esta preparación documental: 29 agregados, 210 modificados y 2 eliminados —18 Java nuevos de `src/main`, 9 tests nuevos, 2 scripts SQL `V459`/`V460`, `pom.xml`, `bootstrap.yml`, `permisos.yaml`, `roles.yaml` y ~200 controllers anotados—; +4129/−464): Resource Server JWT obligatorio, refresh tokens con rotación, Argon2id con rehash, rate limit de login, claves JWT configurables/rotables, tokens de servicio por audiencia, enforcement de permisos y alcance, y endurecimiento de actuator/swagger/datasource. Cambios incompatibles en la API y la configuración (endpoints cerrados por defecto, eliminación de `PUT /usuario/password`, token interno retirado, actuator restringido y configuración de base obligatoria) ⇒ **major** (`16.2.1` → `17.0.0`); `pom.xml` fija `17.0.0`. Requiere aplicar `docs/sql/V459__auth_password_argon2id.sql` y `docs/sql/V460__auth_refresh_token.sql` antes de desplegar. No ejecutado: pruebas realizadas previamente por el usuario.
+
 ## [16.2.1] - 2026-12-31
 
 ### Fixed

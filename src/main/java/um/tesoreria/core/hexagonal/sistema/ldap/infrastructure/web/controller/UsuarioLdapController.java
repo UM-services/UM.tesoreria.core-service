@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.sistema.ldap.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ public class UsuarioLdapController {
     private final UsuarioLdapUseCase service;
     private final UsuarioLdapDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.ldap.consultar", permitirServicio = true)
     @GetMapping("/documento/{documento}")
     public ResponseEntity<UsuarioLdapResponse> findByDocumento(@PathVariable BigDecimal documento) {
         try {
@@ -37,11 +39,13 @@ public class UsuarioLdapController {
         }
     }
 
+    @RequierePermiso(value = "sistema.ldap.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<UsuarioLdapResponse> add(@RequestBody UsuarioLdapRequest usuarioldap) {
         return ResponseEntity.ok(mapper.toResponse(service.add(mapper.toDomain(usuarioldap))));
     }
 
+    @RequierePermiso(value = "sistema.ldap.consultar", permitirServicio = true)
     @GetMapping("/add")
     public ResponseEntity<UsuarioLdapResponse> addByGet(@RequestParam BigDecimal documento,
                                                         @RequestParam String evento,

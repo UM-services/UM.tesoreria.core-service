@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.academico.plan.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,16 +22,19 @@ public class PlanController {
     private final PlanService service;
     private final PlanDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<PlanResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping({"/facultad/{facultadId}", "/{facultadId}"})
     public ResponseEntity<List<PlanResponse>> findAllByFacultad(@PathVariable Integer facultadId) {
         return ResponseEntity.ok(service.findAllByFacultadId(facultadId).stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{planId}")
     public ResponseEntity<PlanResponse> findByUnique(@PathVariable Integer facultadId, @PathVariable Integer planId) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.findByFacultadIdAndPlanId(facultadId, planId)));

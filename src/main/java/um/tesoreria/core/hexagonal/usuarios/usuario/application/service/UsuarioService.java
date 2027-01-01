@@ -14,7 +14,6 @@ import java.util.Optional;
 public class UsuarioService {
 
     private final FindUsuarioByLoginUseCase findUsuarioByLoginUseCase;
-    private final FindUsuarioByPasswordUseCase findUsuarioByPasswordUseCase;
     private final CreateUsuarioUseCase createUsuarioUseCase;
     private final SugerirLoginUseCase sugerirLoginUseCase;
     private final UpdateUsuarioUseCase updateUsuarioUseCase;
@@ -42,11 +41,6 @@ public class UsuarioService {
 
     public List<Usuario> searchTodos(String texto) {
         return findTodosUsuariosBySearchUseCase.findTodosUsuariosBySearch(texto);
-    }
-
-    public Usuario findByPassword(String password) {
-        return findUsuarioByPasswordUseCase.findUsuarioByPassword(password)
-                .orElseThrow(UsuarioException::new);
     }
 
     public Usuario add(Usuario usuario) {

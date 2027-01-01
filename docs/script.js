@@ -78,6 +78,7 @@ Promise.all([
 // --- Diagramas Mermaid ---
 const diagrams = [
   { id: 'architecture', file: 'architecture.mmd', title: 'Arquitectura General del Servicio' },
+  { id: 'security-perimeter', file: 'security-perimeter.mmd', title: 'Perímetro de Seguridad (v17.0.0)' },
   { id: 'hexagonal-architecture', file: 'hexagonal-architecture.mmd', title: 'Arquitectura Hexagonal - Caso de Uso Curso Cargo Contratado' },
   { id: 'hexagonal-articulo', file: 'hexagonal-articulo.mmd', title: 'Arquitectura Hexagonal - Articulo' },
   { id: 'hexagonal-chequeraCuota', file: 'hexagonal-chequeraCuota.mmd', title: 'Arquitectura Hexagonal - Chequera Cuota' },

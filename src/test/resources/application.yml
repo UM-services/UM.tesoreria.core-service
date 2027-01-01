@@ -20,9 +20,17 @@ spring:
     bootstrap-servers: localhost:9092
     listener:
       auto-startup: false
-  # En tests no hay broker: sin KafkaAdmin no se intenta crear topics ni se espera el timeout.
+  # En tests no hay broker ni perimeter HTTP: sin KafkaAdmin ni cadenas de seguridad por defecto.
   autoconfigure:
-    exclude: org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
+    exclude:
+      - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.actuate.web.servlet.ManagementWebSecurityAutoConfiguration
+      - org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration
+      - org.springframework.boot.security.oauth2.server.resource.autoconfigure.web.OAuth2ResourceServerWebSecurityAutoConfiguration
 logging:
   level:
     um.tesoreria.core: debug
@@ -38,6 +46,9 @@ tesoreria:
     mode: OFF
 
 app:
+  security:
+    # Los tests de slices no levantan la cadena de seguridad; los tests de seguridad la importan explícitamente.
+    enabled: false
   permissions:
     # El inventario versionado se prueba con tests propios; no se aplica en cada test de contexto.
     manifest-sync:

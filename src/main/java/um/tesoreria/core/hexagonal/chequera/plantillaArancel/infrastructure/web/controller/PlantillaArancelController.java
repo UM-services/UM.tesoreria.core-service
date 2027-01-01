@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.plantillaArancel.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ public class PlantillaArancelController {
     private final PlantillaArancelUseCase service;
     private final PlantillaArancelDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/plantilla/{facultadId}/{lectivoId}/{tipochequeraId}/{aranceltipoId}")
     public ResponseEntity<List<PlantillaArancelResponse>> findAllByPlantilla(@PathVariable Integer facultadId,
                                                                      @PathVariable Integer lectivoId,

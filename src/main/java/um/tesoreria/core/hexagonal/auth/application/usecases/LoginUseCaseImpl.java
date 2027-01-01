@@ -2,11 +2,11 @@ package um.tesoreria.core.hexagonal.auth.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
 import um.tesoreria.core.hexagonal.auth.domain.ports.in.LoginUseCase;
 import um.tesoreria.core.hexagonal.auth.domain.ports.out.UsuarioAuthRepository;
+import um.tesoreria.core.security.PasswordHasher;
 
 import java.time.OffsetDateTime;
 
@@ -16,6 +16,7 @@ import java.time.OffsetDateTime;
 public class LoginUseCaseImpl implements LoginUseCase {
 
     private final UsuarioAuthRepository usuarioAuthRepository;
+    private final PasswordHasher passwordHasher;
 
     @Override
     public UsuarioAuth login(String login, String password) {
@@ -28,39 +29,30 @@ public class LoginUseCaseImpl implements LoginUseCase {
 
         String safeLogin = login.trim();
         String safePassword = password.trim();
-        // El sistema original (UsuarioService) hashea las claves con SHA-256
-        String hashedPassword = DigestUtils.sha256Hex(safePassword);
 
-        // 1. Intentamos buscar por Login
         UsuarioAuth usuario = usuarioAuthRepository.findByLogin(safeLogin).orElse(null);
+        if (usuario == null) {
+            log.warn("Fallo de login (usuario inexistente): {}", safeLogin);
+            throw new IllegalArgumentException("ERROR: Usuario NO Válido");
+        }
 
-        if (usuario != null) {
-            // Validamos clave hasheada
-            String dbPassword = usuario.getPassword() != null ? usuario.getPassword().trim() : "";
-            if (!hashedPassword.equals(dbPassword)) {
-                log.warn("Fallo de login (Clave incorrecta) para usuario: {}", safeLogin);
-                throw new IllegalArgumentException("ERROR: Usuario NO Válido");
-            }
-        } else {
-            // 2. Si no se encontró por login (Case Sensitivity), buscamos por clave hasheada
-            usuario = usuarioAuthRepository.findByPassword(hashedPassword).orElse(null);
-            
-            if (usuario == null) {
-                log.warn("Fallo de login (Usuario no encontrado) para: {}", safeLogin);
-                throw new IllegalArgumentException("ERROR: Usuario NO Válido");
-            }
-            
-            // Comparamos el login ignorando mayúsculas/minúsculas
-            String dbLogin = usuario.getLogin() != null ? usuario.getLogin().trim() : "";
-            if (!safeLogin.equalsIgnoreCase(dbLogin)) {
-                log.warn("Fallo de login (Login no coincide con clave) para: {}. DB tenia: {}", safeLogin, dbLogin);
-                throw new IllegalArgumentException("ERROR: Usuario NO Válido");
-            }
+        String dbPassword = usuario.getPassword() != null ? usuario.getPassword().trim() : "";
+        if (!passwordHasher.matches(safePassword, dbPassword)) {
+            log.warn("Fallo de login (clave incorrecta) para usuario: {}", safeLogin);
+            throw new IllegalArgumentException("ERROR: Usuario NO Válido");
         }
 
         if (!usuario.isActivo()) {
-             log.warn("Fallo de login (Usuario inactivo) para: {}", safeLogin);
-             throw new IllegalArgumentException("ERROR: Usuario inactivo");
+            log.warn("Fallo de login (usuario inactivo): {}", safeLogin);
+            throw new IllegalArgumentException("ERROR: Usuario NO Válido");
+        }
+
+        // Migración transparente de hashes históricos SHA-256 a Argon2id.
+        if (passwordHasher.needsRehash(dbPassword)) {
+            String upgraded = passwordHasher.encode(safePassword);
+            usuarioAuthRepository.updateCredentials(usuario.getUserId(), upgraded, null);
+            usuario.setPassword(upgraded);
+            log.info("Hash de contraseña actualizado (rehash) para usuario: {}", safeLogin);
         }
 
         log.info("Login exitoso para usuario: {}", safeLogin);

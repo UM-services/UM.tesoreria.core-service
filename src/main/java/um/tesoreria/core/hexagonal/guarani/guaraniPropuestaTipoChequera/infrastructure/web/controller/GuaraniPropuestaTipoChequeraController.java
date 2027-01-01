@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.guaraniPropuestaTipoChequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ public class GuaraniPropuestaTipoChequeraController {
     private final GuaraniPropuestaTipoChequeraService service;
     private final GuaraniPropuestaTipoChequeraDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @GetMapping("/propuesta/{propuestaGuarani}/lectivo/{lectivoId}")
     public ResponseEntity<GuaraniPropuestaTipoChequeraResponse> findByPropuestaAndLectivo(
             @PathVariable Integer propuestaGuarani, @PathVariable Integer lectivoId) {
@@ -37,6 +39,7 @@ public class GuaraniPropuestaTipoChequeraController {
         }
     }
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @PostMapping({"", "/"})
     public ResponseEntity<GuaraniPropuestaTipoChequeraResponse> add(
             @RequestBody GuaraniPropuestaTipoChequeraRequest request) {
@@ -44,6 +47,7 @@ public class GuaraniPropuestaTipoChequeraController {
         return ResponseEntity.ok(dtoMapper.toResponse(created));
     }
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @PutMapping("/{id}")
     public ResponseEntity<GuaraniPropuestaTipoChequeraResponse> update(
             @PathVariable Integer id, @RequestBody GuaraniPropuestaTipoChequeraRequest request) {
@@ -56,6 +60,7 @@ public class GuaraniPropuestaTipoChequeraController {
         }
     }
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         try {

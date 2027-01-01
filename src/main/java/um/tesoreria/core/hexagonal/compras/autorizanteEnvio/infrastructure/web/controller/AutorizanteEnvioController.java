@@ -38,6 +38,7 @@ public class AutorizanteEnvioController {
     private final AutorizanteEnvioService autorizanteEnvioService;
     private final AutorizanteEnvioDtoMapper autorizanteEnvioDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/usuario/{usuarioId}")
     public ResponseEntity<AutorizanteEnvioResponse> get(@PathVariable Integer usuarioId) {
         try {

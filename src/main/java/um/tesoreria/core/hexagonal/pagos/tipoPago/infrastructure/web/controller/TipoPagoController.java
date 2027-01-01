@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.tipoPago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ public class TipoPagoController {
     private final TipoPagoService service;
     private final TipoPagoDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<TipoPagoResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
