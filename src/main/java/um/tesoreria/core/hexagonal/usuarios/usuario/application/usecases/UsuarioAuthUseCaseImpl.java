@@ -27,11 +27,6 @@ public class UsuarioAuthUseCaseImpl implements UsuarioAuthUseCase {
     }
 
     @Override
-    public Optional<Usuario> findByPassword(String password) {
-        return repository.findByPassword(password);
-    }
-
-    @Override
     @Transactional
     public void updateLastLog(Long userId, OffsetDateTime lastLog) {
         repository.updateLastLog(userId, lastLog);

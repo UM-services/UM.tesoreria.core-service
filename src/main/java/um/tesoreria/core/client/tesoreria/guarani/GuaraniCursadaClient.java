@@ -1,11 +1,11 @@
 package um.tesoreria.core.client.tesoreria.guarani;
 
 import feign.RequestInterceptor;
-import org.springframework.beans.factory.annotation.Value;
+import um.tesoreria.core.configuration.security.ServiceTokenService;
+import org.springframework.util.StringUtils;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.context.request.RequestAttributes;
@@ -31,8 +31,7 @@ public interface GuaraniCursadaClient {
     class GuaraniFeignConfig {
 
         @Bean
-        public RequestInterceptor guaraniRequestInterceptor(
-                @Value("${app.security.internal-token:}") String internalToken) {
+        public RequestInterceptor guaraniRequestInterceptor(ServiceTokenService serviceTokenService) {
             return template -> {
                 RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
                 if (attributes instanceof ServletRequestAttributes servletRequest) {
@@ -42,9 +41,8 @@ public interface GuaraniCursadaClient {
                         return;
                     }
                 }
-                if (StringUtils.hasText(internalToken)) {
-                    template.header("X-Internal-Token", internalToken);
-                }
+                String token = serviceTokenService.emitForClient("tesoreria-core", "tesoreria-guarani-service");
+                template.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
             };
         }
     }

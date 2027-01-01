@@ -34,14 +34,14 @@ public class TrazaContableController {
     private final TrazaContableDtoMapper trazaContableDtoMapper;
 
     @GetMapping("/{proveedorMovimientoId}")
-    @RequierePermiso("pagos.traza.consultar")
+    @RequierePermiso(value = "pagos.traza.consultar", permitirServicio = true)
     public ResponseEntity<ReconstruccionPlanResponse> preview(@PathVariable Long proveedorMovimientoId) {
         ReconstruccionPlan plan = trazaContableService.preview(proveedorMovimientoId);
         return ResponseEntity.ok(trazaContableDtoMapper.toResponse(plan));
     }
 
     @PostMapping("/{proveedorMovimientoId}/reconstruir")
-    @RequierePermiso("pagos.traza.reconstruir")
+    @RequierePermiso(value = "pagos.traza.reconstruir", permitirServicio = true)
     public ResponseEntity<ReconstruccionPlanResponse> reconstruir(@PathVariable Long proveedorMovimientoId,
                                                                   @RequestBody(required = false) ReconstruccionRequest request) {
         boolean forzar = request != null && Boolean.TRUE.equals(request.forzar());

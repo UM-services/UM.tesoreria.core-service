@@ -39,6 +39,7 @@ public class EnvioFacturacionController {
     private final EnvioFacturacionService service;
     private final EnvioFacturacionDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PostMapping("/reclamar")
     public ResponseEntity<List<EnvioReclamadoResponse>> reclamar(
             @RequestBody(required = false) ReclamarEnviosRequest request) {
@@ -52,6 +53,7 @@ public class EnvioFacturacionController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PostMapping("/{facturacionElectronicaId}/resultado")
     public ResponseEntity<EnvioFacturacionResponse> registrarResultado(
             @PathVariable Long facturacionElectronicaId,
@@ -75,7 +77,7 @@ public class EnvioFacturacionController {
     }
 
     @PostMapping("/{facturacionElectronicaId}/reenviar")
-    @RequierePermiso("chequeras.facturacionElectronica.enviar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.enviar", permitirServicio = true)
     public ResponseEntity<ReenvioReciboResponse> reenviar(
             @PathVariable Long facturacionElectronicaId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -97,7 +99,7 @@ public class EnvioFacturacionController {
     }
 
     @GetMapping("/resumen")
-    @RequierePermiso("chequeras.facturacionElectronica.consultar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     public ResponseEntity<ResumenEnvioFacturacionResponse> resumen(
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
         try {

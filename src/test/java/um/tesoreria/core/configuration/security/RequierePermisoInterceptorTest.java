@@ -1,5 +1,6 @@
 package um.tesoreria.core.configuration.security;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -7,6 +8,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.usuarios.permisoEfectivo.application.exception.PermisoEfectivoException;
@@ -36,6 +39,20 @@ class RequierePermisoInterceptorTest {
 
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void autenticar(String userId) {
+        if (userId == null) {
+            SecurityContextHolder.clearContext();
+            return;
+        }
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userId, null, List.of()));
+    }
+
     private HandlerMethod handler(String metodo) {
         try {
             return new HandlerMethod(new Target(), Target.class.getMethod(metodo));
@@ -44,29 +61,12 @@ class RequierePermisoInterceptorTest {
         }
     }
 
-    private MockHttpServletRequest requestCon(String userId) {
-        var request = new MockHttpServletRequest();
-        if (userId != null) {
-            request.addHeader(RequierePermisoInterceptor.USER_ID_HEADER, userId);
-        }
-        return request;
-    }
-
     @Test
-    void cuandoElEnforcementEstaApagado_noHaceNada() throws Exception {
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, false);
+    void endpointNoAnotado_pasaAunqueHayaIdentidad() throws Exception {
+        autenticar("1");
+        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase);
 
-        boolean result = interceptor.preHandle(requestCon(null), response, handler("anotado"));
-
-        assertThat(result).isTrue();
-        verifyNoInteractions(getPermisosEfectivosUseCase);
-    }
-
-    @Test
-    void endpointNoAnotado_pasaAunqueElEnforcementEsteEncendido() throws Exception {
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, true);
-
-        boolean result = interceptor.preHandle(requestCon(null), response, handler("libre"));
+        boolean result = interceptor.preHandle(new MockHttpServletRequest(), response, handler("libre"));
 
         assertThat(result).isTrue();
         verifyNoInteractions(getPermisosEfectivosUseCase);
@@ -74,42 +74,48 @@ class RequierePermisoInterceptorTest {
 
     @Test
     void endpointAnotado_conPermiso_pasa() throws Exception {
+        autenticar("1");
         when(getPermisosEfectivosUseCase.getPermisosEfectivos(1L))
                 .thenReturn(PermisoEfectivo.builder().userId(1L).permisos(List.of("pagos.reembolsos")).build());
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, true);
+        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase);
 
-        boolean result = interceptor.preHandle(requestCon("1"), response, handler("anotado"));
+        boolean result = interceptor.preHandle(new MockHttpServletRequest(), response, handler("anotado"));
 
         assertThat(result).isTrue();
     }
 
     @Test
     void endpointAnotado_sinElPermiso_devuelve403() {
+        autenticar("1");
         when(getPermisosEfectivosUseCase.getPermisosEfectivos(1L))
                 .thenReturn(PermisoEfectivo.builder().userId(1L).permisos(List.of("otro.permiso")).build());
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, true);
+        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase);
 
-        assertThatThrownBy(() -> interceptor.preHandle(requestCon("1"), response, handler("anotado")))
+        assertThatThrownBy(() -> interceptor.preHandle(new MockHttpServletRequest(), response, handler("anotado")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 
     @Test
-    void endpointAnotado_sinIdentidad_devuelve403() {
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, true);
+    void endpointAnotado_sinIdentidadEnSecurityContext_devuelve403_aunqueVengaHeader() {
+        var request = new MockHttpServletRequest();
+        request.addHeader(RequierePermisoInterceptor.USER_ID_HEADER, "1");
+        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase);
 
-        assertThatThrownBy(() -> interceptor.preHandle(requestCon(null), response, handler("anotado")))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> interceptor.preHandle(request, response, handler("anotado")))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         verifyNoInteractions(getPermisosEfectivosUseCase);
     }
 
     @Test
     void endpointAnotado_usuarioInexistente_devuelve403() {
+        autenticar("9");
         when(getPermisosEfectivosUseCase.getPermisosEfectivos(9L))
                 .thenThrow(new PermisoEfectivoException("no existe"));
-        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase, true);
+        var interceptor = new RequierePermisoInterceptor(getPermisosEfectivosUseCase);
 
-        assertThatThrownBy(() -> interceptor.preHandle(requestCon("9"), response, handler("anotado")))
+        assertThatThrownBy(() -> interceptor.preHandle(new MockHttpServletRequest(), response, handler("anotado")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.tipoPagoFecha.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
@@ -23,6 +24,7 @@ public class TipoPagoFechaController {
     private final TipoPagoFechaService service;
     private final TipoPagoFechaDtoMapper mapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/fecha/{fecha}")
     public ResponseEntity<List<TipoPagoFechaResponse>> findAllByFecha(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime fecha) {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +16,7 @@ public class PoliticaArancelariaController {
     private final PoliticaArancelariaService service;
     private final PoliticaArancelariaDtoMapper politicaArancelariaDtoMapper;
 
+    @RequierePermiso(value = "chequeras.politica.consultar", permitirServicio = true)
     @GetMapping("/recalculate/cuota/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{productoId}/{alternativaId}/{cuotaId}/plazo/{dias}")
     public ResponseEntity<PoliticaArancelariaResponse> recalculateCuotaByUnique(
             @PathVariable Integer facultadId,

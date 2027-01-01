@@ -31,7 +31,7 @@ public class ChequeraEliminacionController {
      * usarse desde la UI nueva.
      */
     @DeleteMapping("/eliminar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
-    @RequierePermiso("chequeras.eliminar")
+    @RequierePermiso(value = "chequeras.eliminar", permitirServicio = true)
     public ResponseEntity<Void> eliminar(@PathVariable Integer facultadId,
                                          @PathVariable Integer tipoChequeraId,
                                          @PathVariable Long chequeraSerieId,
@@ -54,7 +54,7 @@ public class ChequeraEliminacionController {
      * aunque la chequera tenga pagos, igual que el legacy.
      */
     @PostMapping("/desasignar/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
-    @RequierePermiso("chequeras.modificar")
+    @RequierePermiso(value = "chequeras.modificar", permitirServicio = true)
     public ResponseEntity<Void> desasignar(@PathVariable Integer facultadId,
                                            @PathVariable Integer tipoChequeraId,
                                            @PathVariable Long chequeraSerieId,

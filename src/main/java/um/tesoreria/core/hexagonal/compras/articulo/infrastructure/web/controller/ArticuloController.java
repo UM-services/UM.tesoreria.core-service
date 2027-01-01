@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.articulo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -57,6 +58,7 @@ public class ArticuloController {
             @ApiResponse(responseCode = "409", description = "ARTICULO_ID_DUPLICADO: el id ya existe; o CONFLICTO", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "415", description = "TIPO_DE_CONTENIDO_NO_SOPORTADO: falta application/json", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "ERROR_INTERNO (por ejemplo, falta la tabla gestion_escritura_historial)", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ArticuloResponse> createArticulo(@RequestBody ArticuloRequest articuloRequest) {
         Articulo articulo = articuloDtoMapper.toDomain(articuloRequest);
@@ -67,6 +69,7 @@ public class ArticuloController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Artículo con su cuenta"),
             @ApiResponse(responseCode = "404", description = "ARTICULO_NO_ENCONTRADO", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{id}")
     public ResponseEntity<ArticuloResponse> getArticuloById(@PathVariable Long id) {
         return articuloService.getArticuloById(id)
@@ -81,6 +84,7 @@ public class ArticuloController {
                 .orElseThrow(() -> new ArticuloException(id));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<ArticuloSearchResponse>> findByStrings(@RequestBody List<String> conditions) {
         List<ArticuloSearchResponse> responses = articuloService.searchArticulos(conditions).stream()
@@ -96,6 +100,7 @@ public class ArticuloController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ArticuloResponse>> getAllArticulos() {
         List<ArticuloResponse> responses = articuloService.getAllArticulos().stream()
@@ -104,6 +109,7 @@ public class ArticuloController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/tipo/{tipo}/page")
     public ResponseEntity<ArticuloPaginatedResponse<ArticuloResponse>> getPaginatedByTipo(
             @PathVariable String tipo,
@@ -145,6 +151,7 @@ public class ArticuloController {
             @ApiResponse(responseCode = "409", description = "CONFLICTO: otra operación tiene tomado el artículo", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "415", description = "TIPO_DE_CONTENIDO_NO_SOPORTADO: falta application/json", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "ERROR_INTERNO (por ejemplo, falta la tabla gestion_escritura_historial)", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{id}")
     public ResponseEntity<ArticuloResponse> updateArticulo(@PathVariable Long id, @RequestBody ArticuloRequest articuloRequest) {
         Articulo cambios = articuloDtoMapper.toDomain(articuloRequest);
@@ -160,12 +167,14 @@ public class ArticuloController {
             @ApiResponse(responseCode = "404", description = "ARTICULO_NO_ENCONTRADO", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "ARTICULO_REFERENCIADO (con referencias) o CONFLICTO", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "ERROR_INTERNO (por ejemplo, falta la tabla gestion_escritura_historial)", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteArticulo(@PathVariable Long id) {
         articuloService.deleteArticulo(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/new")
     public ResponseEntity<ArticuloResponse> getNewArticulo() {
         return ResponseEntity.ok(articuloDtoMapper.toResponse(articuloService.getNewArticulo()));

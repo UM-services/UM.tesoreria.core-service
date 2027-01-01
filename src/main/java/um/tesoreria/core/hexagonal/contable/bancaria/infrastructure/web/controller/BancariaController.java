@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +42,7 @@ public class BancariaController {
     private final BancariaDtoMapper dtoMapper;
     private final GetCuentaByNumeroCuentaUseCase getCuentaUseCase;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<Map<String, Object>>> findAll() {
         return ResponseEntity.ok(findAllUseCase.findAll().stream().map(this::legacyListado).toList());
@@ -87,27 +89,32 @@ public class BancariaController {
     }
 
     // Lecturas y escrituras nuevas: fachada del slice contable/bancaria; sus errores los responde BancariaExceptionAdvice.
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/{bancariaId}")
     public ResponseEntity<BancariaResponse> findByBancariaId(@PathVariable Long bancariaId) {
         return ResponseEntity.ok(dtoMapper.toResponse(getUseCase.getBancariaById(bancariaId)));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/{bancariaId}/uso")
     public ResponseEntity<BancariaUsoResponse> uso(@PathVariable Long bancariaId) {
         return ResponseEntity.ok(dtoMapper.toResponse(usoUseCase.getBancariaUso(bancariaId)));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<BancariaResponse> add(@RequestBody BancariaRequest request) {
         return ResponseEntity.ok(dtoMapper.toResponse(createUseCase.createBancaria(dtoMapper.toDomain(request))));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PutMapping("/{bancariaId}")
     public ResponseEntity<BancariaResponse> update(@RequestBody BancariaRequest request, @PathVariable Long bancariaId) {
         return ResponseEntity.ok(dtoMapper.toResponse(
                 updateUseCase.updateBancaria(bancariaId, dtoMapper.toDomain(request))));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @DeleteMapping("/{bancariaId}")
     public ResponseEntity<Void> delete(@PathVariable Long bancariaId) {
         deleteUseCase.deleteBancaria(bancariaId);

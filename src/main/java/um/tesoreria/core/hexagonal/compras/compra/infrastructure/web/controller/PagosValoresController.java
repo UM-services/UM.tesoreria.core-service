@@ -52,7 +52,7 @@ public class PagosValoresController {
     private final CompraGateway gateway;
 
     @PostMapping("/{proveedorMovimientoId}/valores/preview")
-    @RequierePermiso("pagos.valores.editar")
+    @RequierePermiso(value = "pagos.valores.editar", permitirServicio = true)
     public ResponseEntity<?> preview(@PathVariable Long proveedorMovimientoId,
                                      @RequestBody List<PagoValorRequest> valores) {
         try {
@@ -64,7 +64,7 @@ public class PagosValoresController {
     }
 
     @PostMapping("/{proveedorMovimientoId}/valores")
-    @RequierePermiso("pagos.valores.editar")
+    @RequierePermiso(value = "pagos.valores.editar", permitirServicio = true)
     public ResponseEntity<?> agregar(@PathVariable Long proveedorMovimientoId,
                                      @RequestBody List<PagoValorRequest> valores) {
         try {

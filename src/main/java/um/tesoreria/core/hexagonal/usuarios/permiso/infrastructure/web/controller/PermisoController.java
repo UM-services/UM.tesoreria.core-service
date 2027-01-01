@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
+@RequierePermiso("permisos.administrar")
 @RequestMapping("/api/tesoreria/core/permiso")
 @RequiredArgsConstructor
 public class PermisoController {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.guaraniBeneficio.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ public class GuaraniBeneficioController {
     private final GuaraniBeneficioService guaraniBeneficioService;
     private final GuaraniBeneficioDtoMapper guaraniBeneficioDtoMapper;
 
+    @RequierePermiso(value = "guarani.beneficios.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<GuaraniBeneficioResponse>> findAll() {
         List<GuaraniBeneficioResponse> responses = guaraniBeneficioService.findAll().stream()
@@ -31,6 +33,7 @@ public class GuaraniBeneficioController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "guarani.beneficios.consultar", permitirServicio = true)
     @GetMapping("/requisito/{requisito}")
     public ResponseEntity<GuaraniBeneficioResponse> findByRequisito(@PathVariable Integer requisito) {
         try {
@@ -41,6 +44,7 @@ public class GuaraniBeneficioController {
         }
     }
 
+    @RequierePermiso(value = "guarani.beneficios.consultar", permitirServicio = true)
     @PostMapping("/requisitos")
     public ResponseEntity<List<GuaraniBeneficioResponse>> findByRequisitos(
             @RequestBody List<Integer> requisito) {
@@ -50,6 +54,7 @@ public class GuaraniBeneficioController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "guarani.beneficios.consultar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<GuaraniBeneficioResponse> add(@RequestBody GuaraniBeneficioRequest request) {
         GuaraniBeneficio domain = guaraniBeneficioDtoMapper.toDomain(request);
@@ -57,6 +62,7 @@ public class GuaraniBeneficioController {
         return ResponseEntity.ok(guaraniBeneficioDtoMapper.toResponse(created));
     }
 
+    @RequierePermiso(value = "guarani.beneficios.consultar", permitirServicio = true)
     @PutMapping("/requisito/{requisito}")
     public ResponseEntity<GuaraniBeneficioResponse> updateByRequisito(
             @PathVariable Integer requisito,

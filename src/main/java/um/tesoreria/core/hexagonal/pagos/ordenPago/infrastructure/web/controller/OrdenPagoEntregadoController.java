@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.ordenPago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ public class OrdenPagoEntregadoController {
 
     private final GetOrdenPagoEntregadoUseCase service;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/{ordenPagoId}")
     public ResponseEntity<OrdenPagoEntregado> findByOrdenPagoId(@PathVariable Long ordenPagoId) {
         try {

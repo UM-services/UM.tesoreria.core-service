@@ -7,7 +7,6 @@ import java.util.Optional;
 public interface UsuarioAuthRepository {
     Optional<UsuarioAuth> findById(Long userId);
     Optional<UsuarioAuth> findByLogin(String login);
-    Optional<UsuarioAuth> findByPassword(String password);
 
     /** Update dirigido: toca SOLO la columna last_log (evita el merge de fila completa). */
     void updateLastLog(Long userId, OffsetDateTime lastLog);

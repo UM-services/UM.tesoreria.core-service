@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.build.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,11 +20,13 @@ public class BuildController {
     private final BuildService service;
     private final BuildDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/last")
     public ResponseEntity<BuildResponse> findLast() {
         return ResponseEntity.ok(dtoMapper.toResponse(service.findLast()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<BuildResponse> add() {
         return ResponseEntity.ok(dtoMapper.toResponse(service.add(new Build())));

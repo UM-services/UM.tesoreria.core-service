@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.postal.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ public class PostalController {
     private final PostalUseCase service;
     private final PostalDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{codigopostal}")
     public ResponseEntity<PostalResponse> findByCodigopostal(@PathVariable Integer codigopostal) {
         return ResponseEntity.ok(mapper.toResponse(service.findByCodigopostal(codigopostal)));

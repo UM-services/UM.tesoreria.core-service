@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.envio.auditoria.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ public class ChequeraMessageCheckController {
         this.service = service;
     }
 
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     @GetMapping("/{chequeraMessageCheckId}")
     public ResponseEntity<ChequeraMessageCheck> findByChequeraMessageCheckId(
             @PathVariable UUID chequeraMessageCheckId) {
@@ -35,6 +37,7 @@ public class ChequeraMessageCheckController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ChequeraMessageCheck> add(@RequestBody ChequeraMessageCheck chequeraMessageCheck) {
         return ResponseEntity.ok(service.add(chequeraMessageCheck));

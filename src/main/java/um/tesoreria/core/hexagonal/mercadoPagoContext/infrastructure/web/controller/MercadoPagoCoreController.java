@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -27,6 +28,7 @@ public class MercadoPagoCoreController {
 
     private final MercadoPagoCoreService service;
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/makeContext/{chequeraCuotaId}")
     public ResponseEntity<UMPreferenceMPDto> makeContext(@PathVariable Long chequeraCuotaId) {
         try {
@@ -36,6 +38,7 @@ public class MercadoPagoCoreController {
         }
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/makeContextsChequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<List<UMPreferenceMPDto>> makeContextsChequera(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId, @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId) {
         try {
@@ -45,6 +48,7 @@ public class MercadoPagoCoreController {
         }
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PostMapping("/preference/{chequeraCuotaId}")
     public ResponseEntity<UMPreferenceMPDto> makePreference(@PathVariable Long chequeraCuotaId) {
         try {
@@ -54,11 +58,13 @@ public class MercadoPagoCoreController {
         }
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PutMapping("/updateContext/{mercadoPagoContextId}")
     public ResponseEntity<MercadoPagoContext> updateContext(@RequestBody MercadoPagoContext mercadoPagoContext, @PathVariable Long mercadoPagoContextId) {
         return ResponseEntity.ok(service.updateContext(mercadoPagoContext, mercadoPagoContextId));
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PutMapping("/updateContexts")
     public ResponseEntity<List<MercadoPagoContext>> updateContexts(@RequestBody List<MercadoPagoContext> contexts) {
         return ResponseEntity.ok(service.updateContexts(contexts));
@@ -67,6 +73,7 @@ public class MercadoPagoCoreController {
     /**
      * Actualiza solo los datos de la preferencia (vencimiento, importe, link) sin tocar datos de pago.
      */
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PatchMapping("/updateContext/{mercadoPagoContextId}/preferencia")
     public ResponseEntity<Void> updatePreferencia(@RequestBody PreferenciaContextPatchDto patch,
                                                   @PathVariable Long mercadoPagoContextId) {
@@ -78,6 +85,7 @@ public class MercadoPagoCoreController {
      * Candidatos a renovar: contextos activos cuyo vencimiento publicado cayo en la ventana
      * y la cuota tiene un vencimiento posterior para publicar.
      */
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PostMapping("/renovaciones")
     public ResponseEntity<List<UMPreferenceMPDto>> findRenovaciones(
             @RequestBody(required = false) RenovacionesCandidatosRequest request) {
@@ -95,6 +103,7 @@ public class MercadoPagoCoreController {
     /**
      * Sanitiza contextos activos duplicados por cuota: conserva el ultimo y desactiva el resto.
      */
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PostMapping("/sanitize/activeContexts")
     public ResponseEntity<List<SanitizacionContexto>> sanitizeActiveContexts(
             @RequestBody(required = false) SanitizacionContextosRequest request) {
@@ -103,6 +112,7 @@ public class MercadoPagoCoreController {
         return ResponseEntity.ok(service.sanitizeActiveContexts(dryRun));
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/find/context/{mercadoPagoContextId}")
     public ResponseEntity<MercadoPagoContext> findContextByMercadoPagoContextId(@PathVariable Long mercadoPagoContextId) {
         try {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,7 @@ public class CompraFormalizacionController {
     private final CompraFormalizacionService compraFormalizacionService;
     private final CompraFormalizacionDtoMapper compraFormalizacionDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraFormalizacionResponse>> findAll() {
         CompraFormalizacionCriteria criteria = new CompraFormalizacionCriteria(null, null, null, null);
@@ -42,12 +44,14 @@ public class CompraFormalizacionController {
     }
 
     /** Adjudicaciones del ejercicio en curso pendientes de emitir la Orden de Compra. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/pendientes")
     public ResponseEntity<List<CompraFormalizacionPendienteResponse>> pendientes() {
         return pendientes(null);
     }
 
     /** Adjudicaciones del ejercicio indicado pendientes de emitir la Orden de Compra. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/pendientes/{ejercicioId}")
     public ResponseEntity<List<CompraFormalizacionPendienteResponse>> pendientes(
             @PathVariable Integer ejercicioId) {
@@ -56,6 +60,7 @@ public class CompraFormalizacionController {
                 .toList());
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<CompraFormalizacionResponse>> search(@RequestBody CompraFormalizacionCriteriaRequest request) {
         CompraFormalizacionCriteria criteria = new CompraFormalizacionCriteria(request.ejercicioId(),
@@ -66,6 +71,7 @@ public class CompraFormalizacionController {
     }
 
     /** La OC emitida para un proceso de cotización, si existe. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/por-cotizacion/{compraCotizacionId}")
     public ResponseEntity<CompraFormalizacionResponse> porCotizacion(@PathVariable Long compraCotizacionId) {
         return compraFormalizacionService.porCotizacion(compraCotizacionId)
@@ -75,6 +81,7 @@ public class CompraFormalizacionController {
                         "El proceso " + compraCotizacionId + " no tiene Orden de Compra"));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraFormalizacionId}")
     public ResponseEntity<CompraFormalizacionResponse> findById(@PathVariable Long compraFormalizacionId) {
         return compraFormalizacionService.getById(compraFormalizacionId)
@@ -85,6 +92,7 @@ public class CompraFormalizacionController {
     }
 
     /** Emite la Orden de Compra de una adjudicación. */
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraFormalizacionResponse> formalizar(@RequestBody CompraFormalizacionRequest request) {
         if (request == null || request.getCompraCotizacionId() == null) {

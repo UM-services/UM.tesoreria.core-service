@@ -33,7 +33,7 @@ public class EnvioReenvioController {
     private final EnvioSolicitudDtoMapper mapper;
 
     @PostMapping
-    @RequierePermiso("chequeras.envio.ejecutar")
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     public ResponseEntity<EnvioSolicitudResponse> reenviar(
             @RequestBody EnvioReenvioRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {

@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.domain.model.UMPreferenceMPDto;
 import um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.dto.MercadoPagoContextDto;
 
-@FeignClient(name = "tesoreria-mercadopago-service", contextId = "preferenceClient", path = "/api/tesoreria/mercadopago/preference")
+@FeignClient(name = "tesoreria-mercadopago-service", contextId = "preferenceClient", path = "/api/tesoreria/mercadopago/preference", configuration = um.tesoreria.core.client.InternalServiceTokenFeignConfig.class)
 public interface PreferenceClient {
 
     @PostMapping("/create")

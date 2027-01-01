@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,7 @@ public class CompraCotizacionTramoController {
     private final CompraCotizacionTramoService compraCotizacionTramoService;
     private final CompraCotizacionTramoDtoMapper compraCotizacionTramoDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraCotizacionTramoResponse>> findAll() {
         List<CompraCotizacionTramoResponse> responses = compraCotizacionTramoService.findAll().stream()
@@ -44,6 +46,7 @@ public class CompraCotizacionTramoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{cotizacionTramoId}")
     public ResponseEntity<CompraCotizacionTramoResponse> findById(@PathVariable Long cotizacionTramoId) {
         return compraCotizacionTramoService.findById(cotizacionTramoId)
@@ -53,6 +56,7 @@ public class CompraCotizacionTramoController {
                         "Tramo de presupuestos no encontrado: " + cotizacionTramoId));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/minimo/{ejercicioId}/{monto}")
     public ResponseEntity<CompraCotizacionMinimoResponse> minimo(@PathVariable Integer ejercicioId,
                                                                  @PathVariable BigDecimal monto) {
@@ -61,6 +65,7 @@ public class CompraCotizacionTramoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "COTIZACIONES_NO_CONFIGURADAS"));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraCotizacionTramoResponse> add(@Valid @RequestBody CompraCotizacionTramoRequest request) {
         try {
@@ -72,6 +77,7 @@ public class CompraCotizacionTramoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{cotizacionTramoId}")
     public ResponseEntity<CompraCotizacionTramoResponse> update(@Valid @RequestBody CompraCotizacionTramoRequest request,
                                                                 @PathVariable Long cotizacionTramoId) {
@@ -84,6 +90,7 @@ public class CompraCotizacionTramoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{cotizacionTramoId}")
     public ResponseEntity<Void> delete(@PathVariable Long cotizacionTramoId) {
         try {

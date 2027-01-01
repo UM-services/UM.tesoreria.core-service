@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.baja.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ public class ProcessBajaController {
     private final ProcessBajaUseCase service;
     private final BajaProcesoDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/undo/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<Boolean> undoBaja(@PathVariable Integer facultadId,
                                             @PathVariable Integer tipoChequeraId,
@@ -26,6 +28,7 @@ public class ProcessBajaController {
         return ResponseEntity.ok(service.undoBaja(facultadId, tipoChequeraId, chequeraSerieId));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/make")
     public ResponseEntity<Boolean> makeBaja(@RequestBody BajaProcesoRequest baja) {
         return ResponseEntity.ok(service.makeBaja(mapper.toDomain(baja)));

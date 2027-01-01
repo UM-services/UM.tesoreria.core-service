@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioChequeraFacultad.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
+@RequierePermiso("administrador.usuarios.administrar")
 @RequestMapping("/api/tesoreria/core/usuarioChequeraFacultad")
 @RequiredArgsConstructor
 public class UsuarioChequeraFacultadController {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.carreraChequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ public class CarreraChequeraController {
     private final CarreraChequeraService service;
     private final CarreraChequeraDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/curso/{facultadId}/{lectivoId}/{geograficaId}/{claseChequeraId}/{curso}")
     public ResponseEntity<List<CarreraChequeraResponse>> findAllByCurso(@PathVariable Integer facultadId,
             @PathVariable Integer lectivoId, @PathVariable Integer geograficaId, @PathVariable Integer claseChequeraId,
@@ -37,6 +39,7 @@ public class CarreraChequeraController {
                 .stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{lectivoId}/{planId}/{carreraId}/{claseChequeraId}/{curso}/{geograficaId}")
     public ResponseEntity<CarreraChequeraResponse> findByUnique(@PathVariable Integer facultadId,
             @PathVariable Integer lectivoId, @PathVariable Integer planId, @PathVariable Integer carreraId,
@@ -49,11 +52,13 @@ public class CarreraChequeraController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<CarreraChequeraResponse> add(@RequestBody CarreraChequeraRequest request) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.add(dtoMapper.toDomain(request))));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PutMapping("/{carrerachequeraId}")
     public ResponseEntity<CarreraChequeraResponse> update(@RequestBody CarreraChequeraRequest request, @PathVariable Long carrerachequeraId) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.update(dtoMapper.toDomain(request), carrerachequeraId)));

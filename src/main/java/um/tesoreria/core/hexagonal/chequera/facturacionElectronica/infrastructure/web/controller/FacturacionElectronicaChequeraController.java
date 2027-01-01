@@ -41,7 +41,7 @@ public class FacturacionElectronicaChequeraController {
     private final FacturacionElectronicaChequeraDtoMapper dtoMapper;
 
     @GetMapping("/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
-    @RequierePermiso("chequeras.facturacionElectronica.consultar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     public ResponseEntity<DetalleFacturacionElectronicaResponse> getDetalle(
             @PathVariable Integer facultadId,
             @PathVariable Integer tipoChequeraId,
@@ -58,7 +58,7 @@ public class FacturacionElectronicaChequeraController {
     }
 
     @PutMapping("/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/delegacion")
-    @RequierePermiso("chequeras.facturacionElectronica.delegar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.delegar", permitirServicio = true)
     public ResponseEntity<DelegacionResponse> saveDelegacion(
             @PathVariable Integer facultadId,
             @PathVariable Integer tipoChequeraId,
@@ -76,7 +76,7 @@ public class FacturacionElectronicaChequeraController {
     }
 
     @DeleteMapping("/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/delegacion")
-    @RequierePermiso("chequeras.facturacionElectronica.eliminar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.eliminar", permitirServicio = true)
     public ResponseEntity<Void> deleteDelegacion(
             @PathVariable Integer facultadId,
             @PathVariable Integer tipoChequeraId,
@@ -93,7 +93,7 @@ public class FacturacionElectronicaChequeraController {
     }
 
     @PostMapping("/recibos-emitidos")
-    @RequierePermiso("chequeras.facturacionElectronica.recibosEmitidos")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.recibosEmitidos", permitirServicio = true)
     public ResponseEntity<byte[]> generarRecibosEmitidos(
             @RequestBody RangoRecibosRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +37,7 @@ public class FacturacionElectronicaController {
     private final GetComprobanteByIdUseCase getComprobanteByIdUseCase;
     private final FacturacionElectronicaDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/chequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<List<FacturacionElectronicaResponse>> findAllByChequera(
             @PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
@@ -48,6 +50,7 @@ public class FacturacionElectronicaController {
                 .map(this::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/{facturacionElectronicaId}")
     public ResponseEntity<FacturacionElectronicaResponse> findByFacturacionElectronicaId(
             @PathVariable Long facturacionElectronicaId) {
@@ -58,6 +61,7 @@ public class FacturacionElectronicaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/pago/{chequeraPagoId}")
     public ResponseEntity<FacturacionElectronicaResponse> findByChequeraPagoId(
             @PathVariable Long chequeraPagoId) {
@@ -68,11 +72,13 @@ public class FacturacionElectronicaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/pago/{chequeraPagoId}/existe")
     public ResponseEntity<Boolean> existsByChequeraPagoId(@PathVariable Long chequeraPagoId) {
         return ResponseEntity.ok(service.existsByChequeraPagoId(chequeraPagoId));
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PostMapping("/lote")
     public ResponseEntity<List<FacturacionElectronicaResponse>> addAll(
             @RequestBody List<FacturacionElectronicaRequest> facturaciones) {
@@ -81,6 +87,7 @@ public class FacturacionElectronicaController {
         return ResponseEntity.ok(guardadas.stream().map(this::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/periodo")
     public ResponseEntity<List<FacturacionElectronicaResponse>> findAllByPeriodo(
             @RequestParam OffsetDateTime fechaDesde, @RequestParam OffsetDateTime fechaHasta) {
@@ -88,12 +95,14 @@ public class FacturacionElectronicaController {
                 .map(this::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<FacturacionElectronicaResponse> add(
             @RequestBody FacturacionElectronicaRequest facturacionElectronica) {
         return ResponseEntity.ok(toResponse(service.add(mapper.toDomain(facturacionElectronica))));
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PutMapping("/{facturacionElectronicaId}")
     public ResponseEntity<FacturacionElectronicaResponse> update(
             @RequestBody FacturacionElectronicaRequest facturacionElectronica,

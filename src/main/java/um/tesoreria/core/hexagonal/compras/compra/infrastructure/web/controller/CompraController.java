@@ -41,6 +41,7 @@ public class CompraController {
         this.mapper = mapper;
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/deleteComprobante/{proveedorMovimientoId}")
     public ResponseEntity<Boolean> deleteComprobante(@PathVariable Long proveedorMovimientoId) {
         try {
@@ -55,7 +56,7 @@ public class CompraController {
     }
 
     @DeleteMapping("/comprobante/{proveedorMovimientoId}")
-    @RequierePermiso("pagos.comprobantes.anular")
+    @RequierePermiso(value = "pagos.comprobantes.anular", permitirServicio = true)
     public ResponseEntity<Map<String, Object>> anularComprobante(
             @PathVariable Long proveedorMovimientoId,
             HttpServletRequest request) {
@@ -92,6 +93,7 @@ public class CompraController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/anulateValor/{valorMovimientoId}/{fechaContableAnulacion}")
     public ResponseEntity<Boolean> anulateValor(
             @PathVariable Long valorMovimientoId,
@@ -106,6 +108,7 @@ public class CompraController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/deleteValor/{valorMovimientoId}")
     public ResponseEntity<Boolean> deleteValor(@PathVariable Long valorMovimientoId) {
         try {
@@ -118,6 +121,7 @@ public class CompraController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/addValores/{proveedorMovimientoId}")
     public ResponseEntity<Boolean> addValores(
             @RequestBody List<ValorMovimientoRequest> valorMovimientos,
@@ -133,6 +137,7 @@ public class CompraController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/anulateOPago/{proveedorMovimientoId}")
     public ResponseEntity<Boolean> anulateOPago(@PathVariable Long proveedorMovimientoId) {
         try {

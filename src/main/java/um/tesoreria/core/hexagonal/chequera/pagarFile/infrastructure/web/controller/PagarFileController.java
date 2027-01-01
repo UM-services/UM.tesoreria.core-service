@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.pagarFile.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,6 +24,7 @@ public class PagarFileController {
 
     private final PagarFileUseCase service;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/generate/{desde}/{hasta}")
     public ResponseEntity<Resource> generateFiles(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime desde,

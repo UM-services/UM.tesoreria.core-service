@@ -36,19 +36,19 @@ public class FacturaCompraController {
     }
 
     @PostMapping
-    @RequierePermiso("pagos.factura.crear")
+    @RequierePermiso(value = "pagos.factura.crear", permitirServicio = true)
     public ResponseEntity<FacturaCompraResponse> registrar(@RequestBody FacturaCompraRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(mapper.toDomain(request))));
     }
 
     @GetMapping("/{proveedorMovimientoId}")
-    @RequierePermiso("pagos.factura.consultar")
+    @RequierePermiso(value = "pagos.factura.consultar", permitirServicio = true)
     public ResponseEntity<FacturaCompraDetalleResponse> consultar(@PathVariable Long proveedorMovimientoId) {
         return ResponseEntity.ok(mapper.toResponse(service.consultar(proveedorMovimientoId)));
     }
 
     @GetMapping("/existe/{proveedorId}/{comprobanteId}/{prefijo}/{numeroComprobante}")
-    @RequierePermiso("pagos.factura.consultar")
+    @RequierePermiso(value = "pagos.factura.consultar", permitirServicio = true)
     public ResponseEntity<Boolean> existe(@PathVariable Integer proveedorId,
                                           @PathVariable Integer comprobanteId,
                                           @PathVariable Integer prefijo,
@@ -57,7 +57,7 @@ public class FacturaCompraController {
     }
 
     @GetMapping("/comprobante/{proveedorId}/{comprobanteId}/{prefijo}/{numeroComprobante}")
-    @RequierePermiso("pagos.factura.consultar")
+    @RequierePermiso(value = "pagos.factura.consultar", permitirServicio = true)
     public ResponseEntity<FacturaCompraDetalleResponse> consultarPorComprobante(
             @PathVariable Integer proveedorId,
             @PathVariable Integer comprobanteId,
