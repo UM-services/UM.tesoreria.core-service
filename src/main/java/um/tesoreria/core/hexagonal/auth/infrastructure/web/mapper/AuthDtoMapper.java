@@ -6,14 +6,13 @@ import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
 import um.tesoreria.core.hexagonal.auth.infrastructure.web.dto.LoginResponse;
 import um.tesoreria.core.configuration.security.JwtTokenService;
 import um.tesoreria.core.configuration.security.JwtTokenService.LoginToken;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
 
 @Component
 @RequiredArgsConstructor
 public class AuthDtoMapper {
 
-    private final GeograficaService geograficaService;
+    private final GetGeograficaByIdUseCase getGeograficaByIdUseCase;
     private final JwtTokenService jwtTokenService;
 
     public LoginResponse toResponse(UsuarioAuth domain) {
@@ -45,8 +44,8 @@ public class AuthDtoMapper {
             return "Sede no encontrada";
         }
         try {
-            return geograficaService.findByGeograficaId(geograficaId)
-                    .map(Geografica::getNombre)
+            return getGeograficaByIdUseCase.getGeograficaById(geograficaId)
+                    .map(geografica -> geografica.getNombre())
                     .orElse("Sede no encontrada");
         } catch (RuntimeException e) {
             return "Sede no encontrada";

@@ -10,8 +10,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import um.tesoreria.core.hexagonal.compras.proveedor.application.exception.ProveedorConflictoException;
 import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorPagina;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.mapper.ProveedorDtoMapper;
-import um.tesoreria.core.model.PaginatedResponse;
 
 import java.util.List;
 
@@ -73,7 +73,7 @@ class ProveedorControllerTest {
 
     @Test
     void elListadoPaginadoSeConsultaPorPostConElCuerpoPageRequest() {
-        when(service.getPaginated(1, 10)).thenReturn(new PaginatedResponse<>(List.of(), 0L, 0, 1, 10));
+        when(service.getPaginated(1, 10)).thenReturn(new ProveedorPagina(List.of(), 0L, 0, 1, 10));
 
         mockMvc.post().uri("/proveedor/page").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"page\":1,\"size\":10}")
@@ -82,7 +82,7 @@ class ProveedorControllerTest {
 
     @Test
     void elListadoPaginadoSinCuerpoUsaPagina0Y50() {
-        when(service.getPaginated(0, 50)).thenReturn(new PaginatedResponse<>(List.of(), 0L, 0, 0, 50));
+        when(service.getPaginated(0, 50)).thenReturn(new ProveedorPagina(List.of(), 0L, 0, 0, 50));
 
         mockMvc.post().uri("/proveedor/page").assertThat().hasStatus(HttpStatus.OK);
     }

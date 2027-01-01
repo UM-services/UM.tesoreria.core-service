@@ -8,6 +8,7 @@ import um.tesoreria.core.hexagonal.contable.bancoMovimiento.infrastructure.persi
 import um.tesoreria.core.hexagonal.contable.bancoMovimiento.infrastructure.persistence.repository.JpaBancoMovimientoRepository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -16,6 +17,18 @@ public class JpaBancoMovimientoRepositoryAdapter implements BancoMovimientoRepos
 
     private final JpaBancoMovimientoRepository jpaBancoMovimientoRepository;
     private final BancoMovimientoMapper bancoMovimientoMapper;
+
+    @Override
+    public Optional<BancoMovimiento> findByBancoMovimientoId(Long bancoMovimientoId) {
+        return jpaBancoMovimientoRepository.findByBancoMovimientoId(bancoMovimientoId)
+                .map(bancoMovimientoMapper::toDomain);
+    }
+
+    @Override
+    public Optional<BancoMovimiento> findByValorMovimientoId(Long valorMovimientoId) {
+        return jpaBancoMovimientoRepository.findByValorMovimientoId(valorMovimientoId)
+                .map(bancoMovimientoMapper::toDomain);
+    }
 
     @Override
     public Optional<BancoMovimiento> findByBancariaIdAndFechaOrderByOrdenDesc(Long bancariaId, OffsetDateTime fecha) {
@@ -27,5 +40,17 @@ public class JpaBancoMovimientoRepositoryAdapter implements BancoMovimientoRepos
     public BancoMovimiento save(BancoMovimiento bancoMovimiento) {
         return bancoMovimientoMapper.toDomain(
                 jpaBancoMovimientoRepository.save(bancoMovimientoMapper.toEntity(bancoMovimiento)));
+    }
+
+    @Override
+    public void deleteByBancoMovimientoId(Long bancoMovimientoId) {
+        jpaBancoMovimientoRepository.deleteByBancoMovimientoId(bancoMovimientoId);
+    }
+
+    @Override
+    public void deleteAllByBancoMovimientoIdIn(List<Long> bancoMovimientoIds) {
+        if (bancoMovimientoIds != null && !bancoMovimientoIds.isEmpty()) {
+            jpaBancoMovimientoRepository.deleteAllByBancoMovimientoIdIn(bancoMovimientoIds);
+        }
     }
 }

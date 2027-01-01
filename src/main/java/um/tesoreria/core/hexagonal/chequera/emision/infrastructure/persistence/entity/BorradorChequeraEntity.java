@@ -19,7 +19,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,7 +33,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class BorradorChequeraEntity extends Auditable implements Jsonifyable {
+public class BorradorChequeraEntity extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

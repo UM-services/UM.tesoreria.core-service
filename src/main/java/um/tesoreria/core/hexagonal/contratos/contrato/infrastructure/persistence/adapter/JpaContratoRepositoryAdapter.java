@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contratos.contrato.domain.model.Contrato;
 import um.tesoreria.core.hexagonal.contratos.contrato.domain.ports.out.ContratoRepository;
 import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.entity.ContratoEntity;
+import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.mapper.ContratoEnricher;
 import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.mapper.ContratoMapper;
 import um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.persistence.repository.JpaContratoRepository;
 
@@ -20,6 +21,7 @@ public class JpaContratoRepositoryAdapter implements ContratoRepository {
 
     private final JpaContratoRepository jpaContratoRepository;
     private final ContratoMapper contratoMapper;
+    private final ContratoEnricher contratoEnricher;
 
     @Override
     public Contrato create(Contrato contrato) {
@@ -31,35 +33,43 @@ public class JpaContratoRepositoryAdapter implements ContratoRepository {
     @Override
     public Optional<Contrato> findById(Long id) {
         return jpaContratoRepository.findByContratoId(id)
-                .map(contratoMapper::toDomainModel);
+                .map(contratoMapper::toDomainModel)
+                .map(contratoEnricher::enrich);
     }
 
     @Override
     public List<Contrato> findAllByFacultad(Integer facultadId, Integer geograficaId) {
-        return jpaContratoRepository.findAllByFacultadIdAndGeograficaId(facultadId, geograficaId).stream()
+        List<Contrato> contratos = jpaContratoRepository.findAllByFacultadIdAndGeograficaId(facultadId, geograficaId)
+                .stream()
                 .map(contratoMapper::toDomainModel)
                 .collect(Collectors.toList());
+        return contratoEnricher.enrich(contratos);
     }
 
     @Override
     public List<Contrato> findAllAjustable(OffsetDateTime referencia) {
-        return jpaContratoRepository.findAllByAjusteAndHastaGreaterThanEqual((byte) 1, referencia).stream()
+        List<Contrato> contratos = jpaContratoRepository
+                .findAllByAjusteAndHastaGreaterThanEqual((byte) 1, referencia).stream()
                 .map(contratoMapper::toDomainModel)
                 .collect(Collectors.toList());
+        return contratoEnricher.enrich(contratos);
     }
 
     @Override
     public List<Contrato> findAllVigente(OffsetDateTime referencia) {
-        return jpaContratoRepository.findAllByHastaGreaterThanEqual(referencia).stream()
+        List<Contrato> contratos = jpaContratoRepository.findAllByHastaGreaterThanEqual(referencia).stream()
                 .map(contratoMapper::toDomainModel)
                 .collect(Collectors.toList());
+        return contratoEnricher.enrich(contratos);
     }
 
     @Override
     public List<Contrato> findAllByPersona(BigDecimal personaId, Integer documentoId) {
-        return jpaContratoRepository.findAllByPersonaIdAndDocumentoIdOrderByDesdeDesc(personaId, documentoId).stream()
+        List<Contrato> contratos = jpaContratoRepository
+                .findAllByPersonaIdAndDocumentoIdOrderByDesdeDesc(personaId, documentoId).stream()
                 .map(contratoMapper::toDomainModel)
                 .collect(Collectors.toList());
+        return contratoEnricher.enrich(contratos);
     }
 
     @Override

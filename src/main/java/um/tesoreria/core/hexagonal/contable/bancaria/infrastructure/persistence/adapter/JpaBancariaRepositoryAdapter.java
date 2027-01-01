@@ -14,6 +14,7 @@ import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.persistence.
 import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.persistence.mapper.BancariaMapper;
 import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.persistence.repository.JpaBancariaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -25,6 +26,11 @@ public class JpaBancariaRepositoryAdapter implements BancariaRepository {
     private final JpaBancariaRepository jpaRepository;
     private final BancariaMapper mapper;
     private final EntityManager entityManager;
+
+    @Override
+    public List<Bancaria> findAll() {
+        return jpaRepository.findAll().stream().map(mapper::toDomain).toList();
+    }
 
     @Override
     public Optional<Bancaria> findByBancariaId(Long bancariaId) {

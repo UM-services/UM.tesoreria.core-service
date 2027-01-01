@@ -1,0 +1,77 @@
+---
+title: Arquitectura Hexagonal - Recibos de Facturación Electrónica (Fase 5 parte 3a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class FacturacionElectronica
+        class FacturacionElectronicaRepository {
+            << interface >>
+        }
+        class FacturacionElectronicaLoteAuditoriaPort {
+            << interface >>
+        }
+        class FacturacionElectronicaEnvioPort {
+            << interface >>
+        }
+        class FacturacionElectronicaPublicUseCase {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class FacturacionElectronicaService
+        class FacturacionElectronicaPublicUseCaseImpl
+        class FacturacionElectronicaException
+    }
+
+    namespace infrastructure {
+        class FacturacionElectronicaController
+        class ChequeraFacturacionElectronicaController
+        class ReciboMessageCheckController
+        class FacturacionElectronicaRequest
+        class FacturacionElectronicaResponse
+        class FacturacionElectronicaDtoMapper
+        class FacturacionElectronicaEntity
+        class FacturacionElectronicaMapper
+        class JpaFacturacionElectronicaRepository
+        class FacturacionElectronicaRepositoryAdapter
+        class FacturacionElectronicaLoteAuditoriaAdapter
+        class FacturacionElectronicaEnvioAdapter
+    }
+
+    namespace puertos_publicos {
+        class CrearPendientesEnvioFacturacionUseCase
+        class FindPagosByChequeraUseCase
+        class GetChequeraPagoByIdUseCase
+        class GetComprobanteByIdUseCase
+    }
+
+    FacturacionElectronicaController --> FacturacionElectronicaService
+    FacturacionElectronicaController --> FacturacionElectronicaDtoMapper
+    FacturacionElectronicaController --> FindPagosByChequeraUseCase
+    FacturacionElectronicaController --> GetChequeraPagoByIdUseCase
+    FacturacionElectronicaController --> GetComprobanteByIdUseCase
+    FacturacionElectronicaController --> FacturacionElectronicaRequest
+    FacturacionElectronicaController --> FacturacionElectronicaResponse
+    ChequeraFacturacionElectronicaController --> DelegacionFacturacionElectronicaService
+    ReciboMessageCheckController --> ReciboMessageCheckService
+    FacturacionElectronicaService --> FacturacionElectronicaRepository
+    FacturacionElectronicaService --> FacturacionElectronicaLoteAuditoriaPort
+    FacturacionElectronicaService --> FacturacionElectronicaEnvioPort
+    FacturacionElectronicaService --> FacturacionElectronicaException
+    FacturacionElectronicaPublicUseCaseImpl ..|> FacturacionElectronicaPublicUseCase
+    FacturacionElectronicaPublicUseCaseImpl --> FacturacionElectronicaService
+    FacturacionElectronicaPublicUseCaseImpl --> DelegacionFacturacionElectronicaService
+    FacturacionElectronicaDtoMapper --> FacturacionElectronica
+    FacturacionElectronicaRepositoryAdapter ..|> FacturacionElectronicaRepository
+    FacturacionElectronicaRepositoryAdapter --> JpaFacturacionElectronicaRepository
+    FacturacionElectronicaRepositoryAdapter --> FacturacionElectronicaMapper
+    JpaFacturacionElectronicaRepository --> FacturacionElectronicaEntity
+    FacturacionElectronicaMapper --> FacturacionElectronica
+    FacturacionElectronicaMapper --> FacturacionElectronicaEntity
+    FacturacionElectronicaLoteAuditoriaAdapter ..|> FacturacionElectronicaLoteAuditoriaPort
+    FacturacionElectronicaEnvioAdapter ..|> FacturacionElectronicaEnvioPort
+    FacturacionElectronicaEnvioAdapter --> CrearPendientesEnvioFacturacionUseCase

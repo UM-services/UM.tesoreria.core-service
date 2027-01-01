@@ -2,10 +2,8 @@ package um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.infrastructu
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.infrastructure.persistence.entity.CompraFormalizacionItemEntity;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.infrastructure.persistence.repository.JpaCompraFormalizacionItemRepository;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.persistence.entity.CompraPedidoItemEntity;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.persistence.repository.JpaCompraPedidoItemRepository;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraFormalizacion.domain.ports.in.CompraFormalizacionProcesoUseCase;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.domain.ports.in.CompraPedidoItemDatosUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraRecepcion.domain.ports.out.CompraRecepcionPedidoPort;
 
 import java.util.LinkedHashMap;
@@ -14,33 +12,39 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Pedido de origen de cada ítem de la Orden de Compra: encadena
- * {@code compra_formalizacion_item -> compra_pedido_item} para resolver qué pedidos se completan
- * con la entrega. Dos lecturas por repositorio JPA, sin SQL escrito a mano.
+ * Pedido de origen de cada ítem de la Orden de Compra: compone la lectura pública de la OC y la
+ * de los ítems del pedido para resolver qué pedidos se completan con la entrega.
  */
 @Component
 @RequiredArgsConstructor
 public class JpaCompraRecepcionPedidoAdapter implements CompraRecepcionPedidoPort {
 
-    private final JpaCompraFormalizacionItemRepository formalizacionItemRepository;
-    private final JpaCompraPedidoItemRepository pedidoItemRepository;
+    private final CompraFormalizacionProcesoUseCase compraFormalizacionProcesoUseCase;
+    private final CompraPedidoItemDatosUseCase compraPedidoItemDatosUseCase;
 
     @Override
     public Map<Long, Integer> pedidoIdsByFormalizacionItem(Long compraFormalizacionId) {
-        var items = formalizacionItemRepository.findByCompraFormalizacionIdOrderByOrden(compraFormalizacionId);
+        var oc = compraFormalizacionProcesoUseCase.getById(compraFormalizacionId).orElse(null);
+        if (oc == null || oc.getItems() == null || oc.getItems().isEmpty()) {
+            return Map.of();
+        }
+        var items = oc.getItems();
         Set<Integer> pedidoItemIds = new LinkedHashSet<>();
-        for (CompraFormalizacionItemEntity item : items) {
+        for (var item : items) {
             if (item.getCompraPedidoItemId() != null) {
                 pedidoItemIds.add(item.getCompraPedidoItemId());
             }
         }
         Map<Integer, Integer> pedidoPorItem = new LinkedHashMap<>();
-        for (CompraPedidoItemEntity pedidoItem : pedidoItemRepository.findAllById(pedidoItemIds)) {
-            pedidoPorItem.put(pedidoItem.getCompraPedidoItemId(), pedidoItem.getCompraPedidoId());
-        }
+        compraPedidoItemDatosUseCase.findByIds(pedidoItemIds).forEach(item -> {
+            if (item.compraPedidoItemId() != null) {
+                pedidoPorItem.put(item.compraPedidoItemId(), item.compraPedidoId());
+            }
+        });
         Map<Long, Integer> pedidos = new LinkedHashMap<>();
-        for (CompraFormalizacionItemEntity item : items) {
-            Integer pedidoId = pedidoPorItem.get(item.getCompraPedidoItemId());
+        for (var item : items) {
+            Integer pedidoId = item.getCompraPedidoItemId() == null ? null
+                    : pedidoPorItem.get(item.getCompraPedidoItemId());
             if (pedidoId != null) {
                 pedidos.put(item.getCompraFormalizacionItemId(), pedidoId);
             }

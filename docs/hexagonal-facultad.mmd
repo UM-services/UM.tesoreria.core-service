@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Facultad (v3.50.0)
+title: Arquitectura Hexagonal - Módulo Facultad (Fase 5 parte 1 + Punto 4, 2026-12-21)
 ---
 
 classDiagram
@@ -20,157 +20,195 @@ classDiagram
             +OffsetDateTime fechaAuditoria
             +String usuarioAuditoria
         }
-
+        class FacultadLectivo {
+            +String unified
+            +Integer facultadId
+            +String nombre
+            +String codigoempresa
+            +String server
+            +String dbadm
+            +String dsn
+            +BigDecimal cuentacontable
+            +String apiserver
+            +Long apiport
+            +Integer lectivoId
+        }
+        class FacultadLectivoSede {
+            +Integer lectivoId
+            +Integer geograficaId
+            +Integer facultadId
+            +String nombre
+            +String codigoempresa
+            +String server
+            +String dbadm
+            +String dsn
+            +BigDecimal cuentacontable
+        }
+        class FacultadPersona {
+            +Long chequeraId
+            +Integer facultadId
+            +String nombre
+            +String codigoempresa
+            +String server
+            +String dbadm
+            +String dsn
+            +BigDecimal cuentacontable
+            +String apiserver
+            +Long apiport
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+        }
         class FacultadRepository {
             << interface >>
             +findAll() List~Facultad~
             +findAllIn(List~Integer~) List~Facultad~
             +findById(Integer) Optional~Facultad~
+            +findByGuaraniResponsableAcademica(Integer) Optional~Facultad~
+        }
+        class FacultadLectivoRepository {
+            << interface >>
+            +findAllByLectivoIdAndFacultadIdIn(Integer, List~Integer~) List~FacultadLectivo~
+        }
+        class FacultadLectivoSedeRepository {
+            << interface >>
+            +findAllByLectivoId(Integer) List~FacultadLectivoSede~
+            +findAllByLectivoIdAndGeograficaId(Integer, Integer) List~FacultadLectivoSede~
+        }
+        class FacultadPersonaRepository {
+            << interface >>
+            +findAllByPersonaIdAndDocumentoIdAndLectivoId(BigDecimal, Integer, Integer) List~FacultadPersona~
+        }
+        class GetAllFacultadesUseCase { << interface >> }
+        class GetFacultadesFiltradasUseCase { << interface >> }
+        class GetFacultadByIdUseCase { << interface >> }
+        class GetFacultadesConResponsableAcademicaUseCase { << interface >> }
+        class GetFacultadByGuaraniResponsableAcademicaUseCase { << interface >> }
+        class GetFacultadLectivosByLectivoUseCase {
+            << interface >>
+            +getByLectivoId(Integer) List~FacultadLectivo~
+        }
+        class GetFacultadLectivoSedesByDisenhoUseCase {
+            << interface >>
+            +getByDisenho(Integer, Integer) List~FacultadLectivoSede~
+        }
+        class GetFacultadPersonasByPersonaUseCase {
+            << interface >>
+            +getByPersona(BigDecimal, Integer, Integer) List~FacultadPersona~
+        }
+        class GetFacultadUrlUseCase {
+            << interface >>
+            +getBaseUrl(Integer) String
         }
     }
 
     namespace application {
         class FacultadService {
-            -GetAllFacultadesUseCase getAllFacultadesUseCase
-            -GetFacultadesFiltradasUseCase getFacultadesFiltradasUseCase
-            -GetFacultadByIdUseCase getFacultadByIdUseCase
             +findAll() List~Facultad~
             +findFacultades() List~Facultad~
+            +findFacultadesConResponsableAcademica() List~Facultad~
             +findByFacultadId(Integer) Facultad
+            +findByGuaraniResponsableAcademica(Integer) Facultad
             +findAllByLectivoId(Integer) List~FacultadLectivo~
             +findAllByPersona(BigDecimal, Integer, Integer) List~FacultadPersona~
             +findAllByDisenho(Integer, Integer) List~FacultadLectivoSede~
-            +findFacultadesConResponsableAcademica() List~Facultad~
         }
-
-    }
-    namespace application_usecases {
-            class GetAllFacultadesUseCaseImpl {
-                -FacultadRepository repository
-                +getAll() List~Facultad~
-            }
-
-            class GetFacultadByIdUseCaseImpl {
-                -FacultadRepository repository
-                +getById(Integer) Optional~Facultad~
-            }
-
-            class GetFacultadesFiltradasUseCaseImpl {
-                -FacultadRepository repository
-                +getFacultadesFiltradas() List~Facultad~
-            }
-    }
-    namespace application {
-
-        class GetAllFacultadesUseCase {
-            << interface >>
-            +getAll() List~Facultad~
+        class GetAllFacultadesUseCaseImpl
+        class GetFacultadesFiltradasUseCaseImpl
+        class GetFacultadByIdUseCaseImpl
+        class GetFacultadesConResponsableAcademicaUseCaseImpl
+        class GetFacultadByGuaraniResponsableAcademicaUseCaseImpl
+        class GetFacultadLectivosByLectivoUseCaseImpl
+        class GetFacultadLectivoSedesByDisenhoUseCaseImpl
+        class GetFacultadPersonasByPersonaUseCaseImpl
+        class GetFacultadUrlUseCaseImpl {
+            -GetFacultadByIdUseCase getFacultadByIdUseCase
+            +getBaseUrl(Integer) String
         }
-
-        class GetFacultadByIdUseCase {
-            << interface >>
-            +getById(Integer) Optional~Facultad~
-        }
-
-        class GetFacultadesFiltradasUseCase {
-            << interface >>
-            +getFacultadesFiltradas() List~Facultad~
-        }
-
-        class GetFacultadesConResponsableAcademicaUseCase {
-            << interface >>
-            +getFacultadesConResponsableAcademica() List~Facultad~
+        class FacultadException {
+            +FacultadException(Integer)
         }
     }
 
-    namespace infrastructure_persistence {
-            class FacultadEntity {
-                +Integer facultadId
-                +String nombre
-                +String codigoempresa
-                +String server
-                +String dbadm
-                +String dsn
-                +BigDecimal cuentacontable
-                +String apiserver
-                +Long apiport
-                +Integer guaraniResponsableAcademica
-            }
-
-            class JpaFacultadRepository {
-                << JpaRepository >>
-                +findAllByFacultadIdIn(List~Integer~) List~FacultadEntity~
-                +findByFacultadId(Integer) Optional~FacultadEntity~
-            }
-
-            class JpaFacultadRepositoryAdapter {
-                -JpaFacultadRepository repository
-                -FacultadMapper mapper
-                +findAll() List~Facultad~
-                +findAllIn(List~Integer~) List~Facultad~
-                +findById(Integer) Optional~Facultad~
-                +findAllByGuaraniResponsableAcademicaNotNull() List~Facultad~
-            }
-
-            class FacultadMapper {
-                +toDomain(FacultadEntity) Facultad
-            }
-    }
-    namespace infrastructure_web {
-            class FacultadController {
-                -FacultadService service
-                -FacultadDtoMapper mapper
-                +findAll() ResponseEntity~List~FacultadResponse~~
-                +findFacultades() ResponseEntity~List~FacultadResponse~~
-                +findByFacultadId(Integer) ResponseEntity~FacultadResponse~
-                +findAllByLectivoId(Integer) ResponseEntity~List~FacultadLectivo~~
-                +findAllByPersona(BigDecimal, Integer, Integer) ResponseEntity~List~FacultadPersona~~
-                +findAllByDisenho(Integer, Integer) ResponseEntity~List~FacultadLectivoSede~~
-                +findFacultadesConResponsableAcademica() ResponseEntity~List~FacultadResponse~~
-            }
-
-            class FacultadResponse {
-                +Integer facultadId
-                +String nombre
-                +String codigoempresa
-                +String server
-                +String dbadm
-                +String dsn
-                +BigDecimal cuentacontable
-                +String apiserver
-                +Long apiport
-                +Integer guaraniResponsableAcademica
-            }
-
-            class FacultadDtoMapper {
-                +toResponse(Facultad) FacultadResponse
-            }
+    namespace infrastructure {
+        class FacultadController {
+            +findAll() ResponseEntity~List~FacultadResponse~~
+            +findFacultades() ResponseEntity~List~FacultadResponse~~
+            +findFacultadesConResponsableAcademica() ResponseEntity~List~FacultadResponse~~
+            +findByFacultadId(Integer) ResponseEntity~FacultadResponse~
+            +findAllByLectivoId(Integer) ResponseEntity~List~FacultadLectivo~~
+            +findAllByPersona(BigDecimal, Integer, Integer) ResponseEntity~List~FacultadPersona~~
+            +findAllByDisenho(Integer, Integer) ResponseEntity~List~FacultadLectivoSede~~
+        }
+        class FacultadResponse
+        class FacultadDtoMapper
+        class FacultadEntity
+        class FacultadMapper
+        class JpaFacultadRepository
+        class JpaFacultadRepositoryAdapter
+        class FacultadLectivoEntity
+        class FacultadLectivoMapper
+        class JpaFacultadLectivoRepository
+        class JpaFacultadLectivoRepositoryAdapter
+        class FacultadLectivoSedeEntity
+        class FacultadLectivoSedePk
+        class FacultadLectivoSedeMapper
+        class JpaFacultadLectivoSedeRepository
+        class JpaFacultadLectivoSedeRepositoryAdapter
+        class FacultadPersonaEntity
+        class FacultadPersonaMapper
+        class JpaFacultadPersonaRepository
+        class JpaFacultadPersonaRepositoryAdapter
     }
 
-    FacultadService --> GetAllFacultadesUseCase : uses
-    FacultadService --> GetFacultadesFiltradasUseCase : uses
-    FacultadService --> GetFacultadByIdUseCase : uses
-    FacultadService --> GetFacultadesConResponsableAcademicaUseCase : uses
-
-    GetAllFacultadesUseCaseImpl ..|> GetAllFacultadesUseCase : implements
-    GetFacultadByIdUseCaseImpl ..|> GetFacultadByIdUseCase : implements
-    GetFacultadesFiltradasUseCaseImpl ..|> GetFacultadesFiltradasUseCase : implements
-    GetFacultadesConResponsableAcademicaUseCaseImpl ..|> GetFacultadesConResponsableAcademicaUseCase : implements
-
-    GetAllFacultadesUseCaseImpl --> FacultadRepository : uses
-    GetFacultadByIdUseCaseImpl --> FacultadRepository : uses
-    GetFacultadesFiltradasUseCaseImpl --> FacultadRepository : uses
-    GetFacultadesConResponsableAcademicaUseCaseImpl --> FacultadRepository : uses
-
-    JpaFacultadRepositoryAdapter ..|> FacultadRepository : implements
-    JpaFacultadRepositoryAdapter --> JpaFacultadRepository : uses
-    JpaFacultadRepositoryAdapter --> FacultadMapper : uses
-
-    FacultadMapper --> Facultad : maps
-    FacultadMapper --> FacultadEntity : maps
-    JpaFacultadRepository --> FacultadEntity : persists
-
-    FacultadController --> FacultadService : calls
-    FacultadController --> FacultadDtoMapper : uses
-    FacultadDtoMapper --> Facultad : maps
-    FacultadDtoMapper --> FacultadResponse : maps
+    FacultadService --> GetAllFacultadesUseCase
+    FacultadService --> GetFacultadesFiltradasUseCase
+    FacultadService --> GetFacultadByIdUseCase
+    FacultadService --> GetFacultadesConResponsableAcademicaUseCase
+    FacultadService --> GetFacultadByGuaraniResponsableAcademicaUseCase
+    FacultadService --> GetFacultadLectivosByLectivoUseCase
+    FacultadService --> GetFacultadLectivoSedesByDisenhoUseCase
+    FacultadService --> GetFacultadPersonasByPersonaUseCase
+    GetAllFacultadesUseCaseImpl ..|> GetAllFacultadesUseCase
+    GetFacultadesFiltradasUseCaseImpl ..|> GetFacultadesFiltradasUseCase
+    GetFacultadByIdUseCaseImpl ..|> GetFacultadByIdUseCase
+    GetFacultadesConResponsableAcademicaUseCaseImpl ..|> GetFacultadesConResponsableAcademicaUseCase
+    GetFacultadByGuaraniResponsableAcademicaUseCaseImpl ..|> GetFacultadByGuaraniResponsableAcademicaUseCase
+    GetFacultadLectivosByLectivoUseCaseImpl ..|> GetFacultadLectivosByLectivoUseCase
+    GetFacultadLectivoSedesByDisenhoUseCaseImpl ..|> GetFacultadLectivoSedesByDisenhoUseCase
+    GetFacultadPersonasByPersonaUseCaseImpl ..|> GetFacultadPersonasByPersonaUseCase
+    GetFacultadUrlUseCaseImpl ..|> GetFacultadUrlUseCase
+    GetAllFacultadesUseCaseImpl --> FacultadRepository
+    GetFacultadesFiltradasUseCaseImpl --> FacultadRepository
+    GetFacultadByIdUseCaseImpl --> FacultadRepository
+    GetFacultadesConResponsableAcademicaUseCaseImpl --> FacultadRepository
+    GetFacultadByGuaraniResponsableAcademicaUseCaseImpl --> FacultadRepository
+    GetFacultadLectivosByLectivoUseCaseImpl --> FacultadLectivoRepository
+    GetFacultadLectivoSedesByDisenhoUseCaseImpl --> FacultadLectivoSedeRepository
+    GetFacultadPersonasByPersonaUseCaseImpl --> FacultadPersonaRepository
+    GetFacultadUrlUseCaseImpl --> GetFacultadByIdUseCase : resuelve apiserver/puerto
+    FacultadService ..> FacultadException : lanza si no existe
+    FacultadController ..> FacultadException : mapea 400
+    JpaFacultadRepositoryAdapter ..|> FacultadRepository
+    JpaFacultadRepositoryAdapter --> JpaFacultadRepository
+    JpaFacultadRepositoryAdapter --> FacultadMapper
+    JpaFacultadLectivoRepositoryAdapter ..|> FacultadLectivoRepository
+    JpaFacultadLectivoRepositoryAdapter --> JpaFacultadLectivoRepository
+    JpaFacultadLectivoRepositoryAdapter --> FacultadLectivoMapper
+    JpaFacultadLectivoSedeRepositoryAdapter ..|> FacultadLectivoSedeRepository
+    JpaFacultadLectivoSedeRepositoryAdapter --> JpaFacultadLectivoSedeRepository
+    JpaFacultadLectivoSedeRepositoryAdapter --> FacultadLectivoSedeMapper
+    JpaFacultadPersonaRepositoryAdapter ..|> FacultadPersonaRepository
+    JpaFacultadPersonaRepositoryAdapter --> JpaFacultadPersonaRepository
+    JpaFacultadPersonaRepositoryAdapter --> FacultadPersonaMapper
+    FacultadMapper --> Facultad
+    FacultadMapper --> FacultadEntity
+    FacultadLectivoMapper --> FacultadLectivo
+    FacultadLectivoMapper --> FacultadLectivoEntity
+    FacultadLectivoSedeMapper --> FacultadLectivoSede
+    FacultadLectivoSedeMapper --> FacultadLectivoSedeEntity
+    FacultadPersonaMapper --> FacultadPersona
+    FacultadPersonaMapper --> FacultadPersonaEntity
+    FacultadController --> FacultadService
+    FacultadController --> FacultadDtoMapper
+    FacultadDtoMapper --> FacultadResponse

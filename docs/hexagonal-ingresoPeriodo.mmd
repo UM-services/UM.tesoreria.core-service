@@ -1,0 +1,35 @@
+---
+title: Arquitectura Hexagonal - IngresoPeriodo (Fase 5 parte 5b-4, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class IngresoPeriodo
+        class IngresoPeriodoUseCase {
+            << interface >>
+        }
+        class IngresoPeriodoRepository {
+            << interface >>
+        }
+    }
+    namespace application {
+        class IngresoPeriodoService
+    }
+    namespace infrastructure {
+        class IngresoPeriodoEntity
+        class JpaIngresoPeriodoRepository
+        class JpaIngresoPeriodoRepositoryAdapter
+    }
+    namespace consumidores {
+        class SheetService
+    }
+
+    IngresoPeriodoService ..|> IngresoPeriodoUseCase
+    IngresoPeriodoService --> IngresoPeriodoRepository
+    IngresoPeriodoRepository --> IngresoPeriodo
+    JpaIngresoPeriodoRepositoryAdapter ..|> IngresoPeriodoRepository
+    JpaIngresoPeriodoRepositoryAdapter --> JpaIngresoPeriodoRepository
+    JpaIngresoPeriodoRepository --> IngresoPeriodoEntity
+    SheetService --> IngresoPeriodoUseCase

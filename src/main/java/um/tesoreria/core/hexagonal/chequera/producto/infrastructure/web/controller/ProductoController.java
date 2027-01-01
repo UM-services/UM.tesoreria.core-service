@@ -9,8 +9,8 @@ import um.tesoreria.core.hexagonal.chequera.producto.application.exception.Produ
 import um.tesoreria.core.hexagonal.chequera.producto.application.service.ProductoService;
 import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
 import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.web.dto.ProductoResponse;
+import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.web.dto.ProductoTipoChequeraResponse;
 import um.tesoreria.core.hexagonal.chequera.producto.infrastructure.web.mapper.ProductoDtoMapper;
-import um.tesoreria.core.model.view.ProductoTipoChequera;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -32,12 +32,12 @@ public class ProductoController {
     }
 
     @GetMapping("/bytipochequera/{facultadId}/{lectivoId}/{tipochequeraId}")
-    public ResponseEntity<List<ProductoTipoChequera>> findAllByTipoChequera(
+    public ResponseEntity<List<ProductoTipoChequeraResponse>> findAllByTipoChequera(
             @PathVariable Integer facultadId,
             @PathVariable Integer lectivoId,
             @PathVariable Integer tipochequeraId) {
-        return ResponseEntity.ok(
-                productoService.findAllByTipoChequera(facultadId, lectivoId, tipochequeraId));
+        return ResponseEntity.ok(productoService.findAllByTipoChequera(facultadId, lectivoId, tipochequeraId)
+                .stream().map(productoDtoMapper::toResponse).collect(Collectors.toList()));
     }
 
     @GetMapping("/{productoId}")

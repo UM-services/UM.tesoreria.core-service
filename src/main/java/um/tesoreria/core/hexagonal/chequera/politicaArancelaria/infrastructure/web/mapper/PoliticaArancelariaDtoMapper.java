@@ -1,13 +1,13 @@
 package um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
+import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.domain.model.PoliticaArancelariaCuota;
 import um.tesoreria.core.hexagonal.chequera.politicaArancelaria.infrastructure.web.dto.PoliticaArancelariaResponse;
 
 @Component
 public class PoliticaArancelariaDtoMapper {
 
-    public PoliticaArancelariaResponse toResponse(ChequeraCuota domain) {
+    public PoliticaArancelariaResponse toResponse(PoliticaArancelariaCuota domain) {
         if (domain == null) return null;
         return PoliticaArancelariaResponse.builder()
                 .chequeraCuotaId(domain.getChequeraCuotaId())

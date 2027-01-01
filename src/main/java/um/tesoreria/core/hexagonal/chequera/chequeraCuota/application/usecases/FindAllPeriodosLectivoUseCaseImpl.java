@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.FindAllPeriodosLectivoUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
-import um.tesoreria.core.model.internal.CuotaPeriodoDto;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.CuotaPeriodo;
 
 import java.util.List;
 
@@ -15,7 +15,7 @@ public class FindAllPeriodosLectivoUseCaseImpl implements FindAllPeriodosLectivo
     private final ChequeraCuotaRepository repository;
 
     @Override
-    public List<CuotaPeriodoDto> findAllPeriodosLectivo(Integer lectivoId) {
+    public List<CuotaPeriodo> findAllPeriodosLectivo(Integer lectivoId) {
         return repository.findCuotaPeriodosByLectivoId(lectivoId);
     }
 }

@@ -8,16 +8,16 @@ import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraAdjudicacionDecision;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacion;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionCriteria;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionEstado;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionPendiente;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionProveedor;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionProveedorEstado;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.model.CompraCotizacionProveedorPendiente;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.in.*;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraAdjudicacionRepository;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionPedidoGateway;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionRepository;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.domain.ports.out.CompraCotizacionSecuenciaPort;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.application.service.CompraCotizacionTramoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.application.service.CompraPedidoService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -27,13 +27,12 @@ import java.util.Optional;
 /**
  * Fachada del proceso de cotización.
  *
- * <p>Composición cross-slice en la capa de aplicación: al enviar, el proceso avanza y los pedidos
- * cuyos ítems quedaron íntegramente cubiertos pasan a {@code EN_COTIZACION} (vía
- * {@link CompraPedidoService}, mismo patrón pautado en el subdominio {@code pedidos}).</p>
+ * <p>Al enviar, recomendar, adjudicar o formalizar, el proceso avanza y los pedidos cubiertos
+ * transicionan a través de los puertos públicos de salida del subdominio.</p>
  */
 @Service
 @RequiredArgsConstructor
-public class CompraCotizacionService {
+public class CompraCotizacionService implements CompraCotizacionProcesoUseCase {
 
     private final CreateCompraCotizacionUseCase createCompraCotizacionUseCase;
     private final UpdateCompraCotizacionUseCase updateCompraCotizacionUseCase;
@@ -44,8 +43,7 @@ public class CompraCotizacionService {
     private final ListPedidoItemsPendientesUseCase listPedidoItemsPendientesUseCase;
     private final CompraCotizacionSecuenciaPort compraCotizacionSecuenciaPort;
     private final CompraCotizacionRepository compraCotizacionRepository;
-    private final CompraPedidoService compraPedidoService;
-    private final CompraCotizacionTramoService compraCotizacionTramoService;
+    private final CompraCotizacionPedidoGateway compraCotizacionPedidoGateway;
     private final RegistrarRespuestaCompraCotizacionUseCase registrarRespuestaCompraCotizacionUseCase;
     private final MarcarNoCotizaCompraCotizacionUseCase marcarNoCotizaCompraCotizacionUseCase;
     private final RecomendarCompraCotizacionUseCase recomendarCompraCotizacionUseCase;
@@ -74,17 +72,23 @@ public class CompraCotizacionService {
                 : proceso.getItems().stream().map(i -> i.getCompraPedidoItemId()).toList();
         BigDecimal suma = compraCotizacionRepository.montoEstimadoDeItems(itemIds);
         proceso.setMontoEstimado(suma);
-        proceso.setCantidadMinima(compraCotizacionTramoService
+        proceso.setCantidadMinima(compraCotizacionPedidoGateway
                 .resolverMinimo(proceso.getEjercicioId(), suma).orElse(null));
         return proceso;
     }
 
+    @Override
     public Optional<CompraCotizacion> getById(Long compraCotizacionId) {
         return getCompraCotizacionByIdUseCase.getById(compraCotizacionId);
     }
 
     public List<CompraCotizacion> listar(CompraCotizacionCriteria criteria) {
         return listCompraCotizacionesUseCase.listar(criteria);
+    }
+
+    @Override
+    public List<CompraCotizacion> listarAdjudicadas(Integer ejercicioId) {
+        return listar(new CompraCotizacionCriteria(CompraCotizacionEstado.ADJUDICADA.name(), ejercicioId, null, null));
     }
 
     public List<CompraCotizacionPendiente> pendientes(Integer ejercicioId, List<Integer> dependenciaIds) {
@@ -130,7 +134,7 @@ public class CompraCotizacionService {
         CompraCotizacion enviado = enviarCompraCotizacionUseCase.enviar(compraCotizacionId, numero);
         for (Integer pedidoId : compraCotizacionRepository.findPedidoIdsByProceso(compraCotizacionId)) {
             if (compraCotizacionRepository.todosLosItemsEnProcesosEnviados(pedidoId)) {
-                compraPedidoService.marcarEnCotizacion(pedidoId);
+                compraCotizacionPedidoGateway.marcarEnCotizacion(pedidoId);
             }
         }
         return enviado;
@@ -165,7 +169,7 @@ public class CompraCotizacionService {
         CompraCotizacion recomendado = recomendarCompraCotizacionUseCase.recomendar(
                 compraCotizacionId, compraCotizacionProveedorId, fundamento);
         for (Integer pedidoId : compraCotizacionRepository.findPedidoIdsByProceso(compraCotizacionId)) {
-            compraPedidoService.marcarPendienteAdjudicacion(pedidoId);
+            compraCotizacionPedidoGateway.marcarPendienteAdjudicacion(pedidoId);
         }
         return recomendado;
     }
@@ -190,12 +194,13 @@ public class CompraCotizacionService {
                 limiteAplicado);
         if (decision == CompraAdjudicacionDecision.ADJUDICADA) {
             for (Integer pedidoId : compraCotizacionRepository.findPedidoIdsByProceso(compraCotizacionId)) {
-                compraPedidoService.marcarAdjudicado(pedidoId);
+                compraCotizacionPedidoGateway.marcarAdjudicado(pedidoId);
             }
         }
         return adjudicacion;
     }
 
+    @Override
     public Optional<CompraAdjudicacion> adjudicacion(Long compraCotizacionId) {
         return compraAdjudicacionRepository.findByCompraCotizacionId(compraCotizacionId);
     }
@@ -206,16 +211,18 @@ public class CompraCotizacionService {
      * Marca el proceso adjudicado como {@code FORMALIZADA} y avanza a {@code FORMALIZADO} los
      * pedidos cubiertos por sus ítems (gate de la recepción).
      */
+    @Override
     @Transactional
     public CompraCotizacion formalizar(Long compraCotizacionId) {
         CompraCotizacion formalizado = formalizarCompraCotizacionUseCase.formalizar(compraCotizacionId);
         for (Integer pedidoId : compraCotizacionRepository.findPedidoIdsByProceso(compraCotizacionId)) {
-            compraPedidoService.marcarFormalizado(pedidoId);
+            compraCotizacionPedidoGateway.marcarFormalizado(pedidoId);
         }
         return formalizado;
     }
 
     /** Ids de pedido alcanzados por los ítems del proceso (trazabilidad de la formalización). */
+    @Override
     public List<Integer> pedidoIdsByProceso(Long compraCotizacionId) {
         return compraCotizacionRepository.findPedidoIdsByProceso(compraCotizacionId);
     }

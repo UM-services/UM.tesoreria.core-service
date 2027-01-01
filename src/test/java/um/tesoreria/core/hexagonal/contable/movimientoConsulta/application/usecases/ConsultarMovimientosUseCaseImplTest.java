@@ -5,21 +5,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException.Codigo;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.ArmadoAsientos;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.LecturaRango;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.TopeMovimientos;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ComprobanteResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.CuentaResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimientoContable;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.MovimientosContables;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ProveedorResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -46,24 +43,21 @@ class ConsultarMovimientosUseCaseImplTest {
     static final OffsetDateTime DIA_2 = OffsetDateTime.parse("2025-03-02T00:00:00Z");
     static final OffsetDateTime DIA_3 = OffsetDateTime.parse("2025-03-03T00:00:00Z");
 
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ComprobanteService comprobanteService;
-    @Mock ProveedorService proveedorService;
+    @Mock MovimientoConsultaGateway gateway;
 
     ConsultarMovimientosUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new ConsultarMovimientosUseCaseImpl(
-                new LecturaRango(cuentaMovimientoService, new TopeMovimientos(10, 400)),
-                new ArmadoAsientos(cuentaService, comprobanteService, proveedorService));
-        lenient().when(comprobanteService.findAll()).thenReturn(List.of(
-                Comprobante.builder().comprobanteId(3).descripcion("Factura B").build()));
-        lenient().when(cuentaService.findAllByNumeroCuentaIn(anyList())).thenReturn(List.of(
-                Cuenta.builder().numeroCuenta(new BigDecimal("11101010001")).nombre("Caja").build()));
-        lenient().when(proveedorService.getNombres(anyCollection())).thenReturn(List.of(
-                new ProveedorNombre(7, "Proveedor Siete", "30-70000007-1")));
+                new LecturaRango(gateway, new TopeMovimientos(10, 400)),
+                new ArmadoAsientos(gateway));
+        lenient().when(gateway.findComprobantes()).thenReturn(List.of(
+                new ComprobanteResumen(3, "Factura B")));
+        lenient().when(gateway.findCuentas(anyList())).thenReturn(List.of(
+                new CuentaResumen(new BigDecimal("11101010001"), "Caja")));
+        lenient().when(gateway.findProveedores(anyCollection())).thenReturn(List.of(
+                new ProveedorResumen(7, "Proveedor Siete", "30-70000007-1")));
     }
 
     static LineaMovimiento linea(long id, OffsetDateTime fecha, int orden, int item, int debita, String importe,
@@ -74,8 +68,8 @@ class ConsultarMovimientosUseCaseImplTest {
 
     @Test
     void lineasSueltasEnOrdenConProveedorYCuitYTotales() {
-        when(cuentaMovimientoService.countByFechaContable(DIA_1, DIA_3)).thenReturn(3L);
-        when(cuentaMovimientoService.findLineasByFechaContable(DIA_1, DIA_3, 11)).thenReturn(List.of(
+        when(gateway.countByFechaContable(DIA_1, DIA_3)).thenReturn(3L);
+        when(gateway.findLineasByFechaContable(DIA_1, DIA_3, 11)).thenReturn(List.of(
                 linea(1, DIA_1, 1, 1, 1, "100.00", 7),
                 linea(2, DIA_1, 1, 2, 0, "99.99", 0),
                 linea(3, DIA_2, 1, 1, 0, "0.01", 8)));
@@ -103,19 +97,21 @@ class ConsultarMovimientosUseCaseImplTest {
         assertThat(inexistente.cuitProveedor()).isNull();
         assertThat(movimientos.totalDebe()).isEqualByComparingTo("100.00");
         assertThat(movimientos.totalHaber()).isEqualByComparingTo("100.00");
-        verify(proveedorService).getNombres(Set.of(7, 8));
+        verify(gateway).findProveedores(Set.of(7, 8));
     }
 
     @Test
     void rangoSinMovimientosDevuelveListaVacia() {
-        when(cuentaMovimientoService.countByFechaContable(any(), any())).thenReturn(0L);
-        when(cuentaMovimientoService.findLineasByFechaContable(any(), any(), anyInt())).thenReturn(List.of());
+        when(gateway.countByFechaContable(any(), any())).thenReturn(0L);
+        when(gateway.findLineasByFechaContable(any(), any(), anyInt())).thenReturn(List.of());
 
         MovimientosContables movimientos = useCase.consultarMovimientos(DIA_1, DIA_1);
 
         assertThat(movimientos.lineas()).isEmpty();
         assertThat(movimientos.totalDebe()).isEqualByComparingTo("0");
-        verifyNoInteractions(cuentaService, comprobanteService, proveedorService);
+        verify(gateway, never()).findCuentas(any());
+        verify(gateway, never()).findComprobantes();
+        verify(gateway, never()).findProveedores(any());
     }
 
     @Test
@@ -125,11 +121,11 @@ class ConsultarMovimientosUseCaseImplTest {
                 .extracting("codigo").isEqualTo(Codigo.FECHAS_REQUERIDAS);
         assertThatThrownBy(() -> useCase.consultarMovimientos(DIA_2, DIA_1))
                 .extracting("codigo").isEqualTo(Codigo.DESDE_POSTERIOR);
-        verifyNoInteractions(cuentaMovimientoService);
+        verifyNoInteractions(gateway);
 
-        when(cuentaMovimientoService.countByFechaContable(any(), any())).thenReturn(11L);
+        when(gateway.countByFechaContable(any(), any())).thenReturn(11L);
         assertThatThrownBy(() -> useCase.consultarMovimientos(DIA_1, DIA_2))
                 .extracting("codigo").isEqualTo(Codigo.DEMASIADOS_MOVIMIENTOS);
-        verify(cuentaMovimientoService, never()).findLineasByFechaContable(any(), any(), anyInt());
+        verify(gateway, never()).findLineasByFechaContable(any(), any(), anyInt());
     }
 }

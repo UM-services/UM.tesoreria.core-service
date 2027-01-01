@@ -31,7 +31,6 @@ import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.servic
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization.JacksonEscrituraValorSerializer;
-import um.tesoreria.core.kotlin.repository.BancariaRepository;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -74,13 +73,13 @@ public class BancariaPersistenceTest {
     @Autowired CreateBancariaUseCaseImpl crear;
     @Autowired UpdateBancariaUseCaseImpl editar;
     @Autowired DeleteBancariaUseCaseImpl borrar;
-    @Autowired BancariaRepository legacy;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean BancariaReferenciasPort referencias;
     @MockitoSpyBean BancariaHistorialAdapter historial;
     @Autowired EscrituraHistorialService historialService;
     @Autowired JpaBancariaRepositoryAdapter repository;
     @Autowired org.springframework.transaction.support.TransactionOperations tx;
+    private static boolean clavesForaneasCreadas;
 
     @BeforeEach
     void limpiar() {
@@ -92,6 +91,12 @@ public class BancariaPersistenceTest {
         jdbc.update("INSERT INTO plancta (pla_cuenta, pla_nombre, pla_integra, pla_grado, visible, created, updated) VALUES (11101010001, 'Banco', 0, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
         when(referencias.existeCuenta(any())).thenReturn(true);
         when(referencias.existeProveedor(any())).thenReturn(true);
+        if (!clavesForaneasCreadas) {
+            // El esquema real de MySQL declara estas FK fuera de la aplicación; en H2 se recrean para probar la traducción.
+            jdbc.execute("ALTER TABLE bancaria ADD CONSTRAINT fk_bancaria_plancta FOREIGN KEY (cub_pla_cuenta) REFERENCES plancta (pla_cuenta)");
+            jdbc.execute("ALTER TABLE valores ADD CONSTRAINT fk_valores_bancaria FOREIGN KEY (val_cuentaorigen) REFERENCES bancaria (cub_id)");
+            clavesForaneasCreadas = true;
+        }
     }
 
     int cuentas() {
@@ -123,17 +128,6 @@ public class BancariaPersistenceTest {
         assertThat(jdbc.queryForObject("SELECT created FROM bancaria WHERE cub_id = ?", java.sql.Timestamp.class, creada.getBancariaId()))
                 .isEqualTo(java.sql.Timestamp.valueOf("2026-10-23 15:00:00"));
         assertThat(historiales()).isEqualTo(1);
-    }
-
-    @Test
-    void laEntidadKotlinLegacyLeeLaFilaCreadaPorLaEntidadNueva() {
-        Bancaria creada = nueva();
-        var legada = legacy.findByBancariaId(creada.getBancariaId()).orElseThrow();
-        assertThat(legada.getBanco()).isEqualTo("Santander");
-        assertThat(legada.getCuit()).isEqualTo("30-51859446-6");
-        assertThat(legada.getNumeroCuenta()).isEqualByComparingTo(CUENTA);
-        assertThat(legada.getProveedorId()).isEqualTo(12);
-        assertThat(legacy.findAll()).hasSize(1);
     }
 
     @Test

@@ -13,10 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
 import um.tesoreria.core.hexagonal.chequera.eliminacion.application.exception.ChequeraConPagosException;
+import um.tesoreria.core.hexagonal.chequera.eliminacion.application.exception.ChequeraSerieEliminacionException;
 import um.tesoreria.core.hexagonal.chequera.eliminacion.application.service.ChequeraEliminacionService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 
 @RestController
 @RequestMapping("/api/tesoreria/core/chequera")
@@ -39,13 +38,13 @@ public class ChequeraEliminacionController {
                                          @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
                                                  required = false) Long userId) {
         try {
-            Usuario usuario = sedeAccessValidator.validarChequera(userId, facultadId, tipoChequeraId,
+            var usuario = sedeAccessValidator.validarChequera(userId, facultadId, tipoChequeraId,
                     chequeraSerieId);
             service.eliminar(facultadId, tipoChequeraId, chequeraSerieId, usuario.getLogin());
             return ResponseEntity.noContent().build();
         } catch (ChequeraConPagosException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        } catch (ChequeraSerieException e) {
+        } catch (ChequeraSerieEliminacionException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
     }
@@ -65,7 +64,7 @@ public class ChequeraEliminacionController {
             sedeAccessValidator.validarChequera(userId, facultadId, tipoChequeraId, chequeraSerieId);
             service.desasignar(facultadId, tipoChequeraId, chequeraSerieId);
             return ResponseEntity.noContent().build();
-        } catch (ChequeraSerieException e) {
+        } catch (ChequeraSerieEliminacionException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
     }

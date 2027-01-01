@@ -6,18 +6,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.entity.CuentaEntity;
-import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
-import um.tesoreria.core.hexagonal.comprobante.infrastructure.persistence.entity.ComprobanteEntity;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.persistence.entity.ProveedorMovimientoEntity;
-import um.tesoreria.core.hexagonal.track.infrastructure.persistence.entity.TrackEntity;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -33,7 +30,7 @@ import java.time.OffsetDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class CuentaMovimientoEntity extends Auditable implements Jsonifyable {
+public class CuentaMovimientoEntity extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -90,29 +87,4 @@ public class CuentaMovimientoEntity extends Auditable implements Jsonifyable {
     private byte apertura = 0;
 
     private Long trackId;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "mco_pla_cuenta", insertable = false, updatable = false)
-    private CuentaEntity cuenta;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "mco_prv_id", insertable = false, updatable = false)
-    private ProveedorEntity proveedor;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "mco_tco_id", insertable = false, updatable = false)
-    private ComprobanteEntity comprobante;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "proveedormovimiento_id", insertable = false, updatable = false)
-    private ProveedorMovimientoEntity proveedorMovimiento;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "proveedormovimiento_id_orden_pago", insertable = false, updatable = false)
-    private ProveedorMovimientoEntity ordenPago;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "trackId", insertable = false, updatable = false)
-    private TrackEntity track;
-
 }

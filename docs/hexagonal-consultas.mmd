@@ -56,6 +56,83 @@ classDiagram
             << interface >>
             +consolidar(Integer, Integer, Integer) List~ConsolidadoEmisionChequera~
         }
+
+        class CuotaActiva {
+            << view >>
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +Integer productoId
+            +Integer alternativaId
+            +Integer cuotaId
+        }
+
+        class CuotaActivaRepository {
+            << interface >>
+            +findAllByMesAndAnho(Integer, Integer) List~CuotaActiva~
+        }
+
+        class ConsolidadoCatalogoGateway {
+            << interface >>
+            +facultadesNombres() Map~Integer, String~
+            +lectivosNombres() Map~Integer, String~
+            +tiposChequeraNombres() Map~Integer, String~
+            +geograficasNombres() Map~Integer, String~
+        }
+
+        class ChequerasConsultasGateway {
+            << interface >>
+            +findSeriesByLectivoAndGeografica(Integer, Integer) List~ChequeraSerieReporteConsulta~
+            +findSeriesByLectivo(Integer) List~ChequeraSerieReporteConsulta~
+            +findBajasByLectivoAndGeografica(Integer, Integer) List~BajaReporteConsulta~
+            +findPersonaApellidoNombreByUnified(List~String~) Map~String, String~
+            +findLegajosByUnified(List~String~) Map~String, LegajoConsulta~
+            +findFacultadNombres() Map~Integer, String~
+            +findTiposChequera() Map~Integer, TipoChequeraConsulta~
+            +findClasesChequera() Map~Integer, ClaseChequeraConsulta~
+            +findGeograficaNombres() Map~Integer, String~
+            +findLectivoNombres() Map~Integer, String~
+            +findPlanNombres() Map~String, String~
+            +findCarreraNombres() Map~String, String~
+        }
+
+        class ChequeraSerieReporteConsulta {
+            +Long chequeraId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+            +Integer lectivoId
+            +Integer cursoId
+            +Integer geograficaId
+            +Integer cuotasPagadas
+            +Byte algoPagado
+            +Byte asentado
+            +OffsetDateTime fecha
+        }
+        class BajaReporteConsulta {
+            +Long chequeraId
+            +OffsetDateTime fecha
+            +String observaciones
+            +Byte egresado
+        }
+        class LegajoConsulta {
+            +String unified
+            +Integer facultadId
+            +Integer planId
+            +Integer carreraId
+        }
+        class TipoChequeraConsulta {
+            +Integer tipoChequeraId
+            +String nombre
+            +Integer claseChequeraId
+        }
+        class ClaseChequeraConsulta {
+            +Integer claseChequeraId
+            +String nombre
+            +Byte grado
+        }
     }
 
     namespace application {
@@ -64,17 +141,7 @@ classDiagram
         }
 
         class ChequerasConsultasUseCaseImpl {
-            -ChequeraSerieService chequeraSerieService
-            -BajaService bajaService
-            -PersonaKeyService personaKeyService
-            -LegajoKeyService legajoKeyService
-            -FacultadService facultadService
-            -TipoChequeraService tipoChequeraService
-            -ClaseChequeraService claseChequeraService
-            -GeograficaService geograficaService
-            -LectivoService lectivoService
-            -PlanService planService
-            -CarreraService carreraService
+            -ChequerasConsultasGateway gateway
             +carrera(Integer, Integer) ConsultaReporte
             +bajasCarrera(Integer, Integer) ConsultaReporte
             +curso(Integer) ConsultaReporte
@@ -95,10 +162,7 @@ classDiagram
 
         class ConsolidadoEmisionUseCaseImpl {
             -CuotaActivaRepository cuotaActivaRepository
-            -FacultadService facultadService
-            -LectivoService lectivoService
-            -TipoChequeraService tipoChequeraService
-            -GeograficaService geograficaService
+            -ConsolidadoCatalogoGateway catalogoGateway
             +consolidar(Integer, Integer, Integer) List~ConsolidadoEmisionChequera~
         }
 
@@ -135,6 +199,41 @@ classDiagram
         }
     }
 
+    namespace infrastructure_persistence {
+        class CuotaActivaEntity {
+            << entity >>
+        }
+        class CuotaActivaPk
+        class CuotaActivaMapper
+        class JpaCuotaActivaRepository {
+            << JpaRepository >>
+            +findAllByMesAndAnho(Integer, Integer) List~CuotaActivaEntity~
+        }
+        class JpaCuotaActivaRepositoryAdapter {
+            -JpaCuotaActivaRepository repository
+            -CuotaActivaMapper mapper
+        }
+        class ConsolidadoCatalogoGatewayAdapter {
+            -GetAllFacultadesUseCase facultades
+            -GetAllLectivosUseCase lectivos
+            -GetAllTipoChequeraUseCase tipos
+            -GetAllGeograficasUseCase geograficas
+        }
+        class ChequerasConsultasGatewayAdapter {
+            -GetChequeraSerieByFacultadUseCase chequeraSerieUseCase
+            -BajaConsultaUseCase bajaConsultaUseCase
+            -PersonaKeyQueryUseCase personaQueryUseCase
+            -LegajoKeyUseCase legajoKeyUseCase
+            -GetAllFacultadesUseCase facultades
+            -GetAllTipoChequeraUseCase tipos
+            -GetAllClaseChequeraUseCase clases
+            -GetAllGeograficasUseCase geograficas
+            -GetAllLectivosUseCase lectivos
+            -GetAllPlanUseCase planes
+            -GetAllCarreraUseCase carreras
+        }
+    }
+
     namespace external {
         class ChequeraCuotaDeudaRepository {
             << repository >>
@@ -143,75 +242,60 @@ classDiagram
             +findAllByChequeraSerieGeograficaIdAndMesAndAnhoAndBajaAndPagadoAndImporte1GreaterThan(Integer, Integer, Integer, Byte, Byte, BigDecimal) List~ChequeraCuotaDeuda~
         }
 
-        class CuotaActiva {
-            << view >>
-            +Integer facultadId
-            +Integer tipoChequeraId
-            +Long chequeraSerieId
-            +Integer productoId
-            +Integer alternativaId
-            +Integer cuotaId
+        class GetChequeraSerieByFacultadUseCase {
+            << interface >>
+            +getAllReporteByLectivoAndGeografica(Integer, Integer) List~ChequeraSerieReporte~
+            +getAllReporteByLectivo(Integer) List~ChequeraSerieReporte~
         }
 
-        class CuotaActivaRepository {
-            << repository >>
-            +findAllByMesAndAnho(Integer, Integer) List~CuotaActiva~
+        class BajaConsultaUseCase {
+            << interface >>
+            +findReporteByLectivoAndGeografica(Integer, Integer) List~BajaReporte~
         }
 
-        class ChequeraSerieService {
-            << external >>
-            +findReporteByLectivoIdAndGeograficaId(Integer, Integer) List~ChequeraSerieReporte~
-            +findReporteByLectivoId(Integer) List~ChequeraSerieReporte~
-        }
-
-        class BajaService {
-            << external >>
-            +findReporteByLectivoAndGeografica(Integer, Integer) List~BajaReporteProjection~
-        }
-
-        class PersonaKeyService {
-            << external >>
+        class PersonaKeyQueryUseCase {
+            << interface >>
             +findAllByUnifiedIn(List~String~, List~String~) List~PersonaKey~
         }
 
-        class LegajoKeyService {
-            << external >>
+        class LegajoKeyUseCase {
+            << interface >>
             +findAllByUnifiedIn(List~String~) List~LegajoKey~
         }
 
-        class FacultadService {
-            << external >>
-            +findAll() List~Facultad~
+        class GetAllFacultadesUseCase {
+            << interface >>
+            +getAll() List~Facultad~
         }
 
-        class TipoChequeraService {
-            << external >>
-            +findAll() List~TipoChequera~
+        class GetAllTipoChequeraUseCase {
+            << interface >>
+            +getAllTipoChequera() List~TipoChequera~
         }
 
-        class ClaseChequeraService {
-            << external >>
-            +findAll() List~ClaseChequera~
+        class GetAllClaseChequeraUseCase {
+            << interface >>
+            +getAllClaseChequera() List~ClaseChequera~
         }
 
-        class GeograficaService {
-            << external >>
-            +findAll() List~Geografica~
+        class GetAllGeograficasUseCase {
+            << interface >>
+            +getAllGeograficas() List~Geografica~
         }
 
-        class LectivoService {
-            << external >>
-            +findAll() List~Lectivo~
+        class GetAllLectivosUseCase {
+            << interface >>
+            +getAllLectivos() List~Lectivo~
         }
 
-        class PlanService {
-            << external >>
-            +findAll() List~Plan~
+        class GetAllPlanUseCase {
+            << interface >>
+            +getAllPlan() List~Plan~
         }
 
-        class CarreraService {
-            << external >>
-            +findAll() List~Carrera~
+        class GetAllCarreraUseCase {
+            << interface >>
+            +getAllCarrera() List~Carrera~
         }
 
         class SedeAccessValidator {
@@ -226,18 +310,20 @@ classDiagram
 
     MorosidadUseCaseImpl --> ChequeraCuotaDeudaRepository : cuotas impagas por plazo
     DeudoresPeriodoUseCaseImpl --> ChequeraCuotaDeudaRepository : cuotas impagas por mes y sede
-    ChequerasConsultasUseCaseImpl --> ChequeraSerieService : series planas del lectivo
-    ChequerasConsultasUseCaseImpl --> BajaService : bajas por lectivo y sede
-    ChequerasConsultasUseCaseImpl --> PersonaKeyService : apellido y nombre
-    ChequerasConsultasUseCaseImpl --> LegajoKeyService : plan y carrera
-    ChequerasConsultasUseCaseImpl --> FacultadService : nombre de facultad
-    ChequerasConsultasUseCaseImpl --> TipoChequeraService : nombre y clase
-    ChequerasConsultasUseCaseImpl --> ClaseChequeraService : filtro de grado
-    ChequerasConsultasUseCaseImpl --> GeograficaService : nombre de sede
-    ChequerasConsultasUseCaseImpl --> LectivoService : nombre de lectivo
-    ChequerasConsultasUseCaseImpl --> PlanService : nombre de plan
-    ChequerasConsultasUseCaseImpl --> CarreraService : nombre de carrera
+    ChequerasConsultasUseCaseImpl --> ChequerasConsultasGateway : read models y catalogos
     ChequerasConsultasUseCaseImpl ..> ConsultaReporteUtil : formatos
+    ChequerasConsultasGatewayAdapter ..|> ChequerasConsultasGateway : implements
+    ChequerasConsultasGatewayAdapter --> GetChequeraSerieByFacultadUseCase : series planas
+    ChequerasConsultasGatewayAdapter --> BajaConsultaUseCase : bajas
+    ChequerasConsultasGatewayAdapter --> PersonaKeyQueryUseCase : apellido y nombre
+    ChequerasConsultasGatewayAdapter --> LegajoKeyUseCase : plan y carrera
+    ChequerasConsultasGatewayAdapter --> GetAllFacultadesUseCase : facultades
+    ChequerasConsultasGatewayAdapter --> GetAllTipoChequeraUseCase : tipos
+    ChequerasConsultasGatewayAdapter --> GetAllClaseChequeraUseCase : clases
+    ChequerasConsultasGatewayAdapter --> GetAllGeograficasUseCase : sedes
+    ChequerasConsultasGatewayAdapter --> GetAllLectivosUseCase : lectivos
+    ChequerasConsultasGatewayAdapter --> GetAllPlanUseCase : planes
+    ChequerasConsultasGatewayAdapter --> GetAllCarreraUseCase : carreras
 
     MorosidadUseCaseImpl ..> ConsultaReporte : construye
     ChequerasConsultasUseCaseImpl ..> ConsultaReporte : construye
@@ -253,21 +339,25 @@ classDiagram
 
     ConsolidadoEmisionUseCaseImpl ..|> ConsolidadoEmisionUseCase : implements
     ConsolidadoEmisionUseCaseImpl --> CuotaActivaRepository : cuotas activas del periodo
-    ConsolidadoEmisionUseCaseImpl --> FacultadService : nombre de facultad
-    ConsolidadoEmisionUseCaseImpl --> LectivoService : nombre de lectivo
-    ConsolidadoEmisionUseCaseImpl --> TipoChequeraService : nombre de tipo
-    ConsolidadoEmisionUseCaseImpl --> GeograficaService : nombre de sede
+    ConsolidadoEmisionUseCaseImpl --> ConsolidadoCatalogoGateway : nombres de catalogos
     ConsolidadoEmisionUseCaseImpl ..> ConsolidadoEmisionChequera : construye
+    JpaCuotaActivaRepositoryAdapter ..|> CuotaActivaRepository : implements
+    JpaCuotaActivaRepositoryAdapter --> JpaCuotaActivaRepository : uses
+    JpaCuotaActivaRepositoryAdapter --> CuotaActivaMapper : uses
+    JpaCuotaActivaRepository --> CuotaActivaEntity : persists
+    CuotaActivaMapper --> CuotaActiva : maps
+    CuotaActivaMapper --> CuotaActivaEntity : maps
+    ConsolidadoCatalogoGatewayAdapter ..|> ConsolidadoCatalogoGateway : implements
 
     ConsolidadoEmisionController --> ConsolidadoEmisionUseCase : consolidado
 
     CuotaActivaRepository ..> CuotaActiva : lee
 
     note for MorosidadUseCaseImpl "Mensual: mes y anio con vencimiento1 <= hoy - plazo. Global: todo el lectivo con vencimiento1 <= hoy - plazo. Sólo cuotas no dadas de baja, no pagadas e importe1 > 0, con fila TOTAL."
-    note for ChequerasConsultasUseCaseImpl "Sólo chequeras de grado (clase.grado = 1). Resuelve nombres en bloque y ordena por facultad o curso, carrera y apellido. En bajas cruza por chequeraId con BajaReporteProjection y agrega fecha de baja, observaciones y egresado."
+    note for ChequerasConsultasUseCaseImpl "Sólo chequeras de grado (clase.grado = 1). Resuelve nombres en bloque vía ChequerasConsultasGateway (adaptador sobre puertos públicos) y ordena por facultad o curso, carrera y apellido. En bajas cruza por chequeraId con BajaReporteConsulta y agrega fecha de baja, observaciones y egresado."
     note for DeudoresPeriodoUseCaseImpl "Detalle: una fila por cuota con vencimiento e importe. Resumen: una fila por chequera con cantidad de cuotas impagas e importe total. Ambos con fila TOTAL."
-    note for ChequeraCuotaDeudaRepository "Tres derivadas con @EntityGraph sobre chequeraSerie, facultad, persona, tipoChequera, lectivo y geografica para evitar el N+1 en los reportes."
+    note for ChequeraCuotaDeudaRepository "Tres consultas Criteria con proyección plana en JpaChequeraCuotaDeudaRepositoryCustomImpl (sin @EntityGraph) para evitar el N+1 en los reportes."
     note for ConsultaReporteController "Ruta larga única /api/tesoreria/core/consultas. Cada GET tiene su hermano /xlsx, que escribe en path.files y responde con Tool.generateFile."
     note for ConsolidadoEmisionUseCaseImpl "Agrupa por facultad, lectivo, tipo y sede: emitidas y totalEmitido suman importe1 de cada cuota activa del periodo; cobradas y totalCobrado sólo cuentan cuotas con fechaPago y dias de calendario (vencimiento1 -> fechaPago) <= plazo. Un plazo nulo equivale a 0 y una cuota impaga nunca cuenta como cobrada. Los nombres se resuelven en bloque (vacio si falta el id) y las filas se ordenan por facultad, lectivo, tipo y sede."
     note for ConsolidadoEmisionController "GET /api/tesoreria/core/consultas/chequeras/consolidado/{anho}/{mes}/{plazo}, solo ruta larga. Sin @RequierePermiso: lo consume tesoreria-report, que no envia identidad de usuario; la clave chequeras.consultas.consolidado se controla en la pantalla y en el endpoint publico de report."
-    note for CuotaActiva "Vista legacy vw_cuotasActivas mapeada como entidad @Immutable con @IdClass CuotaActivaPk (facultad, tipo, serie, producto, alternativa y cuota). Solo lectura, sin DDL nuevo."
+    note for CuotaActiva "Vista vw_cuotasActivas migrada al slice consultas: dominio CuotaActiva, entidad @Immutable CuotaActivaEntity con @IdClass CuotaActivaPk, mapper, repositorio derivado y adaptador. Solo lectura, sin DDL nuevo."

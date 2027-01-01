@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloConflictException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.ports.in.*;
 import java.util.List;
 import java.util.Optional;
@@ -21,7 +22,7 @@ public class UbicacionArticuloService {
     private final GetUbicacionArticuloUseCase getUbicacionArticuloUseCase;
     private final GetUbicacionArticulosByArticuloUseCase getUbicacionArticulosByArticuloUseCase;
 
-    public List<UbicacionArticulo> findAll() {
+    public List<UbicacionArticuloDetalle> findAll() {
         return getAllUbicacionArticulosUseCase.getAll();
     }
 
@@ -30,7 +31,7 @@ public class UbicacionArticuloService {
      * tiempo (o hubo un interbloqueo), se reintenta una sola vez en una transacción nueva, que ya ve la fila
      * y la actualiza. Un segundo choque sale como 409.
      */
-    public UbicacionArticulo save(UbicacionArticulo ubicacionArticulo) {
+    public UbicacionArticuloDetalle save(UbicacionArticulo ubicacionArticulo) {
         try {
             return saveUbicacionArticuloUseCase.save(ubicacionArticulo);
         } catch (UbicacionArticuloConflictException ex) {
@@ -43,11 +44,11 @@ public class UbicacionArticuloService {
         }
     }
 
-    public List<UbicacionArticulo> findAllByArticuloId(Long articuloId) {
+    public List<UbicacionArticuloDetalle> findAllByArticuloId(Long articuloId) {
         return getUbicacionArticulosByArticuloUseCase.getByArticuloId(articuloId);
     }
 
-    public Optional<UbicacionArticulo> getByUbicacionAndArticulo(Integer ubicacionId, Long articuloId) {
+    public Optional<UbicacionArticuloDetalle> getByUbicacionAndArticulo(Integer ubicacionId, Long articuloId) {
         return getUbicacionArticuloUseCase.getByUbicacionAndArticulo(ubicacionId, articuloId);
     }
 }

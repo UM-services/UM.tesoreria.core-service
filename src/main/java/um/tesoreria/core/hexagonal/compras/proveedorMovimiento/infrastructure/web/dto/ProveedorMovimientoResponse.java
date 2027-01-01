@@ -4,11 +4,11 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import um.tesoreria.core.hexagonal.comprobante.infrastructure.web.dto.ComprobanteResponse;
-import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto.ProveedorResponse;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.web.dto.GeograficaResponse;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoArticulo;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoGeografica;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoProveedor;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -39,9 +39,9 @@ public class ProveedorMovimientoResponse {
     private Byte conCargo;
     private Byte solicitaFactura;
     private Integer geograficaId;
-    private ComprobanteResponse comprobante;
-    private ProveedorResponse proveedor;
-    private GeograficaResponse geografica;
-    private List<ProveedorArticulo> proveedorArticulos;
-    private List<ProveedorPago> ordenPagos;
+    private MovimientoComprobante comprobante;
+    private MovimientoProveedor proveedor;
+    private MovimientoGeografica geografica;
+    private List<MovimientoArticulo> proveedorArticulos;
+    private List<PagoAplicado> ordenPagos;
 }

@@ -2,7 +2,7 @@ package um.tesoreria.core.hexagonal.auth.infrastructure.persistence.mapper;
 
 import org.junit.jupiter.api.Test;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
-import um.tesoreria.core.hexagonal.usuarios.usuario.infrastructure.persistence.entity.UsuarioEntity;
+import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuthDatos;
 
 import java.time.OffsetDateTime;
 
@@ -12,48 +12,36 @@ class UsuarioAuthMapperTest {
 
     private final UsuarioAuthMapper mapper = new UsuarioAuthMapper();
 
-    private UsuarioEntity fullEntity() {
-        return UsuarioEntity.builder()
-                .userId(1L)
-                .login("externo")
-                .password("hash")
-                .nombre("Usuario Externo")
-                .geograficaId(7)
-                .imprimeChequera((byte) 1)
-                .numeroOpManual((byte) 0)
-                .habilitaOpEliminacion((byte) 1)
-                .eliminaChequera((byte) 0)
-                .modificaChequera((byte) 1)
-                .lastLog(OffsetDateTime.parse("2026-01-01T00:00:00Z"))
-                .googleMail("externo@um.edu.ar")
-                .activo((byte) 1)
-                .administrador((byte) 1)
-                .usuarioExterno((byte) 1)
-                .build();
+    private UsuarioAuthDatos fullDatos() {
+        return new UsuarioAuthDatos(1L, "externo", "hash", "Usuario Externo", null, 7,
+                (byte) 1, (byte) 0, (byte) 1, (byte) 0, (byte) 1,
+                OffsetDateTime.parse("2026-01-01T00:00:00Z"), "externo@um.edu.ar",
+                (byte) 1, (byte) 1, (byte) 1, (byte) 0);
     }
 
     @Test
     void toDomainModel_loadsAllFieldsIncludingFlags() {
-        UsuarioEntity entity = fullEntity();
+        UsuarioAuthDatos datos = fullDatos();
 
-        UsuarioAuth domain = mapper.toDomainModel(entity);
+        UsuarioAuth domain = mapper.toDomainModel(datos);
 
         assertThat(domain).isNotNull();
-        assertThat(domain.getUserId()).isEqualTo(entity.getUserId());
-        assertThat(domain.getLogin()).isEqualTo(entity.getLogin());
-        assertThat(domain.getPassword()).isEqualTo(entity.getPassword());
-        assertThat(domain.getNombre()).isEqualTo(entity.getNombre());
-        assertThat(domain.getGeograficaId()).isEqualTo(entity.getGeograficaId());
-        assertThat(domain.getImprimeChequera()).isEqualTo(entity.getImprimeChequera());
-        assertThat(domain.getNumeroOpManual()).isEqualTo(entity.getNumeroOpManual());
-        assertThat(domain.getHabilitaOpEliminacion()).isEqualTo(entity.getHabilitaOpEliminacion());
-        assertThat(domain.getEliminaChequera()).isEqualTo(entity.getEliminaChequera());
-        assertThat(domain.getModificaChequera()).isEqualTo(entity.getModificaChequera());
-        assertThat(domain.getLastLog()).isEqualTo(entity.getLastLog());
-        assertThat(domain.getGoogleMail()).isEqualTo(entity.getGoogleMail());
-        assertThat(domain.getActivo()).isEqualTo(entity.getActivo());
-        assertThat(domain.getAdministrador()).isEqualTo(entity.getAdministrador());
-        assertThat(domain.getUsuarioExterno()).isEqualTo(entity.getUsuarioExterno());
+        assertThat(domain.getUserId()).isEqualTo(datos.userId());
+        assertThat(domain.getLogin()).isEqualTo(datos.login());
+        assertThat(domain.getPassword()).isEqualTo(datos.password());
+        assertThat(domain.getNombre()).isEqualTo(datos.nombre());
+        assertThat(domain.getGeograficaId()).isEqualTo(datos.geograficaId());
+        assertThat(domain.getImprimeChequera()).isEqualTo(datos.imprimeChequera());
+        assertThat(domain.getNumeroOpManual()).isEqualTo(datos.numeroOpManual());
+        assertThat(domain.getHabilitaOpEliminacion()).isEqualTo(datos.habilitaOpEliminacion());
+        assertThat(domain.getEliminaChequera()).isEqualTo(datos.eliminaChequera());
+        assertThat(domain.getModificaChequera()).isEqualTo(datos.modificaChequera());
+        assertThat(domain.getLastLog()).isEqualTo(datos.lastLog());
+        assertThat(domain.getGoogleMail()).isEqualTo(datos.googleMail());
+        assertThat(domain.getActivo()).isEqualTo(datos.activo());
+        assertThat(domain.getAdministrador()).isEqualTo(datos.administrador());
+        assertThat(domain.getUsuarioExterno()).isEqualTo(datos.usuarioExterno());
+        assertThat(domain.getDebeCambiarClave()).isEqualTo(datos.debeCambiarClave());
     }
 
     @Test

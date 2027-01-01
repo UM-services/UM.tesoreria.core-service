@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo CompraPedidoSecuencia (v6.3.0)
+title: Arquitectura Hexagonal - Módulo CompraPedidoSecuencia (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -14,12 +14,18 @@ flowchart TD
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        Adp["CompraPedidoSecuenciaRepositoryAdapter<br/>ReservaCorrelativoAnual (lock pesimista)"]
+        Adp["CompraPedidoSecuenciaRepositoryAdapter<br/>ReservarCorrelativoAnualUseCase (puerto público)<br/>lock pesimista propio"]
         Tabla["tabla compra_pedido_secuencia<br/>una fila por ejercicio"]
+        Repo["JpaCompraPedidoSecuenciaRepository<br/>findWithLockByEjercicioId"]
+        Ent["CompraPedidoSecuenciaEntity<br/>(entidad local, sin interfaz cruzada)"]
     end
 
-    subgraph Callers ["Consumidor"]
-        Ped["CompraPedidoService.enviar<br/>misma transacción"]
+    subgraph Correlativo ["compras/correlativo"]
+        Port["ReservarCorrelativoAnualUseCase<br/>+ ReservarCorrelativoAnualUseCaseImpl<br/>asegura fila en REQUIRES_NEW y<br/>luego incrementa con lock"]
+    end
+
+    subgraph Callers ["Consumidores"]
+        Ped["CompraPedidoService.enviar<br/>(vía CompraPedidoSecuenciaGatewayAdapter,<br/>misma transacción)"]
     end
 
     Ped --> Svc
@@ -29,6 +35,9 @@ flowchart TD
     UC --> IN
     UC --> OUT
     Adp --> OUT
+    Adp --> Port
+    Adp --> Repo
+    Repo --> Ent
     Adp --> Tabla
 
     style IN fill:#f3e5f5
@@ -38,4 +47,7 @@ flowchart TD
     style Exc fill:#e8f5e8
     style Adp fill:#fff3e0
     style Tabla fill:#fff3e0
+    style Repo fill:#fff3e0
+    style Ent fill:#fff3e0
+    style Port fill:#fce4ec
     style Ped fill:#fce4ec

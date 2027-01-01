@@ -1,0 +1,49 @@
+---
+title: Arquitectura Hexagonal - Módulo TipoPagoFecha (Fase 5 parte 3a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class TipoPagoFecha
+        class TipoPagoFechaAcreditacion
+        class TipoPagoFechaPago
+        class TipoPagoFechaRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class TipoPagoFechaService
+        class TipoPagoFechaAcreditacionService
+    }
+
+    namespace infrastructure {
+        class TipoPagoFechaController
+        class TipoPagoFechaResponse
+        class TipoPagoFechaDtoMapper
+        class TipoPagoFechaAcreditacionEntity
+        class TipoPagoFechaPagoEntity
+        class TipoPagoFechaMapper
+        class JpaTipoPagoFechaAcreditacionRepository
+        class JpaTipoPagoFechaPagoRepository
+        class TipoPagoFechaRepositoryAdapter
+    }
+
+    TipoPagoFechaController --> TipoPagoFechaService
+    TipoPagoFechaController --> TipoPagoFechaDtoMapper
+    TipoPagoFechaDtoMapper --> TipoPagoFechaResponse
+    TipoPagoFechaDtoMapper --> TipoPagoFecha
+    TipoPagoFechaService --> TipoPagoFechaRepository
+    TipoPagoFechaService --> TipoPagoFecha
+    TipoPagoFechaAcreditacionService --> TipoPagoFechaRepository
+    TipoPagoFechaAcreditacionService --> TipoPagoFechaAcreditacion
+    TipoPagoFechaRepositoryAdapter ..|> TipoPagoFechaRepository
+    TipoPagoFechaRepositoryAdapter --> JpaTipoPagoFechaAcreditacionRepository
+    TipoPagoFechaRepositoryAdapter --> JpaTipoPagoFechaPagoRepository
+    TipoPagoFechaRepositoryAdapter --> TipoPagoFechaMapper
+    JpaTipoPagoFechaAcreditacionRepository --> TipoPagoFechaAcreditacionEntity
+    JpaTipoPagoFechaPagoRepository --> TipoPagoFechaPagoEntity
+    TipoPagoFechaMapper --> TipoPagoFechaAcreditacion
+    TipoPagoFechaMapper --> TipoPagoFechaPago

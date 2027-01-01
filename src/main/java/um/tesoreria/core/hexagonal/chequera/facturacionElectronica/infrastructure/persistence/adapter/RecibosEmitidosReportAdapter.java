@@ -3,7 +3,7 @@ package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructu
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.RecibosEmitidosReportPort;
-import um.tesoreria.core.service.facade.SheetService;
+import um.tesoreria.core.hexagonal.sheet.domain.ports.in.SheetUseCase;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -16,7 +16,7 @@ import java.time.ZoneOffset;
 @RequiredArgsConstructor
 public class RecibosEmitidosReportAdapter implements RecibosEmitidosReportPort {
 
-    private final SheetService sheetService;
+    private final SheetUseCase sheetService;
 
     @Override
     public byte[] generar(LocalDate fechaDesde, LocalDate fechaHasta) {

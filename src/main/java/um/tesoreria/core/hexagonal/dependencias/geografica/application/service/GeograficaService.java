@@ -10,11 +10,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.GeograficaLectivo;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetAllGeograficasUseCase;
+import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaLectivoByLectivoUseCase;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficaByIdUseCase;
 import um.tesoreria.core.hexagonal.dependencias.geografica.domain.ports.in.GetGeograficasBySedeUseCase;
-import um.tesoreria.core.model.view.GeograficaLectivo;
-import um.tesoreria.core.service.view.GeograficaLectivoService;
 
 /**
  * @author daniel
@@ -24,10 +24,10 @@ import um.tesoreria.core.service.view.GeograficaLectivoService;
 @RequiredArgsConstructor
 public class GeograficaService {
 
-	private final GeograficaLectivoService geograficaLectivoService;
 	private final GetAllGeograficasUseCase getAllGeograficasUseCase;
 	private final GetGeograficasBySedeUseCase getGeograficasBySedeUseCase;
 	private final GetGeograficaByIdUseCase getGeograficaByIdUseCase;
+	private final GetGeograficaLectivoByLectivoUseCase getGeograficaLectivoByLectivoUseCase;
 
 	public List<Geografica> findAll() {
 		return getAllGeograficasUseCase.getAllGeograficas();
@@ -41,7 +41,7 @@ public class GeograficaService {
 	}
 
 	public List<GeograficaLectivo> findAllByLectivoId(Integer lectivoId) {
-		return geograficaLectivoService.findAllByLectivoId(lectivoId);
+		return getGeograficaLectivoByLectivoUseCase.getByLectivoId(lectivoId);
 	}
 
 	public Optional<Geografica> findByGeograficaId(Integer geograficaId) {

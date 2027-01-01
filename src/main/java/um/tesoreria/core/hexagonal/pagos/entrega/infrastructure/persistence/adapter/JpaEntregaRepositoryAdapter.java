@@ -7,6 +7,7 @@ import um.tesoreria.core.hexagonal.pagos.entrega.domain.ports.out.EntregaReposit
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.mapper.EntregaMapper;
 import um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.persistence.repository.JpaEntregaRepository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,26 +15,54 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class JpaEntregaRepositoryAdapter implements EntregaRepository {
 
-    private final JpaEntregaRepository jpaEntregaRepository;
-    private final EntregaMapper entregaMapper;
+    private final JpaEntregaRepository jpaRepository;
+    private final EntregaMapper mapper;
 
     @Override
     public Optional<Entrega> findById(Long entregaId) {
-        return jpaEntregaRepository.findById(entregaId).map(entregaMapper::toDomain);
+        return jpaRepository.findById(entregaId).map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<Entrega> findByEntregaId(Long entregaId) {
+        return jpaRepository.findByEntregaId(entregaId).map(mapper::toDomain);
     }
 
     @Override
     public List<Entrega> findAllByEntregaIdIn(List<Long> entregaIds) {
-        if (entregaIds == null || entregaIds.isEmpty()) {
-            return List.of();
-        }
-        return jpaEntregaRepository.findAllByEntregaIdIn(entregaIds).stream()
-                .map(entregaMapper::toDomain)
-                .toList();
+        if (entregaIds == null || entregaIds.isEmpty()) return List.of();
+        return jpaRepository.findAllByEntregaIdIn(entregaIds).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Entrega> findAllByEntregaIdInOrderByFechaContableAscOrdenContableAsc(List<Long> entregaIds) {
+        if (entregaIds == null || entregaIds.isEmpty()) return List.of();
+        return jpaRepository.findAllByEntregaIdInOrderByFechaContableAscOrdenContableAsc(entregaIds).stream()
+                .map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Entrega> findAllByEntregaIdInAndAnuladaOrderByFechaContableAscOrdenContableAsc(
+            List<Long> entregaIds, Byte anulada) {
+        if (entregaIds == null || entregaIds.isEmpty()) return List.of();
+        return jpaRepository
+                .findAllByEntregaIdInAndAnuladaOrderByFechaContableAscOrdenContableAsc(entregaIds, anulada).stream()
+                .map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public java.util.Optional<Integer> findMaxOrdenContableByFecha(OffsetDateTime fechaContable) {
+        return jpaRepository.findFirstByFechaContableOrderByOrdenContableDesc(fechaContable)
+                .map(entity -> entity.getOrdenContable());
     }
 
     @Override
     public Entrega save(Entrega entrega) {
-        return entregaMapper.toDomain(jpaEntregaRepository.save(entregaMapper.toEntity(entrega)));
+        return mapper.toDomain(jpaRepository.save(mapper.toEntity(entrega)));
+    }
+
+    @Override
+    public void deleteByEntregaId(Long entregaId) {
+        jpaRepository.deleteByEntregaId(entregaId);
     }
 }

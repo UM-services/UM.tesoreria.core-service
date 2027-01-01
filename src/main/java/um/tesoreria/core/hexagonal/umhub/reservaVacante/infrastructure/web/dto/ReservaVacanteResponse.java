@@ -2,7 +2,6 @@ package um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
-import um.tesoreria.core.util.Jsonifier;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -11,6 +10,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
+@ToString
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -30,7 +30,4 @@ public class ReservaVacanteResponse {
     private LocalDateTime created;
     private LocalDateTime updated;
 
-    public String jsonify() {
-        return Jsonifier.builder(this).build();
-    }
 }

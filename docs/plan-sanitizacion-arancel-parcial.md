@@ -433,5 +433,4 @@ BD posterior                -> sin cambios (el endpoint no persiste)
 Antes de la recarga (mismo flujo), la referencia traía `importe1 = 190000` y la respuesta era
 `importe3 = 190000` — es decir, el cálculo es el mismo; lo que cambió fueron los datos de `chequera_cuota`.
 
-Clases Kotlin relevantes que pueden faltar al compilar incremental (hacer `mvn -q -DskipTests clean compile`
-si aparece "class file for X not found"): `um.tesoreria.core.kotlin.model.*`.
+Nota histórica: las clases Kotlin que podían faltar al compilar incremental (`um.tesoreria.core.kotlin.model.*`) fueron migradas a Java el 2026-12-19; ya no existen fuentes `.kt` ni dependencias Kotlin en el proyecto.

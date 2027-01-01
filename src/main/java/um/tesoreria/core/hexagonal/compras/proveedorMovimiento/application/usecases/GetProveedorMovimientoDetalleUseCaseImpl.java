@@ -4,22 +4,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.AnulacionComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.PagoAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoDetalle;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoDetalleUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoPagosGateway;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
-import um.tesoreria.core.kotlin.model.ProveedorValor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
-import um.tesoreria.core.service.EntregaDetalleService;
-import um.tesoreria.core.service.ProveedorPagoService;
-import um.tesoreria.core.service.ProveedorValorService;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Detalle de un comprobante de proveedor: pagos aplicados cuando es una factura,
@@ -31,9 +28,8 @@ import java.util.Objects;
 public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMovimientoDetalleUseCase {
 
     private final ProveedorMovimientoRepository repository;
-    private final ProveedorPagoService proveedorPagoService;
-    private final ProveedorValorService proveedorValorService;
-    private final EntregaDetalleService entregaDetalleService;
+    private final ProveedorMovimientoPagosGateway pagosGateway;
+    private final CostosAsignadosRepository costosAsignadosRepository;
 
     @Override
     public ProveedorMovimientoDetalle getProveedorMovimientoDetalle(Long proveedorMovimientoId) {
@@ -42,17 +38,15 @@ public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMov
 
         boolean esOrdenPago = ComprobanteFormato.esOrdenPago(movimiento);
 
-        List<ProveedorPago> pagos = esOrdenPago
+        List<PagoAplicado> pagos = esOrdenPago
                 ? List.of()
-                : proveedorPagoService.findAllByFactura(proveedorMovimientoId);
+                : proveedorPagosDeFactura(proveedorMovimientoId);
 
-        List<ValorMovimiento> valores = esOrdenPago
+        List<ValorAplicado> valores = esOrdenPago
                 ? valoresDeOrdenPago(proveedorMovimientoId)
                 : List.of();
 
-        boolean tieneCostos = !entregaDetalleService
-                .findAllByProveedorMovimientoId(proveedorMovimientoId)
-                .isEmpty();
+        boolean tieneCostos = costosAsignadosRepository.existsByProveedorMovimientoId(proveedorMovimientoId);
 
         return ProveedorMovimientoDetalle.builder()
                 .proveedorMovimientoId(proveedorMovimientoId)
@@ -66,11 +60,41 @@ public class GetProveedorMovimientoDetalleUseCaseImpl implements GetProveedorMov
                 .build();
     }
 
-    private List<ValorMovimiento> valoresDeOrdenPago(Long proveedorMovimientoId) {
-        return proveedorValorService.findAllByProveedorMovimientoId(proveedorMovimientoId).stream()
-                .map(ProveedorValor::getValorMovimiento)
-                .filter(Objects::nonNull)
+    private List<PagoAplicado> proveedorPagosDeFactura(Long proveedorMovimientoId) {
+        return pagosGateway.findPagosByFactura(proveedorMovimientoId).stream()
+                .map(pago -> {
+                    ProveedorMovimiento orden = pago.getProveedorMovimientoIdPago() == null ? null
+                            : repository.findById(pago.getProveedorMovimientoIdPago()).orElse(null);
+                    PagoAplicado.OrdenPagoResumen resumen = orden == null ? null
+                            : new PagoAplicado.OrdenPagoResumen(
+                                    orden.getProveedorMovimientoId(),
+                                    orden.getProveedorId(),
+                                    orden.getNombreBeneficiario(),
+                                    orden.getComprobanteId(),
+                                    orden.getComprobante() != null ? orden.getComprobante().getDescripcion() : "",
+                                    orden.getFechaComprobante(),
+                                    orden.getPrefijo(),
+                                    orden.getNumeroComprobante(),
+                                    orden.getImporte(),
+                                    orden.getCancelado(),
+                                    orden.getFechaAnulacion());
+                    return PagoAplicado.builder()
+                            .proveedorPagoId(pago.getProveedorPagoId())
+                            .proveedorMovimientoIdPago(pago.getProveedorMovimientoIdPago())
+                            .proveedorMovimientoIdFactura(pago.getProveedorMovimientoIdFactura())
+                            .importeAplicado(pago.getImporteAplicado())
+                            .fechaPago(pago.getFechaPago())
+                            .trazaContable(pago.getTrazaContable())
+                            .created(pago.getCreated())
+                            .updated(pago.getUpdated())
+                            .ordenPago(resumen)
+                            .build();
+                })
                 .toList();
+    }
+
+    private List<ValorAplicado> valoresDeOrdenPago(Long proveedorMovimientoId) {
+        return pagosGateway.findValoresByProveedorMovimientoId(proveedorMovimientoId);
     }
 
     private ProveedorMovimientoResumen toResumen(ProveedorMovimiento movimiento, boolean tieneCostos) {

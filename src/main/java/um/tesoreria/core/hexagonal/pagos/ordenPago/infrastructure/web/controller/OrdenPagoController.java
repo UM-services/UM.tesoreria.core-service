@@ -10,8 +10,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import um.tesoreria.core.configuration.security.RequierePermiso;
-import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
-import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPagoValidacionException;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.application.service.OrdenPagoService;
@@ -33,7 +31,6 @@ public class OrdenPagoController {
 
     private final OrdenPagoService ordenPagoService;
     private final OrdenPagoDtoMapper mapper;
-    private final ProveedorService proveedorService;
     private final NotificacionOrdenPagoPort notificacionOrdenPagoPort;
 
     @ExceptionHandler(OrdenPagoValidacionException.class)
@@ -46,7 +43,7 @@ public class OrdenPagoController {
         return ResponseEntity.unprocessableEntity().body(body);
     }
 
-    @ExceptionHandler({OrdenPagoException.class, ProveedorMovimientoException.class})
+    @ExceptionHandler(OrdenPagoException.class)
     public ResponseEntity<Map<String, Object>> noEncontrado(RuntimeException ex) {
         return ResponseEntity.status(404).body(Map.of(
                 "status", 404,
@@ -85,21 +82,7 @@ public class OrdenPagoController {
         if (request.proveedorId() == null) {
             return;
         }
-        proveedorService.getByProveedorId(request.proveedorId()).ifPresent(proveedor -> {
-            boolean cambio = false;
-            if (request.emailProveedor() != null && !request.emailProveedor().isBlank()
-                    && !request.emailProveedor().equals(proveedor.getEmail())) {
-                proveedor.setEmail(request.emailProveedor());
-                cambio = true;
-            }
-            if (request.emailInterno() != null && !request.emailInterno().isBlank()
-                    && !request.emailInterno().equals(proveedor.getEmailInterno())) {
-                proveedor.setEmailInterno(request.emailInterno());
-                cambio = true;
-            }
-            if (cambio) {
-                proveedorService.update(proveedor.getProveedorId(), proveedor);
-            }
-        });
+        ordenPagoService.actualizarCorreosProveedor(request.proveedorId(), request.emailProveedor(),
+                request.emailInterno());
     }
 }

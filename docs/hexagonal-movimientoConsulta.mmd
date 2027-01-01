@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - MovimientoConsulta (v12.12.0)
+title: Arquitectura Hexagonal - MovimientoConsulta (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -7,6 +7,9 @@ flowchart TD
         AD[AsientoDiario<br/>fecha, orden, líneas y totales]
         LN[LineaDiario<br/>línea con nombres resueltos]
         RC[RangoContable<br/>día de calendario recibido]
+        LM[LineaMovimiento<br/>línea de movcon sin asociaciones]
+        CR[CuentaResumen<br/>ComprobanteResumen<br/>ProveedorResumen]
+        MG[MovimientoConsultaGateway<br/>puerto de salida]
         UCP[ConsultarLibroDiarioUseCase<br/>Puerto de Entrada]
         UCA[ConsultarAsientoUseCase<br/>Puerto de Entrada]
         UCN[ConsultarNoCuadradosUseCase<br/>Puerto de Entrada]
@@ -29,11 +32,11 @@ flowchart TD
         EX[MovimientoConsultaException<br/>FECHAS_REQUERIDAS, FECHA_FUERA_DE_RANGO, CUERPO_INVALIDO, PARAMETRO_INVALIDO,<br/>DESDE_POSTERIOR, RANGO_DEMASIADO_LARGO, DEMASIADOS_MOVIMIENTOS,<br/>ORDEN_INVALIDO, ASIENTO_INEXISTENTE]
     end
 
-    subgraph Otros ["Servicios de otros slices"]
-        CMS[CuentaMovimientoService<br/>contable/cuentaMovimiento]
-        CS[CuentaService<br/>contable/cuenta]
-        COS[ComprobanteService<br/>comprobante]
-        PS[ProveedorService<br/>compras/proveedor]
+    subgraph Otros ["Puertos públicos de apoyo"]
+        CMS["CountByFechaContableUseCase<br/>FindLineasByFechaContableUseCase<br/>FindLineasByAsientoUseCase<br/>(contable/cuentaMovimiento)"]
+        CS["GetCuentasByNumeroCuentaInUseCase<br/>(contable/cuenta)"]
+        COS["GetAllComprobantesUseCase<br/>(comprobante)"]
+        PS["GetNombresByProveedorIdsUseCase<br/>(compras/proveedor)"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
@@ -43,6 +46,7 @@ flowchart TD
         Req[RangoFechasRequest<br/>desde y hasta sin pasar a UTC]
         Resp[LibroDiarioResponse<br/>AsientoDiarioResponse, LineaDiarioResponse<br/>AsientosNoCuadradosResponse, AsientoNoCuadradoResponse<br/>MovimientosContablesResponse, LineaMovimientoContableResponse]
         Err[MovimientoConsultaErrorResponse<br/>status, error, codigo, message]
+        GA[MovimientoConsultaGatewayAdapter<br/>compone puertos públicos]
     end
 
     CC -->|usa| Svc
@@ -59,7 +63,8 @@ flowchart TD
     LEC -->|usa| RC
     LEC -->|usa| TOP
     LEC -->|lanza| EX
-    LEC -->|cuenta y lee hasta tope + 1| CMS
+    LEC -->|cuenta y lee hasta tope + 1| MG
+    MG -->|devuelve| LM
     Svc -->|ejecuta| UCN
     UC3 -->|implementa| UCN
     UC3 -->|lee el rango| LEC
@@ -77,14 +82,21 @@ flowchart TD
     UC2 -->|implementa| UCA
     UC2 -->|usa| RC
     UC2 -->|lanza| EX
-    UC2 -->|líneas del asiento| CMS
+    UC2 -->|líneas del asiento| MG
     UC2 -->|arma el asiento| ARM
     UC2 -->|produce| AD
-    ARM -->|nombres de cuenta| CS
-    ARM -->|descripción de comprobante| COS
-    ARM -->|razón social y CUIT por id| PS
+    ARM -->|nombres de cuenta| MG
+    ARM -->|descripción de comprobante| MG
+    ARM -->|razón social y CUIT por id| MG
+    ARM -->|consume| CR
     LD -->|contiene| AD
     AD -->|contiene| LN
+
+    GA -->|implementa| MG
+    GA -->|consume| CMS
+    GA -->|consume| CS
+    GA -->|consume| COS
+    GA -->|consume| PS
 
     DM -->|convierte| LD
     DM -->|convierte| Resp
@@ -93,6 +105,8 @@ flowchart TD
     style AD fill:#e1f5fe
     style LN fill:#e1f5fe
     style RC fill:#e1f5fe
+    style LM fill:#e1f5fe
+    style CR fill:#e1f5fe
     style UCP fill:#f3e5f5
     style UCA fill:#f3e5f5
     style UC2 fill:#fff3e0
@@ -113,3 +127,4 @@ flowchart TD
     style CC fill:#e8f5e8
     style EH fill:#e8f5e8
     style DM fill:#e8f5e8
+    style GA fill:#e8f5e8

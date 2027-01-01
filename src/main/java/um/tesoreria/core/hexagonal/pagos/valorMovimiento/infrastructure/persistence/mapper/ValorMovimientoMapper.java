@@ -26,6 +26,8 @@ public class ValorMovimientoMapper {
                 .fechaContable(domain.fechaContable())
                 .ordenContable(domain.ordenContable())
                 .letras(domain.letras())
+                .fechaContableAnulacion(domain.fechaContableAnulacion())
+                .ordenContableAnulacion(domain.ordenContableAnulacion())
                 .build();
     }
 
@@ -47,6 +49,10 @@ public class ValorMovimientoMapper {
                 entity.getReemplazo(),
                 entity.getFechaContable(),
                 entity.getOrdenContable(),
-                entity.getLetras());
+                entity.getLetras(),
+                entity.getFechaContableAnulacion(),
+                entity.getOrdenContableAnulacion(),
+                entity.getCreated(),
+                entity.getUpdated());
     }
 }

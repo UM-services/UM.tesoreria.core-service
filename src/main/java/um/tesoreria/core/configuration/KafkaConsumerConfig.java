@@ -69,10 +69,7 @@ public class KafkaConsumerConfig {
         // explícitas (abajo). Dejarlas acá era una trampa: un ErrorHandlingDeserializer
         // instanciado por Kafka, sin delegate configurado, falla al deserializar.
 
-        JsonMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                .findAndAddModules()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build();
+        JsonMapper objectMapper = kafkaJsonMapper();
 
         /*
          * El contrato del topic es el JSON del evento, no el nombre de clase Java del productor.
@@ -84,6 +81,14 @@ public class KafkaConsumerConfig {
         var errorHandlingDeserializer = new ErrorHandlingDeserializer<>(jsonDeserializer);
 
         return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), errorHandlingDeserializer);
+    }
+
+    private static JsonMapper kafkaJsonMapper() {
+        return JsonMapper.builder()
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .findAndAddModules()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
     }
 
     @Bean
@@ -105,10 +110,7 @@ public class KafkaConsumerConfig {
         // Igual que en el consumer de pagos: las instancias se pasan al factory, no se declaran
         // clases en las props.
 
-        JsonMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                .findAndAddModules()
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build();
+        JsonMapper objectMapper = kafkaJsonMapper();
         var jsonDeserializer = new JacksonJsonDeserializer<NotificacionResultadoEvent>(
                 NotificacionResultadoEvent.class, objectMapper, false);
         var errorHandlingDeserializer = new ErrorHandlingDeserializer<>(jsonDeserializer);

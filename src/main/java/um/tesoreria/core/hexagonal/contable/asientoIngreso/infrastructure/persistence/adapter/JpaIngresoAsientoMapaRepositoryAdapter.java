@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoRegistro;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.IngresoAsientoMapaRepository;
-import um.tesoreria.core.model.IngresoAsiento;
-import um.tesoreria.core.repository.IngresoAsientoRepository;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persistence.entity.IngresoAsientoEntity;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.infrastructure.persistence.repository.JpaIngresoAsientoRepository;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -18,7 +18,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class JpaIngresoAsientoMapaRepositoryAdapter implements IngresoAsientoMapaRepository {
 
-    private final IngresoAsientoRepository repository;
+    private final JpaIngresoAsientoRepository repository;
 
     @Override
     public Optional<AsientoIngresoRegistro> findByFechaAndTipoPago(OffsetDateTime fecha, Integer tipoPagoId) {
@@ -32,13 +32,14 @@ public class JpaIngresoAsientoMapaRepositoryAdapter implements IngresoAsientoMap
 
     @Override
     public AsientoIngresoRegistro create(OffsetDateTime fecha, Integer tipoPagoId, Integer ordenContable) {
-        IngresoAsiento entity = new IngresoAsiento(null, tipoPagoId, fecha, ordenContable);
+        IngresoAsientoEntity entity = IngresoAsientoEntity.builder()
+                .tipoPagoId(tipoPagoId).fechaContable(fecha).ordenContable(ordenContable).build();
         return toDomain(repository.saveAndFlush(entity));
     }
 
     @Override
     public AsientoIngresoRegistro updateOrden(AsientoIngresoRegistro registro, Integer ordenContable) {
-        IngresoAsiento entity = repository.findById(registro.getId())
+        IngresoAsientoEntity entity = repository.findById(registro.getId())
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el mapa ingreso_asiento " + registro.getId()));
         entity.setOrdenContable(ordenContable);
@@ -58,7 +59,7 @@ public class JpaIngresoAsientoMapaRepositoryAdapter implements IngresoAsientoMap
         }
     }
 
-    private AsientoIngresoRegistro toDomain(IngresoAsiento entity) {
+    private AsientoIngresoRegistro toDomain(IngresoAsientoEntity entity) {
         return AsientoIngresoRegistro.builder()
                 .id(entity.getIngresoAsientoId())
                 .fechaContable(entity.getFechaContable())

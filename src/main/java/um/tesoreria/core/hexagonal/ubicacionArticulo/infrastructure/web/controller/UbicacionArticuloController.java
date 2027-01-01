@@ -22,6 +22,7 @@ import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.Ubica
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.exception.UbicacionArticuloValidationException;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.application.service.UbicacionArticuloService;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticulo;
+import um.tesoreria.core.hexagonal.ubicacionArticulo.domain.model.UbicacionArticuloDetalle;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.dto.UbicacionArticuloRequest;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.dto.UbicacionArticuloResponse;
 import um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.mapper.UbicacionArticuloDtoMapper;
@@ -77,7 +78,7 @@ public class UbicacionArticuloController {
     @PostMapping("/")
     public ResponseEntity<UbicacionArticuloResponse> save(@RequestBody UbicacionArticuloRequest request) {
         UbicacionArticulo domain = mapper.toDomain(request);
-        UbicacionArticulo saved = service.save(domain);
+        UbicacionArticuloDetalle saved = service.save(domain);
         return ResponseEntity.ok(mapper.toResponse(saved));
     }
 

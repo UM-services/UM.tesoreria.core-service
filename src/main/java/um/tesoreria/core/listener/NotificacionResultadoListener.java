@@ -6,7 +6,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.event.NotificacionResultadoEvent;
 import um.tesoreria.core.hexagonal.chequera.envio.application.service.EnvioJobService;
-import um.tesoreria.core.service.PersonaSuspendidoService;
+import um.tesoreria.core.hexagonal.personas.personaSuspendido.domain.ports.in.PersonaSuspendidoUseCase;
 
 /**
  * Consume el resultado del envío publicado por {@code tesoreria-sender}.
@@ -28,7 +28,7 @@ public class NotificacionResultadoListener {
     private static final String TIPO_PERSONA_SUSPENDIDO = "PERSONA_SUSPENDIDO";
     private static final String TIPO_CHEQUERA = "CHEQUERA";
 
-    private final PersonaSuspendidoService personaSuspendidoService;
+    private final PersonaSuspendidoUseCase personaSuspendidoService;
     private final EnvioJobService envioJobService;
 
     @KafkaListener(topics = "notificacion-resultado", groupId = "tesoreria-core-group",

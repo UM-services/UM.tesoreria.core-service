@@ -3,31 +3,25 @@ package um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.appli
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadPerfil.application.service.CompraAutoridadPerfilService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadPerfil.domain.model.CompraAutoridadPerfil;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.application.exception.CompraAutoridadUsuarioException;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.model.CompraAutoridadUsuarioAsignacion;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.model.LimiteAutorizacion;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.model.PerfilAutoridadResumen;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.ports.in.AsignarAutoridadUsuarioUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.ports.in.GetAsignacionesUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.ports.in.GetPerfilIdsByUsuarioUseCase;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.ports.in.QuitarAutoridadUsuarioUseCase;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraReferencia.application.service.CompraReferenciaService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraReferencia.domain.model.CompraReferencia;
-import um.tesoreria.core.hexagonal.usuarios.usuario.application.service.UsuarioService;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.domain.ports.out.CompraAutoridadUsuarioGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Fachada de la autoridad por monto.
  *
- * <p>Composición cross-slice en la capa de aplicación (mismo patrón que
- * {@code CompraPedidoService}): compone los perfiles de autoridad ({@code compraAutoridadPerfil})
- * y la referencia del ejercicio ({@code compraReferencia}) con la asignación usuario ↔ perfil,
- * que vive en este slice. Los dominios de cada slice permanecen puros.</p>
+ * <p>La persistencia usuario ↔ perfil vive en este slice; los perfiles, la referencia del
+ * ejercicio y los datos mínimos del usuario se resuelven por el gateway outbound sobre los
+ * puertos públicos de sus slices dueños.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -37,11 +31,7 @@ public class CompraAutoridadUsuarioService {
     private final QuitarAutoridadUsuarioUseCase quitarAutoridadUsuarioUseCase;
     private final GetPerfilIdsByUsuarioUseCase getPerfilIdsByUsuarioUseCase;
     private final GetAsignacionesUseCase getAsignacionesUseCase;
-
-    // Excepción cross-slice autorizada: composición de slices del subdominio "pedidos".
-    private final CompraAutoridadPerfilService compraAutoridadPerfilService;
-    private final CompraReferenciaService compraReferenciaService;
-    private final UsuarioService usuarioService;
+    private final CompraAutoridadUsuarioGateway gateway;
 
     @Transactional
     public void asignar(Integer usuarioId, Long autoridadPerfilId) {
@@ -51,7 +41,7 @@ public class CompraAutoridadUsuarioService {
         if (autoridadPerfilId == null) {
             throw new CompraAutoridadUsuarioException("autoridadPerfilId es requerido");
         }
-        compraAutoridadPerfilService.findById(autoridadPerfilId)
+        gateway.findPerfil(autoridadPerfilId)
                 .orElseThrow(() -> new CompraAutoridadUsuarioException(
                         "No existe el perfil de autoridad con id: " + autoridadPerfilId));
         asignarAutoridadUsuarioUseCase.asignar(usuarioId, autoridadPerfilId);
@@ -76,14 +66,13 @@ public class CompraAutoridadUsuarioService {
     public List<CompraAutoridadUsuarioAsignacion> getAsignaciones() {
         return getAsignacionesUseCase.getAsignaciones().stream()
                 .map(asignacion -> {
-                    Usuario usuario = usuarioService.findByUserId(asignacion.usuarioId().longValue())
-                            .orElse(null);
+                    var usuario = gateway.findUsuario(asignacion.usuarioId().longValue()).orElse(null);
                     return new CompraAutoridadUsuarioAsignacion(
                             asignacion.usuarioId(),
                             asignacion.autoridadPerfilId(),
-                            usuario != null ? usuario.getLogin() : null,
-                            usuario != null ? usuario.getNombre() : null,
-                            usuario != null ? usuario.getActivo() : null);
+                            usuario != null ? usuario.login() : null,
+                            usuario != null ? usuario.nombre() : null,
+                            usuario != null ? usuario.activo() : null);
                 })
                 .toList();
     }
@@ -100,22 +89,22 @@ public class CompraAutoridadUsuarioService {
         if (ejercicioId == null) {
             throw new CompraAutoridadUsuarioException("ejercicioId es requerido");
         }
-        List<CompraAutoridadPerfil> perfiles = getPerfilIdsByUsuarioUseCase.getPerfilIds(usuarioId).stream()
-                .map(compraAutoridadPerfilService::findById)
-                .flatMap(Optional::stream)
+        List<PerfilAutoridadResumen> perfiles = getPerfilIdsByUsuarioUseCase.getPerfilIds(usuarioId).stream()
+                .map(gateway::findPerfil)
+                .flatMap(java.util.Optional::stream)
                 .filter(this::esActivo)
                 .toList();
         if (perfiles.isEmpty()) {
             return new LimiteAutorizacion(usuarioId, ejercicioId, null, null,
                     BigDecimal.ZERO, false, false);
         }
-        boolean ilimitado = perfiles.stream().anyMatch(perfil -> perfil.getMultiplico() == null);
+        boolean ilimitado = perfiles.stream().anyMatch(perfil -> perfil.multiplico() == null);
         Integer multiplico = ilimitado ? null : perfiles.stream()
-                .map(CompraAutoridadPerfil::getMultiplico)
+                .map(PerfilAutoridadResumen::multiplico)
                 .max(Integer::compareTo)
                 .orElse(null);
-        BigDecimal referencia = compraReferenciaService.getByEjercicioId(ejercicioId)
-                .map(CompraReferencia::getImporte)
+        BigDecimal referencia = gateway.findReferencia(ejercicioId)
+                .map(ref -> ref.importe())
                 .orElse(null);
         BigDecimal limite = (!ilimitado && referencia != null && multiplico != null)
                 ? referencia.multiply(BigDecimal.valueOf(multiplico))
@@ -123,8 +112,8 @@ public class CompraAutoridadUsuarioService {
         return new LimiteAutorizacion(usuarioId, ejercicioId, multiplico, referencia, limite, ilimitado, true);
     }
 
-    private boolean esActivo(CompraAutoridadPerfil perfil) {
-        return perfil.getActivo() != null && perfil.getActivo() == 1;
+    private boolean esActivo(PerfilAutoridadResumen perfil) {
+        return perfil.activo() != null && perfil.activo() == 1;
     }
 
 }

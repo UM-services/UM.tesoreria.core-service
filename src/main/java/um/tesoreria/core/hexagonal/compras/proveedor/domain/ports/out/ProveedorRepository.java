@@ -1,7 +1,9 @@
 package um.tesoreria.core.hexagonal.compras.proveedor.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorDatosFacturaPendiente;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorPagina;
 import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorSearch;
 
 import java.util.Collection;
@@ -20,7 +22,9 @@ public interface ProveedorRepository {
     Optional<Proveedor> findLast();
     List<Proveedor> findAll();
     List<ProveedorNombre> findNombresByProveedorIdIn(Collection<Integer> proveedorIds);
-    um.tesoreria.core.model.PaginatedResponse<Proveedor> findAllPaginated(int page, int size);
+
+    List<ProveedorDatosFacturaPendiente> findDatosFacturaPendienteByProveedorIdIn(Collection<Integer> proveedorIds);
+    ProveedorPagina findAllPaginated(int page, int size);
     List<ProveedorSearch> findAllByStrings(List<String> conditions);
     Optional<Proveedor> update(Integer proveedorId, Proveedor proveedor);
     boolean deleteById(Integer proveedorId);

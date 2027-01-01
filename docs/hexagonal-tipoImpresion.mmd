@@ -1,0 +1,48 @@
+---
+title: Arquitectura Hexagonal - TipoImpresion (Fase 5 parte 5b-2, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class TipoImpresion
+        class TipoImpresionUseCase {
+            << interface >>
+        }
+        class TipoImpresionRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class TipoImpresionService
+        class TipoImpresionException
+    }
+
+    namespace infrastructure {
+        class TipoImpresionEntity
+        class TipoImpresionMapper
+        class JpaTipoImpresionRepository
+        class JpaTipoImpresionRepositoryAdapter
+    }
+
+    namespace estadoChequera {
+        class TipoImpresionNombrePort {
+            << interface >>
+        }
+        class TipoImpresionNombreAdapter
+    }
+
+    TipoImpresionService ..|> TipoImpresionUseCase
+    TipoImpresionService --> TipoImpresionRepository
+    TipoImpresionService --> TipoImpresionException
+    TipoImpresionRepository --> TipoImpresion
+    JpaTipoImpresionRepositoryAdapter ..|> TipoImpresionRepository
+    JpaTipoImpresionRepositoryAdapter --> JpaTipoImpresionRepository
+    JpaTipoImpresionRepositoryAdapter --> TipoImpresionMapper
+    JpaTipoImpresionRepository --> TipoImpresionEntity
+    TipoImpresionMapper --> TipoImpresionEntity
+    TipoImpresionMapper --> TipoImpresion
+    TipoImpresionNombreAdapter ..|> TipoImpresionNombrePort
+    TipoImpresionNombreAdapter --> TipoImpresionUseCase

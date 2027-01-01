@@ -16,6 +16,7 @@ import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.persistence
 import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.persistence.mapper.EjercicioMapper;
 import um.tesoreria.core.hexagonal.contable.ejercicio.infrastructure.persistence.repository.JpaEjercicioRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -25,6 +26,16 @@ public class JpaEjercicioRepositoryAdapter implements EjercicioRepository {
     private final JpaEjercicioRepository jpaRepository;
     private final EjercicioMapper mapper;
     private final EntityManager entityManager;
+
+    @Override
+    public List<Ejercicio> findAll() {
+        return jpaRepository.findAllByOrderByEjercicioIdDesc().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public Optional<Ejercicio> findLast() {
+        return jpaRepository.findFirstByOrderByEjercicioIdDesc().map(mapper::toDomain);
+    }
 
     // específico de MySQL: revisar al migrar a Postgres. @Lock(PESSIMISTIC_WRITE) es JPA estándar,
     // pero depende del dialecto MySQL57Dialect (Hibernate 7 genera FOR UPDATE OF, que MySQL 5.7 rechaza).

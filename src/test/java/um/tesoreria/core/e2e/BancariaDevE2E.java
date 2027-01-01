@@ -24,8 +24,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.controller.BancariaController;
-import um.tesoreria.core.controller.BancariaExceptionAdvice;
+import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.controller.BancariaController;
+import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.advice.BancariaExceptionAdvice;
 import um.tesoreria.core.hexagonal.compras.proveedor.application.usecases.GetProveedorByIdUseCaseImpl;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.adapter.JpaProveedorRepositoryAdapter;
 import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.mapper.ProveedorMapper;
@@ -35,6 +35,7 @@ import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.Create
 import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.DeleteBancariaUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.GetBancariaByIdUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.GetBancariaUsoUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.FindAllBancariasUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.bancaria.application.usecases.UpdateBancariaUseCaseImpl;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.Bancaria;
 import um.tesoreria.core.hexagonal.contable.bancaria.domain.model.BancariaCambios;
@@ -48,13 +49,13 @@ import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.persistence.
 import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.persistence.mapper.BancariaMapper;
 import um.tesoreria.core.hexagonal.contable.bancaria.infrastructure.web.mapper.BancariaDtoMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.application.usecases.GetCuentaByNumeroCuentaUseCaseImpl;
+import um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.in.GetCuentaByNumeroCuentaUseCase;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.mapper.CuentaMapper;
 import um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.repository.JpaCuentaRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.application.service.EscrituraHistorialService;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.adapter.JpaEscrituraHistorialRepositoryAdapter;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.persistence.mapper.EscrituraHistorialMapper;
 import um.tesoreria.core.hexagonal.gestion.escrituraHistorial.infrastructure.serialization.JacksonEscrituraValorSerializer;
-import um.tesoreria.core.service.BancariaService;
 
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;
@@ -108,9 +109,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         GetBancariaByIdUseCaseImpl.class, GetBancariaUsoUseCaseImpl.class, JpaBancariaRepositoryAdapter.class,
         BancariaMapper.class, BancariaUsoAdapter.class, BancariaHistorialAdapter.class, BancariaReferenciasAdapter.class,
         GetCuentaByNumeroCuentaUseCaseImpl.class, JpaCuentaRepositoryAdapter.class, CuentaMapper.class,
-        um.tesoreria.core.service.view.CuentaSearchService.class,
+        um.tesoreria.core.hexagonal.contable.cuenta.domain.ports.out.CuentaSearchRepository.class,
         GetProveedorByIdUseCaseImpl.class, JpaProveedorRepositoryAdapter.class, ProveedorMapper.class,
-        BancariaDtoMapper.class, BancariaService.class, EscrituraHistorialService.class,
+        FindAllBancariasUseCaseImpl.class, BancariaDtoMapper.class, EscrituraHistorialService.class,
         JpaEscrituraHistorialRepositoryAdapter.class, EscrituraHistorialMapper.class,
         JacksonEscrituraValorSerializer.class, BancariaDevE2E.Config.class})
 class BancariaDevE2E {
@@ -151,7 +152,8 @@ class BancariaDevE2E {
     @Autowired BancariaHistorialAdapter historial;
     @Autowired BancariaUsoAdapter usoAdapter;
     @Autowired BancariaReferenciasAdapter referencias;
-    @Autowired BancariaService legacy;
+    @Autowired FindAllBancariasUseCaseImpl findAll;
+    @Autowired GetCuentaByNumeroCuentaUseCase getCuentaUseCase;
     @Autowired TransactionOperations transaction;
     @Autowired EntityManager entityManager;
 
@@ -256,7 +258,7 @@ class BancariaDevE2E {
             limpiarPropio(db);
         }
         SQL.clear();
-        http = MockMvcBuilders.standaloneSetup(new BancariaController(legacy, obtener, uso, crear, editar, borrar, dtoMapper))
+        http = MockMvcBuilders.standaloneSetup(new BancariaController(findAll, obtener, uso, crear, editar, borrar, dtoMapper, getCuentaUseCase))
                 .setControllerAdvice(new BancariaExceptionAdvice()).build();
     }
 
@@ -690,6 +692,11 @@ class BancariaDevE2E {
     /** Mutante: lee sin bloqueo la cuenta; el resto delega en el adaptador real. */
     BancariaRepository mutante() {
         return new BancariaRepository() {
+            @Override
+            public java.util.List<Bancaria> findAll() {
+                return repositorio.findAll();
+            }
+
             @Override
             public java.util.Optional<Bancaria> findByBancariaId(Long id) {
                 return repositorio.findByBancariaId(id);

@@ -2,15 +2,14 @@ package um.tesoreria.core.hexagonal.usuarios.rol.application.usecases;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.model.Permiso;
-import um.tesoreria.core.hexagonal.usuarios.permiso.domain.ports.in.GetAllPermisosUseCase;
 import um.tesoreria.core.hexagonal.usuarios.rol.application.exception.RolManifestException;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.PermisoCatalogo;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.Rol;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.RolSemilla;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.model.SyncRolesResultado;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.CatalogoPermisosGateway;
+import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.RolPermisoSyncGateway;
 import um.tesoreria.core.hexagonal.usuarios.rol.domain.ports.out.RolRepository;
-import um.tesoreria.core.hexagonal.usuarios.rolPermiso.domain.model.RolPermiso;
-import um.tesoreria.core.hexagonal.usuarios.rolPermiso.domain.ports.out.RolPermisoRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,18 +27,18 @@ import static org.mockito.Mockito.when;
 class SyncRolesUseCaseImplTest {
 
     private RolRepository rolRepository;
-    private RolPermisoRepository rolPermisoRepository;
-    private GetAllPermisosUseCase getAllPermisosUseCase;
+    private RolPermisoSyncGateway rolPermisoGateway;
+    private CatalogoPermisosGateway catalogoPermisosGateway;
     private SyncRolesUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         rolRepository = mock(RolRepository.class);
-        rolPermisoRepository = mock(RolPermisoRepository.class);
-        getAllPermisosUseCase = mock(GetAllPermisosUseCase.class);
-        useCase = new SyncRolesUseCaseImpl(rolRepository, rolPermisoRepository, getAllPermisosUseCase);
+        rolPermisoGateway = mock(RolPermisoSyncGateway.class);
+        catalogoPermisosGateway = mock(CatalogoPermisosGateway.class);
+        useCase = new SyncRolesUseCaseImpl(rolRepository, rolPermisoGateway, catalogoPermisosGateway);
 
-        when(getAllPermisosUseCase.getAllPermisos()).thenReturn(List.of(
+        when(catalogoPermisosGateway.findAll()).thenReturn(List.of(
                 permiso(1L, "chequeras.eliminar"),
                 permiso(2L, "chequeras.imprimir"),
                 permiso(3L, "compras.gastos")));
@@ -50,17 +49,14 @@ class SyncRolesUseCaseImplTest {
             }
             return rol;
         });
-        when(rolPermisoRepository.findAllByRolId(anyLong())).thenReturn(List.of());
+        when(rolPermisoGateway.findPermisoIdsByRolId(anyLong())).thenReturn(List.of());
     }
 
-    private Permiso permiso(Long id, String clave) {
-        return Permiso.builder()
+    private PermisoCatalogo permiso(Long id, String clave) {
+        return PermisoCatalogo.builder()
                 .permisoId(id)
                 .aplicacion("TESORERIA")
                 .clave(clave)
-                .modulo(clave.substring(0, clave.indexOf('.')))
-                .descripcion(clave)
-                .activo((byte) 1)
                 .build();
     }
 
@@ -74,10 +70,6 @@ class SyncRolesUseCaseImplTest {
                 .build();
     }
 
-    private RolPermiso asignacion(Long rolId, Long permisoId) {
-        return RolPermiso.builder().rolId(rolId).permisoId(permisoId).build();
-    }
-
     @Test
     void rolNuevoSeCreaConSusPermisos() {
         SyncRolesResultado resultado = useCase.sync(
@@ -87,8 +79,8 @@ class SyncRolesUseCaseImplTest {
         assertThat(resultado.getRolesCreados()).containsExactly("TESORERIA::OPERADOR_CHEQUERAS");
         assertThat(resultado.getPermisosAgregados()).isEqualTo(2);
         verify(rolRepository).save(any(Rol.class));
-        verify(rolPermisoRepository, times(2)).save(any(RolPermiso.class));
-        verify(rolPermisoRepository, never()).deleteByRolIdAndPermisoId(anyLong(), anyLong());
+        verify(rolPermisoGateway, times(2)).add(anyLong(), anyLong());
+        verify(rolPermisoGateway, never()).remove(anyLong(), anyLong());
     }
 
     @Test
@@ -97,7 +89,7 @@ class SyncRolesUseCaseImplTest {
                 List.of(semilla("ADMIN_TESORERIA", "*")), false);
 
         assertThat(resultado.getPermisosAgregados()).isEqualTo(3);
-        verify(rolPermisoRepository, times(3)).save(any(RolPermiso.class));
+        verify(rolPermisoGateway, times(3)).add(anyLong(), anyLong());
     }
 
     @Test
@@ -112,8 +104,8 @@ class SyncRolesUseCaseImplTest {
         when(rolRepository.findByAplicacionAndNombre("TESORERIA", "OPERADOR_CHEQUERAS"))
                 .thenReturn(Optional.of(existente));
         // Tiene compras.gastos (3), que no está declarado: debe quitarse.
-        when(rolPermisoRepository.findAllByRolId(10L))
-                .thenReturn(List.of(asignacion(10L, 3L)));
+        when(rolPermisoGateway.findPermisoIdsByRolId(10L))
+                .thenReturn(List.of(3L));
 
         SyncRolesResultado resultado = useCase.sync(
                 List.of(semilla("OPERADOR_CHEQUERAS", "chequeras.*")), false);
@@ -123,7 +115,7 @@ class SyncRolesUseCaseImplTest {
         assertThat(resultado.getPermisosAgregados()).isEqualTo(2);
         assertThat(resultado.getPermisosQuitados()).isEqualTo(1);
         verify(rolRepository).save(existente);
-        verify(rolPermisoRepository).deleteByRolIdAndPermisoId(10L, 3L);
+        verify(rolPermisoGateway).remove(10L, 3L);
     }
 
     @Test
@@ -143,7 +135,7 @@ class SyncRolesUseCaseImplTest {
 
         assertThat(resultado.getRolesAgregados()).isEqualTo(1);
         assertThat(resultado.getPermisosAgregados()).isZero();
-        verify(rolPermisoRepository, never()).save(any(RolPermiso.class));
+        verify(rolPermisoGateway, never()).add(anyLong(), anyLong());
     }
 
     @Test
@@ -155,7 +147,7 @@ class SyncRolesUseCaseImplTest {
         assertThat(resultado.getRolesAgregados()).isEqualTo(1);
         assertThat(resultado.getPermisosAgregados()).isEqualTo(2);
         verify(rolRepository, never()).save(any(Rol.class));
-        verify(rolPermisoRepository, never()).save(any(RolPermiso.class));
+        verify(rolPermisoGateway, never()).add(anyLong(), anyLong());
     }
 
     @Test
@@ -171,6 +163,6 @@ class SyncRolesUseCaseImplTest {
                 List.of(semilla("OPERADOR_CHEQUERAS", "chequeras.eliminar")), false);
 
         assertThat(resultado.getPermisosAgregados()).isEqualTo(1);
-        verify(rolPermisoRepository).save(any(RolPermiso.class));
+        verify(rolPermisoGateway).add(anyLong(), anyLong());
     }
 }

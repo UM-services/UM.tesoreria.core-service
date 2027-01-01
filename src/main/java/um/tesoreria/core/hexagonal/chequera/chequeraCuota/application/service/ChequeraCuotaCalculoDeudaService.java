@@ -3,20 +3,12 @@ package um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.exception.FacultadException;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
-import um.tesoreria.core.hexagonal.lectivo.application.exception.LectivoException;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.exception.TipoChequeraException;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.chequeraTotal.domain.model.ChequeraTotal;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaChequera;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.DeudaData;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaReferenciaGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.out.ChequeraCuotaRepository;
-import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudaChequeraDto;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,43 +24,46 @@ import java.util.stream.Collectors;
 public class ChequeraCuotaCalculoDeudaService implements CalculateDeudaUseCase {
 
     private final ChequeraCuotaRepository repository;
-    private final FacultadService facultadService;
-    private final TipoChequeraService tipoChequeraService;
-    private final LectivoService lectivoService;
+    private final ChequeraCuotaReferenciaGateway referenciaGateway;
 
     @Override
-    public DeudaChequeraDto calculateDeuda(ChequeraSerie serie) {
+    public DeudaChequera calculateDeuda(SerieDeuda serie) {
         if (serie == null) {
             return createDefaultDeudaChequera(null, null, null);
         }
 
-        DeudaData deudaData = repository.findDeudaData(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
-        Optional<ChequeraCuota> cuota1 = repository.findCuota1(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
+        DeudaData deudaData = repository.findDeudaData(serie.facultadId(), serie.tipoChequeraId(),
+                serie.chequeraSerieId(), serie.alternativaId());
+        Optional<ChequeraCuota> cuota1 = repository.findCuota1(serie.facultadId(), serie.tipoChequeraId(),
+                serie.chequeraSerieId(), serie.alternativaId());
 
         return calculateDeudaInternal(serie, deudaData, cuota1, false);
     }
 
     @Override
-    public DeudaChequeraDto calculateDeudaExtended(ChequeraSerie serie) {
+    public DeudaChequera calculateDeudaExtended(SerieDeuda serie) {
         if (serie == null) {
             return createDefaultDeudaChequera(null, null, null);
         }
 
-        DeudaData deudaData = repository.findDeudaData(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
-        Optional<ChequeraCuota> cuota1 = repository.findCuota1(serie.getFacultadId(), serie.getTipoChequeraId(), serie.getChequeraSerieId(), serie.getAlternativaId());
+        DeudaData deudaData = repository.findDeudaData(serie.facultadId(), serie.tipoChequeraId(),
+                serie.chequeraSerieId(), serie.alternativaId());
+        Optional<ChequeraCuota> cuota1 = repository.findCuota1(serie.facultadId(), serie.tipoChequeraId(),
+                serie.chequeraSerieId(), serie.alternativaId());
 
         return calculateDeudaInternal(serie, deudaData, cuota1, true);
     }
 
-    private DeudaChequeraDto calculateDeudaInternal(ChequeraSerie serie, DeudaData deudaData, Optional<ChequeraCuota> cuota1, boolean extended) {
+    private DeudaChequera calculateDeudaInternal(SerieDeuda serie, DeudaData deudaData,
+                                                 Optional<ChequeraCuota> cuota1, boolean extended) {
         Map<String, BigDecimal> pagosMap = deudaData.getPagos().stream()
                 .collect(Collectors.toMap(
-                        ChequeraPago::getCuotaKey,
-                        ChequeraPago::getImporte,
+                        DeudaData.DeudaPago::getCuotaKey,
+                        DeudaData.DeudaPago::getImporte,
                         (existing, replacement) -> existing));
 
         BigDecimal total = deudaData.getTotals().stream()
-                .map(ChequeraTotal::getTotal)
+                .map(DeudaData.DeudaTotal::getTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         OffsetDateTime vencimiento1Cuota1 = null;
@@ -78,7 +73,6 @@ public class ChequeraCuotaCalculoDeudaService implements CalculateDeudaUseCase {
             importa1Cuota1 = cuota1.get().getImporte1();
         }
 
-        // Calculate Deuda
         var deudaInfo = deudaData.getCuotas().stream()
                 .map(cuota -> {
                     BigDecimal pagoAplicado = pagosMap.getOrDefault(cuota.cuotaKey(), BigDecimal.ZERO);
@@ -100,60 +94,51 @@ public class ChequeraCuotaCalculoDeudaService implements CalculateDeudaUseCase {
         String lectivoNombre = "";
 
         if (extended) {
-            try {
-                facultadNombre = facultadService.findByFacultadId(serie.getFacultadId()).getNombre();
-            } catch (FacultadException e) {
-                // Ignore
-            }
-            try {
-                tipoChequeraNombre = tipoChequeraService.findByTipoChequeraId(serie.getTipoChequeraId()).getNombre();
-            } catch (TipoChequeraException e) {
-                // Ignore
-            }
-            try {
-                lectivoNombre = lectivoService.findByLectivoId(serie.getLectivoId()).getNombre();
-            } catch (LectivoException e) {
-                // Ignore
-            }
+            facultadNombre = referenciaGateway.findFacultadNombre(serie.facultadId()).orElse("");
+            tipoChequeraNombre = referenciaGateway.findTipoChequeraNombre(serie.tipoChequeraId()).orElse("");
+            lectivoNombre = referenciaGateway.findLectivoNombre(serie.lectivoId()).orElse("");
         }
 
-        return new DeudaChequeraDto(
-                serie.getPersonaId(),
-                serie.getDocumentoId(),
-                serie.getFacultadId(),
-                facultadNombre,
-                serie.getTipoChequeraId(),
-                tipoChequeraNombre,
-                serie.getChequeraSerieId(),
-                serie.getLectivoId(),
-                lectivoNombre,
-                serie.getAlternativaId(),
-                total,
-                deudaInfo.getKey(), // Deuda
-                deudaInfo.getValue(), // Cuotas
-                serie.getChequeraId(),
-                vencimiento1Cuota1,
-                importa1Cuota1);
+        return DeudaChequera.builder()
+                .personaId(serie.personaId())
+                .documentoId(serie.documentoId())
+                .facultadId(serie.facultadId())
+                .facultad(facultadNombre)
+                .tipochequeraId(serie.tipoChequeraId())
+                .tipochequera(tipoChequeraNombre)
+                .chequeraserieId(serie.chequeraSerieId())
+                .lectivoId(serie.lectivoId())
+                .lectivo(lectivoNombre)
+                .alternativaId(serie.alternativaId())
+                .total(total)
+                .deuda(deudaInfo.getKey())
+                .cuotas(deudaInfo.getValue())
+                .chequeraId(serie.chequeraId())
+                .vencimiento1(vencimiento1Cuota1)
+                .importe1(importa1Cuota1)
+                .build();
     }
 
-    private DeudaChequeraDto createDefaultDeudaChequera(Integer facultadId, Integer tipoChequeraId,
-                                                        Long chequeraSerieId) {
-        return new DeudaChequeraDto(
-                BigDecimal.ZERO,
-                0,
-                facultadId,
-                "", tipoChequeraId,
-                "",
-                chequeraSerieId,
-                0,
-                "",
-                1,
-                BigDecimal.ZERO,
-                new BigDecimal(1000000),
-                1000,
-                null,
-                OffsetDateTime.now(),
-                BigDecimal.ZERO);
+    private DeudaChequera createDefaultDeudaChequera(Integer facultadId, Integer tipoChequeraId,
+                                                     Long chequeraSerieId) {
+        return DeudaChequera.builder()
+                .personaId(BigDecimal.ZERO)
+                .documentoId(0)
+                .facultadId(facultadId)
+                .facultad("")
+                .tipochequeraId(tipoChequeraId)
+                .tipochequera("")
+                .chequeraserieId(chequeraSerieId)
+                .lectivoId(0)
+                .lectivo("")
+                .alternativaId(1)
+                .total(BigDecimal.ZERO)
+                .deuda(new BigDecimal(1000000))
+                .cuotas(1000)
+                .chequeraId(null)
+                .vencimiento1(OffsetDateTime.now())
+                .importe1(BigDecimal.ZERO)
+                .build();
     }
 
 }

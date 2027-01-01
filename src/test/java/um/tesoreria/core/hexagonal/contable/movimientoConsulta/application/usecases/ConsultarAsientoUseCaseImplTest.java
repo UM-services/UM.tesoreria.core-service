@@ -5,19 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.compras.proveedor.application.service.ProveedorService;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorNombre;
-import um.tesoreria.core.hexagonal.comprobante.application.service.ComprobanteService;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.contable.cuenta.application.service.CuentaService;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.LineaMovimiento;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.exception.MovimientoConsultaException.Codigo;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.application.service.ArmadoAsientos;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.AsientoDiario;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ComprobanteResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.CuentaResumen;
 import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaDiario;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.LineaMovimiento;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.model.ProveedorResumen;
+import um.tesoreria.core.hexagonal.contable.movimientoConsulta.domain.ports.out.MovimientoConsultaGateway;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -41,24 +38,20 @@ class ConsultarAsientoUseCaseImplTest {
     static final OffsetDateTime DIA = OffsetDateTime.parse("2025-03-01T00:00:00Z");
     static final OffsetDateTime DIA_SIGUIENTE = OffsetDateTime.parse("2025-03-02T00:00:00Z");
 
-    @Mock CuentaMovimientoService cuentaMovimientoService;
-    @Mock CuentaService cuentaService;
-    @Mock ComprobanteService comprobanteService;
-    @Mock ProveedorService proveedorService;
+    @Mock MovimientoConsultaGateway gateway;
 
     ConsultarAsientoUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new ConsultarAsientoUseCaseImpl(cuentaMovimientoService,
-                new ArmadoAsientos(cuentaService, comprobanteService, proveedorService));
-        lenient().when(comprobanteService.findAll()).thenReturn(List.of(
-                Comprobante.builder().comprobanteId(3).descripcion("Factura B").build()));
-        lenient().when(cuentaService.findAllByNumeroCuentaIn(anyList())).thenReturn(List.of(
-                Cuenta.builder().numeroCuenta(new BigDecimal("11101010001")).nombre("Caja").build(),
-                Cuenta.builder().numeroCuenta(new BigDecimal("21101010001")).nombre("Proveedores").build()));
-        lenient().when(proveedorService.getNombres(anyCollection())).thenReturn(List.of(
-                new ProveedorNombre(7, "Proveedor Siete", "30-70000007-1")));
+        useCase = new ConsultarAsientoUseCaseImpl(gateway, new ArmadoAsientos(gateway));
+        lenient().when(gateway.findComprobantes()).thenReturn(List.of(
+                new ComprobanteResumen(3, "Factura B")));
+        lenient().when(gateway.findCuentas(anyList())).thenReturn(List.of(
+                new CuentaResumen(new BigDecimal("11101010001"), "Caja"),
+                new CuentaResumen(new BigDecimal("21101010001"), "Proveedores")));
+        lenient().when(gateway.findProveedores(anyCollection())).thenReturn(List.of(
+                new ProveedorResumen(7, "Proveedor Siete", "30-70000007-1")));
     }
 
     static LineaMovimiento linea(long id, int item, String cuenta, int debita, String importe, Integer proveedorId) {
@@ -68,7 +61,7 @@ class ConsultarAsientoUseCaseImplTest {
 
     @Test
     void devuelveLasLineasConNombresYTotales() {
-        when(cuentaMovimientoService.findLineasByAsiento(DIA, DIA_SIGUIENTE, 4)).thenReturn(List.of(
+        when(gateway.findLineasByAsiento(DIA, DIA_SIGUIENTE, 4)).thenReturn(List.of(
                 linea(1, 1, "11101010001", 1, "100.10", 7),
                 linea(2, 2, "21101010001", 0, "60.05", 0),
                 linea(3, 3, "21101010001", 0, "40.05", null)));
@@ -90,24 +83,26 @@ class ConsultarAsientoUseCaseImplTest {
 
     @Test
     void tomaElDiaDeCalendarioConCualquierHoraYOffset() {
-        when(cuentaMovimientoService.findLineasByAsiento(DIA, DIA_SIGUIENTE, 4))
+        when(gateway.findLineasByAsiento(DIA, DIA_SIGUIENTE, 4))
                 .thenReturn(List.of(linea(1, 1, "11101010001", 1, "1.00", null)));
 
         useCase.consultarAsiento(OffsetDateTime.parse("2025-03-01T00:00:00-03:00"), 4);
         useCase.consultarAsiento(OffsetDateTime.parse("2025-03-01T21:30:00-03:00"), 4);
         useCase.consultarAsiento(OffsetDateTime.parse("2025-03-01T15:00:00Z"), 4);
 
-        verify(cuentaMovimientoService, times(3)).findLineasByAsiento(DIA, DIA_SIGUIENTE, 4);
+        verify(gateway, times(3)).findLineasByAsiento(DIA, DIA_SIGUIENTE, 4);
     }
 
     @Test
     void asientoSinLineasEsInexistente() {
-        when(cuentaMovimientoService.findLineasByAsiento(any(), any(), eq(9))).thenReturn(List.of());
+        when(gateway.findLineasByAsiento(any(), any(), eq(9))).thenReturn(List.of());
 
         assertThatThrownBy(() -> useCase.consultarAsiento(DIA, 9))
                 .isInstanceOf(MovimientoConsultaException.class)
                 .extracting("codigo").isEqualTo(Codigo.ASIENTO_INEXISTENTE);
-        verifyNoInteractions(cuentaService, comprobanteService, proveedorService);
+        verify(gateway, org.mockito.Mockito.never()).findCuentas(any());
+        verify(gateway, org.mockito.Mockito.never()).findComprobantes();
+        verify(gateway, org.mockito.Mockito.never()).findProveedores(any());
     }
 
     @Test
@@ -117,14 +112,14 @@ class ConsultarAsientoUseCaseImplTest {
                     .isInstanceOf(MovimientoConsultaException.class)
                     .extracting("codigo").isEqualTo(Codigo.ORDEN_INVALIDO);
         }
-        verifyNoInteractions(cuentaMovimientoService);
+        verifyNoInteractions(gateway);
     }
 
     @Test
     void sinFechaEsFechasRequeridas() {
         assertThatThrownBy(() -> useCase.consultarAsiento(null, 1))
                 .extracting("codigo").isEqualTo(Codigo.FECHAS_REQUERIDAS);
-        verifyNoInteractions(cuentaMovimientoService);
+        verifyNoInteractions(gateway);
     }
 
     @Test
@@ -133,6 +128,6 @@ class ConsultarAsientoUseCaseImplTest {
                 .extracting("codigo").isEqualTo(Codigo.FECHA_FUERA_DE_RANGO);
         assertThatThrownBy(() -> useCase.consultarAsiento(OffsetDateTime.parse("9999-12-31T00:00:00Z"), 1))
                 .extracting("codigo").isEqualTo(Codigo.FECHA_FUERA_DE_RANGO);
-        verifyNoInteractions(cuentaMovimientoService);
+        verifyNoInteractions(gateway);
     }
 }

@@ -7,13 +7,6 @@ import org.springframework.transaction.support.TransactionOperations;
 import um.tesoreria.core.audit.AuditBulkScope;
 import um.tesoreria.core.audit.AuditBulkService;
 import um.tesoreria.core.audit.BulkContext;
-import um.tesoreria.core.exception.EjercicioBloqueadoException;
-import um.tesoreria.core.exception.EjercicioException;
-import um.tesoreria.core.exception.FacultadPagoCuentaException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.exception.AsientoException;
-import um.tesoreria.core.hexagonal.contable.asiento.application.service.AsientoService;
-import um.tesoreria.core.hexagonal.contable.asiento.domain.ports.in.ReservarOrdenContableUseCase;
-import um.tesoreria.core.hexagonal.contable.asiento.infrastructure.persistence.entity.AsientoEntity;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception.AsientoIngresoException;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.exception.AsientoIngresoException.Codigo;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.application.service.AsientoIngresoCatalogo;
@@ -28,21 +21,21 @@ import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.ClaveSer
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.CuentaFaltante;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.LineaChequeraPagoAsiento;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.PagoIngreso;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.AsientoIngresoAsiento;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.EjercicioIngreso;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.ItemAsientoIngreso;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.model.MovimientoIngreso;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.in.RegenerarAsientoIngresoUseCase;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoGateway;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.AsientoIngresoReferenciaRepository;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.ChequeraPagoAsientoEscrituraRepository;
+import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.FacultadPagoCuentaPort;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.IngresoAsientoMapaRepository;
 import um.tesoreria.core.hexagonal.contable.asientoIngreso.domain.ports.out.IngresoItemRepository;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.application.service.CuentaMovimientoService;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.model.dto.ItemAsientoDto;
-import um.tesoreria.core.model.dto.PagoDto;
-import um.tesoreria.core.service.EjercicioService;
-import um.tesoreria.core.service.FacultadPagoCuentaService;
-import um.tesoreria.core.service.facade.PagoService;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,13 +66,9 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
     private final IngresoAsientoMapaRepository mapaRepository;
     private final IngresoItemRepository ingresoItemRepository;
     private final ChequeraPagoAsientoEscrituraRepository chequeraPagoAsientoRepository;
-    private final PagoService pagoService;
-    private final ReservarOrdenContableUseCase reservarOrdenContable;
-    private final AsientoService asientoService;
-    private final CuentaMovimientoService cuentaMovimientoService;
-    private final FacultadPagoCuentaService facultadPagoCuentaService;
+    private final AsientoIngresoGateway gateway;
+    private final FacultadPagoCuentaPort facultadPagoCuentaPort;
     private final AsientoIngresoReferenciaRepository referenciaRepository;
-    private final EjercicioService ejercicioService;
     private final AsientoIngresoCatalogo catalogo;
     private final AsientoIngresoResumenBuilder resumenBuilder;
     private final AuditBulkService auditBulkService;
@@ -105,37 +94,31 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
                 ? Map.of()
                 : resolverCuentasImputacion(pagos);
 
-        try {
-            return Objects.requireNonNull(transaction.execute(status -> {
-                try (AuditBulkScope ignored = auditBulkService.begin(
-                        BulkContext.of("asiento-ingreso", null, null, null))) {
-                    if (sinMovimientos) {
-                        return limpiarSinMovimientos(normalizada, tipoPagoId);
-                    }
-                    return ejecutar(normalizada, tipoPagoId, pagos, cuentasDebe, lectivos,
-                            cuentasImputacion, ingresoItems);
+        return Objects.requireNonNull(transaction.execute(status -> {
+            try (AuditBulkScope ignored = auditBulkService.begin(
+                    BulkContext.of("asiento-ingreso", null, null, null))) {
+                if (sinMovimientos) {
+                    return limpiarSinMovimientos(normalizada, tipoPagoId);
                 }
-            }));
-        } catch (EjercicioBloqueadoException e) {
-            throw new AsientoIngresoException(Codigo.EJERCICIO_BLOQUEADO,
-                    "El ejercicio de la fecha " + normalizada.toLocalDate() + " está bloqueado");
-        }
+                return ejecutar(normalizada, tipoPagoId, pagos, cuentasDebe, lectivos,
+                        cuentasImputacion, ingresoItems);
+            }
+        }));
     }
 
     private void validarEjercicio(OffsetDateTime fecha) {
-        try {
-            if (ejercicioService.findByFecha(fecha).getBloqueado() == 1) {
-                throw new AsientoIngresoException(Codigo.EJERCICIO_BLOQUEADO,
-                        "El ejercicio de la fecha " + fecha.toLocalDate() + " está bloqueado");
-            }
-        } catch (EjercicioException e) {
-            throw new AsientoIngresoException(Codigo.EJERCICIO_INEXISTENTE,
-                    "No hay ejercicio para la fecha " + fecha.toLocalDate());
+        var dia = fecha.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
+        EjercicioIngreso ejercicio = gateway.findEjercicioByFecha(dia)
+                .orElseThrow(() -> new AsientoIngresoException(Codigo.EJERCICIO_INEXISTENTE,
+                        "No hay ejercicio para la fecha " + fecha.toLocalDate()));
+        if (ejercicio.bloqueado() != null && ejercicio.bloqueado() == 1) {
+            throw new AsientoIngresoException(Codigo.EJERCICIO_BLOQUEADO,
+                    "El ejercicio de la fecha " + fecha.toLocalDate() + " está bloqueado");
         }
     }
 
     private List<PagoIngreso> cargarPagos(OffsetDateTime fecha, Integer tipoPagoId) {
-        return pagoService.getPagos(tipoPagoId, fecha).stream().map(this::toPago).toList();
+        return gateway.findPagos(tipoPagoId, fecha);
     }
 
     /**
@@ -154,15 +137,11 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
             if (cuentas.containsKey(facultadId)) {
                 continue;
             }
-            try {
-                var facultadPagoCuenta = facultadPagoCuentaService.findByUnique(facultadId, tipoPagoId);
-                if (facultadPagoCuenta.getCuenta() == null) {
-                    faltantes.add(facultadId);
-                } else {
-                    cuentas.put(facultadId, facultadPagoCuenta.getCuenta());
-                }
-            } catch (FacultadPagoCuentaException e) {
+            var cuenta = facultadPagoCuentaPort.findCuentaByFacultadIdAndTipoPagoId(facultadId, tipoPagoId);
+            if (cuenta.isEmpty() || cuenta.get() == null) {
                 faltantes.add(facultadId);
+            } else {
+                cuentas.put(facultadId, cuenta.get());
             }
         }
         if (!faltantes.isEmpty()) {
@@ -247,9 +226,9 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
         chequeraPagoAsientoRepository.createAll(lineas);
 
         String concepto = "Ingreso " + fecha.format(FECHA_CONCEPTO) + " " + tipoPagoId;
-        List<CuentaMovimiento> movimientos = new ArrayList<>();
-        for (ItemAsientoDto item : pagoService.getItems(tipoPagoId, fecha)) {
-            movimientos.add(movimiento(item.getNumeroCuenta(), item.getDebita(), item.getImporte(), concepto));
+        List<MovimientoIngreso> movimientos = new ArrayList<>();
+        for (ItemAsientoIngreso item : gateway.findItems(tipoPagoId, fecha)) {
+            movimientos.add(movimiento(item.numeroCuenta(), item.debita(), item.importe(), concepto));
         }
         for (AsientoIngresoLinea item : ingresoItems) {
             movimientos.add(movimiento(item.getNumeroCuenta(), item.getDebita(), item.getImporte(), concepto));
@@ -313,7 +292,7 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
      */
     private Integer reservarOrdenLibre(OffsetDateTime fecha, Integer tipoPagoId) {
         for (int intento = 1; intento <= RESERVAS_ORDEN; intento++) {
-            Integer candidato = reservarOrdenContable.reservar(fecha);
+            Integer candidato = gateway.reservarOrden(fecha);
             if (ordenDisponible(fecha, tipoPagoId, candidato)) {
                 return candidato;
             }
@@ -331,14 +310,11 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
      * No se usa {@code ContabilidadService.saveAsiento} porque su {@code deleteAsientoDesde}
      * final borra la cabecera recién creada (el legacy de ingreso no la borra).
      */
-    private void guardarAsiento(OffsetDateTime fecha, Integer orden, List<CuentaMovimiento> movimientos) {
-        asientoService.add(new AsientoEntity(null, fecha, orden, VINCULO, null, null, null, null));
+    private void guardarAsiento(OffsetDateTime fecha, Integer orden, List<MovimientoIngreso> movimientos) {
+        gateway.crearAsiento(fecha, orden, VINCULO);
         int item = 0;
-        for (CuentaMovimiento movimiento : movimientos) {
-            movimiento.setFechaContable(fecha);
-            movimiento.setOrdenContable(orden);
-            movimiento.setItem(++item);
-            cuentaMovimientoService.createCuentaMovimiento(movimiento);
+        for (MovimientoIngreso movimiento : movimientos) {
+            gateway.crearMovimiento(fecha, orden, ++item, movimiento);
         }
     }
 
@@ -347,15 +323,11 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
         if (mapaRepository.existsOtherByFechaAndOrden(fecha, orden, tipoPagoId)) {
             return false;
         }
-        try {
-            AsientoEntity asiento = asientoService.findByAsiento(fecha, orden);
-            if (!VINCULO.equals(asiento.getVinculo())) {
-                return false;
-            }
-        } catch (AsientoException ignored) {
-            // Sin cabecera: puede ser un mapa de un intento anterior sin movimientos.
+        var asiento = gateway.findAsiento(fecha, orden);
+        if (asiento.isPresent() && !VINCULO.equals(asiento.get().vinculo())) {
+            return false;
         }
-        return cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2).stream()
+        return gateway.findMovimientos(fecha, orden, 0, 2).stream()
                 .allMatch(this::esLineaIngreso);
     }
 
@@ -364,7 +336,7 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
      * borra nada: se aborta para no destruir un asiento ajeno.
      */
     private void borrarAsientoPropio(OffsetDateTime fecha, Integer orden) {
-        List<CuentaMovimiento> movimientos = cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2);
+        List<MovimientoIngreso> movimientos = gateway.findMovimientos(fecha, orden, 0, 2);
         boolean hayAjenos = movimientos.stream().anyMatch(movimiento -> !esLineaIngreso(movimiento));
         if (hayAjenos) {
             throw new AsientoIngresoException(Codigo.REGENERACION_FALLIDA,
@@ -372,54 +344,23 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
                             + " tiene líneas de otro comprobante; no se puede regenerar el ingreso");
         }
         if (!movimientos.isEmpty()) {
-            cuentaMovimientoService.deleteAllByCuentaMovimientoIdIn(movimientos.stream()
-                    .map(CuentaMovimiento::getCuentaMovimientoId)
+            gateway.eliminarMovimientos(movimientos.stream()
+                    .map(MovimientoIngreso::getCuentaMovimientoId)
                     .toList());
         }
-        try {
-            asientoService.deleteByAsientoId(asientoService.findByAsiento(fecha, orden).getAsientoId());
-        } catch (AsientoException ignored) {
-            // Sin cabecera: nada que borrar.
-        }
+        gateway.findAsiento(fecha, orden)
+                .map(AsientoIngresoAsiento::asientoId)
+                .ifPresent(gateway::eliminarAsiento);
     }
 
-    private boolean esLineaIngreso(CuentaMovimiento movimiento) {
+    private boolean esLineaIngreso(MovimientoIngreso movimiento) {
         return movimiento.getComprobanteId() != null && movimiento.getComprobanteId() == COMPROBANTE_INGRESO;
     }
 
     /** Sin líneas de otro comprobante: el asiento (si existe) es del ingreso y se puede borrar. */
     private boolean sinLineasAjenas(OffsetDateTime fecha, Integer orden) {
-        return cuentaMovimientoService.findAllByAsiento(fecha, orden, 0, 2).stream()
+        return gateway.findMovimientos(fecha, orden, 0, 2).stream()
                 .allMatch(this::esLineaIngreso);
-    }
-
-    private PagoIngreso toPago(PagoDto pago) {
-        return PagoIngreso.builder()
-                .facultadId(pago.getFacultadId())
-                .tipoChequeraId(pago.getTipoChequeraId())
-                .chequeraSerieId(pago.getChequeraSerieId())
-                .productoId(pago.getProductoId())
-                .alternativaId(pago.getAlternativaId())
-                .cuotaId(pago.getCuotaId())
-                .orden(pago.getOrden())
-                .fecha(diaContable(pago.getFecha()))
-                .importe(pago.getImportePagado() == null ? BigDecimal.ZERO : pago.getImportePagado())
-                .tipoPagoId(pago.getTipoPagoId())
-                .chequeraPagoId(pago.getChequeraPagoId())
-                .chequeraPagoReemplazoId(pago.getChequeraPagoReemplazoId())
-                .build();
-    }
-
-    /**
-     * El legacy guarda en {@code chequera_pago_asiento.fecha} el día contable
-     * ({@code DateValue(pago.fecha)}), no el timestamp. Mercado Pago trae pagos con hora
-     * (00:03:20) y, sin truncar, {@code getItems} —que filtra por medianoche exacta— no los ve.
-     */
-    private static OffsetDateTime diaContable(OffsetDateTime fecha) {
-        if (fecha == null) {
-            return null;
-        }
-        return fecha.toLocalDate().atStartOfDay().atOffset(fecha.getOffset());
     }
 
     private Integer lectivoId(PagoIngreso pago, Map<ClaveSerie, Integer> lectivos) {
@@ -446,9 +387,9 @@ public class RegenerarAsientoIngresoUseCaseImpl implements RegenerarAsientoIngre
                 .build();
     }
 
-    private static CuentaMovimiento movimiento(BigDecimal numeroCuenta, Byte debita, BigDecimal importe,
-                                               String concepto) {
-        return CuentaMovimiento.builder()
+    private static MovimientoIngreso movimiento(BigDecimal numeroCuenta, Byte debita, BigDecimal importe,
+                                                String concepto) {
+        return MovimientoIngreso.builder()
                 .numeroCuenta(numeroCuenta)
                 .debita(debita)
                 .comprobanteId(COMPROBANTE_INGRESO)

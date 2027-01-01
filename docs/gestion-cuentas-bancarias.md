@@ -1,6 +1,6 @@
 # Cuentas bancarias: alta, edición y baja — issue #409
 
-El servicio decide las reglas de datos de `frmCuentasBancarias` (VB6), que hasta ahora escribía en `bancaria` por SQL directo y borraba sin chequear referencias. `BancariaController` queda como fachada de las rutas nuevas, que delegan en el slice `contable/bancaria`; no se agrega gating de permisos ni DDL. Las escrituras requieren la tabla `gestion_escritura_historial` de #404. `GET /bancaria/`, `BancariaService` y `Bancaria.kt` no cambian (siguen sirviendo al listado, a `CompraService` y al JSON anidado de `ValorMovimiento` que lee VB6).
+El servicio decide las reglas de datos de `frmCuentasBancarias` (VB6), que hasta ahora escribía en `bancaria` por SQL directo y borraba sin chequear referencias. `BancariaController` queda como fachada de las rutas nuevas, que delegan en el slice `contable/bancaria`; no se agrega gating de permisos ni DDL. Las escrituras requieren la tabla `gestion_escritura_historial` de #404. `GET /bancaria/`, `BancariaService` y `Bancaria` legacy (Java en `hexagonal/contable/bancaria/legacy/model`) no cambian (siguen sirviendo al listado, a `CompraService` y al JSON anidado de `ValorMovimiento` que lee VB6).
 
 ## Rutas
 
@@ -54,11 +54,11 @@ Alta, edición y baja registran en `gestion_escritura_historial` (entidad `banca
 
 ## Diseño de persistencia
 
-`bancaria`, `valores` y `libro_banco` ya tienen entidades Kotlin (`Bancaria.kt`, `ValorMovimiento.kt`, `BancoMovimiento.kt`). El slice agrega `BancariaEntity` y dos entidades mínimas de solo lectura (`ValorReferenciaEntity`, `LibroBancoReferenciaEntity`) con los **mismos nombres lógicos de columna, en minúscula** (`cub_*`, `val_cuentaorigen`, `lib_cub_id`…): Hibernate no arranca si dos entidades sobre una tabla nombran distinto una columna. `BancariaEntity` no extiende `Auditable`: `created` es `NULL` en las filas históricas y allí es `NOT NULL`. Los chequeos de uso son métodos derivados (`existsBy…`, `countBy…`), sin `@Query` ni SQL nativo. La clave real de `libro_banco` es `(lib_cub_id, lib_fecha, lib_orden)`; `lib_id` es un auto-incremental indexado, que alcanza para una entidad que solo se consulta con `exists` y `count`.
+`bancaria`, `valores` y `libro_banco` ya tienen entidades legacy Java (`Bancaria`, `ValorMovimiento` y `BancoMovimiento`, en `legacy/model` de sus slices). El slice agrega `BancariaEntity` y dos entidades mínimas de solo lectura (`ValorReferenciaEntity`, `LibroBancoReferenciaEntity`) con los **mismos nombres lógicos de columna, en minúscula** (`cub_*`, `val_cuentaorigen`, `lib_cub_id`…): Hibernate no arranca si dos entidades sobre una tabla nombran distinto una columna. `BancariaEntity` no extiende `Auditable`: `created` es `NULL` en las filas históricas y allí es `NOT NULL`. Los chequeos de uso son métodos derivados (`existsBy…`, `countBy…`), sin `@Query` ni SQL nativo. La clave real de `libro_banco` es `(lib_cub_id, lib_fecha, lib_orden)`; `lib_id` es un auto-incremental indexado, que alcanza para una entidad que solo se consulta con `exists` y `count`.
 
 ## Límites conocidos
 
-- **Lecturas legacy.** El listado, `CompraService` y `ValorMovimiento.bancaria` siguen en `Bancaria.kt`: hay dos clases sobre `bancaria` hasta que se migren (ver `TODOS.md`). `numeroCuenta` obligatoria protege a `CompraService`; las cuentas existentes de dev ya la tienen.
+- **Lecturas legacy.** El listado, `CompraService` y `ValorMovimiento.bancaria` siguen en `Bancaria` legacy (Java en `hexagonal/contable/bancaria/legacy/model`): hay dos clases sobre `bancaria` hasta que se migren (ver `TODOS.md`). `numeroCuenta` obligatoria protege a `CompraService`; las cuentas existentes de dev ya la tienen.
 - **VB6 directo a SQL.** `frmCuentasBancarias` sigue escribiendo por SQL directo mientras no use esta API: no pasa por estas reglas ni deja historial.
 - **Resolución de `updated`.** Un segundo; dos ediciones dentro del mismo segundo no se distinguen.
 - **Valores con cuenta 0.** En dev hay filas de `valores` con `val_cuentaorigen = 0`, un valor que ninguna cuenta tiene; el chequeo de uso solo mira cuentas existentes.

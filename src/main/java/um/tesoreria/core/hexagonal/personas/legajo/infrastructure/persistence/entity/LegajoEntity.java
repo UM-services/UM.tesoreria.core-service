@@ -1,6 +1,3 @@
-/**
- *
- */
 package um.tesoreria.core.hexagonal.personas.legajo.infrastructure.persistence.entity;
 
 import java.math.BigDecimal;
@@ -13,15 +10,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinColumns;
-import jakarta.persistence.OneToOne;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import lombok.*;
-import um.tesoreria.core.kotlin.model.Carrera;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 /**
  * @author daniel
@@ -38,7 +30,7 @@ import um.tesoreria.core.util.Jsonifyable;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LegajoEntity extends Auditable implements Jsonifyable {
+public class LegajoEntity extends Auditable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -83,12 +75,5 @@ public class LegajoEntity extends Auditable implements Jsonifyable {
 
 	@Builder.Default
 	private Byte intercambio = 0;
-
-	@OneToOne(optional = true)
-	@JoinColumns({
-			@JoinColumn(name = "ale_fac_id", referencedColumnName = "car_fac_id", insertable = false, updatable = false),
-			@JoinColumn(name = "ale_pla_id", referencedColumnName = "car_pla_id", insertable = false, updatable = false),
-			@JoinColumn(name = "ale_car_id", referencedColumnName = "car_id", insertable = false, updatable = false) })
-	private Carrera carrera;
 
 }

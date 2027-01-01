@@ -31,7 +31,9 @@ public class ProveedorPagoMapper {
                 entity.getProveedorMovimientoIdFactura(),
                 entity.getImporteAplicado(),
                 entity.getFechaPago(),
-                entity.getTrazaContable()
+                entity.getTrazaContable(),
+                entity.getCreated(),
+                entity.getUpdated()
         );
     }
 }

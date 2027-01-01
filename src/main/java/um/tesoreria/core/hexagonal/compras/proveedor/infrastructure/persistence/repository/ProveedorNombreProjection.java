@@ -8,4 +8,6 @@ public interface ProveedorNombreProjection {
     String getRazonSocial();
 
     String getCuit();
+
+    String getCbu();
 }

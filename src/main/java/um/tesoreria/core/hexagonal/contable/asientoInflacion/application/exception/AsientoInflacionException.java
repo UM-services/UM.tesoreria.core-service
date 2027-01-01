@@ -30,5 +30,4 @@ public class AsientoInflacionException extends RuntimeException {
     public Codigo getCodigo() {
         return codigo;
     }
-
 }

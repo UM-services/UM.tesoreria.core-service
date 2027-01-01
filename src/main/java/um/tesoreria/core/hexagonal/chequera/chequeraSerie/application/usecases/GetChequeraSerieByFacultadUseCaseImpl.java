@@ -2,11 +2,11 @@ package um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.CalculateDeudaUseCase;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieDeudor;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieReporte;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByFacultadUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.out.ChequeraSerieRepository;
 
 import java.math.BigDecimal;
@@ -17,7 +17,7 @@ import java.util.List;
 public class GetChequeraSerieByFacultadUseCaseImpl implements GetChequeraSerieByFacultadUseCase {
 
     private final ChequeraSerieRepository repository;
-    private final CalculateDeudaUseCase calculateDeudaUseCase;
+    private final ChequeraSerieGateway gateway;
 
     @Override
     public List<ChequeraSerie> getAllByFacultad(BigDecimal personaId, Integer documentoId, Integer facultadId) {
@@ -80,8 +80,8 @@ public class GetChequeraSerieByFacultadUseCaseImpl implements GetChequeraSerieBy
     }
 
     private void setDeuda(ChequeraSerie chequera) {
-        var deuda = calculateDeudaUseCase.calculateDeuda(chequera);
-        chequera.setCuotasDeuda(deuda.getCuotas());
-        chequera.setImporteDeuda(deuda.getDeuda());
+        var deuda = gateway.calcularDeuda(chequera);
+        chequera.setCuotasDeuda(deuda.cuotas());
+        chequera.setImporteDeuda(deuda.deuda());
     }
 }

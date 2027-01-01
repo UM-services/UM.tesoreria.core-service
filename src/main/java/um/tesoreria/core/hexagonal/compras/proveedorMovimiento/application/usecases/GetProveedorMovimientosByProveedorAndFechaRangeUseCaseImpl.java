@@ -7,8 +7,7 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.Prov
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimientoResumen;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientosByProveedorAndFechaRangeUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.EntregaDetalle;
-import um.tesoreria.core.service.EntregaDetalleService;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.CostosAsignadosRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -32,7 +31,7 @@ public class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImpl
         implements GetProveedorMovimientosByProveedorAndFechaRangeUseCase {
 
     private final ProveedorMovimientoRepository repository;
-    private final EntregaDetalleService entregaDetalleService;
+    private final CostosAsignadosRepository costosAsignadosRepository;
 
     @Override
     public List<ProveedorMovimientoResumen> getProveedorMovimientos(Integer proveedorId, OffsetDateTime desde,
@@ -59,10 +58,7 @@ public class GetProveedorMovimientosByProveedorAndFechaRangeUseCaseImpl
         if (ids.isEmpty()) {
             return Set.of();
         }
-        return entregaDetalleService.findAllByProveedorMovimientoIds(ids).stream()
-                .map(EntregaDetalle::getProveedorMovimientoId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        return costosAsignadosRepository.findProveedorMovimientoIdsWithCostos(ids);
     }
 
     /** Orden del legacy: fecha descendente y, a igual fecha, las órdenes de pago primero. */

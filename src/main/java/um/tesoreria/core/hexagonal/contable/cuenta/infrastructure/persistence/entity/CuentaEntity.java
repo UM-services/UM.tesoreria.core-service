@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.contable.cuenta.infrastructure.persistence.e
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
 import um.tesoreria.core.model.Auditable;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -57,9 +56,5 @@ public class CuentaEntity extends Auditable {
 
     @Column(name = "id")
     private Long cuentaContableId;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "geograficaId", insertable = false, updatable = false)
-    private GeograficaEntity geografica;
 
 }

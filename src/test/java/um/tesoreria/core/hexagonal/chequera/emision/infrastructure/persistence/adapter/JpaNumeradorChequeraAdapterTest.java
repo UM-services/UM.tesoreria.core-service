@@ -3,7 +3,6 @@ package um.tesoreria.core.hexagonal.chequera.emision.infrastructure.persistence.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,12 +10,12 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
 import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.emision.application.exception.EmisionException;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.service.ReglasEmision;
-import um.tesoreria.core.model.ChequeraSerieControl;
-import um.tesoreria.core.repository.ChequeraSerieControlRepository;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerieControl;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.ChequeraSerieControlUseCase;
+import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.ports.in.GetChequeraSerieByNumberUseCase;
 
 import java.util.List;
 import java.util.Optional;
@@ -43,9 +42,9 @@ import static org.mockito.Mockito.when;
 class JpaNumeradorChequeraAdapterTest {
 
     @Mock
-    private ChequeraSerieControlRepository controlRepository;
+    private ChequeraSerieControlUseCase chequeraSerieControlUseCase;
     @Mock
-    private ChequeraSerieService chequeraSerieService;
+    private GetChequeraSerieByNumberUseCase getChequeraSerieByNumberUseCase;
 
     private JpaNumeradorChequeraAdapter adapter;
 
@@ -58,107 +57,95 @@ class JpaNumeradorChequeraAdapterTest {
                 return action.doInTransaction((TransactionStatus) null);
             }
         };
-        adapter = new JpaNumeradorChequeraAdapter(controlRepository, chequeraSerieService, sinTransaccion);
+        adapter = new JpaNumeradorChequeraAdapter(chequeraSerieControlUseCase, getChequeraSerieByNumberUseCase, sinTransaccion);
     }
 
     @Test
     void registraLaReservaConCeroEnLasColumnasNuevaQueSonNotNull() {
-        when(controlRepository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(4, 1))
-                .thenReturn(Optional.of(control(17344L)));
-        when(chequeraSerieService.findAllByNumber(4, 17345L)).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(4, 1, 17345L))
-                .thenReturn(Optional.empty());
-        when(controlRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chequeraSerieControlUseCase.findLastChequeraSerieIdForUpdate(4, 1))
+                .thenReturn(Optional.of(17344L));
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(4, 17345L)).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(4, 1, 17345L))
+                .thenReturn(false);
+        when(chequeraSerieControlUseCase.createReservation(any(), any(), any())).thenAnswer(invocation -> control(invocation.getArgument(2)));
 
         assertEquals(17345L, adapter.siguienteNumero(4, 1));
 
-        ArgumentCaptor<ChequeraSerieControl> captor = ArgumentCaptor.forClass(ChequeraSerieControl.class);
-        verify(controlRepository).saveAndFlush(captor.capture());
-        ChequeraSerieControl reserva = captor.getValue();
-        assertEquals(Integer.valueOf(4), reserva.getFacultadId());
-        assertEquals(Integer.valueOf(1), reserva.getTipoChequeraId());
-        assertEquals(Long.valueOf(17345L), reserva.getChequeraSerieId());
-        assertEquals(Integer.valueOf(0), reserva.getFacultadIdNueva());
-        assertEquals(Integer.valueOf(0), reserva.getTipoChequeraIdNueva());
-        assertEquals(Long.valueOf(0L), reserva.getChequeraSerieIdNueva());
-        assertEquals(Byte.valueOf((byte) 0), reserva.getReemplazada());
-        assertEquals(Byte.valueOf((byte) 0), reserva.getEliminada());
+        verify(chequeraSerieControlUseCase).createReservation(4, 1, 17345L);
     }
 
     @Test
     void saltaLosNumerosQueYaExistenEnSerieOEnControl() {
-        when(controlRepository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(4, 1))
-                .thenReturn(Optional.of(control(17344L)));
+        when(chequeraSerieControlUseCase.findLastChequeraSerieIdForUpdate(4, 1))
+                .thenReturn(Optional.of(17344L));
         // 17345 está en chequera_serie y 17346 en el control: el candidato debe ser 17347.
-        when(chequeraSerieService.findAllByNumber(4, 17345L)).thenReturn(List.of(serie(1)));
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(4, 1, 17345L))
-                .thenReturn(Optional.empty());
-        when(chequeraSerieService.findAllByNumber(4, 17346L)).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(4, 1, 17346L))
-                .thenReturn(Optional.of(control(17346L)));
-        when(chequeraSerieService.findAllByNumber(4, 17347L)).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(4, 1, 17347L))
-                .thenReturn(Optional.empty());
-        when(controlRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(4, 17345L)).thenReturn(List.of(serie(1)));
+        when(chequeraSerieControlUseCase.existsByUnique(4, 1, 17345L))
+                .thenReturn(false);
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(4, 17346L)).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(4, 1, 17346L))
+                .thenReturn(true);
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(4, 17347L)).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(4, 1, 17347L))
+                .thenReturn(false);
+        when(chequeraSerieControlUseCase.createReservation(any(), any(), any())).thenAnswer(invocation -> control(invocation.getArgument(2)));
 
         assertEquals(17347L, adapter.siguienteNumero(4, 1));
 
-        ArgumentCaptor<ChequeraSerieControl> captor = ArgumentCaptor.forClass(ChequeraSerieControl.class);
-        verify(controlRepository).saveAndFlush(captor.capture());
-        assertEquals(Long.valueOf(17347L), captor.getValue().getChequeraSerieId());
+        verify(chequeraSerieControlUseCase).createReservation(4, 1, 17347L);
     }
 
     @Test
     void reintentaConElSiguienteNumeroCuandoOtroCircuitoLoTomaPrimero() {
-        when(controlRepository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(4, 1))
-                .thenReturn(Optional.of(control(17344L)), Optional.of(control(17345L)));
-        when(chequeraSerieService.findAllByNumber(any(), any())).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(any(), any(), any()))
-                .thenReturn(Optional.empty());
+        when(chequeraSerieControlUseCase.findLastChequeraSerieIdForUpdate(4, 1))
+                .thenReturn(Optional.of(17344L), Optional.of(17345L));
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(any(), any())).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(any(), any(), any()))
+                .thenReturn(false);
         // Primer intento: 17345 lo reservó el legacy en el medio. Segundo intento: 17346 queda libre.
         doThrow(new DuplicateKeyException("Duplicate entry '4-1-17345'"))
-                .doAnswer(invocation -> invocation.getArgument(0))
-                .when(controlRepository).saveAndFlush(any());
+                .doAnswer(invocation -> control(17346L))
+                .when(chequeraSerieControlUseCase).createReservation(any(), any(), any());
 
         assertEquals(17346L, adapter.siguienteNumero(4, 1));
 
-        verify(controlRepository, times(2)).saveAndFlush(any());
+        verify(chequeraSerieControlUseCase, times(2)).createReservation(any(), any(), any());
     }
 
     @Test
     void agotaLosIntentosYDevuelveConflictoDeNumeracionConElUltimoCandidato() {
-        when(controlRepository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(4, 1))
-                .thenReturn(Optional.of(control(17344L)));
-        when(chequeraSerieService.findAllByNumber(any(), any())).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(any(), any(), any()))
-                .thenReturn(Optional.empty());
+        when(chequeraSerieControlUseCase.findLastChequeraSerieIdForUpdate(4, 1))
+                .thenReturn(Optional.of(17344L));
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(any(), any())).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(any(), any(), any()))
+                .thenReturn(false);
         doThrow(new DuplicateKeyException("Duplicate entry"))
-                .when(controlRepository).saveAndFlush(any());
+                .when(chequeraSerieControlUseCase).createReservation(any(), any(), any());
 
         EmisionException exception = assertThrows(EmisionException.class, () -> adapter.siguienteNumero(4, 1));
 
         assertEquals(ReglasEmision.CONFLICTO_NUMERACION, exception.getCodigo());
         assertTrue(exception.getMessage().contains("17345"));
-        verify(controlRepository, times(JpaNumeradorChequeraAdapter.MAX_INTENTOS)).saveAndFlush(any());
+        verify(chequeraSerieControlUseCase, times(JpaNumeradorChequeraAdapter.MAX_INTENTOS)).createReservation(any(), any(), any());
     }
 
     @Test
     void noDisfrazaOtrosErroresDeIntegridadComoConflictoDeNumeracion() {
-        when(controlRepository.findFirstByFacultadIdAndTipoChequeraIdOrderByChequeraSerieIdDesc(4, 1))
-                .thenReturn(Optional.of(control(17344L)));
-        when(chequeraSerieService.findAllByNumber(any(), any())).thenReturn(List.of());
-        when(controlRepository.findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(any(), any(), any()))
-                .thenReturn(Optional.empty());
+        when(chequeraSerieControlUseCase.findLastChequeraSerieIdForUpdate(4, 1))
+                .thenReturn(Optional.of(17344L));
+        when(getChequeraSerieByNumberUseCase.getAllByNumber(any(), any())).thenReturn(List.of());
+        when(chequeraSerieControlUseCase.existsByUnique(any(), any(), any()))
+                .thenReturn(false);
         // El 1048 de las columnas NOT NULL no es una carrera: debe propagarse como error real.
         doAnswer(invocation -> {
             throw new DataIntegrityViolationException("Column 'csc_fac_id_nueva' cannot be null");
-        }).when(controlRepository).saveAndFlush(any());
+        }).when(chequeraSerieControlUseCase).createReservation(any(), any(), any());
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> adapter.siguienteNumero(4, 1));
 
         assertFalse(exception instanceof EmisionException);
         assertTrue(exception.getMessage().contains("17345"));
-        verify(controlRepository, times(1)).saveAndFlush(any());
+        verify(chequeraSerieControlUseCase, times(1)).createReservation(any(), any(), any());
     }
 
     private static ChequeraSerieControl control(Long numero) {

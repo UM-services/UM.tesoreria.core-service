@@ -5,8 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.application.service.ArancelPorcentajeService;
-import um.tesoreria.core.hexagonal.chequera.arancelPorcentaje.domain.model.ArancelPorcentaje;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequera;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.ReferenciaCuota;
@@ -30,7 +29,7 @@ class PoliticaArancelariaBorradorServiceTest {
     private static final BigDecimal CINCUENTA = new BigDecimal("50");
 
     @Mock
-    private ArancelPorcentajeService arancelPorcentajeService;
+    private EmisionCatalogoGateway catalogoGateway;
 
     @Mock
     private CuotaReferenciaService cuotaReferenciaService;
@@ -43,7 +42,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota cuota = cuota(2, 1,
                 "160500", "168525", "176550",
                 "160500", "168525", "175615", false);
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
+        when(catalogoGateway.porcentajeArancel(46, 2)).thenReturn(CIEN);
         when(cuotaReferenciaService.resolver(any(), any(), any(), any()))
                 .thenReturn(ReferenciaCuota.sinReferencia());
 
@@ -63,7 +62,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota matricula = cuota(2, 1,
                 "160500", "168525", "176550",
                 "160500", "168525", "175615", false);
-        when(arancelPorcentajeService.findByUnique(46, 2)).thenReturn(porcentaje(CIEN));
+        when(catalogoGateway.porcentajeArancel(46, 2)).thenReturn(CIEN);
         when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(
                 new ReferenciaCuota(10L, "3.37.2.3.1.10", "ARANCEL_50", "DISENO",
                         new BigDecimal("176000")));
@@ -81,7 +80,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota cuota = cuota(3, 7,
                 "298000", "312900", "327800",
                 "149000", "156450", "163900", false);
-        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(catalogoGateway.porcentajeArancel(46, 3)).thenReturn(CINCUENTA);
         when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(
                 new ReferenciaCuota(null, "diseno:3.37.2.3.1.10", "ARANCEL_50", "DISENO",
                         new BigDecimal("211500")));
@@ -98,7 +97,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota cuota = cuota(3, 6,
                 "292000", "306600", "321200",
                 "146000", "153300", "160600", false);
-        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(catalogoGateway.porcentajeArancel(46, 3)).thenReturn(CINCUENTA);
         when(cuotaReferenciaService.resolver(any(), any(), any(), any()))
                 .thenReturn(ReferenciaCuota.sinReferencia());
 
@@ -115,7 +114,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota cuota = cuota(3, 7,
                 "298000", "312900", "327800",
                 "149000", "156450", "163900", false);
-        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(catalogoGateway.porcentajeArancel(46, 3)).thenReturn(CINCUENTA);
         ReferenciaCuota referencia = new ReferenciaCuota(99L, "2.2.30871.3.1.10",
                 "MISMO_PRODUCTO", "MISMA_SERIE", new BigDecimal("211500"));
         when(cuotaReferenciaService.resolver(any(), any(), any(), any())).thenReturn(referencia);
@@ -133,7 +132,7 @@ class PoliticaArancelariaBorradorServiceTest {
         BorradorCuota cuota = cuota(3, 7,
                 "298000", "312900", "327800",
                 "149000", "156450", "163900", false);
-        when(arancelPorcentajeService.findByUnique(46, 3)).thenReturn(porcentaje(CINCUENTA));
+        when(catalogoGateway.porcentajeArancel(46, 3)).thenReturn(CINCUENTA);
         when(cuotaReferenciaService.resolver(any(), any(), any(), eq(519))).thenReturn(
                 new ReferenciaCuota(null, "diseno:3.37.519.3.1.10", "MISMO_PRODUCTO",
                         "DISENO_MANUAL", new BigDecimal("211500")));
@@ -187,9 +186,5 @@ class PoliticaArancelariaBorradorServiceTest {
                 .bloqueado(manual ? (byte) 1 : (byte) 0)
                 .modificado((byte) 0)
                 .build();
-    }
-
-    private ArancelPorcentaje porcentaje(BigDecimal valor) {
-        return ArancelPorcentaje.builder().porcentaje(valor).build();
     }
 }

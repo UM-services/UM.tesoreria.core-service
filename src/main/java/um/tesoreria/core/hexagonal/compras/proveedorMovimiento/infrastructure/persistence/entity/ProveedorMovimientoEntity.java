@@ -3,20 +3,16 @@ package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.p
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import um.tesoreria.core.hexagonal.comprobante.infrastructure.persistence.entity.ComprobanteEntity;
-import um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.persistence.entity.ProveedorEntity;
-import um.tesoreria.core.hexagonal.dependencias.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
+import org.hibernate.annotations.DynamicUpdate;
 import um.tesoreria.core.model.Auditable;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.util.List;
 
 @Getter
 @Setter
 @Entity
+@DynamicUpdate
 @Table(name = "movprov")
 @EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor
@@ -98,25 +94,5 @@ public class ProveedorMovimientoEntity extends Auditable {
     private Byte solicitaFactura = 0;
 
     private Integer geograficaId;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "mvp_tco_id", insertable = false, updatable = false)
-    private ComprobanteEntity comprobante;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "mvp_prv_id", insertable = false, updatable = false)
-    private ProveedorEntity proveedor;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "geograficaId", insertable = false, updatable = false)
-    private GeograficaEntity geografica;
-
-    @OneToMany(fetch = FetchType.EAGER)
-    @JoinColumn(name = "fad_mvp_id", insertable = false, updatable = false)
-    private List<ProveedorArticulo> proveedorArticulos;
-
-    @OneToMany(fetch = FetchType.EAGER)
-    @JoinColumn(name = "opc_mvp_id", insertable = false, updatable = false)
-    private List<ProveedorPago> ordenPagos;
 
 }

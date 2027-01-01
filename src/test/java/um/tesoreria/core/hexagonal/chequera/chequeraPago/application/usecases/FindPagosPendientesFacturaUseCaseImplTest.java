@@ -6,13 +6,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
+import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoFacturacionGateway;
 import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.ports.out.ChequeraPagoRepository;
-import um.tesoreria.core.model.FacturacionElectronica;
-import um.tesoreria.core.service.FacturacionElectronicaService;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,13 +30,13 @@ class FindPagosPendientesFacturaUseCaseImplTest {
     ChequeraPagoRepository repository;
 
     @Mock
-    FacturacionElectronicaService facturacionElectronicaService;
+    ChequeraPagoFacturacionGateway facturacionGateway;
 
     FindPagosPendientesFacturaUseCaseImpl useCase;
 
     @BeforeEach
     void preparar() {
-        useCase = new FindPagosPendientesFacturaUseCaseImpl(repository, facturacionElectronicaService);
+        useCase = new FindPagosPendientesFacturaUseCaseImpl(repository, facturacionGateway);
     }
 
     @Test
@@ -46,7 +46,7 @@ class FindPagosPendientesFacturaUseCaseImplTest {
         assertThat(useCase.findPagosPendientesFactura(FECHA)).isEmpty();
 
         verify(repository).findPendientesFactura(FECHA, FECHA.plusDays(1), 2);
-        verify(facturacionElectronicaService, never()).findAllByChequeraPagoIds(anyList());
+        verify(facturacionGateway, never()).findChequeraPagoIdsFacturados(anyList());
     }
 
     @Test
@@ -56,8 +56,8 @@ class FindPagosPendientesFacturaUseCaseImplTest {
         OffsetDateTime hasta = FECHA.plusDays(90);
 
         when(repository.findPendientesFactura(FECHA, hasta, 2)).thenReturn(List.of(facturado, pendiente));
-        when(facturacionElectronicaService.findAllByChequeraPagoIds(List.of(1L, 2L)))
-                .thenReturn(List.of(factura(1L)));
+        when(facturacionGateway.findChequeraPagoIdsFacturados(List.of(1L, 2L)))
+                .thenReturn(Set.of(1L));
 
         assertThat(useCase.findPagosPendientesFactura(FECHA, hasta))
                 .extracting(ChequeraPago::getChequeraPagoId)
@@ -72,10 +72,6 @@ class FindPagosPendientesFacturaUseCaseImplTest {
 
     private ChequeraPago pago(Long id) {
         return ChequeraPago.builder().chequeraPagoId(id).build();
-    }
-
-    private FacturacionElectronica factura(Long chequeraPagoId) {
-        return FacturacionElectronica.builder().chequeraPagoId(chequeraPagoId).build();
     }
 
 }

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out;
 
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioPublicacion;
 
 import java.math.BigDecimal;
@@ -8,8 +9,7 @@ import java.math.BigDecimal;
  * Puerta de salida hacia el resto del sistema (chequeras, personas y correo).
  *
  * <p>Anticorrupción del slice: la capa de aplicación no conoce servicios de otros slices ni legacy;
- * el adaptador de infraestructura compone {@code DomicilioService}, {@code ChequeraService} y
- * {@code MailChequeraService}.</p>
+ * el adaptador de infraestructura compone los puertos públicos de chequeras, domicilios y correo.</p>
  */
 public interface EnvioChequeraGateway {
 
@@ -29,4 +29,12 @@ public interface EnvioChequeraGateway {
      */
     String enviarChequeraIndividual(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                     Integer alternativaId, boolean copiaInformes, boolean codigoBarras);
+
+    EnvioChequeraSerie findSerieByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    EnvioChequeraSerie findSerieByChequeraId(Long chequeraId);
+
+    void markSerieSent(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
+
+    void actualizarBarras(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId);
 }

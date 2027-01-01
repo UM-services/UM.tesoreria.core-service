@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
+import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.exception.MateriasInscriptasException;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.application.service.MateriasInscriptasService;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.web.dto.MateriasEstadoResponse;
 import um.tesoreria.core.hexagonal.chequera.materiasInscriptas.infrastructure.web.mapper.MateriasInscriptasDtoMapper;
@@ -32,7 +32,7 @@ public class MateriasInscriptasController {
         try {
             return ResponseEntity.ok(dtoMapper.toResponse(
                     service.getMateriasInscriptas(facultadId, tipoChequeraId, chequeraSerieId)));
-        } catch (ChequeraSerieException e) {
+        } catch (MateriasInscriptasException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }

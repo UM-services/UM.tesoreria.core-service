@@ -7,15 +7,14 @@ import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.excep
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion.ComprobanteImpreso;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.OrdenPagoImpresion.TrazaLinea;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorComprobante;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ValorAplicado;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetOrdenPagoImpresionUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorComprobantesByOrdenPagoUseCase;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoPagosGateway;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.TrazaContableOrdenPagoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorComprobante;
-import um.tesoreria.core.kotlin.model.ProveedorValor;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
-import um.tesoreria.core.service.ProveedorComprobanteService;
-import um.tesoreria.core.service.ProveedorValorService;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
@@ -34,8 +33,8 @@ import java.util.stream.Collectors;
 public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUseCase {
 
     private final ProveedorMovimientoRepository repository;
-    private final ProveedorComprobanteService proveedorComprobanteService;
-    private final ProveedorValorService proveedorValorService;
+    private final GetProveedorComprobantesByOrdenPagoUseCase getProveedorComprobantes;
+    private final ProveedorMovimientoPagosGateway pagosGateway;
     private final TrazaContableOrdenPagoRepository trazaRepository;
 
     @Override
@@ -47,7 +46,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
         }
 
         List<ComprobanteImpreso> comprobantes = comprobantes(proveedorMovimientoId);
-        List<ValorMovimiento> valores = valores(proveedorMovimientoId);
+        List<ValorAplicado> valores = valores(proveedorMovimientoId);
         List<TrazaLinea> traza = trazaRepository.findConsolidadaByOrdenPagoId(proveedorMovimientoId);
 
         var proveedor = orden.getProveedor();
@@ -69,7 +68,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
                 .comprobantes(comprobantes)
                 .totalComprobantes(sumar(comprobantes.stream().map(ComprobanteImpreso::importeAplicado)))
                 .valores(valores)
-                .totalValores(sumar(valores.stream().map(ValorMovimiento::getImporte)))
+                .totalValores(sumar(valores.stream().map(ValorAplicado::getImporte)))
                 .traza(traza)
                 .totalDebe(sumar(traza.stream().map(TrazaLinea::debe)))
                 .totalHaber(sumar(traza.stream().map(TrazaLinea::haber)))
@@ -77,7 +76,7 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
     }
 
     private List<ComprobanteImpreso> comprobantes(Long ordenPagoId) {
-        List<ProveedorComprobante> aplicados = proveedorComprobanteService.findAllByOrdenPagoId(ordenPagoId);
+        List<ProveedorComprobante> aplicados = getProveedorComprobantes.getProveedorComprobantes(ordenPagoId);
         if (aplicados.isEmpty()) {
             return List.of();
         }
@@ -112,11 +111,8 @@ public class GetOrdenPagoImpresionUseCaseImpl implements GetOrdenPagoImpresionUs
                 .toList();
     }
 
-    private List<ValorMovimiento> valores(Long ordenPagoId) {
-        return proveedorValorService.findAllByProveedorMovimientoId(ordenPagoId).stream()
-                .map(ProveedorValor::getValorMovimiento)
-                .filter(Objects::nonNull)
-                .toList();
+    private List<ValorAplicado> valores(Long ordenPagoId) {
+        return pagosGateway.findValoresByProveedorMovimientoId(ordenPagoId);
     }
 
     private static BigDecimal sumar(java.util.stream.Stream<BigDecimal> importes) {

@@ -14,18 +14,18 @@ import org.mockito.ArgumentCaptor;
 import um.tesoreria.core.event.NotificacionResultadoEvent;
 import um.tesoreria.core.event.ReferenciaNotificacion;
 import um.tesoreria.core.hexagonal.chequera.envio.application.service.EnvioJobService;
-import um.tesoreria.core.model.PersonaSuspendido;
-import um.tesoreria.core.service.PersonaSuspendidoService;
+import um.tesoreria.core.hexagonal.personas.personaSuspendido.domain.model.PersonaSuspendido;
+import um.tesoreria.core.hexagonal.personas.personaSuspendido.domain.ports.in.PersonaSuspendidoUseCase;
 
 class NotificacionResultadoListenerTest {
 
-    private PersonaSuspendidoService personaSuspendidoService;
+    private PersonaSuspendidoUseCase personaSuspendidoService;
     private EnvioJobService envioJobService;
     private NotificacionResultadoListener listener;
 
     @BeforeEach
     void setUp() {
-        personaSuspendidoService = mock(PersonaSuspendidoService.class);
+        personaSuspendidoService = mock(PersonaSuspendidoUseCase.class);
         envioJobService = mock(EnvioJobService.class);
         listener = new NotificacionResultadoListener(personaSuspendidoService, envioJobService);
     }

@@ -1,8 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.alumnoGuarani.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.util.Jsonifier;
-import um.tesoreria.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
 
@@ -11,7 +9,7 @@ import java.math.BigDecimal;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AlumnoGuarani implements Jsonifyable {
+public class AlumnoGuarani {
 
     private Long alumno;
     private String legajo;

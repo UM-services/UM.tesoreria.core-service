@@ -16,4 +16,24 @@ public class CreateBancoMovimientoUseCaseImpl implements CreateBancoMovimientoUs
     public BancoMovimiento createBancoMovimiento(BancoMovimiento bancoMovimiento) {
         return bancoMovimientoRepository.save(bancoMovimiento);
     }
+
+    @Override
+    public BancoMovimiento createBancoMovimiento(BancoMovimientoRequest request) {
+        return bancoMovimientoRepository.save(new BancoMovimiento(
+                null,
+                request.bancariaId(),
+                request.fecha(),
+                request.orden(),
+                request.tipo(),
+                request.numeroComprobante(),
+                request.concepto(),
+                request.importe(),
+                request.numeroCuenta(),
+                request.debita(),
+                request.fechaConciliacion(),
+                request.anulado(),
+                request.fechaContable(),
+                request.ordenContable(),
+                request.valorMovimientoId()));
+    }
 }

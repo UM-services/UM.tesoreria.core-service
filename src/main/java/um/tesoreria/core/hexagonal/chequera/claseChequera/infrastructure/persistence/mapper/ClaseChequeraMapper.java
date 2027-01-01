@@ -9,7 +9,7 @@ public class ClaseChequeraMapper {
 
     public ClaseChequera toDomainModel(ClaseChequeraEntity entity) {
         if (entity == null) return null;
-        return ClaseChequera.builder()
+        ClaseChequera domain = ClaseChequera.builder()
                 .claseChequeraId(entity.getClaseChequeraId())
                 .nombre(entity.getNombre())
                 .preuniversitario(entity.getPreuniversitario())
@@ -20,6 +20,8 @@ public class ClaseChequeraMapper {
                 .titulo(entity.getTitulo())
                 .tramite(entity.getTramite())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public ClaseChequeraEntity toEntity(ClaseChequera domain) {

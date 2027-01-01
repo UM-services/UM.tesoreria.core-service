@@ -12,6 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 @Component
@@ -66,6 +67,17 @@ public class DeleteAsientoUseCaseImpl implements DeleteAsientoUseCase {
             }
         }
         borrar(lineas);
+    }
+
+    @Override
+    public Optional<String> deleteAsientoComprobante(OffsetDateTime fechaContable, Integer ordenContable,
+                                                      Integer comprobanteId) {
+        try {
+            deleteAsiento(fechaContable, ordenContable, comprobanteId);
+            return Optional.empty();
+        } catch (AsientoConflictoException e) {
+            return Optional.of(e.getMessage());
+        }
     }
 
     private List<CuentaMovimiento> lineas(OffsetDateTime fechaContable, Integer ordenContable) {

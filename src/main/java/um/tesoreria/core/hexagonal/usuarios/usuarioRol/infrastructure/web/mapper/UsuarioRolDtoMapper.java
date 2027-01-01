@@ -1,18 +1,14 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioRol.infrastructure.web.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.usuarios.rol.infrastructure.web.mapper.RolDtoMapper;
+import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.model.RolResumen;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.domain.model.UsuarioRol;
+import um.tesoreria.core.hexagonal.usuarios.usuarioRol.infrastructure.web.dto.RolResumenResponse;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.infrastructure.web.dto.UsuarioRolRequest;
 import um.tesoreria.core.hexagonal.usuarios.usuarioRol.infrastructure.web.dto.UsuarioRolResponse;
 
 @Component
-@RequiredArgsConstructor
 public class UsuarioRolDtoMapper {
-
-    // Excepción cross-slice autorizada: reutiliza el DTO mapper de usuarios.rol.
-    private final RolDtoMapper rolDtoMapper;
 
     public UsuarioRol toDomain(UsuarioRolRequest request) {
         if (request == null) return null;
@@ -30,7 +26,20 @@ public class UsuarioRolDtoMapper {
                 .rolId(domain.getRolId())
                 .created(domain.getCreated())
                 .updated(domain.getUpdated())
-                .rol(rolDtoMapper.toResponse(domain.getRol()))
+                .rol(toRolResponse(domain.getRol()))
+                .build();
+    }
+
+    private RolResumenResponse toRolResponse(RolResumen rol) {
+        if (rol == null) return null;
+        return RolResumenResponse.builder()
+                .rolId(rol.getRolId())
+                .nombre(rol.getNombre())
+                .descripcion(rol.getDescripcion())
+                .aplicacion(rol.getAplicacion())
+                .activo(rol.getActivo())
+                .created(rol.getCreated())
+                .updated(rol.getUpdated())
                 .build();
     }
 }

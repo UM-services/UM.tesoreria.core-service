@@ -11,7 +11,8 @@ import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.configuration.security.RequierePermisoInterceptor;
 import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.hexagonal.personas.persona.application.service.DeudorChequeraService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.DeudorChequera;
+import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.dto.DeudorChequeraResponse;
+import um.tesoreria.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 
 import java.util.List;
 
@@ -21,19 +22,21 @@ import java.util.List;
 public class DeudorChequeraController {
 
     private final DeudorChequeraService service;
+    private final PersonaDtoMapper dtoMapper;
     private final SedeAccessValidator sedeAccessValidator;
 
     @GetMapping("/detalle/{facultadId}/{lectivoId}/{geograficaId}/{cuotas}/tipo/{tipoChequeraId}")
     @RequierePermiso("chequeras.consultas.deudores")
-    public ResponseEntity<List<DeudorChequera>> detalle(@PathVariable Integer facultadId,
-                                                        @PathVariable Integer lectivoId,
-                                                        @PathVariable Integer geograficaId,
-                                                        @PathVariable Integer cuotas,
-                                                        @PathVariable Integer tipoChequeraId,
-                                                        @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
-                                                                required = false) Long userId) {
+    public ResponseEntity<List<DeudorChequeraResponse>> detalle(@PathVariable Integer facultadId,
+                                                                @PathVariable Integer lectivoId,
+                                                                @PathVariable Integer geograficaId,
+                                                                @PathVariable Integer cuotas,
+                                                                @PathVariable Integer tipoChequeraId,
+                                                                @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER,
+                                                                        required = false) Long userId) {
         sedeAccessValidator.validarGeografica(userId, geograficaId);
-        return ResponseEntity.ok(service.detalle(facultadId, lectivoId, geograficaId, cuotas, tipoChequeraId));
+        return ResponseEntity.ok(service.detalle(facultadId, lectivoId, geograficaId, cuotas, tipoChequeraId)
+                .stream().map(dtoMapper::toDeudorChequeraResponse).toList());
     }
 
 }

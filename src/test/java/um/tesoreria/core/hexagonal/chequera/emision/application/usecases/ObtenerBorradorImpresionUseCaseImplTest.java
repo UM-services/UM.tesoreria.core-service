@@ -11,8 +11,8 @@ import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorChequer
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorCuota;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.BorradorImpresion;
 import um.tesoreria.core.hexagonal.chequera.emision.domain.model.EstadoBorrador;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionCatalogoGateway;
+import um.tesoreria.core.hexagonal.chequera.emision.domain.ports.out.EmisionPersonaGateway;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,9 +26,9 @@ class ObtenerBorradorImpresionUseCaseImplTest {
     @Mock
     private BorradorEmisionService borradorEmisionService;
     @Mock
-    private PersonaService personaService;
+    private EmisionPersonaGateway personaGateway;
     @Mock
-    private LectivoService lectivoService;
+    private EmisionCatalogoGateway catalogoGateway;
 
     @InjectMocks
     private ObtenerBorradorImpresionUseCaseImpl useCase;
@@ -53,9 +53,9 @@ class ObtenerBorradorImpresionUseCaseImplTest {
                         alternativa(2, "Visa")))
                 .build();
         when(borradorEmisionService.obtenerBorrador(1L)).thenReturn(borrador);
-        when(personaService.findByUnique(borrador.getPersonaId(), borrador.getDocumentoId()))
+        when(personaGateway.findPersona(borrador.getPersonaId(), borrador.getDocumentoId()))
                 .thenThrow(new IllegalStateException("sin persona"));
-        when(lectivoService.findByLectivoId(borrador.getLectivoId()))
+        when(catalogoGateway.lectivoNombre(borrador.getLectivoId()))
                 .thenThrow(new IllegalStateException("sin lectivo"));
 
         BorradorImpresion impresion = useCase.obtener(1L);

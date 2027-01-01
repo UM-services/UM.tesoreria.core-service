@@ -2,11 +2,10 @@ package um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.applic
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.chequera.claseChequera.domain.ports.in.GetClaseChequeraByIdUseCase;
-import um.tesoreria.core.hexagonal.usuarios.usuario.domain.ports.in.GetUsuarioByIdUseCase;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.application.exception.UsuarioChequeraClaseChequeraException;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.model.UsuarioChequeraClaseChequera;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.ports.in.CreateUsuarioChequeraClaseChequeraUseCase;
+import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.ports.out.UsuarioChequeraClaseChequeraCatalogoGateway;
 import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.ports.out.UsuarioChequeraClaseChequeraRepository;
 
 @Component
@@ -14,11 +13,7 @@ import um.tesoreria.core.hexagonal.usuarios.usuarioChequeraClaseChequera.domain.
 public class CreateUsuarioChequeraClaseChequeraUseCaseImpl implements CreateUsuarioChequeraClaseChequeraUseCase {
 
     private final UsuarioChequeraClaseChequeraRepository repository;
-    // Excepción cross-slice autorizada: valida las referencias consumiendo los puertos
-    // públicos de los slices usuarios.usuario y chequera.claseChequera
-    // (patrón de la ClaseChequera ya anclada en el dominio de este slice).
-    private final GetUsuarioByIdUseCase getUsuarioByIdUseCase;
-    private final GetClaseChequeraByIdUseCase getClaseChequeraByIdUseCase;
+    private final UsuarioChequeraClaseChequeraCatalogoGateway catalogoGateway;
 
     @Override
     public UsuarioChequeraClaseChequera createUsuarioChequeraClaseChequera(UsuarioChequeraClaseChequera usuarioChequeraClaseChequera) {
@@ -33,15 +28,18 @@ public class CreateUsuarioChequeraClaseChequeraUseCaseImpl implements CreateUsua
         if (claseChequeraId == null) {
             throw new UsuarioChequeraClaseChequeraException("claseChequeraId es requerido");
         }
-        getUsuarioByIdUseCase.getUsuarioById(userId)
-                .orElseThrow(() -> new UsuarioChequeraClaseChequeraException("Cannot find Usuario with id: " + userId));
-        getClaseChequeraByIdUseCase.getClaseChequeraById(claseChequeraId)
+        if (!catalogoGateway.existsUsuario(userId)) {
+            throw new UsuarioChequeraClaseChequeraException("Cannot find Usuario with id: " + userId);
+        }
+        var claseChequera = catalogoGateway.findClaseChequera(claseChequeraId)
                 .orElseThrow(() -> new UsuarioChequeraClaseChequeraException("Cannot find ClaseChequera with id: " + claseChequeraId));
         // Idempotente: si la clase ya está asignada al usuario, se devuelve la asignación existente.
-        return repository.findByUserIdAndClaseChequeraId(userId, claseChequeraId)
+        UsuarioChequeraClaseChequera result = repository.findByUserIdAndClaseChequeraId(userId, claseChequeraId)
                 .orElseGet(() -> repository.save(UsuarioChequeraClaseChequera.builder()
                         .userId(userId)
                         .claseChequeraId(claseChequeraId)
                         .build()));
+        result.setClaseChequera(claseChequera);
+        return result;
     }
 }

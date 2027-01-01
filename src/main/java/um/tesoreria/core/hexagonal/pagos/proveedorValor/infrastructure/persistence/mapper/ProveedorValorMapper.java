@@ -27,7 +27,9 @@ public class ProveedorValorMapper {
                 entity.getProveedorValorId(),
                 entity.getProveedorMovimientoId(),
                 entity.getOrden(),
-                entity.getValorMovimientoId()
+                entity.getValorMovimientoId(),
+                entity.getCreated(),
+                entity.getUpdated()
         );
     }
 }

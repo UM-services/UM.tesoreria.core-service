@@ -2,8 +2,10 @@ package um.tesoreria.core.hexagonal.umhub.consulta.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeuda;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDeudaChequera;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaDomicilio;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaPersona;
+import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.ConsultaVencimiento;
 import um.tesoreria.core.hexagonal.umhub.consulta.domain.model.TipoDocumentoConsulta;
 import um.tesoreria.core.hexagonal.umhub.consulta.infrastructure.web.dto.ConsultaDeudaResponse;
 import um.tesoreria.core.hexagonal.umhub.consulta.infrastructure.web.dto.ConsultaPersonaResponse;
@@ -36,8 +38,10 @@ public class ConsultaDtoMapper {
                 .numeroDocumento(domain.getNumeroDocumento() == null ? null : domain.getNumeroDocumento().toPlainString())
                 .cuotas(domain.getCuotas())
                 .deuda(domain.getDeuda())
-                .deudas(domain.getDeudas())
-                .vencimientos(domain.getVencimientos())
+                .deudas(domain.getDeudas() == null ? null
+                        : domain.getDeudas().stream().map(this::toDeudaChequeraResponse).toList())
+                .vencimientos(domain.getVencimientos() == null ? null
+                        : domain.getVencimientos().stream().map(this::toVencimientoResponse).toList())
                 .build();
     }
 
@@ -66,6 +70,39 @@ public class ConsultaDtoMapper {
                 .movil(domain.getMovil())
                 .emailPersonal(domain.getEmailPersonal())
                 .emailInstitucional(domain.getEmailInstitucional())
+                .build();
+    }
+
+    private ConsultaDeudaResponse.DeudaChequeraResponse toDeudaChequeraResponse(ConsultaDeudaChequera domain) {
+        return ConsultaDeudaResponse.DeudaChequeraResponse.builder()
+                .personaId(domain.getPersonaId())
+                .documentoId(domain.getDocumentoId())
+                .facultadId(domain.getFacultadId())
+                .facultad(domain.getFacultad())
+                .tipochequeraId(domain.getTipochequeraId())
+                .tipochequera(domain.getTipochequera())
+                .chequeraserieId(domain.getChequeraserieId())
+                .lectivoId(domain.getLectivoId())
+                .lectivo(domain.getLectivo())
+                .alternativaId(domain.getAlternativaId())
+                .total(domain.getTotal())
+                .deuda(domain.getDeuda())
+                .cuotas(domain.getCuotas())
+                .chequeraId(domain.getChequeraId())
+                .vencimiento1(domain.getVencimiento1())
+                .importe1(domain.getImporte1())
+                .build();
+    }
+
+    private ConsultaDeudaResponse.VencimientoResponse toVencimientoResponse(ConsultaVencimiento domain) {
+        return ConsultaDeudaResponse.VencimientoResponse.builder()
+                .chequeraCuotaId(domain.getChequeraCuotaId())
+                .mercadoPagoContextId(domain.getMercadoPagoContextId())
+                .producto(domain.getProducto())
+                .periodo(domain.getPeriodo())
+                .vencimiento(domain.getVencimiento())
+                .importe(domain.getImporte())
+                .initPoint(domain.getInitPoint())
                 .build();
     }
 }

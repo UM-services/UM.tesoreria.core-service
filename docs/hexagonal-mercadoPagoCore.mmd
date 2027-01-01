@@ -1,0 +1,49 @@
+---
+title: Arquitectura Hexagonal - MercadoPagoCore (Fase 5 parte 3b, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class MercadoPagoContext
+        class UMPreferenceMPDto
+        class ChequeraCuotaCore
+        class ChequeraCuotaCorePort {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class MercadoPagoCoreService
+        class MercadoPagoContextService
+        class CuotaLockRegistry
+        class VencimientoMercadoPagoResolver
+    }
+
+    namespace infrastructure {
+        class MercadoPagoCoreController
+        class ChequeraCuotaCoreAdapter
+        class PreferenciaContextPatchDto
+        class RenovacionesCandidatosRequest
+        class SanitizacionContextosRequest
+    }
+
+    namespace puertos_publicos {
+        class GetChequeraCuotaByIdUseCase
+        class FindAllPendientesUseCase
+    }
+
+    MercadoPagoCoreController --> MercadoPagoCoreService
+    MercadoPagoCoreController --> PreferenciaContextPatchDto
+    MercadoPagoCoreController --> RenovacionesCandidatosRequest
+    MercadoPagoCoreController --> SanitizacionContextosRequest
+    MercadoPagoCoreController --> UMPreferenceMPDto
+    MercadoPagoCoreService --> MercadoPagoContextService
+    MercadoPagoCoreService --> ChequeraCuotaCorePort
+    MercadoPagoCoreService --> VencimientoMercadoPagoResolver
+    MercadoPagoCoreService --> CuotaLockRegistry
+    MercadoPagoCoreService --> UMPreferenceMPDto
+    ChequeraCuotaCoreAdapter ..|> ChequeraCuotaCorePort
+    ChequeraCuotaCoreAdapter --> GetChequeraCuotaByIdUseCase
+    ChequeraCuotaCoreAdapter --> FindAllPendientesUseCase

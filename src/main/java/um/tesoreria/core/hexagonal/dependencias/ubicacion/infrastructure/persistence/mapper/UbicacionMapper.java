@@ -12,7 +12,6 @@ public class UbicacionMapper {
                 .ubicacionId(entity.getUbicacionId())
                 .nombre(entity.getNombre())
                 .dependenciaId(entity.getDependenciaId())
-                .geograficaId(entity.getDependencia() != null ? entity.getDependencia().getGeograficaId() : null)
                 .build();
     }
 

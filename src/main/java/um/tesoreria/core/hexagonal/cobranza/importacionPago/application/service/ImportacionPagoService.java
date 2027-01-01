@@ -4,22 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.exception.ChequeraCuotaException;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.application.service.ChequeraCuotaService;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.model.ChequeraCuota;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.application.service.ChequeraPagoService;
-import um.tesoreria.core.hexagonal.chequera.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.application.exception.ArchivoYaImportadoException;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.application.exception.ImportacionPagoException;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ArchivoBanco;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ArchivoImportado;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.CanalImportacion;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.CuotaImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.DebitoCobranza;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.EstadoLinea;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.LineaImportacion;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.PagoImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.PreviewImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ReemplazoCuota;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ReemplazoPago;
@@ -28,15 +22,18 @@ import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.Rechazo
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ResultadoEliminacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ResultadoImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ResultadoReacreditacion;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.SerieImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.SolicitudImportacion;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ArchivoBancoRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ArchivoImportadoRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.DebitoCobranzaRepository;
+import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ImportacionChequeraGateway;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ParserArchivoPago;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.PayPerTicRendicionRepository;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ReemplazoRepository;
 
 import java.math.BigDecimal;
+import java.text.MessageFormat;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -53,11 +50,9 @@ import java.util.stream.Collectors;
 /**
  * Orquestador de la importación de rendiciones.
  *
- * <p>Composición cross-slice autorizada (patrón {@code estadoChequera}): este servicio usa los
- * <em>application services</em> públicos de {@code chequera/chequeraSerie},
- * {@code chequera/chequeraCuota}, {@code chequera/chequeraPago} y {@code chequera/chequeraTotal}
- * para no duplicar la lógica de marcado de cuotas y totales. No importa entidades ni repositorios
- * de esos slices.</p>
+ * <p>Los accesos a chequera serie, cuota y pago se resuelven mediante el gateway outbound del
+ * propio slice, que compone los puertos públicos de esos slices. No importa modelos, servicios
+ * ni entidades de otros slices.</p>
  */
 @Service
 @Slf4j
@@ -73,10 +68,7 @@ public class ImportacionPagoService {
     private final PayPerTicRendicionRepository payPerTicRendicionRepository;
     private final DebitoCobranzaRepository debitoCobranzaRepository;
 
-    // Composición cross-slice autorizada (ver Javadoc de la clase).
-    private final ChequeraSerieService chequeraSerieService;
-    private final ChequeraCuotaService chequeraCuotaService;
-    private final ChequeraPagoService chequeraPagoService;
+    private final ImportacionChequeraGateway chequeraGateway;
 
     public PreviewImportacion preview(SolicitudImportacion solicitud) {
         validarSolicitud(solicitud);
@@ -242,7 +234,7 @@ public class ImportacionPagoService {
         ArchivoImportado cabecera = archivoImportadoRepository.findById(importacionId)
                 .orElseThrow(() -> new ImportacionPagoException("No existe la importación " + importacionId));
 
-        List<ChequeraPago> pagos = chequeraPagoService.findAllByArchivo(cabecera.getNombre());
+        List<PagoImportacion> pagos = chequeraGateway.findPagosByArchivo(cabecera.getNombre());
         List<ReemplazoPago> pagosReemplazo = reemplazoRepository.findAllPagosByArchivo(cabecera.getNombre());
 
         Set<ClaveCuota> cuotasNormales = new LinkedHashSet<>();
@@ -255,7 +247,7 @@ public class ImportacionPagoService {
 
         int archivosBanco = archivoBancoRepository.findAllByArchivo(cabecera.getNombre()).size();
 
-        chequeraPagoService.deleteAllByArchivo(cabecera.getNombre());
+        chequeraGateway.deletePagosByArchivo(cabecera.getNombre());
         reemplazoRepository.deletePagosByArchivo(cabecera.getNombre());
         archivoBancoRepository.deleteByArchivo(cabecera.getNombre());
         archivoImportadoRepository.delete(cabecera);
@@ -396,13 +388,12 @@ public class ImportacionPagoService {
             return;
         }
 
-        ChequeraSerie serie;
-        try {
-            serie = chequeraSerieService.findByUnique(linea.getFacultadId(), linea.getTipoChequeraId(),
-                    linea.getChequeraSerieId());
-            linea.setReemplazo(false);
+        SerieImportacion serie = chequeraGateway.findSerieByUnique(linea.getFacultadId(),
+                linea.getTipoChequeraId(), linea.getChequeraSerieId()).orElse(null);
+        linea.setReemplazo(false);
+        if (serie != null) {
             completarSerie(linea, serie);
-        } catch (ChequeraSerieException e) {
+        } else {
             var serieReemplazo = reemplazoRepository.findSerieByUnique(linea.getFacultadId(),
                     linea.getTipoChequeraId(), linea.getChequeraSerieId());
             if (serieReemplazo.isEmpty()) {
@@ -496,15 +487,15 @@ public class ImportacionPagoService {
     }
 
     private Integer alternativaPorImporteNormal(LineaImportacion linea) {
-        return chequeraCuotaService.findAllByChequera(linea.getFacultadId(), linea.getTipoChequeraId(),
+        return chequeraGateway.findCuotasByChequera(linea.getFacultadId(), linea.getTipoChequeraId(),
                         linea.getChequeraSerieId()).stream()
-                .filter(cuota -> Objects.equals(cuota.getProductoId(), linea.getProductoId()))
-                .filter(cuota -> Objects.equals(cuota.getCuotaId(), linea.getCuotaId()))
-                .filter(cuota -> Objects.equals(cuota.getMes(), linea.getMes()))
-                .filter(cuota -> Objects.equals(cuota.getAnho(), linea.getAnho()))
-                .filter(cuota -> coincideImporte(linea.getImporte(), cuota.getImporte1(),
-                        cuota.getImporte2(), cuota.getImporte3()))
-                .map(ChequeraCuota::getAlternativaId)
+                .filter(cuota -> Objects.equals(cuota.productoId(), linea.getProductoId()))
+                .filter(cuota -> Objects.equals(cuota.cuotaId(), linea.getCuotaId()))
+                .filter(cuota -> Objects.equals(cuota.mes(), linea.getMes()))
+                .filter(cuota -> Objects.equals(cuota.anho(), linea.getAnho()))
+                .filter(cuota -> coincideImporte(linea.getImporte(), cuota.importe1(),
+                        cuota.importe2(), cuota.importe3()))
+                .map(CuotaImportacion::alternativaId)
                 .findFirst()
                 .orElse(null);
     }
@@ -532,14 +523,14 @@ public class ImportacionPagoService {
         return false;
     }
 
-    private void completarSerie(LineaImportacion linea, ChequeraSerie serie) {
+    private void completarSerie(LineaImportacion linea, SerieImportacion serie) {
         if (linea.getAlternativaId() == null || linea.getAlternativaId() == 0) {
-            linea.setAlternativaId(serie.getAlternativaId());
+            linea.setAlternativaId(serie.alternativaId());
         }
-        linea.setFacultadNombre(nombre(serie.getFacultad()));
-        linea.setTipoChequeraNombre(nombre(serie.getTipoChequera()));
-        linea.setGeograficaNombre(nombre(serie.getGeografica()));
-        linea.setPersonaNombre(nombrePersona(serie));
+        linea.setFacultadNombre(serie.facultadNombre());
+        linea.setTipoChequeraNombre(serie.tipoChequeraNombre());
+        linea.setGeograficaNombre(serie.geograficaNombre());
+        linea.setPersonaNombre(serie.personaNombre());
     }
 
     private void completarSerie(LineaImportacion linea, ReemplazoSerie serie) {
@@ -549,20 +540,20 @@ public class ImportacionPagoService {
     }
 
     private DatosCuota buscarCuota(LineaImportacion linea) {
-        try {
-            ChequeraCuota cuota = chequeraCuotaService.findByUnique(linea.getFacultadId(),
-                    linea.getTipoChequeraId(), linea.getChequeraSerieId(), linea.getProductoId(),
-                    linea.getAlternativaId(), linea.getCuotaId());
-            return new DatosCuota(cuota.getMes(), cuota.getAnho(), cuota.getVencimiento1(),
-                    cuota.getImporte1(), nombre(cuota.getProducto()));
-        } catch (ChequeraCuotaException e) {
-            return reemplazoRepository.findCuotaByUnique(linea.getFacultadId(), linea.getTipoChequeraId(),
-                            linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(),
-                            linea.getCuotaId())
-                    .map(cuota -> new DatosCuota(cuota.getMes(), cuota.getAnho(), cuota.getVencimiento1(),
-                            cuota.getImporte1(), null))
-                    .orElse(null);
+        Optional<CuotaImportacion> cuota = chequeraGateway.findCuotaByUnique(linea.getFacultadId(),
+                linea.getTipoChequeraId(), linea.getChequeraSerieId(), linea.getProductoId(),
+                linea.getAlternativaId(), linea.getCuotaId());
+        if (cuota.isPresent()) {
+            CuotaImportacion encontrada = cuota.get();
+            return new DatosCuota(encontrada.mes(), encontrada.anho(), encontrada.vencimiento1(),
+                    encontrada.importe1(), encontrada.productoNombre());
         }
+        return reemplazoRepository.findCuotaByUnique(linea.getFacultadId(), linea.getTipoChequeraId(),
+                        linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(),
+                        linea.getCuotaId())
+                .map(cuotaReemplazo -> new DatosCuota(cuotaReemplazo.getMes(), cuotaReemplazo.getAnho(),
+                        cuotaReemplazo.getVencimiento1(), cuotaReemplazo.getImporte1(), null))
+                .orElse(null);
     }
 
     private boolean esDuplicada(LineaImportacion linea, CanalImportacion canal) {
@@ -647,19 +638,19 @@ public class ImportacionPagoService {
             bajarImporteCuotaVisa(linea);
         }
         if (rapipago) {
-            Optional<ChequeraPago> existente = buscarPagoNormal(linea);
+            Optional<PagoImportacion> existente = buscarPagoNormal(linea);
             if (existente.isPresent()) {
-                ChequeraPago pago = existente.get();
+                PagoImportacion pago = existente.get();
                 if (acreditado) {
                     pago.setAcreditacion(linea.getFechaAcreditacion());
                     pago.setArchivoBancoIdAcreditacion(fila.getId());
                 }
-                chequeraPagoService.update(pago);
+                chequeraGateway.updatePagoAcreditacion(pago);
             } else {
-                chequeraPagoService.create(pagoNormal(linea, fila, filename, acreditado));
+                chequeraGateway.createPago(pagoNormal(linea, fila, filename, acreditado));
             }
         } else {
-            chequeraPagoService.create(pagoNormal(linea, fila, filename, true));
+            chequeraGateway.createPago(pagoNormal(linea, fila, filename, true));
         }
         recalcularCuotaNormal(ClaveCuota.of(linea.getFacultadId(), linea.getTipoChequeraId(),
                 linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(), linea.getCuotaId()));
@@ -671,23 +662,28 @@ public class ImportacionPagoService {
      * la cuota normal; la de reemplazo conserva su importe, igual que el sistema anterior.
      */
     private void bajarImporteCuotaVisa(LineaImportacion linea) {
-        ChequeraCuota cuota = chequeraCuotaService.findByUnique(linea.getFacultadId(), linea.getTipoChequeraId(),
-                linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(), linea.getCuotaId());
-        if (cuota.getImporte1() != null && importe(linea).compareTo(cuota.getImporte1()) < 0) {
-            cuota.setImporte1(importe(linea));
-            chequeraCuotaService.update(cuota, cuota.getChequeraCuotaId());
+        CuotaImportacion cuota = chequeraGateway.findCuotaByUnique(linea.getFacultadId(),
+                        linea.getTipoChequeraId(), linea.getChequeraSerieId(), linea.getProductoId(),
+                        linea.getAlternativaId(), linea.getCuotaId())
+                .orElseThrow(() -> new IllegalStateException(MessageFormat.format(
+                        "Cannot find ChequeraCuota {0}/{1}/{2}/{3}/{4}/{5}",
+                        linea.getFacultadId(), linea.getTipoChequeraId(), linea.getChequeraSerieId(),
+                        linea.getProductoId(), linea.getAlternativaId(), linea.getCuotaId())));
+        if (cuota.importe1() != null && importe(linea).compareTo(cuota.importe1()) < 0) {
+            chequeraGateway.actualizarImporte1Cuota(cuota.chequeraCuotaId(), importe(linea));
         }
     }
 
-    private ChequeraPago pagoNormal(LineaImportacion linea, ArchivoBanco fila, String filename, boolean acreditado) {
-        return ChequeraPago.builder()
+    private PagoImportacion pagoNormal(LineaImportacion linea, ArchivoBanco fila, String filename,
+                                       boolean acreditado) {
+        return PagoImportacion.builder()
                 .facultadId(linea.getFacultadId())
                 .tipoChequeraId(linea.getTipoChequeraId())
                 .chequeraSerieId(linea.getChequeraSerieId())
                 .productoId(linea.getProductoId())
                 .alternativaId(linea.getAlternativaId())
                 .cuotaId(linea.getCuotaId())
-                .orden(chequeraPagoService.nextOrden(linea.getFacultadId(), linea.getTipoChequeraId(),
+                .orden(chequeraGateway.nextOrden(linea.getFacultadId(), linea.getTipoChequeraId(),
                         linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(), linea.getCuotaId()))
                 .mes(linea.getMes())
                 .anho(linea.getAnho())
@@ -751,8 +747,8 @@ public class ImportacionPagoService {
                 .build();
     }
 
-    private Optional<ChequeraPago> buscarPagoNormal(LineaImportacion linea) {
-        return chequeraPagoService.findAllByCuota(linea.getFacultadId(), linea.getTipoChequeraId(),
+    private Optional<PagoImportacion> buscarPagoNormal(LineaImportacion linea) {
+        return chequeraGateway.findPagosByCuota(linea.getFacultadId(), linea.getTipoChequeraId(),
                         linea.getChequeraSerieId(), linea.getProductoId(), linea.getAlternativaId(),
                         linea.getCuotaId()).stream()
                 .filter(pago -> mismaFecha(pago.getFecha(), linea.getFechaPago()))
@@ -770,13 +766,13 @@ public class ImportacionPagoService {
     }
 
     private boolean actualizarPagoNormal(LineaImportacion linea, ArchivoBanco fila) {
-        Optional<ChequeraPago> pago = buscarPagoNormal(linea);
+        Optional<PagoImportacion> pago = buscarPagoNormal(linea);
         if (pago.isEmpty()) {
             return false;
         }
         pago.get().setAcreditacion(linea.getFechaAcreditacion());
         pago.get().setArchivoBancoIdAcreditacion(fila.getId());
-        chequeraPagoService.update(pago.get());
+        chequeraGateway.updatePagoAcreditacion(pago.get());
         return true;
     }
 
@@ -799,7 +795,7 @@ public class ImportacionPagoService {
     }
 
     private void recalcularCuotaNormal(ClaveCuota clave) {
-        chequeraPagoService.marcarPago(clave.facultadId(), clave.tipoChequeraId(), clave.chequeraSerieId(),
+        chequeraGateway.marcarPago(clave.facultadId(), clave.tipoChequeraId(), clave.chequeraSerieId(),
                 clave.productoId(), clave.alternativaId(), clave.cuotaId());
     }
 
@@ -862,31 +858,6 @@ public class ImportacionPagoService {
             return linea.getImporteCuota();
         }
         return importe(linea);
-    }
-
-    private String nombre(um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad facultad) {
-        return facultad == null ? null : facultad.getNombre();
-    }
-
-    private String nombre(um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera tipo) {
-        return tipo == null ? null : tipo.getNombre();
-    }
-
-    private String nombre(um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica geografica) {
-        return geografica == null ? null : geografica.getNombre();
-    }
-
-    private String nombre(um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto producto) {
-        return producto == null ? null : producto.getNombre();
-    }
-
-    private String nombrePersona(ChequeraSerie serie) {
-        if (serie.getPersona() == null) {
-            return null;
-        }
-        String apellido = Objects.toString(serie.getPersona().getApellido(), "");
-        String nombre = Objects.toString(serie.getPersona().getNombre(), "");
-        return (apellido + ", " + nombre).trim();
     }
 
     private ClaveReacreditacion clave(LineaImportacion linea) {

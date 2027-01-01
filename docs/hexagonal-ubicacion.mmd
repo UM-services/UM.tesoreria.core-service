@@ -25,6 +25,7 @@ flowchart TD
 
     subgraph OtrosSlices ["Otros slices"]
         SUA[ubicacionArticulo<br/>SaveUbicacionArticuloUseCaseImpl]
+        GDB[GetDependenciaByIdUseCase<br/>puerto publico dependencia]
     end
 
     subgraph Externo ["Externo (External)"]
@@ -47,6 +48,7 @@ flowchart TD
     JPA -->|persiste| JPAR
     JPA -->|gestiona| ENT
     JPA -->|usa| M
+    JPA -->|resuelve geograficaId| GDB
 
     style U fill:#e1f5fe
     style UR fill:#f3e5f5
@@ -60,3 +62,4 @@ flowchart TD
     style JPA fill:#e8f5e8
     style ENT fill:#e8f5e8
     style M fill:#e8f5e8
+    style GDB fill:#fce4ec

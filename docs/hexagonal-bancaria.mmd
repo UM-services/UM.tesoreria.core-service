@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Bancaria (v11.4.0)
+title: Arquitectura Hexagonal - Módulo Bancaria (Fase 4, 2026-12-20)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -10,7 +10,7 @@ flowchart TD
         BR["BancariaRepository<br/>Puerto de salida"]
         BP["BancariaUsoPort / BancariaReferenciasPort<br/>Puertos de salida"]
         BH["BancariaHistorialPort<br/>Puerto de salida"]
-        IP["Puertos de entrada<br/>Create, Update, Delete, GetById y GetUso"]
+        IP["Puertos de entrada<br/>Create, Update, Delete, GetById, GetUso y FindAll"]
     end
     subgraph Aplicacion ["Aplicación (Application)"]
         UC["Casos de uso @Transactional<br/>El historial exige la transacción"]
@@ -18,11 +18,11 @@ flowchart TD
         EX["BancariaSolicitudInvalida (400), BancariaConflicto (409)<br/>BancariaNoEncontrada (404), todas con codigo"]
     end
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        CC["BancariaController (legacy)<br/>Fachada de POST, PUT, DELETE, GET /{id} y /{id}/uso; GET / sin cambios"]
+        CC["BancariaController (legacy)<br/>GET / con FindAll y JSON legacy; POST, PUT, DELETE, GET /{id} y /{id}/uso"]
         AD["BancariaExceptionAdvice<br/>Errores con clave status"]
         DTO["BancariaRequest (por presencia) / BancariaResponse<br/>BancariaUsoResponse y BancariaErrorResponse"]
         JPA["JpaBancariaRepositoryAdapter<br/>saveAndFlush, delete+flush, solo FK a 409"]
-        ENT["BancariaEntity + ValorReferenciaEntity + LibroBancoReferenciaEntity<br/>Mismos nombres lógicos que las entidades Kotlin"]
+        ENT["BancariaEntity + ValorReferenciaEntity + LibroBancoReferenciaEntity<br/>Mismos nombres lógicos que las entidades legacy Java"]
         JR["JpaBancariaRepository<br/>Método derivado y PESSIMISTIC_WRITE"]
         UA["BancariaUsoAdapter<br/>existsBy y countBy sobre valores y libro_banco"]
         RA["BancariaReferenciasAdapter<br/>Cuenta contable y proveedor"]
@@ -32,11 +32,9 @@ flowchart TD
         HIST["RegistrarEscrituraHistorialUseCase<br/>Puerto público de historial 404"]
         CTA["GetCuentaByNumeroCuentaUseCase<br/>Slice contable/cuenta"]
         PRV["GetProveedorByIdUseCase<br/>Slice compras/proveedor"]
-        LEG["BancariaService + Bancaria.kt (legacy)<br/>GET /bancaria/, CompraService y ValorMovimiento"]
     end
     CC --> DTO
     CC --> IP
-    CC --> LEG
     AD -. responde errores de .-> CC
     UC -. implementa .-> IP
     UC --> VA

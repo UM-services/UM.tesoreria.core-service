@@ -1,0 +1,88 @@
+---
+title: Arquitectura Hexagonal - Módulo Materia (Fase 5 parte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class Materia {
+            +Long uniqueId
+            +Integer facultadId
+            +Integer planId
+            +String materiaId
+            +String nombre
+            +Byte optativa
+            +Integer virtual
+            +Integer dias
+            +Integer periodoId
+            +Byte especial
+            +Byte taller
+            +String materiaIdReal
+            +Integer curso
+            +getMateriaKey() String
+        }
+        class MateriaRepository {
+            << interface >>
+            +findAll() List~Materia~
+            +findAllByFacultadId(Integer) List~Materia~
+            +findByFacultadIdAndPlanIdAndMateriaId(Integer, Integer, String) Optional~Materia~
+        }
+        class GetAllMateriaUseCase {
+            << interface >>
+            +getAll() List~Materia~
+        }
+        class GetMateriasByFacultadIdUseCase {
+            << interface >>
+            +getByFacultadId(Integer) List~Materia~
+        }
+        class GetMateriaByUniqueUseCase {
+            << interface >>
+            +getByUnique(Integer, Integer, String) Optional~Materia~
+        }
+    }
+
+    namespace application {
+        class MateriaService {
+            +findAll() List~Materia~
+            +findAllByFacultadId(Integer) List~Materia~
+            +findByUnique(Integer, Integer, String) Materia
+        }
+        class GetAllMateriaUseCaseImpl
+        class GetMateriasByFacultadIdUseCaseImpl
+        class GetMateriaByUniqueUseCaseImpl
+        class MateriaException
+    }
+
+    namespace infrastructure {
+        class MateriaController {
+            +findAll() ResponseEntity~List~MateriaResponse~~
+            +findAllByFacultadId(Integer) ResponseEntity~List~MateriaResponse~~
+            +findByUnique(Integer, Integer, String) ResponseEntity~MateriaResponse~
+        }
+        class MateriaRequest
+        class MateriaResponse
+        class MateriaDtoMapper
+        class MateriaEntity
+        class MateriaMapper
+        class JpaMateriaRepository
+        class JpaMateriaRepositoryAdapter
+    }
+
+    MateriaService --> GetAllMateriaUseCase
+    MateriaService --> GetMateriasByFacultadIdUseCase
+    MateriaService --> GetMateriaByUniqueUseCase
+    GetAllMateriaUseCaseImpl ..|> GetAllMateriaUseCase
+    GetMateriasByFacultadIdUseCaseImpl ..|> GetMateriasByFacultadIdUseCase
+    GetMateriaByUniqueUseCaseImpl ..|> GetMateriaByUniqueUseCase
+    GetAllMateriaUseCaseImpl --> MateriaRepository
+    GetMateriasByFacultadIdUseCaseImpl --> MateriaRepository
+    GetMateriaByUniqueUseCaseImpl --> MateriaRepository
+    JpaMateriaRepositoryAdapter ..|> MateriaRepository
+    JpaMateriaRepositoryAdapter --> JpaMateriaRepository
+    JpaMateriaRepositoryAdapter --> MateriaMapper
+    MateriaMapper --> Materia
+    MateriaMapper --> MateriaEntity
+    MateriaController --> MateriaService
+    MateriaController --> MateriaDtoMapper
+    MateriaDtoMapper --> MateriaResponse

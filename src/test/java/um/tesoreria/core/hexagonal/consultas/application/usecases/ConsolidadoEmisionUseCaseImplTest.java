@@ -1,16 +1,9 @@
 package um.tesoreria.core.hexagonal.consultas.application.usecases;
 
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.dependencias.geografica.application.service.GeograficaService;
-import um.tesoreria.core.hexagonal.dependencias.geografica.domain.model.Geografica;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.model.view.CuotaActiva;
-import um.tesoreria.core.repository.view.CuotaActivaRepository;
+import um.tesoreria.core.hexagonal.consultas.domain.model.CuotaActiva;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.ConsolidadoCatalogoGateway;
+import um.tesoreria.core.hexagonal.consultas.domain.ports.out.CuotaActivaRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -23,13 +16,10 @@ import static org.mockito.Mockito.when;
 class ConsolidadoEmisionUseCaseImplTest {
 
     private final CuotaActivaRepository repository = mock(CuotaActivaRepository.class);
-    private final FacultadService facultadService = mock(FacultadService.class);
-    private final LectivoService lectivoService = mock(LectivoService.class);
-    private final TipoChequeraService tipoChequeraService = mock(TipoChequeraService.class);
-    private final GeograficaService geograficaService = mock(GeograficaService.class);
+    private final ConsolidadoCatalogoGateway catalogoGateway = mock(ConsolidadoCatalogoGateway.class);
 
     private final ConsolidadoEmisionUseCaseImpl useCase = new ConsolidadoEmisionUseCaseImpl(
-            repository, facultadService, lectivoService, tipoChequeraService, geograficaService);
+            repository, catalogoGateway);
 
     // protects=agrupa por facultad/lectivo/tipo/sede y separa lo cobrado dentro del plazo de lo tardío o impago;
     // fails_when=mezcla grupos, cuenta un pago tardío como cobrado o incluye una cuota sin pago.
@@ -40,15 +30,11 @@ class ConsolidadoEmisionUseCaseImplTest {
                 cuota(14, 1, 38, 1, 2, "2026-03-01T00:00:00Z", 500, "2026-05-01T00:00:00Z", 500),
                 cuota(14, 1, 38, 1, 3, "2026-03-01T00:00:00Z", 700, null, null),
                 cuota(14, 1, 38, 2, 1, "2026-03-01T00:00:00Z", 300, "2026-02-25T00:00:00Z", 300)));
-        when(facultadService.findAll()).thenReturn(List.of(
-                Facultad.builder().facultadId(14).nombre("Facultad de Ingeniería").build()));
-        when(lectivoService.findAll()).thenReturn(List.of(
-                Lectivo.builder().lectivoId(1).nombre("2026").build()));
-        when(tipoChequeraService.findAll()).thenReturn(List.of(
-                TipoChequera.builder().tipoChequeraId(38).nombre("Grado").build()));
-        when(geograficaService.findAll()).thenReturn(List.of(
-                new Geografica(1, "Sede Central", (byte) 0),
-                new Geografica(2, "Sede Norte", (byte) 0)));
+        when(catalogoGateway.facultadesNombres()).thenReturn(java.util.Map.of(14, "Facultad de Ingeniería"));
+        when(catalogoGateway.lectivosNombres()).thenReturn(java.util.Map.of(1, "2026"));
+        when(catalogoGateway.tiposChequeraNombres()).thenReturn(java.util.Map.of(38, "Grado"));
+        when(catalogoGateway.geograficasNombres()).thenReturn(java.util.Map.of(
+                1, "Sede Central", 2, "Sede Norte"));
 
         var filas = useCase.consolidar(2026, 3, 30);
 

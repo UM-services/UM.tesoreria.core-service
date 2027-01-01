@@ -9,7 +9,7 @@ public class PersonaMapper {
 
     public Persona toDomainModel(PersonaEntity entity) {
         if (entity == null) return null;
-        return Persona.builder()
+        Persona domain = Persona.builder()
                 .uniqueId(entity.getUniqueId())
                 .personaId(entity.getPersonaId())
                 .documentoId(entity.getDocumentoId())
@@ -25,6 +25,8 @@ public class PersonaMapper {
                 .numeroPosfijo(entity.getNumeroPosfijo())
                 .guaraniPersona(entity.getGuaraniPersona())
                 .build();
+        domain.setAudit(entity.getCreated(), entity.getUpdated());
+        return domain;
     }
 
     public PersonaEntity toEntity(Persona domain) {

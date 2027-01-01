@@ -6,14 +6,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.application.exception.FacturacionElectronicaChequeraNotFoundException;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.model.DatosChequera;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.FacturacionElectronicaDataPort;
-import um.tesoreria.core.hexagonal.chequera.facturacionElectronica.domain.ports.out.SedeAccessPort;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.application.exception.EnvioFacturacionNotFoundException;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.ChequeraEnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.EstadoEnvioFacturacion;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.model.ResumenEnvioFacturacion;
+import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionGateway;
 import um.tesoreria.core.hexagonal.chequera.facturacionElectronicaEnvio.domain.ports.out.EnvioFacturacionRepository;
 
 import java.time.Clock;
@@ -42,12 +41,11 @@ class EnvioFacturacionServiceTest {
     private static final OffsetDateTime AHORA_UTC = OffsetDateTime.parse("2026-12-17T08:00:00Z");
 
     private final EnvioFacturacionRepository repository = mock(EnvioFacturacionRepository.class);
-    private final FacturacionElectronicaDataPort dataPort = mock(FacturacionElectronicaDataPort.class);
-    private final SedeAccessPort sedeAccessPort = mock(SedeAccessPort.class);
+    private final EnvioFacturacionGateway gateway = mock(EnvioFacturacionGateway.class);
 
     private final Clock clock = Clock.fixed(AHORA, ZoneId.of("America/Argentina/Buenos_Aires"));
     private final EnvioFacturacionService service =
-            new EnvioFacturacionService(repository, dataPort, sedeAccessPort, clock);
+            new EnvioFacturacionService(repository, gateway, clock);
 
     @BeforeEach
     void setUp() {
@@ -134,8 +132,8 @@ class EnvioFacturacionServiceTest {
 
     @Test
     void reenvioValidaSedeYEncolaPrioritario() {
-        when(dataPort.findChequeraDeRecibo(12L)).thenReturn(Optional.of(DatosChequera.builder()
-                .facultadId(1).tipoChequeraId(2).chequeraSerieId(100L).build()));
+        when(gateway.findChequeraDeRecibo(12L))
+                .thenReturn(Optional.of(new ChequeraEnvioFacturacion(1, 2, 100L)));
         var reenviado = EnvioFacturacion.builder()
                 .facturacionElectronicaId(12L)
                 .estado(EstadoEnvioFacturacion.PENDIENTE)
@@ -145,18 +143,18 @@ class EnvioFacturacionServiceTest {
 
         EnvioFacturacion result = service.reenviar(5L, 12L);
 
-        verify(sedeAccessPort).validarChequera(5L, 1, 2, 100L);
+        verify(gateway).validarChequera(5L, 1, 2, 100L);
         assertThat(result.getPrioridad()).isEqualTo(1);
         verify(repository).reenviar(12L, AHORA_UTC);
     }
 
     @Test
     void reenvioInexistenteLanzaNotFoundSinValidarSede() {
-        when(dataPort.findChequeraDeRecibo(99L)).thenReturn(Optional.empty());
+        when(gateway.findChequeraDeRecibo(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.reenviar(5L, 99L))
-                .isInstanceOf(FacturacionElectronicaChequeraNotFoundException.class);
-        verifyNoInteractions(sedeAccessPort, repository);
+                .isInstanceOf(EnvioFacturacionNotFoundException.class);
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -166,7 +164,7 @@ class EnvioFacturacionServiceTest {
 
         assertThat(service.resumen(5L).getTotal()).isEqualTo(3);
 
-        verify(sedeAccessPort).validarAlcanceGlobal(5L);
+        verify(gateway).validarAlcanceGlobal(5L);
         verify(repository).resumen();
     }
 }

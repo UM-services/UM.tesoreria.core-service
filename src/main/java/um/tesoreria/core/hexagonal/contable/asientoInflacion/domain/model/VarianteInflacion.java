@@ -1,8 +1,5 @@
 package um.tesoreria.core.hexagonal.contable.asientoInflacion.domain.model;
 
-import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException;
-import um.tesoreria.core.hexagonal.contable.asientoInflacion.application.exception.AsientoInflacionException.Codigo;
-
 /** Los dos asientos de inflación del legacy: "Cuentas Resultado" y "Cuentas Bienes Uso". */
 public enum VarianteInflacion {
     RESULTADO("resultado"),
@@ -24,7 +21,6 @@ public enum VarianteInflacion {
                 return variante;
             }
         }
-        throw new AsientoInflacionException(Codigo.VARIANTE_INVALIDA,
-                "Variante desconocida: " + ruta + " (usar resultado o bienes-uso)");
+        throw new IllegalArgumentException("Variante desconocida: " + ruta + " (usar resultado o bienes-uso)");
     }
 }

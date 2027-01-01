@@ -1,0 +1,80 @@
+---
+title: Arquitectura Hexagonal - Módulo Contabilidad (Fase 5 parte 4a, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class SaldosCuenta
+        class EjercicioContable
+        class AsientoContable
+        class CuentaMovimientoData
+        class ProveedorMovimientoData
+        class EntregaData
+        class ContabilidadUseCase {
+            << interface >>
+        }
+        class ContabilidadGateway {
+            << interface >>
+        }
+        class ContabilidadCalculos
+    }
+
+    namespace application {
+        class ContabilidadService
+        class ContableException
+        class EjercicioBloqueadoException
+    }
+
+    namespace infrastructure {
+        class ContabilidadController
+        class ContabilidadGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class GetEjercicioByFechaUseCase
+        class SumarPorCuentaUseCase
+        class FindAllByNumeroCuentaAndFechaContableBetweenAndAperturaUseCase
+        class FindAllByAsientoUseCase
+        class DeleteAsientoUseCase
+        class DeleteAllByCuentaMovimientoIdInUseCase
+        class CreateCuentaMovimientoUseCase
+        class FindByCuentaMovimientoIdUseCase
+        class UpdateCuentaMovimientoUseCase
+        class AsientoHeaderUseCase
+        class ReservarOrdenContableUseCase
+        class GetComprobanteByTipoTransaccionIdUseCase
+        class GetProveedorMovimientoIdsForCostAdjustmentUseCase
+        class GetProveedorMovimientoByIdUseCase
+        class GetProveedorArticulosByProveedorMovimientoIdUseCase
+        class GetEntregaDetallesByProveedorMovimientoIdUseCase
+        class GetEntregaByIdUseCase
+        class UpdateEntregaAsientoUseCase
+    }
+
+    ContabilidadController --> ContabilidadUseCase
+    ContabilidadService ..|> ContabilidadUseCase
+    ContabilidadService --> ContabilidadGateway
+    ContabilidadService --> ContabilidadCalculos
+    ContabilidadService --> ContableException
+    ContabilidadService --> EjercicioBloqueadoException
+    ContabilidadGatewayAdapter ..|> ContabilidadGateway
+    ContabilidadGatewayAdapter --> GetEjercicioByFechaUseCase
+    ContabilidadGatewayAdapter --> SumarPorCuentaUseCase
+    ContabilidadGatewayAdapter --> FindAllByNumeroCuentaAndFechaContableBetweenAndAperturaUseCase
+    ContabilidadGatewayAdapter --> FindAllByAsientoUseCase
+    ContabilidadGatewayAdapter --> DeleteAsientoUseCase
+    ContabilidadGatewayAdapter --> DeleteAllByCuentaMovimientoIdInUseCase
+    ContabilidadGatewayAdapter --> CreateCuentaMovimientoUseCase
+    ContabilidadGatewayAdapter --> FindByCuentaMovimientoIdUseCase
+    ContabilidadGatewayAdapter --> UpdateCuentaMovimientoUseCase
+    ContabilidadGatewayAdapter --> AsientoHeaderUseCase
+    ContabilidadGatewayAdapter --> ReservarOrdenContableUseCase
+    ContabilidadGatewayAdapter --> GetComprobanteByTipoTransaccionIdUseCase
+    ContabilidadGatewayAdapter --> GetProveedorMovimientoIdsForCostAdjustmentUseCase
+    ContabilidadGatewayAdapter --> GetProveedorMovimientoByIdUseCase
+    ContabilidadGatewayAdapter --> GetProveedorArticulosByProveedorMovimientoIdUseCase
+    ContabilidadGatewayAdapter --> GetEntregaDetallesByProveedorMovimientoIdUseCase
+    ContabilidadGatewayAdapter --> GetEntregaByIdUseCase
+    ContabilidadGatewayAdapter --> UpdateEntregaAsientoUseCase

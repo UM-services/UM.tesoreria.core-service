@@ -1,0 +1,2 @@
+# Baseline explícita de deuda previa (Fase 0). Solo para archivos existentes.
+# No agregar archivos nuevos: resolver con puertos (ver regla global cross-slice.md).

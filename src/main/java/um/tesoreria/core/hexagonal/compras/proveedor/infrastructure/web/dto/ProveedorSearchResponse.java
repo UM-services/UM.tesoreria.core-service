@@ -1,7 +1,7 @@
 package um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.dto;
 
 import lombok.*;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
+import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.ProveedorCuenta;
 
 import java.math.BigDecimal;
 
@@ -25,7 +25,7 @@ public class ProveedorSearchResponse {
     private BigDecimal numeroCuenta;
     private Byte habilitado;
     private String cbu;
-    private Cuenta cuenta;
+    private ProveedorCuenta cuenta;
     private String search;
 
     private java.time.OffsetDateTime fechaAuditoria;

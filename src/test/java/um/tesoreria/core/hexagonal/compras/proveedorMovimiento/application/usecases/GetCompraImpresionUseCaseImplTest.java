@@ -4,20 +4,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import um.tesoreria.core.hexagonal.comprobante.domain.model.Comprobante;
-import um.tesoreria.core.hexagonal.compras.articulo.infrastructure.persistence.entity.ArticuloEntity;
-import um.tesoreria.core.hexagonal.compras.proveedor.domain.model.Proveedor;
-import um.tesoreria.core.hexagonal.contable.cuenta.domain.model.Cuenta;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.model.CuentaMovimiento;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.FindAllByAsientoUseCase;
-import um.tesoreria.core.hexagonal.contable.cuentaMovimiento.domain.ports.in.FindAllByProveedorMovimientoIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ComprobanteEsOrdenPagoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.application.exception.ProveedorMovimientoException;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.CompraImpresion;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoAsientoCuenta;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoComprobante;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.MovimientoProveedor;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorArticuloCompra;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model.ProveedorMovimiento;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorArticuloCompraRepository;
+import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoAsientoGateway;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.out.ProveedorMovimientoRepository;
-import um.tesoreria.core.kotlin.model.ProveedorArticulo;
-import um.tesoreria.core.service.ProveedorArticuloService;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -36,15 +33,12 @@ class GetCompraImpresionUseCaseImplTest {
     @Mock
     private ProveedorMovimientoRepository repository;
     @Mock
-    private ProveedorArticuloService proveedorArticuloService;
+    private ProveedorArticuloCompraRepository proveedorArticuloCompraRepository;
     @Mock
-    private FindAllByAsientoUseCase findAllByAsientoUseCase;
-    @Mock
-    private FindAllByProveedorMovimientoIdUseCase findAllByProveedorMovimientoIdUseCase;
+    private ProveedorMovimientoAsientoGateway asientoGateway;
 
     private GetCompraImpresionUseCaseImpl useCase() {
-        return new GetCompraImpresionUseCaseImpl(repository, proveedorArticuloService, findAllByAsientoUseCase,
-                findAllByProveedorMovimientoIdUseCase);
+        return new GetCompraImpresionUseCaseImpl(repository, proveedorArticuloCompraRepository, asientoGateway);
     }
 
     private static ProveedorMovimiento comprobante(Long id, Byte ordenPago, String descripcion, String importe,
@@ -59,31 +53,30 @@ class GetCompraImpresionUseCaseImplTest {
                 .concepto("NC por compra de materiales eléctricos")
                 .fechaContable(fechaContable)
                 .ordenContable(ordenContable)
-                .comprobante(Comprobante.builder().comprobanteId(1).descripcion(descripcion).ordenPago(ordenPago).build())
-                .proveedor(Proveedor.builder().proveedorId(7).razonSocial("Mas Electro Urquiza S.A.").domicilio("Calle 1")
+                .comprobante(MovimientoComprobante.builder().comprobanteId(1).descripcion(descripcion).ordenPago(ordenPago).build())
+                .proveedor(MovimientoProveedor.builder().proveedorId(7).razonSocial("Mas Electro Urquiza S.A.").domicilio("Calle 1")
                         .cuit("30-70988213-5").build())
                 .build();
     }
 
-    private static ProveedorArticulo renglon(int orden, String articulo, String concepto, String cantidad,
-                                             String unitario, String finalPrecio) {
-        ProveedorArticulo proveedorArticulo = new ProveedorArticulo();
-        proveedorArticulo.setOrden(orden);
-        proveedorArticulo.setArticulo(ArticuloEntity.builder().nombre(articulo).build());
-        proveedorArticulo.setConcepto(concepto);
-        proveedorArticulo.setCantidad(new BigDecimal(cantidad));
-        proveedorArticulo.setPrecioUnitario(new BigDecimal(unitario));
-        proveedorArticulo.setPrecioFinal(new BigDecimal(finalPrecio));
-        return proveedorArticulo;
+    private static ProveedorArticuloCompra renglon(int orden, String articulo, String concepto, String cantidad,
+                                                   String unitario, String finalPrecio) {
+        return ProveedorArticuloCompra.builder()
+                .orden(orden)
+                .articuloNombre(articulo)
+                .concepto(concepto)
+                .cantidad(new BigDecimal(cantidad))
+                .precioUnitario(new BigDecimal(unitario))
+                .precioFinal(new BigDecimal(finalPrecio))
+                .build();
     }
 
-    private static CuentaMovimiento linea(int item, long cuenta, String nombre, int debita, String importe) {
-        return CuentaMovimiento.builder()
-                .item(item)
+    private static MovimientoAsientoCuenta linea(int item, long cuenta, String nombre, int debita, String importe) {
+        return MovimientoAsientoCuenta.builder()
                 .numeroCuenta(new BigDecimal(cuenta))
+                .cuentaNombre(nombre)
                 .debita((byte) debita)
                 .importe(new BigDecimal(importe))
-                .cuenta(Cuenta.builder().numeroCuenta(new BigDecimal(cuenta)).nombre(nombre).build())
                 .build();
     }
 
@@ -91,10 +84,10 @@ class GetCompraImpresionUseCaseImplTest {
     void unaNotaDeCreditoDevuelveDetalleConSignoYAsientoConElDebePrimero() {
         when(repository.findById(20L)).thenReturn(Optional.of(
                 comprobante(20L, (byte) 0, "N. Credito B", "-344825.51", FECHA, 60)));
-        when(proveedorArticuloService.findAllByProveedorMovimientoId(20L, false)).thenReturn(List.of(
+        when(proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(20L, false)).thenReturn(List.of(
                 renglon(1, "Mantenimiento Bienes de Uso", "", "1.00", "344825.51", "-344825.51")));
         // las líneas ligadas al comprobante: la cuenta 40102980005 está una vez en el debe y otra en el haber
-        when(findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(20L)).thenReturn(List.of(
+        when(asientoGateway.findMovimientosByProveedorMovimientoId(20L)).thenReturn(List.of(
                 linea(1, 40102980005L, "Mantenimiento Bienes de Uso ***", 0, "344825.51"),
                 linea(2, 40102040005L, "Mantenimiento Bienes de Uso FI", 0, "344825.51"),
                 linea(3, 20101090099L, "Obligaciones a Pagar", 1, "344825.51"),
@@ -127,8 +120,8 @@ class GetCompraImpresionUseCaseImplTest {
     void unaFacturaSinAsientoDevuelveListaVacia() {
         when(repository.findById(21L)).thenReturn(Optional.of(
                 comprobante(21L, (byte) 0, "Factura B", "364893.02", null, null)));
-        when(proveedorArticuloService.findAllByProveedorMovimientoId(21L, false)).thenReturn(List.of());
-        when(findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(21L)).thenReturn(List.of());
+        when(proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(21L, false)).thenReturn(List.of());
+        when(asientoGateway.findMovimientosByProveedorMovimientoId(21L)).thenReturn(List.of());
 
         CompraImpresion impresion = useCase().getCompraImpresion(21L);
 
@@ -142,9 +135,9 @@ class GetCompraImpresionUseCaseImplTest {
     void laFacturaCompensaLaCuentaQueEstaEnDebeYHaberConElMismoImporte() {
         when(repository.findById(22L)).thenReturn(Optional.of(
                 comprobante(22L, (byte) 0, "Factura B", "364893.02", FECHA, 74)));
-        when(proveedorArticuloService.findAllByProveedorMovimientoId(22L, false)).thenReturn(List.of());
+        when(proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(22L, false)).thenReturn(List.of());
         // factura 0007-00118482: VB6 la imprimía con 4 líneas
-        when(findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(22L)).thenReturn(List.of(
+        when(asientoGateway.findMovimientosByProveedorMovimientoId(22L)).thenReturn(List.of(
                 linea(1, 40102980005L, "Mantenimiento Bienes de Uso ***", 1, "364893.02"),
                 linea(2, 40102010005L, "Mantenimiento Bienes de Uso RECT", 1, "364893.02"),
                 linea(3, 20101090099L, "Obligaciones a Pagar", 0, "364893.02"),
@@ -165,8 +158,8 @@ class GetCompraImpresionUseCaseImplTest {
     void unaCuentaConImportesDistintosEnDebeYHaberImprimeSoloLaDiferencia() {
         when(repository.findById(24L)).thenReturn(Optional.of(
                 comprobante(24L, (byte) 0, "Factura B", "100", FECHA, 8)));
-        when(proveedorArticuloService.findAllByProveedorMovimientoId(24L, false)).thenReturn(List.of());
-        when(findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(24L)).thenReturn(List.of(
+        when(proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(24L, false)).thenReturn(List.of());
+        when(asientoGateway.findMovimientosByProveedorMovimientoId(24L)).thenReturn(List.of(
                 linea(1, 11111L, "Gasto", 1, "100"),
                 linea(2, 22222L, "Proveedores", 0, "150"),
                 linea(3, 11111L, "Gasto", 0, "20"),
@@ -184,9 +177,9 @@ class GetCompraImpresionUseCaseImplTest {
     void sinLineasLigadasAlComprobanteSeUsaLaFechaYOrdenContable() {
         when(repository.findById(23L)).thenReturn(Optional.of(
                 comprobante(23L, (byte) 0, "Factura B", "100", FECHA, 5)));
-        when(proveedorArticuloService.findAllByProveedorMovimientoId(23L, false)).thenReturn(List.of());
-        when(findAllByProveedorMovimientoIdUseCase.findAllByProveedorMovimientoId(23L)).thenReturn(List.of());
-        when(findAllByAsientoUseCase.findAllByAsiento(FECHA, 5, 0, 2)).thenReturn(List.of(
+        when(proveedorArticuloCompraRepository.findAllByProveedorMovimientoId(23L, false)).thenReturn(List.of());
+        when(asientoGateway.findMovimientosByProveedorMovimientoId(23L)).thenReturn(List.of());
+        when(asientoGateway.findMovimientosByAsiento(FECHA, 5, 0, 2)).thenReturn(List.of(
                 linea(1, 11111L, "Caja", 1, "100"), linea(2, 22222L, "Proveedores", 0, "100")));
 
         assertThat(useCase().getCompraImpresion(23L).getAsiento()).hasSize(2);

@@ -1,17 +1,11 @@
 package um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.infrastructure.persistence.mapper;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.usuarios.permiso.infrastructure.persistence.mapper.PermisoMapper;
 import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.domain.model.UsuarioPermiso;
 import um.tesoreria.core.hexagonal.usuarios.usuarioPermiso.infrastructure.persistence.entity.UsuarioPermisoEntity;
 
 @Component
-@RequiredArgsConstructor
 public class UsuarioPermisoMapper {
-
-    // Excepción cross-slice autorizada: reutiliza el mapper de usuarios.permiso.
-    private final PermisoMapper permisoMapper;
 
     public UsuarioPermiso toDomain(UsuarioPermisoEntity entity) {
         if (entity == null) return null;
@@ -22,7 +16,6 @@ public class UsuarioPermisoMapper {
                 .otorgado(entity.getOtorgado())
                 .created(entity.getCreated())
                 .updated(entity.getUpdated())
-                .permiso(permisoMapper.toDomain(entity.getPermiso()))
                 .build();
     }
 

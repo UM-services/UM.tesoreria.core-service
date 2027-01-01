@@ -3,14 +3,12 @@ package um.tesoreria.core.hexagonal.chequera.envio.application.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import um.tesoreria.core.configuration.security.SedeAccessValidator;
-import um.tesoreria.core.hexagonal.chequera.chequeraCuota.domain.ports.in.UpdateBarrasUseCase;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.application.exception.EnvioException;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioChequeraSerie;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioSolicitud;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.in.ReenviarChequeraUseCase;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequeraGateway;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioSedeAccessGateway;
 
 /**
  * Reenvío deliberado de una chequera desde la auditoría o desde la emisión individual.
@@ -24,11 +22,9 @@ import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioChequera
 @Slf4j
 public class ReenviarChequeraService implements ReenviarChequeraUseCase {
 
-    private final ChequeraSerieService chequeraSerieService;
     private final EnvioSolicitudService envioSolicitudService;
-    private final UpdateBarrasUseCase updateBarrasUseCase;
     private final EnvioChequeraGateway gateway;
-    private final SedeAccessValidator sedeAccessValidator;
+    private final EnvioSedeAccessGateway sedeAccessGateway;
 
     @Override
     public EnvioSolicitud reenviar(Long chequeraId, Boolean copiaInformes, Boolean codigoBarras,
@@ -37,10 +33,9 @@ public class ReenviarChequeraService implements ReenviarChequeraUseCase {
         if (chequeraId == null) {
             throw new EnvioException("ENVIO_FILTRO_INVALIDO", "Falta la chequera a reenviar");
         }
-        ChequeraSerie serie = chequeraSerieService.findByChequeraId(chequeraId);
-        var usuario = sedeAccessValidator.validarChequera(userId, serie.getFacultadId(),
+        EnvioChequeraSerie serie = gateway.findSerieByChequeraId(chequeraId);
+        String operador = sedeAccessGateway.validarChequeraYObtenerLogin(userId, serie.getFacultadId(),
                 serie.getTipoChequeraId(), serie.getChequeraSerieId());
-        String operador = usuario.getLogin();
 
         var creacion = envioSolicitudService.crear(serie, null, "MANUAL", operador);
         if (!creacion.publicar()) {
@@ -48,7 +43,7 @@ public class ReenviarChequeraService implements ReenviarChequeraUseCase {
         }
 
         if (Boolean.TRUE.equals(codigoBarras)) {
-            updateBarrasUseCase.updateBarras(serie.getFacultadId(), serie.getTipoChequeraId(),
+            gateway.actualizarBarras(serie.getFacultadId(), serie.getTipoChequeraId(),
                     serie.getChequeraSerieId());
         }
         gateway.enviarChequeraIndividual(serie.getFacultadId(), serie.getTipoChequeraId(),

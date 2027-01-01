@@ -7,12 +7,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedido;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoEstado;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.model.CompraPedidoItemDatos;
 import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.in.*;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacionTramo.application.service.CompraCotizacionTramoService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoHistorial.application.service.CompraPedidoHistorialService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.application.service.CompraPedidoItemService;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.domain.model.CompraPedidoItem;
-import um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoSecuencia.application.service.CompraPedidoSecuenciaService;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoCotizacionTramoGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoHistorialGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoItemGateway;
+import um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.domain.ports.out.CompraPedidoSecuenciaGateway;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,10 +45,10 @@ class CompraPedidoServiceTest {
     @Mock private GetCompraPedidoByIdUseCase getCompraPedidoByIdUseCase;
     @Mock private GetCompraPedidoByNumeroUseCase getCompraPedidoByNumeroUseCase;
     @Mock private ListCompraPedidosUseCase listCompraPedidosUseCase;
-    @Mock private CompraPedidoItemService compraPedidoItemService;
-    @Mock private CompraPedidoSecuenciaService compraPedidoSecuenciaService;
-    @Mock private CompraPedidoHistorialService compraPedidoHistorialService;
-    @Mock private CompraCotizacionTramoService compraCotizacionTramoService;
+    @Mock private CompraPedidoItemGateway compraPedidoItemGateway;
+    @Mock private CompraPedidoSecuenciaGateway compraPedidoSecuenciaGateway;
+    @Mock private CompraPedidoHistorialGateway compraPedidoHistorialGateway;
+    @Mock private CompraPedidoCotizacionTramoGateway compraPedidoCotizacionTramoGateway;
 
     private CompraPedidoService service;
 
@@ -64,8 +64,8 @@ class CompraPedidoServiceTest {
                 marcarFormalizadoCompraPedidoUseCase,
                 marcarRecepcionParcialCompraPedidoUseCase, marcarRecepcionadoCompraPedidoUseCase,
                 getCompraPedidoByIdUseCase, getCompraPedidoByNumeroUseCase,
-                listCompraPedidosUseCase, compraPedidoItemService, compraPedidoSecuenciaService,
-                compraPedidoHistorialService, compraCotizacionTramoService);
+                listCompraPedidosUseCase, compraPedidoItemGateway, compraPedidoSecuenciaGateway,
+                compraPedidoHistorialGateway, compraPedidoCotizacionTramoGateway);
     }
 
     @Test
@@ -77,14 +77,14 @@ class CompraPedidoServiceTest {
                 .dependenciaId(2)
                 .estado(CompraPedidoEstado.BORRADOR)
                 .build();
-        List<CompraPedidoItem> items = List.of(CompraPedidoItem.builder().orden(1).build());
+        List<CompraPedidoItemDatos> items = List.of(CompraPedidoItemDatos.builder().orden(1).build());
         when(createCompraPedidoUseCase.crear(datos)).thenReturn(creado);
 
         CompraPedido resultado = service.crear(datos, items);
 
         assertThat(resultado.getCompraPedidoId()).isEqualTo(5);
-        verify(compraPedidoItemService).reemplazarItems(5, items);
-        verify(compraPedidoHistorialService).registrar(5, "BORRADOR", 1, null);
+        verify(compraPedidoItemGateway).reemplazarItems(5, items);
+        verify(compraPedidoHistorialGateway).registrar(5, "BORRADOR", 1, null);
     }
 
     @Test
@@ -95,8 +95,8 @@ class CompraPedidoServiceTest {
 
         service.actualizar(5, datos, List.of());
 
-        verify(compraPedidoItemService).reemplazarItems(eq(5), any());
-        verifyNoInteractions(compraPedidoHistorialService);
+        verify(compraPedidoItemGateway).reemplazarItems(eq(5), any());
+        verifyNoInteractions(compraPedidoHistorialGateway);
     }
 
     @Test
@@ -112,14 +112,14 @@ class CompraPedidoServiceTest {
                 .estado(CompraPedidoEstado.PENDIENTE_ENVIO)
                 .build();
         when(getCompraPedidoByIdUseCase.getById(5)).thenReturn(Optional.of(pedido));
-        when(compraPedidoSecuenciaService.reservarNumero(7, 2026)).thenReturn(1);
+        when(compraPedidoSecuenciaGateway.reservarNumero(7, 2026)).thenReturn(1);
         when(enviarCompraPedidoUseCase.enviar(5, "PC-2026-000001")).thenReturn(enviado);
 
         service.enviar(5, 1);
 
-        verify(compraPedidoSecuenciaService).reservarNumero(7, 2026);
+        verify(compraPedidoSecuenciaGateway).reservarNumero(7, 2026);
         verify(enviarCompraPedidoUseCase).enviar(5, "PC-2026-000001");
-        verify(compraPedidoHistorialService).registrar(5, "PENDIENTE_ENVIO", 1, null);
+        verify(compraPedidoHistorialGateway).registrar(5, "PENDIENTE_ENVIO", 1, null);
     }
 
     @Test
@@ -141,7 +141,7 @@ class CompraPedidoServiceTest {
 
         service.enviar(5, 1);
 
-        verifyNoInteractions(compraPedidoSecuenciaService);
+        verifyNoInteractions(compraPedidoSecuenciaGateway);
         verify(enviarCompraPedidoUseCase).enviar(5, "PC-2026-000042");
     }
 
@@ -154,7 +154,7 @@ class CompraPedidoServiceTest {
         when(aprobarCompraPedidoUseCase.aprobar(5, 9)).thenReturn(enviado);
 
         assertThat(service.aprobar(5, 9)).isEqualTo(enviado);
-        verify(compraPedidoHistorialService).registrar(5, "EN_REVISION_COMPRAS", 9, null);
+        verify(compraPedidoHistorialGateway).registrar(5, "EN_REVISION_COMPRAS", 9, null);
     }
 
     @Test
@@ -166,7 +166,7 @@ class CompraPedidoServiceTest {
         when(rechazarCompraPedidoUseCase.rechazar(5, 9, "Falta cotización")).thenReturn(rechazado);
 
         assertThat(service.rechazar(5, 9, "Falta cotización")).isEqualTo(rechazado);
-        verify(compraPedidoHistorialService).registrar(5, "RECHAZADO", 9, "Falta cotización");
+        verify(compraPedidoHistorialGateway).registrar(5, "RECHAZADO", 9, "Falta cotización");
     }
 
     @Test
@@ -178,7 +178,7 @@ class CompraPedidoServiceTest {
         when(descartarCompraPedidoUseCase.descartar(5, "No hace falta")).thenReturn(descartado);
 
         assertThat(service.descartar(5, 1, "No hace falta")).isEqualTo(descartado);
-        verify(compraPedidoHistorialService).registrar(5, "DESCARTADO", 1, "No hace falta");
+        verify(compraPedidoHistorialGateway).registrar(5, "DESCARTADO", 1, "No hace falta");
     }
 
     @Test
@@ -203,11 +203,12 @@ class CompraPedidoServiceTest {
                 .estado(CompraPedidoEstado.PENDIENTE_AUTORIZACION_PRESUPUESTO)
                 .build();
         when(getCompraPedidoByIdUseCase.getById(5)).thenReturn(Optional.of(pedido));
-        when(compraCotizacionTramoService.resolverMinimo(15, new BigDecimal("100"))).thenReturn(Optional.of(2));
+        when(compraPedidoCotizacionTramoGateway.resolverMinimo(15, new BigDecimal("100")))
+                .thenReturn(Optional.of(2));
         when(estimarCompraPedidoUseCase.estimar(5, new BigDecimal("100"), "fuente", 2)).thenReturn(estimado);
 
         assertThat(service.estimar(5, new BigDecimal("100"), "fuente", 1)).isEqualTo(estimado);
-        verify(compraPedidoHistorialService).registrar(5, "PENDIENTE_AUTORIZACION_PRESUPUESTO", 1, null);
+        verify(compraPedidoHistorialGateway).registrar(5, "PENDIENTE_AUTORIZACION_PRESUPUESTO", 1, null);
     }
 
     @Test
@@ -231,7 +232,8 @@ class CompraPedidoServiceTest {
                 .montoEstimado(new BigDecimal("100"))
                 .build();
         when(getCompraPedidoByIdUseCase.getById(5)).thenReturn(Optional.of(pedido));
-        when(compraCotizacionTramoService.resolverMinimo(15, new BigDecimal("100"))).thenReturn(Optional.of(2));
+        when(compraPedidoCotizacionTramoGateway.resolverMinimo(15, new BigDecimal("100")))
+                .thenReturn(Optional.of(2));
 
         assertThat(service.cotizacionesMinimas(5)).isEqualTo(2);
     }
@@ -250,7 +252,7 @@ class CompraPedidoServiceTest {
         when(marcarEnCotizacionCompraPedidoUseCase.marcar(5)).thenReturn(marcado);
 
         assertThat(service.marcarEnCotizacion(5).getEstado()).isEqualTo(CompraPedidoEstado.EN_COTIZACION);
-        verify(compraPedidoHistorialService).registrar(5, "EN_COTIZACION", null,
+        verify(compraPedidoHistorialGateway).registrar(5, "EN_COTIZACION", null,
                 "Incluido en un proceso de presupuesto");
     }
 
@@ -277,7 +279,7 @@ class CompraPedidoServiceTest {
 
         assertThat(service.marcarPendienteAdjudicacion(5).getEstado())
                 .isEqualTo(CompraPedidoEstado.PENDIENTE_ADJUDICACION);
-        verify(compraPedidoHistorialService).registrar(5, "PENDIENTE_ADJUDICACION", null,
+        verify(compraPedidoHistorialGateway).registrar(5, "PENDIENTE_ADJUDICACION", null,
                 "Proceso de presupuesto recomendado");
     }
 
@@ -301,7 +303,7 @@ class CompraPedidoServiceTest {
         when(marcarAdjudicadoCompraPedidoUseCase.marcar(5)).thenReturn(marcado);
 
         assertThat(service.marcarAdjudicado(5).getEstado()).isEqualTo(CompraPedidoEstado.ADJUDICADO);
-        verify(compraPedidoHistorialService).registrar(5, "ADJUDICADO", null, "Presupuesto adjudicado");
+        verify(compraPedidoHistorialGateway).registrar(5, "ADJUDICADO", null, "Presupuesto adjudicado");
     }
 
     @Test
@@ -324,7 +326,7 @@ class CompraPedidoServiceTest {
         when(marcarFormalizadoCompraPedidoUseCase.marcar(5)).thenReturn(marcado);
 
         assertThat(service.marcarFormalizado(5).getEstado()).isEqualTo(CompraPedidoEstado.FORMALIZADO);
-        verify(compraPedidoHistorialService).registrar(5, "FORMALIZADO", null, "Orden de Compra emitida");
+        verify(compraPedidoHistorialGateway).registrar(5, "FORMALIZADO", null, "Orden de Compra emitida");
     }
 
     @Test
@@ -357,7 +359,7 @@ class CompraPedidoServiceTest {
         when(marcarRecepcionParcialCompraPedidoUseCase.marcar(5)).thenReturn(marcado);
 
         assertThat(service.marcarRecepcionParcial(5).getEstado()).isEqualTo(CompraPedidoEstado.RECEPCION_PARCIAL);
-        verify(compraPedidoHistorialService).registrar(5, "RECEPCION_PARCIAL", null,
+        verify(compraPedidoHistorialGateway).registrar(5, "RECEPCION_PARCIAL", null,
                 "Recepción parcial registrada");
     }
 
@@ -382,7 +384,7 @@ class CompraPedidoServiceTest {
 
         assertThat(service.marcarRecepcionado(5, 38, "Cierre manual").getEstado())
                 .isEqualTo(CompraPedidoEstado.RECEPCIONADO);
-        verify(compraPedidoHistorialService).registrar(5, "RECEPCIONADO", 38, "Cierre manual");
+        verify(compraPedidoHistorialGateway).registrar(5, "RECEPCIONADO", 38, "Cierre manual");
     }
 
     @Test
@@ -414,7 +416,7 @@ class CompraPedidoServiceTest {
         when(autorizarPresupuestoCompraPedidoUseCase.autorizar(5)).thenReturn(autorizado);
 
         assertThat(service.autorizarPresupuesto(5, 9)).isEqualTo(autorizado);
-        verify(compraPedidoHistorialService).registrar(5, "AUTORIZADO_PRESUPUESTO", 9, null);
+        verify(compraPedidoHistorialGateway).registrar(5, "AUTORIZADO_PRESUPUESTO", 9, null);
     }
 
     @Test
@@ -426,7 +428,7 @@ class CompraPedidoServiceTest {
         when(rechazarPresupuestoCompraPedidoUseCase.rechazar(5, "fuera de política")).thenReturn(rechazado);
 
         assertThat(service.rechazarPresupuesto(5, 9, "fuera de política")).isEqualTo(rechazado);
-        verify(compraPedidoHistorialService).registrar(5, "RECHAZADO", 9, "fuera de política");
+        verify(compraPedidoHistorialGateway).registrar(5, "RECHAZADO", 9, "fuera de política");
     }
 
 }

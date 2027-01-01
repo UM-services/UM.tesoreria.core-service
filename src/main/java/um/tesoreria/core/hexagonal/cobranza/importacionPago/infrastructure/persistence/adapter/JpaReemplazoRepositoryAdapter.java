@@ -2,232 +2,167 @@ package um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.pers
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import um.tesoreria.core.hexagonal.chequera.reemplazo.domain.ports.in.ChequeraReemplazoPersistenceUseCase;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ReemplazoCuota;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ReemplazoPago;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.model.ReemplazoSerie;
 import um.tesoreria.core.hexagonal.cobranza.importacionPago.domain.ports.out.ReemplazoRepository;
-import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.persistence.entity.ReemplazoTotalEntity;
-import um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.persistence.repository.JpaReemplazoTotalRepository;
-import um.tesoreria.core.kotlin.model.ChequeraCuotaReemplazo;
-import um.tesoreria.core.kotlin.model.ChequeraSerieReemplazo;
-import um.tesoreria.core.kotlin.repository.ChequeraCuotaReemplazoRepository;
-import um.tesoreria.core.kotlin.repository.ChequeraSerieReemplazoRepository;
-import um.tesoreria.core.model.ChequeraPagoReemplazo;
-import um.tesoreria.core.repository.ChequeraPagoReemplazoRepository;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Acceso a las tablas de reemplazo.
- *
- * <p>Las tablas {@code chequera_serie_reemplazo}, {@code chequera_cuota_reemplazo} y
- * {@code chequera_pago_reemplazo} ya tienen sus entidades JPA en los paquetes legacy/Kotlin. Se
- * reutilizan esas entidades desde este adaptador (capa de infraestructura) para no declarar un
- * segundo mapeo de la misma tabla, que Hibernate rechaza al exportar el esquema. El dominio y la
- * aplicación del slice siguen sin depender de legacy.</p>
- */
 @Component
 @RequiredArgsConstructor
 public class JpaReemplazoRepositoryAdapter implements ReemplazoRepository {
 
-    private final ChequeraSerieReemplazoRepository serieRepository;
-    private final ChequeraCuotaReemplazoRepository cuotaRepository;
-    private final ChequeraPagoReemplazoRepository pagoRepository;
-    private final JpaReemplazoTotalRepository totalRepository;
+    private final ChequeraReemplazoPersistenceUseCase useCase;
 
     @Override
-    public Optional<ReemplazoSerie> findSerieByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId) {
-        var encontrada = serieRepository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(facultadId, tipoChequeraId, chequeraSerieId);
-        if (encontrada == null || encontrada.isEmpty()) {
-            return Optional.empty();
-        }
-        return encontrada.map(this::toDomain);
+    public Optional<ReemplazoSerie> findSerieByUnique(Integer facultadId, Integer tipoChequeraId,
+                                                      Long chequeraSerieId) {
+        var encontrada = useCase.findSerieByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        if (encontrada == null || encontrada.isEmpty()) return Optional.empty();
+        var e = encontrada.get();
+        return Optional.of(ReemplazoSerie.builder()
+                .chequeraReemplazoId(e.getChequeraReemplazoId())
+                .facultadId(e.getFacultadId()).tipoChequeraId(e.getTipoChequeraId())
+                .chequeraSerieId(e.getChequeraSerieId()).alternativaId(e.getAlternativaId())
+                .personaId(e.getPersonaId()).documentoId(e.getDocumentoId())
+                .lectivoId(e.getLectivoId()).geograficaId(e.getGeograficaId())
+                .build());
     }
 
     @Override
-    public Optional<ReemplazoCuota> findCuotaByUnique(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                                                      Integer productoId, Integer alternativaId, Integer cuotaId) {
-        return cuotaRepository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId)
-                .map(this::toDomain);
+    public Optional<ReemplazoCuota> findCuotaByUnique(Integer facultadId, Integer tipoChequeraId,
+                                                      Long chequeraSerieId, Integer productoId, Integer alternativaId,
+                                                      Integer cuotaId) {
+        var encontrada = useCase.findCuotaByUnique(facultadId, tipoChequeraId, chequeraSerieId, productoId,
+                alternativaId, cuotaId);
+        if (encontrada == null || encontrada.isEmpty()) return Optional.empty();
+        var e = encontrada.get();
+        return Optional.of(ReemplazoCuota.builder()
+                .clave(e.getChequeraCuotaReemplazoId()).facultadId(e.getFacultadId())
+                .tipoChequeraId(e.getTipoChequeraId()).chequeraSerieId(e.getChequeraSerieId())
+                .productoId(e.getProductoId()).alternativaId(e.getAlternativaId()).cuotaId(e.getCuotaId())
+                .mes(e.getMes()).anho(e.getAnho()).vencimiento1(e.getVencimiento1()).importe1(e.getImporte1())
+                .importe2(e.getImporte2()).importe3(e.getImporte3()).pagado(e.getPagado()).baja(e.getBaja())
+                .build());
     }
 
     @Override
     public boolean existsPagoByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                      Integer productoId, Integer alternativaId, Integer cuotaId) {
-        return !pagoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId)
-                .isEmpty();
+        return useCase.existsPagoByCuota(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId,
+                cuotaId);
     }
 
     @Override
-    public int nextOrden(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                         Integer productoId, Integer alternativaId, Integer cuotaId) {
-        return pagoRepository
-                .findTopByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaIdOrderByOrdenDesc(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId)
-                .map(pago -> pago.getOrden() + 1)
-                .orElse(0);
+    public int nextOrden(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId,
+                         Integer alternativaId, Integer cuotaId) {
+        return useCase.nextOrden(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId);
     }
 
     @Override
     public ReemplazoPago savePago(ReemplazoPago pago) {
-        ChequeraPagoReemplazo entity = ChequeraPagoReemplazo.builder()
-                .chequeraPagoReemplazoId(pago.getClave())
-                .facultadId(pago.getFacultadId())
-                .tipoChequeraId(pago.getTipoChequeraId())
-                .chequeraSerieId(pago.getChequeraSerieId())
-                .productoId(pago.getProductoId())
-                .alternativaId(pago.getAlternativaId())
-                .cuotaId(pago.getCuotaId())
-                .orden(pago.getOrden())
-                .mes(pago.getMes())
-                .anho(pago.getAnho())
-                .fecha(pago.getFecha())
-                .acreditacion(pago.getAcreditacion())
-                .importe(pago.getImporte())
-                .path(pago.getPath())
-                .archivo(pago.getArchivo())
-                .observaciones(pago.getObservaciones())
-                .archivoBancoId(pago.getArchivoBancoId())
-                .archivoBancoIdAcreditacion(pago.getArchivoBancoIdAcreditacion())
-                .verificador(pago.getVerificador())
-                .tipoPagoId(pago.getTipoPagoId())
-                .build();
-        return toDomain(pagoRepository.save(entity));
+        var saved = useCase.savePago(pago.getClave(), pago.getFacultadId(), pago.getTipoChequeraId(),
+                pago.getChequeraSerieId(), pago.getProductoId(), pago.getAlternativaId(), pago.getCuotaId(),
+                pago.getOrden(), pago.getMes(), pago.getAnho(), pago.getFecha(), pago.getAcreditacion(),
+                pago.getImporte(), pago.getPath(), pago.getArchivo(), pago.getObservaciones(),
+                pago.getArchivoBancoId(), pago.getArchivoBancoIdAcreditacion(), pago.getVerificador(),
+                pago.getTipoPagoId());
+        return ReemplazoPago.builder()
+                .clave(saved.getChequeraPagoReemplazoId()).facultadId(saved.getFacultadId())
+                .tipoChequeraId(saved.getTipoChequeraId()).chequeraSerieId(saved.getChequeraSerieId())
+                .productoId(saved.getProductoId()).alternativaId(saved.getAlternativaId()).cuotaId(saved.getCuotaId())
+                .orden(saved.getOrden()).mes(saved.getMes()).anho(saved.getAnho()).fecha(saved.getFecha())
+                .acreditacion(saved.getAcreditacion()).importe(saved.getImporte()).path(saved.getPath())
+                .archivo(saved.getArchivo()).observaciones(saved.getObservaciones())
+                .archivoBancoId(saved.getArchivoBancoId())
+                .archivoBancoIdAcreditacion(saved.getArchivoBancoIdAcreditacion())
+                .verificador(saved.getVerificador()).tipoPagoId(saved.getTipoPagoId()).build();
     }
 
     @Override
     public List<ReemplazoPago> findAllPagosByArchivo(String archivo) {
-        return pagoRepository.findAllByArchivo(archivo).stream().map(this::toDomain).toList();
+        var source = useCase.findPagosByArchivo(archivo);
+        List<ReemplazoPago> result = new ArrayList<>();
+        for (var e : source) {
+            result.add(ReemplazoPago.builder()
+                    .clave(e.getChequeraPagoReemplazoId()).facultadId(e.getFacultadId())
+                    .tipoChequeraId(e.getTipoChequeraId()).chequeraSerieId(e.getChequeraSerieId())
+                    .productoId(e.getProductoId()).alternativaId(e.getAlternativaId()).cuotaId(e.getCuotaId())
+                    .orden(e.getOrden()).mes(e.getMes()).anho(e.getAnho()).fecha(e.getFecha())
+                    .acreditacion(e.getAcreditacion()).importe(e.getImporte()).path(e.getPath()).archivo(e.getArchivo())
+                    .observaciones(e.getObservaciones()).archivoBancoId(e.getArchivoBancoId())
+                    .archivoBancoIdAcreditacion(e.getArchivoBancoIdAcreditacion()).verificador(e.getVerificador())
+                    .tipoPagoId(e.getTipoPagoId()).build());
+        }
+        return result;
     }
 
     @Override
     public List<ReemplazoPago> findAllPagosByCuota(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                                    Integer productoId, Integer alternativaId, Integer cuotaId) {
-        return pagoRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndAlternativaIdAndCuotaId(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId, cuotaId)
-                .stream()
-                .map(this::toDomain)
-                .toList();
+        var source = useCase.findPagosByCuota(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId,
+                cuotaId);
+        List<ReemplazoPago> result = new ArrayList<>();
+        for (var e : source) {
+            result.add(ReemplazoPago.builder()
+                    .clave(e.getChequeraPagoReemplazoId()).facultadId(e.getFacultadId())
+                    .tipoChequeraId(e.getTipoChequeraId()).chequeraSerieId(e.getChequeraSerieId())
+                    .productoId(e.getProductoId()).alternativaId(e.getAlternativaId()).cuotaId(e.getCuotaId())
+                    .orden(e.getOrden()).mes(e.getMes()).anho(e.getAnho()).fecha(e.getFecha())
+                    .acreditacion(e.getAcreditacion()).importe(e.getImporte()).path(e.getPath()).archivo(e.getArchivo())
+                    .observaciones(e.getObservaciones()).archivoBancoId(e.getArchivoBancoId())
+                    .archivoBancoIdAcreditacion(e.getArchivoBancoIdAcreditacion()).verificador(e.getVerificador())
+                    .tipoPagoId(e.getTipoPagoId()).build());
+        }
+        return result;
     }
 
     @Override
     public List<ReemplazoCuota> findCuotasByPeriodo(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                                     Integer productoId, Integer cuotaId, Integer mes, Integer anho) {
-        return cuotaRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoIdAndCuotaIdAndMesAndAnho(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId, cuotaId, mes, anho)
-                .stream()
-                .filter(Objects::nonNull)
-                .map(this::toDomain)
-                .toList();
+        var source = useCase.findCuotasByPeriodo(facultadId, tipoChequeraId, chequeraSerieId, productoId, cuotaId,
+                mes == null ? 0 : mes, anho == null ? 0 : anho);
+        List<ReemplazoCuota> result = new ArrayList<>();
+        for (var e : source) {
+            if (e != null) result.add(ReemplazoCuota.builder()
+                    .clave(e.getChequeraCuotaReemplazoId()).facultadId(e.getFacultadId())
+                    .tipoChequeraId(e.getTipoChequeraId()).chequeraSerieId(e.getChequeraSerieId())
+                    .productoId(e.getProductoId()).alternativaId(e.getAlternativaId()).cuotaId(e.getCuotaId())
+                    .mes(e.getMes()).anho(e.getAnho()).vencimiento1(e.getVencimiento1()).importe1(e.getImporte1())
+                    .importe2(e.getImporte2()).importe3(e.getImporte3()).pagado(e.getPagado()).baja(e.getBaja())
+                    .build());
+        }
+        return result;
     }
 
     @Override
     public void deletePagosByArchivo(String archivo) {
-        pagoRepository.deleteAllByArchivo(archivo);
+        useCase.deletePagosByArchivo(archivo);
     }
 
     @Override
     public ReemplazoCuota saveCuota(ReemplazoCuota cuota) {
-        ChequeraCuotaReemplazo entity = cuotaRepository.findById(cuota.getClave())
-                .orElseThrow(() -> new IllegalArgumentException("No existe la cuota de reemplazo " + cuota.getClave()));
-        entity.setPagado(cuota.getPagado() == null ? (byte) 0 : cuota.getPagado());
-        return toDomain(cuotaRepository.save(entity));
+        useCase.updateCuotaPagado(cuota.getClave(), cuota.getPagado());
+        var actualizada = useCase.findCuotaByUnique(cuota.getFacultadId(), cuota.getTipoChequeraId(),
+                cuota.getChequeraSerieId(), cuota.getProductoId(), cuota.getAlternativaId(), cuota.getCuotaId());
+        if (actualizada == null || actualizada.isEmpty()) return null;
+        var e = actualizada.get();
+        return ReemplazoCuota.builder()
+                .clave(e.getChequeraCuotaReemplazoId()).facultadId(e.getFacultadId())
+                .tipoChequeraId(e.getTipoChequeraId()).chequeraSerieId(e.getChequeraSerieId())
+                .productoId(e.getProductoId()).alternativaId(e.getAlternativaId()).cuotaId(e.getCuotaId())
+                .mes(e.getMes()).anho(e.getAnho()).vencimiento1(e.getVencimiento1()).importe1(e.getImporte1())
+                .importe2(e.getImporte2()).importe3(e.getImporte3()).pagado(e.getPagado()).baja(e.getBaja())
+                .build();
     }
 
     @Override
     public void recalculateTotal(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId, Integer productoId,
                                  Integer alternativaId) {
-        List<ChequeraCuotaReemplazo> cuotas = cuotaRepository
-                .findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaId(
-                        facultadId, tipoChequeraId, chequeraSerieId, alternativaId)
-                .stream()
-                .filter(Objects::nonNull)
-                .toList();
-        BigDecimal total = cuotas.stream()
-                .filter(cuota -> cuota.getBaja() == 0)
-                .map(cuota -> cuota.getImporte1() == null ? BigDecimal.ZERO : cuota.getImporte1())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal pagado = cuotas.stream()
-                .filter(cuota -> cuota.getPagado() == 1)
-                .map(cuota -> cuota.getImporte1() == null ? BigDecimal.ZERO : cuota.getImporte1())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        totalRepository
-                .findByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndProductoId(
-                        facultadId, tipoChequeraId, chequeraSerieId, productoId)
-                .ifPresent(entity -> {
-                    entity.setTotal(total);
-                    entity.setPagado(pagado);
-                    totalRepository.save(entity);
-                });
+        useCase.recalculateTotal(facultadId, tipoChequeraId, chequeraSerieId, productoId, alternativaId);
     }
-
-    private ReemplazoSerie toDomain(ChequeraSerieReemplazo entity) {
-        return ReemplazoSerie.builder()
-                .chequeraReemplazoId(entity.getChequeraReemplazoId())
-                .facultadId(entity.getFacultadId())
-                .tipoChequeraId(entity.getTipoChequeraId())
-                .chequeraSerieId(entity.getChequeraSerieId())
-                .alternativaId(entity.getAlternativaId())
-                .personaId(entity.getPersonaId())
-                .documentoId(entity.getDocumentoId())
-                .lectivoId(entity.getLectivoId())
-                .geograficaId(entity.getGeograficaId())
-                .build();
-    }
-
-    private ReemplazoCuota toDomain(ChequeraCuotaReemplazo entity) {
-        return ReemplazoCuota.builder()
-                .clave(entity.getChequeraCuotaReemplazoId())
-                .facultadId(entity.getFacultadId())
-                .tipoChequeraId(entity.getTipoChequeraId())
-                .chequeraSerieId(entity.getChequeraSerieId())
-                .productoId(entity.getProductoId())
-                .alternativaId(entity.getAlternativaId())
-                .cuotaId(entity.getCuotaId())
-                .mes(entity.getMes())
-                .anho(entity.getAnho())
-                .vencimiento1(entity.getVencimiento1())
-                .importe1(entity.getImporte1())
-                .importe2(entity.getImporte2())
-                .importe3(entity.getImporte3())
-                .pagado(entity.getPagado())
-                .baja(entity.getBaja())
-                .build();
-    }
-
-    private ReemplazoPago toDomain(ChequeraPagoReemplazo entity) {
-        return ReemplazoPago.builder()
-                .clave(entity.getChequeraPagoReemplazoId())
-                .facultadId(entity.getFacultadId())
-                .tipoChequeraId(entity.getTipoChequeraId())
-                .chequeraSerieId(entity.getChequeraSerieId())
-                .productoId(entity.getProductoId())
-                .alternativaId(entity.getAlternativaId())
-                .cuotaId(entity.getCuotaId())
-                .orden(entity.getOrden())
-                .mes(entity.getMes())
-                .anho(entity.getAnho())
-                .fecha(entity.getFecha())
-                .acreditacion(entity.getAcreditacion())
-                .importe(entity.getImporte())
-                .path(entity.getPath())
-                .archivo(entity.getArchivo())
-                .observaciones(entity.getObservaciones())
-                .archivoBancoId(entity.getArchivoBancoId())
-                .archivoBancoIdAcreditacion(entity.getArchivoBancoIdAcreditacion())
-                .verificador(entity.getVerificador())
-                .tipoPagoId(entity.getTipoPagoId())
-                .build();
-    }
-
 }

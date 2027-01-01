@@ -3,38 +3,21 @@ package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.exception.FacultadException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.exception.ArancelTipoException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.ChequeraSerieEstadoException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.AlternativaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ChequeraSerieEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaPagoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoChequeraEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoCuota;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.PagoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.PersonaEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ProductoEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.in.GetEstadoChequeraUseCase;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.lectivo.application.exception.LectivoException;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.application.exception.PersonaException;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.kotlin.model.ChequeraAlternativa;
-import um.tesoreria.core.model.Debito;
-import um.tesoreria.core.model.TipoImpresion;
-import um.tesoreria.core.model.dto.ChequeraCuotaPagosDto;
-import um.tesoreria.core.model.dto.ChequeraPagoDto;
-import um.tesoreria.core.service.ChequeraAlternativaService;
-import um.tesoreria.core.service.DebitoService;
-import um.tesoreria.core.service.DebitoTipoService;
-import um.tesoreria.core.service.TipoImpresionService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.EstadoChequeraGateway;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.TipoImpresionNombrePort;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -45,7 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 
 /**
  * Arma el {@link EstadoChequera} que consumen {@code report-service} (PDF "Estado de Chequera") y el frontend.
@@ -75,110 +60,96 @@ import java.util.TreeMap;
 @Slf4j
 public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
 
-    private final ChequeraSerieService chequeraSerieService;
-    private final FacultadService facultadService;
-    private final TipoChequeraService tipoChequeraService;
-    private final PersonaService personaService;
-    private final LectivoService lectivoService;
-    private final ArancelTipoService arancelTipoService;
-    private final TipoImpresionService tipoImpresionService;
-    private final ChequeraService chequeraService;
-    private final ChequeraAlternativaService chequeraAlternativaService;
-    private final DebitoService debitoService;
-    private final DebitoTipoService debitoTipoService;
+    private final EstadoChequeraGateway gateway;
+    private final TipoImpresionNombrePort tipoImpresionService;
     private final Clock clock;
 
     @Override
     public EstadoChequera getEstadoChequera(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
                                             Integer alternativaId) {
         log.debug("Processing GetEstadoChequeraUseCaseImpl.getEstadoChequera");
-        ChequeraSerie serie = chequeraSerieService.findByUnique(facultadId, tipoChequeraId, chequeraSerieId);
+        ChequeraSerieEstado serie = gateway.findSerie(facultadId, tipoChequeraId, chequeraSerieId)
+                .orElseThrow(() -> new ChequeraSerieEstadoException(facultadId, tipoChequeraId, chequeraSerieId));
 
-        Facultad facultad = null;
-        try {
-            facultad = facultadService.findByFacultadId(serie.getFacultadId());
-        } catch (FacultadException e) {
-            log.debug("Facultad {} no encontrada para el estado de chequera", serie.getFacultadId());
-        }
-        TipoChequera tipoChequera = tipoChequeraService.findByTipoChequeraId(serie.getTipoChequeraId());
-        Persona persona = null;
-        try {
-            persona = personaService.findByUnique(serie.getPersonaId(), serie.getDocumentoId());
-        } catch (PersonaException e) {
-            log.debug("Persona {} no encontrada para el estado de chequera", serie.getPersonaId());
-        }
-        Lectivo lectivo = null;
-        try {
-            lectivo = lectivoService.findByLectivoId(serie.getLectivoId());
-        } catch (LectivoException e) {
-            log.debug("Lectivo {} no encontrado para el estado de chequera", serie.getLectivoId());
-        }
-        ArancelTipoEntity arancelTipo = null;
-        try {
-            arancelTipo = arancelTipoService.findByArancelTipoId(serie.getArancelTipoId());
-        } catch (ArancelTipoException e) {
-            log.debug("Tipo de arancel {} no encontrado para el estado de chequera", serie.getArancelTipoId());
-        }
-        TipoImpresion tipoImpresion = null;
-        try {
-            tipoImpresion = tipoImpresionService.findByTipoImpresionId(serie.getTipoImpresionId());
-        } catch (Exception e) {
-            log.debug("Tipo de impresión {} no encontrado para el estado de chequera", serie.getTipoImpresionId());
-        }
+        String facultadNombre = safeLookup(() -> gateway.findFacultadNombre(serie.getFacultadId()),
+                "Facultad {} no encontrada para el estado de chequera", serie.getFacultadId());
+        String tipoChequeraNombre = gateway.findTipoChequeraNombre(serie.getTipoChequeraId());
+        PersonaEstado persona = safeLookup(
+                () -> gateway.findPersona(serie.getPersonaId(), serie.getDocumentoId()),
+                "Persona {} no encontrada para el estado de chequera", serie.getPersonaId());
+        String lectivoNombre = safeLookup(() -> gateway.findLectivoNombre(serie.getLectivoId()),
+                "Lectivo {} no encontrado para el estado de chequera", serie.getLectivoId());
+        String arancelTipoDescripcion = safeLookup(
+                () -> gateway.findArancelTipoDescripcion(serie.getArancelTipoId()),
+                "Tipo de arancel {} no encontrado para el estado de chequera", serie.getArancelTipoId());
+        String tipoImpresionNombre = safeLookup(
+                () -> tipoImpresionService.findNombreByTipoImpresionId(serie.getTipoImpresionId()),
+                "Tipo de impresión {} no encontrado para el estado de chequera", serie.getTipoImpresionId());
 
-        List<ChequeraCuotaPagosDto> cuotaPagos = chequeraService.findAllCuotaPagosByChequera(facultadId,
-                tipoChequeraId, chequeraSerieId, alternativaId);
+        List<CuotaPagoEstado> cuotaPagos = gateway.findCuotaPagos(facultadId, tipoChequeraId, chequeraSerieId,
+                alternativaId);
 
         // TreeMap: orden ascendente de productoId, en la práctica deja Matrícula antes que Arancel.
-        Map<Integer, List<ChequeraCuotaPagosDto>> porProducto = new TreeMap<>();
-        for (ChequeraCuotaPagosDto cuota : cuotaPagos) {
+        Map<Integer, List<CuotaPagoEstado>> porProducto = new TreeMap<>();
+        for (CuotaPagoEstado cuota : cuotaPagos) {
             porProducto.computeIfAbsent(cuota.getProductoId(), k -> new ArrayList<>()).add(cuota);
         }
 
         List<ProductoEstado> productos = new ArrayList<>();
-        for (Map.Entry<Integer, List<ChequeraCuotaPagosDto>> entry : porProducto.entrySet()) {
+        for (Map.Entry<Integer, List<CuotaPagoEstado>> entry : porProducto.entrySet()) {
             productos.add(toProducto(facultadId, tipoChequeraId, chequeraSerieId, alternativaId,
                     entry.getKey(), entry.getValue()));
         }
 
         List<DebitoEstado> debitos = new ArrayList<>();
-        for (Debito debito : debitoService.findAllByChequera(facultadId, tipoChequeraId, chequeraSerieId)) {
+        for (DebitoChequeraEstado debito : gateway.findDebitos(facultadId, tipoChequeraId, chequeraSerieId)) {
             debitos.add(toDebito(debito, cuotaPagos));
         }
 
         return new EstadoChequera(
                 serie.getFacultadId(),
-                facultad == null ? null : facultad.getNombre(),
+                facultadNombre,
                 serie.getTipoChequeraId(),
-                tipoChequera.getNombre(),
+                tipoChequeraNombre,
                 serie.getChequeraSerieId(),
                 serie.getPersonaId(),
                 persona == null ? null : persona.getApellido(),
                 persona == null ? null : persona.getNombre(),
-                arancelTipo == null ? null : arancelTipo.getDescripcion(),
-                lectivo == null ? null : lectivo.getNombre(),
+                arancelTipoDescripcion,
+                lectivoNombre,
                 serie.getBecaPorcentaje(),
-                tipoImpresion == null ? null : tipoImpresion.getNombre(),
+                tipoImpresionNombre,
                 alternativaId,
                 serie.getHpum() != null && serie.getHpum() != 0,
                 productos,
                 debitos);
     }
 
+    private <T> T safeLookup(Supplier<Optional<T>> lookup, String message, Object argument) {
+        try {
+            return lookup.get().orElse(null);
+        } catch (RuntimeException e) {
+            log.debug(message, argument);
+            return null;
+        }
+    }
+
     private ProductoEstado toProducto(Integer facultadId, Integer tipoChequeraId, Long chequeraSerieId,
-                                      Integer alternativaId, Integer productoId, List<ChequeraCuotaPagosDto> cuotas) {
-        String nombre = cuotas.get(0).getProducto() != null
-                ? cuotas.get(0).getProducto().getNombre()
+                                      Integer alternativaId, Integer productoId, List<CuotaPagoEstado> cuotas) {
+        String nombre = cuotas.get(0).getProductoNombre() != null
+                ? cuotas.get(0).getProductoNombre()
                 : "Producto " + productoId;
 
         // chequera_alternativa: título de la cuota (ej. "Arancel Mensual") y cantidad total de cuotas
         String tituloCuota = nombre;
         Integer totalCuotas = cuotas.size();
         try {
-            ChequeraAlternativa alternativa = chequeraAlternativaService.findByUnique(facultadId, tipoChequeraId,
-                    chequeraSerieId, productoId, alternativaId);
-            tituloCuota = alternativa.getTitulo();
-            totalCuotas = alternativa.getCuotas();
+            AlternativaEstado alternativa = gateway.findAlternativa(facultadId, tipoChequeraId,
+                    chequeraSerieId, productoId, alternativaId).orElse(null);
+            if (alternativa != null) {
+                tituloCuota = alternativa.getTitulo();
+                totalCuotas = alternativa.getCuotas();
+            }
         } catch (Exception e) {
             log.debug("Alternativa {} del producto {} no encontrada para el estado de chequera", alternativaId, productoId);
         }
@@ -199,15 +170,15 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
                 cuotas.stream().map(this::toCuota).toList());
     }
 
-    private ChequeraPagoDto primeroPago(ChequeraCuotaPagosDto cuota) {
-        return cuota.getChequeraPagos() == null || cuota.getChequeraPagos().isEmpty()
+    private PagoEstado primeroPago(CuotaPagoEstado cuota) {
+        return cuota.getPagos() == null || cuota.getPagos().isEmpty()
                 ? null
-                : cuota.getChequeraPagos().get(0);
+                : cuota.getPagos().get(0);
     }
 
-    private CuotaEstado toCuota(ChequeraCuotaPagosDto cuota) {
+    private CuotaEstado toCuota(CuotaPagoEstado cuota) {
         // chequera_pago es un LEFT JOIN: la cuota puede no tener pagos todavía.
-        ChequeraPagoDto pago = primeroPago(cuota);
+        PagoEstado pago = primeroPago(cuota);
 
         // El primer vencimiento es una fecha contractual: se conserva su día calendario, sin convertir el huso horario.
         LocalDate primerVencimiento = cuota.getVencimiento1() != null ? cuota.getVencimiento1().toLocalDate() : null;
@@ -228,7 +199,7 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
                 estadoCuota(cuota, primerVencimiento));
     }
 
-    private EstadoCuota estadoCuota(ChequeraCuotaPagosDto cuota, LocalDate primerVencimiento) {
+    private EstadoCuota estadoCuota(CuotaPagoEstado cuota, LocalDate primerVencimiento) {
         if (esUno(cuota.getBaja())) return EstadoCuota.BAJA;
         if (esUno(cuota.getCompensada())) return EstadoCuota.COMPENSADA;
         if (esUno(cuota.getPagado())) return EstadoCuota.PAGADA;
@@ -243,7 +214,7 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
         return flag != null && flag == 1;
     }
 
-    private DebitoEstado toDebito(Debito debito, List<ChequeraCuotaPagosDto> cuotaPagos) {
+    private DebitoEstado toDebito(DebitoChequeraEstado debito, List<CuotaPagoEstado> cuotaPagos) {
         BigDecimal importe = cuotaPagos.stream()
                 .filter(c -> Objects.equals(c.getProductoId(), debito.getProductoId())
                         && Objects.equals(c.getAlternativaId(), debito.getAlternativaId())
@@ -259,12 +230,8 @@ public class GetEstadoChequeraUseCaseImpl implements GetEstadoChequeraUseCase {
                 ? debito.getFechaEnvio().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()
                 : null;
 
-        String tipoDebito = null;
-        try {
-            tipoDebito = debitoTipoService.findByDebitoTipoId(debito.getDebitoTipoId()).getNombre();
-        } catch (Exception e) {
-            log.debug("Tipo de débito {} no encontrado para el estado de chequera", debito.getDebitoTipoId());
-        }
+        String tipoDebito = safeLookup(() -> gateway.findDebitoTipoNombre(debito.getDebitoTipoId()),
+                "Tipo de débito {} no encontrado para el estado de chequera", debito.getDebitoTipoId());
 
         return new DebitoEstado(
                 debito.getCuotaId(),

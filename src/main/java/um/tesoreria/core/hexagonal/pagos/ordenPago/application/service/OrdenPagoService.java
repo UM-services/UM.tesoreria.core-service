@@ -12,6 +12,7 @@ import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.CreateOrdenPa
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.GetOrdenPagoDetalleUseCase;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.PreviewOrdenPagoDirectaUseCase;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.in.PreviewOrdenPagoUseCase;
+import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.ports.out.OrdenPagoReferenciaGateway;
 
 @Service("pagosOrdenPagoService")
 @RequiredArgsConstructor
@@ -22,6 +23,7 @@ public class OrdenPagoService {
     private final GetOrdenPagoDetalleUseCase getOrdenPagoDetalleUseCase;
     private final PreviewOrdenPagoDirectaUseCase previewOrdenPagoDirectaUseCase;
     private final CreateOrdenPagoDirectaUseCase createOrdenPagoDirectaUseCase;
+    private final OrdenPagoReferenciaGateway referenciaGateway;
 
     public OrdenPagoPreview preview(OrdenPagoSolicitud solicitud) {
         return previewOrdenPagoUseCase.preview(solicitud);
@@ -41,5 +43,12 @@ public class OrdenPagoService {
 
     public OrdenPagoResultado createDirecta(OrdenPagoDirectaSolicitud solicitud) {
         return createOrdenPagoDirectaUseCase.createDirecta(solicitud);
+    }
+
+    public void actualizarCorreosProveedor(Integer proveedorId, String email, String emailInterno) {
+        if (proveedorId == null) {
+            return;
+        }
+        referenciaGateway.updateProveedorEmails(proveedorId, email, emailInterno);
     }
 }

@@ -4,13 +4,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
-import um.tesoreria.core.hexagonal.chequera.alcance.application.AlcanceLockService;
-import um.tesoreria.core.hexagonal.chequera.alcance.domain.model.AlcanceChequera;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioAlcance;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJob;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioJobTarea;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.EnvioTareaEstado;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.model.ResultadoEnvio;
+import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioAlcanceGateway;
 import um.tesoreria.core.hexagonal.chequera.envio.domain.ports.out.EnvioJobRepository;
 
 import java.time.OffsetDateTime;
@@ -41,7 +41,7 @@ public class EnvioJobService {
             EnvioTareaEstado.ERROR_SMTP);
 
     private final EnvioJobRepository repository;
-    private final AlcanceLockService lockService;
+    private final EnvioAlcanceGateway lockService;
     private final TransactionOperations transaction;
 
     public Optional<EnvioJob> reclamarSiguiente() {
@@ -176,7 +176,7 @@ public class EnvioJobService {
     /** Libera el bloqueo del alcance si el job es el dueño (no si lo posee un proceso). */
     private void liberarAlcance(EnvioJob job) {
         lockService.liberarSiCorresponde(
-                new AlcanceChequera(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId()));
+                new EnvioAlcance(job.getLectivoId(), job.getFacultadId(), job.getGeograficaId()));
     }
 
     private static String recortar(String texto, int maximo) {

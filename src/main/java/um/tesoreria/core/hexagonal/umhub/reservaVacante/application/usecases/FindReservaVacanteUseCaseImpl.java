@@ -3,13 +3,12 @@ package um.tesoreria.core.hexagonal.umhub.reservaVacante.application.usecases;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.model.Domicilio;
-import um.tesoreria.core.hexagonal.personas.domicilio.domain.ports.in.GetDomicilioByUniqueUseCase;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.hexagonal.personas.persona.domain.ports.in.GetPersonaByUniqueIdUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.application.exception.ReservaVacanteException;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.DomicilioReserva;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.PersonaReserva;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.FindReservaVacanteUseCase;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacanteGateway;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.out.ReservaVacanteRepository;
 
 import java.util.UUID;
@@ -20,20 +19,17 @@ import java.util.UUID;
 public class FindReservaVacanteUseCaseImpl implements FindReservaVacanteUseCase {
 
     private final ReservaVacanteRepository repository;
-    private final GetPersonaByUniqueIdUseCase getPersonaByUniqueIdUseCase;
-    private final GetDomicilioByUniqueUseCase getDomicilioByUniqueUseCase;
+    private final ReservaVacanteGateway gateway;
 
     @Override
     public ReservaVacante findByReservaVacanteId(UUID reservaVacanteId) {
-        log.debug("\n\nFinding ReservaVacante by ID: {}\n\n", reservaVacanteId);
+        log.debug("Finding ReservaVacante by ID: {}", reservaVacanteId);
         ReservaVacante reservaVacante = repository.findByReservaVacanteId(reservaVacanteId)
                 .orElseThrow(() -> new ReservaVacanteException(reservaVacanteId));
-        reservaVacante.setCampanha(reservaVacante.getCampanha());
-        Persona persona = getPersonaByUniqueIdUseCase.findByUniqueId(reservaVacante.getPersonaUniqueId());
+        PersonaReserva persona = gateway.findPersonaByUniqueId(reservaVacante.getPersonaUniqueId());
         reservaVacante.setPersona(persona);
-        Domicilio domicilio = getDomicilioByUniqueUseCase.getDomicilioByUnique(persona.getPersonaId(), persona.getDocumentoId());
+        DomicilioReserva domicilio = gateway.findDomicilioByUnique(persona.getPersonaId(), persona.getDocumentoId());
         reservaVacante.setDomicilio(domicilio);
-        log.debug("ReservaVacante -> {}", reservaVacante.jsonify());
         return reservaVacante;
     }
 }

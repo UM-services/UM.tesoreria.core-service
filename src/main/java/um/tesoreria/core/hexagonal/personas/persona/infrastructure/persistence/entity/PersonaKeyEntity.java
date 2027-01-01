@@ -11,7 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import um.tesoreria.core.model.Auditable;
-import um.tesoreria.core.util.Jsonifyable;
 
 @Getter
 @Setter
@@ -20,7 +19,7 @@ import um.tesoreria.core.util.Jsonifyable;
 @Table(name = "vw_persona_key")
 @NoArgsConstructor
 @AllArgsConstructor
-public class PersonaKeyEntity extends Auditable implements Jsonifyable {
+public class PersonaKeyEntity extends Auditable {
 
     @Id
     private String unified;

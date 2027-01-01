@@ -3,11 +3,11 @@ package um.tesoreria.core.hexagonal.umhub.reservaVacante.application.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.ReservaVacante;
+import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.model.SolicitudReservaVacante;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.CreateReservaVacanteUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.FindReservaVacanteUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.ReclamarNotificacionPagoUseCase;
 import um.tesoreria.core.hexagonal.umhub.reservaVacante.domain.ports.in.UpdateReservaVacanteUseCase;
-import um.tesoreria.core.hexagonal.umhub.reservaVacante.infrastructure.web.dto.ReservaVacanteRequest;
 
 import java.util.UUID;
 
@@ -20,8 +20,8 @@ public class ReservaVacanteService {
     private final ReclamarNotificacionPagoUseCase reclamarNotificacionPagoUseCase;
     private final UpdateReservaVacanteUseCase updateReservaVacanteUseCase;
 
-    public ReservaVacante createReservaVacante(ReservaVacanteRequest reservaVacanteRequest) {
-        return createReservaVacanteUseCase.createReservaVacante(reservaVacanteRequest);
+    public ReservaVacante createReservaVacante(SolicitudReservaVacante solicitud) {
+        return createReservaVacanteUseCase.createReservaVacante(solicitud);
     }
 
     public ReservaVacante findReservaVacante(UUID reservaVacanteId) {

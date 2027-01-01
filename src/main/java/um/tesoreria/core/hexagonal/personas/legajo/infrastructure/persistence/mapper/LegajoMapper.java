@@ -27,7 +27,6 @@ public class LegajoMapper {
                 .geograficaId(entity.getGeograficaId())
                 .contrasenha(entity.getContrasenha())
                 .intercambio(entity.getIntercambio())
-                .carrera(entity.getCarrera())
                 .build();
     }
 
@@ -52,7 +51,6 @@ public class LegajoMapper {
                 .geograficaId(domain.getGeograficaId())
                 .contrasenha(domain.getContrasenha())
                 .intercambio(domain.getIntercambio())
-                .carrera(domain.getCarrera())
                 .build();
     }
 

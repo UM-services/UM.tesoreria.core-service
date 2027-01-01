@@ -1,15 +1,16 @@
 ---
-title: Arquitectura Hexagonal - Módulo CompraCotizacionTramo (v12.0.0)
+title: Arquitectura Hexagonal - Módulo CompraCotizacionTramo (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["CompraCotizacionTramo<br/>cotizacionTramoId, nombre,<br/>topeMultiplico (nulo = sin tope),<br/>cantidadMinima, activo"]
-        IN["Create/Update/Delete/GetAll/GetById<br/>CotizacionTramoUseCase<br/>(Puertos de Entrada)"]
-        OUT["CompraCotizacionTramoRepository<br/>(Puerto de Salida)"]
+        RM["ReferenciaCotizacion<br/>(ejercicioId, importe)"]
+        IN["Create/Update/Delete/GetAll/GetById<br/>CotizacionTramoUseCase<br/>ResolverMinimoCotizacionesUseCase (público)<br/>(Puertos de Entrada)"]
+        OUT["CompraCotizacionTramoRepository<br/>CompraCotizacionTramoGateway<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        Svc["CompraCotizacionTramoService<br/>resolverMinimo(ejercicioId, monto)"]
+        Svc["CompraCotizacionTramoService<br/>implementa ResolverMinimoCotizacionesUseCase<br/>resolverMinimo(ejercicioId, monto)"]
         UCs["*UseCaseImpl (5)"]
         Val["CompraCotizacionTramoValidator<br/>cantidad 1-10, topes únicos,<br/>a lo sumo un tramo abierto"]
         Res["ResolutorMinimoCotizaciones<br/>primer tramo (por tope ascendente)<br/>que cubre el monto"]
@@ -21,14 +22,15 @@ flowchart TD
         DTO["CompraCotizacionTramoRequest/Response<br/>CompraCotizacionMinimoResponse"]
         Map["CompraCotizacionTramoDtoMapper<br/>CompraCotizacionTramoMapper"]
         Adp["JpaCompraCotizacionTramoRepositoryAdapter"]
+        GA["CompraCotizacionTramoGatewayAdapter<br/>compone GetReferenciaByEjercicioUseCase"]
         Ent["CompraCotizacionTramoEntity<br/>tabla compra_cotizacion_tramo"]
         Jpa["JpaCompraCotizacionTramoRepository"]
     end
 
-    subgraph CrossSlice ["Composición con otros slices"]
-        Ref["CompraReferenciaService<br/>(referencia del ejercicio)"]
-        Ped["CompraPedidoService<br/>(snapshot al estimar)"]
-        Cot["CompraCotizacionService<br/>(mínimo del proceso)"]
+    subgraph CrossSlice ["Puertos públicos y consumidores"]
+        Ref["GetReferenciaByEjercicioUseCase<br/>(compraReferencia)"]
+        Ped["CompraPedidoService<br/>(vía CompraPedidoCotizacionTramoGateway)"]
+        Cot["CompraCotizacionService<br/>(vía CompraCotizacionPedidoGateway)"]
     end
 
     Ctrl --> Svc
@@ -38,7 +40,8 @@ flowchart TD
     Svc --> UCs
     Svc --> Res
     Svc --> Exc
-    Svc --> Ref
+    Svc --> RM
+    Svc --> OUT
     UCs --> IN
     UCs --> Val
     UCs --> OUT
@@ -46,11 +49,14 @@ flowchart TD
     Adp --> Map
     Adp --> Jpa
     Jpa --> Ent
+    GA --> OUT
+    GA --> Ref
     Svc --> M
     Ped --> Svc
     Cot --> Svc
 
     style M fill:#e1f5fe
+    style RM fill:#e1f5fe
     style IN fill:#f3e5f5
     style OUT fill:#f3e5f5
     style Svc fill:#e8f5e8
@@ -62,6 +68,7 @@ flowchart TD
     style DTO fill:#fff3e0
     style Map fill:#fff3e0
     style Adp fill:#fff3e0
+    style GA fill:#fff3e0
     style Ent fill:#fff3e0
     style Jpa fill:#fff3e0
     style Ref fill:#fce4ec

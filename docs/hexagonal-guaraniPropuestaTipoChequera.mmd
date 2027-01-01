@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo GuaraniPropuestaTipoChequera (v3.49.0)
+title: Arquitectura Hexagonal - Módulo GuaraniPropuestaTipoChequera (v16.0.6)
 ---
 
 classDiagram
@@ -11,13 +11,39 @@ classDiagram
             +Integer propuestaGuarani
             +Integer lectivoId
             +Integer tipoChequeraId
-            +TipoChequera tipoChequera
+            +GuaraniPropuestaTipoChequeraTipo tipoChequera
         }
 
-        class TipoChequera {
+        class GuaraniPropuestaTipoChequeraTipo {
             +Integer tipoChequeraId
             +String nombre
+            +String prefijo
             +Integer geograficaId
+            +Integer claseChequeraId
+            +Byte imprimir
+            +Byte contado
+            +Byte multiple
+            +String emailCopia
+            +GuaraniPropuestaTipoChequeraGeografica geografica
+            +GuaraniPropuestaTipoChequeraClase claseChequera
+        }
+
+        class GuaraniPropuestaTipoChequeraGeografica {
+            +Integer geograficaId
+            +String nombre
+            +Byte sinChequera
+        }
+
+        class GuaraniPropuestaTipoChequeraClase {
+            +Integer claseChequeraId
+            +String nombre
+            +Byte preuniversitario
+            +Byte grado
+            +Byte posgrado
+            +Byte curso
+            +Byte secundario
+            +Byte titulo
+            +Byte tramite
         }
 
         class GuaraniPropuestaTipoChequeraRepository {
@@ -51,13 +77,6 @@ classDiagram
             +Integer propuestaGuarani
             +Integer lectivoId
             +Integer tipoChequeraId
-            +TipoChequeraEntity tipoChequera
-        }
-
-        class TipoChequeraEntity {
-            +Integer tipoChequeraId
-            +String nombre
-            +Integer geograficaId
         }
 
         class JpaGuaraniPropuestaTipoChequeraRepository {
@@ -65,8 +84,18 @@ classDiagram
             +findByPropuestaGuaraniAndLectivoId(Integer, Integer) Optional~GuaraniPropuestaTipoChequeraEntity~
         }
 
-        class JpaGuaraniPropuestaTipoChequeraRepositoryAdapter
+        class JpaGuaraniPropuestaTipoChequeraRepositoryAdapter {
+            +findById(Integer) Optional~GuaraniPropuestaTipoChequera~
+            +findByPropuestaGuaraniAndLectivoId(Integer, Integer) Optional~GuaraniPropuestaTipoChequera~
+            +save(GuaraniPropuestaTipoChequera) GuaraniPropuestaTipoChequera
+            +existsById(Integer) boolean
+            +deleteById(Integer) void
+        }
         class GuaraniPropuestaTipoChequeraMapper
+        class GetTipoChequeraByIdUseCase {
+            << interface >>
+            +getTipoChequeraById(Integer) Optional~TipoChequera~
+        }
     }
 
     namespace infrastructure_web {
@@ -79,7 +108,6 @@ classDiagram
 
         class GuaraniPropuestaTipoChequeraRequest
         class GuaraniPropuestaTipoChequeraResponse
-        class TipoChequeraResponse
         class GuaraniPropuestaTipoChequeraDtoMapper
     }
 
@@ -91,9 +119,11 @@ classDiagram
     JpaGuaraniPropuestaTipoChequeraRepositoryAdapter ..|> GuaraniPropuestaTipoChequeraRepository : implements
     JpaGuaraniPropuestaTipoChequeraRepositoryAdapter --> JpaGuaraniPropuestaTipoChequeraRepository : uses
     JpaGuaraniPropuestaTipoChequeraRepositoryAdapter --> GuaraniPropuestaTipoChequeraMapper : uses
+    JpaGuaraniPropuestaTipoChequeraRepositoryAdapter --> GetTipoChequeraByIdUseCase : enriches tipoChequera
     JpaGuaraniPropuestaTipoChequeraRepository --> GuaraniPropuestaTipoChequeraEntity : persists
     GuaraniPropuestaTipoChequeraController --> GuaraniPropuestaTipoChequeraService : calls
     GuaraniPropuestaTipoChequeraController --> GuaraniPropuestaTipoChequeraDtoMapper : uses
-    GuaraniPropuestaTipoChequera --> TipoChequera : references
-    GuaraniPropuestaTipoChequeraEntity --> TipoChequeraEntity : loads
-    GuaraniPropuestaTipoChequeraResponse --> TipoChequeraResponse : includes
+    GuaraniPropuestaTipoChequera --> GuaraniPropuestaTipoChequeraTipo : references
+    GuaraniPropuestaTipoChequeraTipo --> GuaraniPropuestaTipoChequeraGeografica : includes
+    GuaraniPropuestaTipoChequeraTipo --> GuaraniPropuestaTipoChequeraClase : includes
+    GuaraniPropuestaTipoChequeraResponse --> GuaraniPropuestaTipoChequeraTipo : includes

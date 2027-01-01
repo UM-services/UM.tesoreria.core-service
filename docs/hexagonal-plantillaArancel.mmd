@@ -1,0 +1,46 @@
+---
+title: Arquitectura Hexagonal - PlantillaArancel (Fase 5 parte 5b-4, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class PlantillaArancel
+        class PlantillaCuotaSource
+        class PlantillaArancelUseCase {
+            << interface >>
+        }
+        class PlantillaArancelGateway {
+            << interface >>
+        }
+    }
+    namespace application {
+        class PlantillaArancelService
+    }
+    namespace infrastructure {
+        class PlantillaArancelController
+        class PlantillaArancelDtoMapper
+        class PlantillaArancelGatewayAdapter
+    }
+    namespace puertos_publicos {
+        class GetLectivoCuotasByFacultadLectivoTipoUseCase {
+            << interface >>
+        }
+        class FindByUniqueUseCase {
+            << interface >>
+        }
+    }
+    namespace consumidores {
+        class BorradorEmisionService
+    }
+
+    PlantillaArancelController --> PlantillaArancelUseCase
+    PlantillaArancelController --> PlantillaArancelDtoMapper
+    PlantillaArancelService ..|> PlantillaArancelUseCase
+    PlantillaArancelService --> PlantillaArancelGateway
+    PlantillaArancelGateway --> PlantillaCuotaSource
+    PlantillaArancelGatewayAdapter ..|> PlantillaArancelGateway
+    PlantillaArancelGatewayAdapter --> GetLectivoCuotasByFacultadLectivoTipoUseCase
+    PlantillaArancelGatewayAdapter --> FindByUniqueUseCase
+    BorradorEmisionService --> PlantillaArancelUseCase

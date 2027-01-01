@@ -1,0 +1,43 @@
+---
+title: Arquitectura Hexagonal - CoeficienteInflacion (Fase 5 parte 5b, corte 1, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class CoeficienteInflacion
+        class CoeficienteInflacionUseCase {
+            << interface >>
+        }
+        class CoeficienteInflacionRepository {
+            << interface >>
+        }
+    }
+
+    namespace application {
+        class CoeficienteInflacionService
+        class CoeficienteInflacionException
+    }
+
+    namespace infrastructure {
+        class CoeficienteInflacionController
+        class CoeficienteInflacionDtoMapper
+        class CoeficienteInflacionEntity
+        class CoeficienteInflacionMapper
+        class JpaCoeficienteInflacionRepository
+        class JpaCoeficienteInflacionRepositoryAdapter
+    }
+
+    CoeficienteInflacionController --> CoeficienteInflacionUseCase
+    CoeficienteInflacionController --> CoeficienteInflacionDtoMapper
+    CoeficienteInflacionService ..|> CoeficienteInflacionUseCase
+    CoeficienteInflacionService --> CoeficienteInflacionRepository
+    CoeficienteInflacionService --> CoeficienteInflacionException
+    CoeficienteInflacionRepository --> CoeficienteInflacion
+    JpaCoeficienteInflacionRepositoryAdapter ..|> CoeficienteInflacionRepository
+    JpaCoeficienteInflacionRepositoryAdapter --> JpaCoeficienteInflacionRepository
+    JpaCoeficienteInflacionRepositoryAdapter --> CoeficienteInflacionMapper
+    JpaCoeficienteInflacionRepository --> CoeficienteInflacionEntity
+    CoeficienteInflacionMapper --> CoeficienteInflacionEntity
+    CoeficienteInflacionMapper --> CoeficienteInflacion

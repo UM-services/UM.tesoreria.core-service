@@ -55,6 +55,19 @@ public class UpdateChequeraCuotaUseCaseImpl implements UpdateChequeraCuotaUseCas
         }).orElseThrow(() -> new ChequeraCuotaException(chequeraCuotaId));
     }
 
+    @Override
+    public void updateVencimientos(Long chequeraCuotaId, java.time.OffsetDateTime vencimiento1,
+                                   java.time.OffsetDateTime vencimiento2,
+                                   java.time.OffsetDateTime vencimiento3) {
+        ChequeraCuota chequeraCuota = repository.findByChequeraCuotaId(chequeraCuotaId)
+                .orElseThrow(() -> new ChequeraCuotaException(chequeraCuotaId));
+        chequeraCuota.setVencimiento1(vencimiento1);
+        chequeraCuota.setVencimiento2(vencimiento2);
+        chequeraCuota.setVencimiento3(vencimiento3);
+        recalcularCodigoBarras(chequeraCuota);
+        repository.save(chequeraCuota);
+    }
+
     /**
      * Cualquier actualización de importes o vencimientos debe recalcular el código de barras.
      * El que venga en el request puede estar viejo (o vacío); el código es un dato derivado.

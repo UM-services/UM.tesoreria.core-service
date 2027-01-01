@@ -1,8 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.model;
 
 import lombok.*;
-import um.tesoreria.core.kotlin.model.ProveedorPago;
-import um.tesoreria.core.kotlin.model.ValorMovimiento;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,8 +29,8 @@ public class ProveedorMovimientoDetalle {
     private String tipo;
     private ProveedorMovimientoResumen cabecera;
     @Builder.Default
-    private List<ProveedorPago> pagos = new ArrayList<>();
+    private List<PagoAplicado> pagos = new ArrayList<>();
     @Builder.Default
-    private List<ValorMovimiento> valores = new ArrayList<>();
+    private List<ValorAplicado> valores = new ArrayList<>();
     private AnulacionComprobante anulacion;
 }

@@ -2,7 +2,9 @@ package um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.mapp
 
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipo;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.domain.model.ArancelTipoLectivo;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoRequest;
+import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoLectivoResponse;
 import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.web.dto.ArancelTipoResponse;
 
 @Component
@@ -16,6 +18,8 @@ public class ArancelTipoDtoMapper {
                 .medioArancel(request.getMedioArancel())
                 .arancelTipoIdCompleto(request.getArancelTipoIdCompleto())
                 .habilitado(request.getHabilitado())
+                .created(request.getCreated())
+                .updated(request.getUpdated())
                 .build();
     }
 
@@ -27,6 +31,20 @@ public class ArancelTipoDtoMapper {
                 .medioArancel(domain.getMedioArancel())
                 .arancelTipoIdCompleto(domain.getArancelTipoIdCompleto())
                 .habilitado(domain.getHabilitado())
+                .created(domain.getCreated())
+                .updated(domain.getUpdated())
+                .build();
+    }
+
+    public ArancelTipoLectivoResponse toResponse(ArancelTipoLectivo domain) {
+        if (domain == null) return null;
+        return ArancelTipoLectivoResponse.builder()
+                .unified(domain.getUnified())
+                .arancelTipoId(domain.getArancelTipoId())
+                .descripcion(domain.getDescripcion())
+                .lectivoId(domain.getLectivoId())
+                .created(domain.getCreated())
+                .updated(domain.getUpdated())
                 .build();
     }
 }

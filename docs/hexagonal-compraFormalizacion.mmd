@@ -1,17 +1,17 @@
 ---
-title: Arquitectura Hexagonal - Módulo CompraFormalizacion (v12.0.0)
+title: Arquitectura Hexagonal - Módulo CompraFormalizacion (v16.0.5)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         M["CompraFormalizacion<br/>(OC-AAAA-NNNNNN, snapshot de proveedor,<br/>monto, condiciones y objeto)"]
         M2["CompraFormalizacionItem<br/>(snapshot de ítems: cantidad, descripción,<br/>precio, marca, trazabilidad)"]
-        M3["CompraFormalizacionCriteria<br/>CompraFormalizacionPendiente"]
-        IN["Create/GetById/List<br/>UseCase (Puertos de Entrada)"]
-        OUT["CompraFormalizacionRepository<br/>CompraFormalizacionSecuenciaPort<br/>(Puertos de Salida)"]
+        M3["CompraFormalizacionCriteria<br/>CompraFormalizacionPendiente<br/>CotizacionProcesoDatos / CotizacionAdjudicacionDatos<br/>CotizacionItemDatos / CotizacionProveedorDatos / CotizacionPrecioDatos<br/>PedidoItemDatos (read models locales)"]
+        IN["Create/GetById/List<br/>CompraFormalizacionProcesoUseCase (público)<br/>UseCase (Puertos de Entrada)"]
+        OUT["CompraFormalizacionRepository<br/>CompraFormalizacionSecuenciaPort<br/>CompraFormalizacionCotizacionGateway<br/>(Puertos de Salida)"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
-        Svc["CompraFormalizacionService<br/>@Transactional (formalizar: snapshot +<br/>transiciones de proceso y pedidos)"]
+        Svc["CompraFormalizacionService<br/>implementa CompraFormalizacionProcesoUseCase<br/>@Transactional (formalizar: snapshot +<br/>transiciones de proceso y pedidos)"]
         UCs["*UseCaseImpl (3)"]
         Exc["CompraFormalizacionException"]
     end
@@ -20,14 +20,16 @@ flowchart TD
         Ctrl["CompraFormalizacionController<br/>/api/tesoreria/core/compraFormalizacion<br/>GET /pendientes[/{ejercicioId}], POST /search"]
         DTO["CompraFormalizacionRequest/Response<br/>CompraFormalizacionCriteriaRequest<br/>CompraFormalizacionPendienteResponse<br/>CompraFormalizacionItemResponse"]
         Map["CompraFormalizacionDtoMapper<br/>CompraFormalizacionMapper"]
-        Adp["JpaCompraFormalizacionRepositoryAdapter<br/>CompraFormalizacionSecuenciaRepositoryAdapter"]
+        Adp["JpaCompraFormalizacionRepositoryAdapter<br/>CompraFormalizacionSecuenciaRepositoryAdapter<br/>CompraFormalizacionCotizacionGatewayAdapter"]
         Ent["CompraFormalizacionEntity (compra_formalizacion)<br/>CompraFormalizacionItemEntity<br/>(compra_formalizacion_item)"]
         Jpa["JpaCompraFormalizacionRepository<br/>JpaCompraFormalizacionItemRepository"]
     end
 
-    subgraph CrossSlice ["Composición con otros slices"]
-        Cot["CompraCotizacionService<br/>(adjudicación, proceso, ítems,<br/>formalizar: FORMALIZADA + pedidos FORMALIZADO)"]
-        Item["CompraPedidoItemService<br/>(descripción/unidad del ítem del pedido)"]
+    subgraph CrossSlice ["Puertos públicos de otros slices"]
+        Cot["CompraCotizacionProcesoUseCase<br/>(adjudicación, proceso, pedidos,<br/>formalizar: FORMALIZADA + pedidos FORMALIZADO)"]
+        Item["CompraPedidoItemDatosUseCase<br/>(descripción/unidad del ítem del pedido)"]
+        Corr["ReservarCorrelativoAnualUseCase<br/>(compras/correlativo)"]
+        Proc["CompraFormalizacionProcesoUseCase<br/>(consumido por recepción y otros slices)"]
     end
 
     Ctrl --> Svc
@@ -36,8 +38,7 @@ flowchart TD
     Svc --> IN
     Svc --> UCs
     Svc --> Exc
-    Svc --> Cot
-    Svc --> Item
+    Svc --> OUT
     Svc --> M
     Svc --> M2
     Svc --> M3
@@ -46,7 +47,11 @@ flowchart TD
     Adp --> OUT
     Adp --> Map
     Adp --> Jpa
+    Adp --> Cot
+    Adp --> Item
+    Adp --> Corr
     Jpa --> Ent
+    Proc --> Svc
 
     style M fill:#e1f5fe
     style M2 fill:#e1f5fe
@@ -64,3 +69,5 @@ flowchart TD
     style Jpa fill:#fff3e0
     style Cot fill:#fce4ec
     style Item fill:#fce4ec
+    style Corr fill:#fce4ec
+    style Proc fill:#fce4ec

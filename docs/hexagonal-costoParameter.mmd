@@ -1,0 +1,56 @@
+---
+title: Arquitectura Hexagonal - Módulo CostoParameter (Fase 5 parte 2, 2026-12-20)
+---
+
+classDiagram
+    direction TB
+
+    namespace domain {
+        class CostoParameter {
+            << record >>
+            +articulos List~ArticuloItem~
+            +comprobantes List~ComprobanteItem~
+            +ubicacions List~UbicacionItem~
+            +ubicacionArticulos List~UbicacionArticuloItem~
+        }
+        class CostoParameterGateway {
+            << interface >>
+            +findParameters() CostoParameter
+        }
+    }
+
+    namespace application {
+        class CostoParameterService {
+            +findParameters() CostoParameter
+        }
+    }
+
+    namespace infrastructure {
+        class CostoParameterController {
+            +findParameters() ResponseEntity~CostoParameterResponse~
+        }
+        class CostoParameterResponse {
+            << record >>
+        }
+        class CostoParameterDtoMapper
+        class CostoParameterGatewayAdapter
+    }
+
+    namespace puertos_publicos {
+        class GetAllArticulosUseCase
+        class GetAllComprobantesUseCase
+        class GetAllUbicacionesUseCase
+        class GetAllUbicacionArticulosUseCase
+    }
+
+    CostoParameterController --> CostoParameterService
+    CostoParameterController --> CostoParameterDtoMapper
+    CostoParameterService --> CostoParameterGateway
+    CostoParameterDtoMapper --> CostoParameterResponse
+    CostoParameterDtoMapper --> CostoParameter
+    CostoParameterGatewayAdapter ..|> CostoParameterGateway
+    CostoParameterGatewayAdapter --> CostoParameter
+    CostoParameterGatewayAdapter --> GetAllArticulosUseCase
+    CostoParameterGatewayAdapter --> GetAllComprobantesUseCase
+    CostoParameterGatewayAdapter --> GetAllUbicacionesUseCase
+    CostoParameterGatewayAdapter --> GetAllUbicacionArticulosUseCase

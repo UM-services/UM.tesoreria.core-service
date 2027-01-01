@@ -1,0 +1,97 @@
+---
+title: Arquitectura Hexagonal - Módulo Eliminación de Chequera (v16.0.4)
+---
+
+classDiagram
+    direction TB
+
+    %% Eliminación segura y desasignación de chequeras bajo chequera/eliminacion.
+    %% Punto 6 (2026-12-21): use cases y controller desacoplados por gateway y excepciones locales.
+
+    namespace domain {
+        class ChequeraEliminada {
+            +Long chequeraEliminadaId
+            +Integer facultadId
+            +Integer tipoChequeraId
+            +Long chequeraSerieId
+            +BigDecimal personaId
+            +Integer documentoId
+        }
+        class ChequeraEliminadaRepository {
+            << interface >>
+            +findByFacultadIdAndTipoChequeraIdAndChequeraSerieId(Integer, Integer, Long) Optional~ChequeraEliminada~
+            +save(ChequeraEliminada) ChequeraEliminada
+        }
+        class ChequeraEliminacionGateway {
+            << interface >>
+            +desasignar(Integer, Integer, Long) void
+            +tienePagos(Integer, Integer, Long) boolean
+            +eliminar(Integer, Integer, Long, String) void
+        }
+        class EliminarChequeraUseCase { << interface >> }
+        class DesasignarChequeraUseCase { << interface >> }
+        class GetChequeraEliminadaByUniqueUseCase { << interface >> }
+        class CreateChequeraEliminadaUseCase { << interface >> }
+    }
+
+    namespace application {
+        class ChequeraEliminacionService
+        class ChequeraEliminadaService
+        class EliminarChequeraUseCaseImpl {
+            -ChequeraEliminacionGateway gateway
+            +eliminar(Integer, Integer, Long, String) void
+        }
+        class DesasignarChequeraUseCaseImpl {
+            -ChequeraEliminacionGateway gateway
+            +desasignar(Integer, Integer, Long) void
+        }
+        class ChequeraConPagosException
+        class ChequeraSerieEliminacionException
+        class ChequeraEliminadaException
+    }
+
+    namespace infrastructure {
+        class ChequeraEliminacionGatewayAdapter {
+            -GetChequeraSerieByUniqueUseCase getChequeraSerieByUniqueUseCase
+            -UpdateChequeraSerieUseCase updateChequeraSerieUseCase
+            -ExistsPagosByChequeraUseCase existsPagosByChequeraUseCase
+            -ChequeraFacadeUseCase chequeraFacadeUseCase
+        }
+        class JpaChequeraEliminadaRepositoryAdapter
+        class ChequeraEliminacionController {
+            +eliminar(Integer, Integer, Long, Long) ResponseEntity~Void~
+            +desasignar(Integer, Integer, Long, Long) ResponseEntity~Void~
+        }
+    }
+
+    namespace external {
+        class GetChequeraSerieByUniqueUseCase { << interface >> }
+        class UpdateChequeraSerieUseCase { << interface >> }
+        class ExistsPagosByChequeraUseCase { << interface >> }
+        class ChequeraFacadeUseCase { << interface >> }
+    }
+
+    ChequeraEliminacionService --> EliminarChequeraUseCase
+    ChequeraEliminacionService --> DesasignarChequeraUseCase
+    EliminarChequeraUseCaseImpl ..|> EliminarChequeraUseCase
+    DesasignarChequeraUseCaseImpl ..|> DesasignarChequeraUseCase
+    EliminarChequeraUseCaseImpl --> ChequeraEliminacionGateway
+    DesasignarChequeraUseCaseImpl --> ChequeraEliminacionGateway
+    EliminarChequeraUseCaseImpl ..> ChequeraConPagosException : lanza 409
+    DesasignarChequeraUseCaseImpl ..> ChequeraSerieEliminacionException : propaga 404
+    ChequeraEliminacionGatewayAdapter ..|> ChequeraEliminacionGateway : implements
+    ChequeraEliminacionGatewayAdapter --> GetChequeraSerieByUniqueUseCase
+    ChequeraEliminacionGatewayAdapter --> UpdateChequeraSerieUseCase
+    ChequeraEliminacionGatewayAdapter --> ExistsPagosByChequeraUseCase
+    ChequeraEliminacionGatewayAdapter --> ChequeraFacadeUseCase
+    ChequeraEliminacionController --> ChequeraEliminacionService
+    ChequeraEliminacionController ..> ChequeraSerieEliminacionException : mapea 404
+    ChequeraEliminacionController ..> ChequeraConPagosException : mapea 409
+    ChequeraEliminadaService --> ChequeraEliminadaRepository
+    JpaChequeraEliminadaRepositoryAdapter ..|> ChequeraEliminadaRepository
+
+    style ChequeraEliminada fill:#e1f5fe
+    style ChequeraEliminacionGateway fill:#f3e5f5
+    style ChequeraEliminacionService fill:#fff3e0
+    style ChequeraEliminacionGatewayAdapter fill:#e8f5e8
+    style ChequeraEliminacionController fill:#e8f5e8

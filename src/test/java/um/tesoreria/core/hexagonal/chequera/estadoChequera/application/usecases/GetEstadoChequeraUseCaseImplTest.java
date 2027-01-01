@@ -2,40 +2,20 @@ package um.tesoreria.core.hexagonal.chequera.estadoChequera.application.usecases
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import um.tesoreria.core.exception.FacultadException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.exception.ArancelTipoException;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.application.service.ArancelTipoService;
-import um.tesoreria.core.hexagonal.chequera.arancelTipo.infrastructure.persistence.entity.ArancelTipoEntity;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.exception.ChequeraSerieException;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.application.service.ChequeraSerieService;
-import um.tesoreria.core.hexagonal.chequera.chequeraSerie.domain.model.ChequeraSerie;
-import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.application.exception.ChequeraSerieEstadoException;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.AlternativaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ChequeraSerieEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.CuotaPagoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoChequeraEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.DebitoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoChequera;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.EstadoCuota;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.PagoEstado;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.PersonaEstado;
 import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.model.ProductoEstado;
-import um.tesoreria.core.hexagonal.chequera.producto.domain.model.Producto;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.application.service.TipoChequeraService;
-import um.tesoreria.core.hexagonal.chequera.tipoChequera.domain.model.TipoChequera;
-import um.tesoreria.core.hexagonal.dependencias.facultad.application.service.FacultadService;
-import um.tesoreria.core.hexagonal.dependencias.facultad.domain.model.Facultad;
-import um.tesoreria.core.hexagonal.lectivo.application.exception.LectivoException;
-import um.tesoreria.core.hexagonal.lectivo.application.service.LectivoService;
-import um.tesoreria.core.hexagonal.lectivo.domain.model.Lectivo;
-import um.tesoreria.core.hexagonal.personas.persona.application.exception.PersonaException;
-import um.tesoreria.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.tesoreria.core.hexagonal.personas.persona.domain.model.Persona;
-import um.tesoreria.core.kotlin.model.ChequeraAlternativa;
-import um.tesoreria.core.kotlin.model.DebitoTipo;
-import um.tesoreria.core.model.Debito;
-import um.tesoreria.core.model.TipoImpresion;
-import um.tesoreria.core.model.dto.ChequeraCuotaPagosDto;
-import um.tesoreria.core.model.dto.ChequeraPagoDto;
-import um.tesoreria.core.service.ChequeraAlternativaService;
-import um.tesoreria.core.service.DebitoService;
-import um.tesoreria.core.service.DebitoTipoService;
-import um.tesoreria.core.service.TipoImpresionService;
-import um.tesoreria.core.service.facade.ChequeraService;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.EstadoChequeraGateway;
+import um.tesoreria.core.hexagonal.chequera.estadoChequera.domain.ports.out.TipoImpresionNombrePort;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -46,6 +26,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,29 +44,18 @@ class GetEstadoChequeraUseCaseImplTest {
     private static final Integer ARANCEL_ID = 2;
     private static final ZoneOffset MENDOZA = ZoneOffset.ofHours(-3);
 
-    private final ChequeraSerieService chequeraSerieService = mock(ChequeraSerieService.class);
-    private final FacultadService facultadService = mock(FacultadService.class);
-    private final TipoChequeraService tipoChequeraService = mock(TipoChequeraService.class);
-    private final PersonaService personaService = mock(PersonaService.class);
-    private final LectivoService lectivoService = mock(LectivoService.class);
-    private final ArancelTipoService arancelTipoService = mock(ArancelTipoService.class);
-    private final TipoImpresionService tipoImpresionService = mock(TipoImpresionService.class);
-    private final ChequeraService chequeraService = mock(ChequeraService.class);
-    private final ChequeraAlternativaService chequeraAlternativaService = mock(ChequeraAlternativaService.class);
-    private final DebitoService debitoService = mock(DebitoService.class);
-    private final DebitoTipoService debitoTipoService = mock(DebitoTipoService.class);
+    private final EstadoChequeraGateway gateway = mock(EstadoChequeraGateway.class);
+    private final TipoImpresionNombrePort tipoImpresionService = mock(TipoImpresionNombrePort.class);
 
     private final GetEstadoChequeraUseCaseImpl useCase = useCaseAt(Instant.now());
 
     private GetEstadoChequeraUseCaseImpl useCaseAt(Instant ahora) {
-        return new GetEstadoChequeraUseCaseImpl(chequeraSerieService,
-                facultadService, tipoChequeraService, personaService, lectivoService, arancelTipoService,
-                tipoImpresionService, chequeraService, chequeraAlternativaService, debitoService,
-                debitoTipoService, Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
+        return new GetEstadoChequeraUseCaseImpl(gateway, tipoImpresionService,
+                Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
     }
 
-    private ChequeraSerie.ChequeraSerieBuilder serieBuilder() {
-        return ChequeraSerie.builder()
+    private ChequeraSerieEstado.ChequeraSerieEstadoBuilder serieBuilder() {
+        return ChequeraSerieEstado.builder()
                 .facultadId(FACULTAD_ID)
                 .tipoChequeraId(TIPO_CHEQUERA_ID)
                 .chequeraSerieId(CHEQUERA_SERIE_ID)
@@ -99,22 +69,15 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @BeforeEach
     void datosDeLaChequera() {
-        ChequeraSerie serie = serieBuilder().hpum((byte) 1).build();
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID)).thenReturn(serie);
-        when(facultadService.findByFacultadId(FACULTAD_ID))
-                .thenReturn(Facultad.builder().facultadId(FACULTAD_ID).nombre("Facultad de Ingeniería").build());
-        when(tipoChequeraService.findByTipoChequeraId(TIPO_CHEQUERA_ID))
-                .thenReturn(TipoChequera.builder().tipoChequeraId(TIPO_CHEQUERA_ID).nombre("Matrícula y Arancel").build());
-        when(personaService.findByUnique(BigDecimal.valueOf(12345678), 1))
-                .thenReturn(Persona.builder().personaId(BigDecimal.valueOf(12345678)).apellido("MUÑOZ").nombre("Ana Ejemplo").build());
-        when(lectivoService.findByLectivoId(37))
-                .thenReturn(Lectivo.builder().lectivoId(37).nombre("Lectivo 2026 - 2027").build());
-        when(arancelTipoService.findByArancelTipoId(5))
-                .thenReturn(ArancelTipoEntity.builder().arancelTipoId(5).descripcion("Ciclo Completo").build());
-        TipoImpresion rapipago = new TipoImpresion();
-        rapipago.setTipoImpresionId(1);
-        rapipago.setNombre("Rapipago");
-        when(tipoImpresionService.findByTipoImpresionId(1)).thenReturn(rapipago);
+        ChequeraSerieEstado serie = serieBuilder().hpum((byte) 1).build();
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID)).thenReturn(Optional.of(serie));
+        when(gateway.findFacultadNombre(FACULTAD_ID)).thenReturn(Optional.of("Facultad de Ingeniería"));
+        when(gateway.findTipoChequeraNombre(TIPO_CHEQUERA_ID)).thenReturn("Matrícula y Arancel");
+        when(gateway.findPersona(BigDecimal.valueOf(12345678), 1))
+                .thenReturn(Optional.of(PersonaEstado.builder().apellido("MUÑOZ").nombre("Ana Ejemplo").build()));
+        when(gateway.findLectivoNombre(37)).thenReturn(Optional.of("Lectivo 2026 - 2027"));
+        when(gateway.findArancelTipoDescripcion(5)).thenReturn(Optional.of("Ciclo Completo"));
+        when(tipoImpresionService.findNombreByTipoImpresionId(1)).thenReturn(Optional.of("Rapipago"));
     }
 
     @Test
@@ -140,7 +103,7 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void ordersTheProductsByProductoIdEvenWhenTheyArriveInReverse() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(
                         cuota(ARANCEL_ID, 1, "331000", null),
                         cuota(MATRICULA_ID, 1, "182000", null),
@@ -154,14 +117,13 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void takesTheTitleInstallmentCountAndTotalsFromTheSelectedAlternative() {
-        ChequeraPagoDto pago = pago(0, OffsetDateTime.of(2026, 6, 19, 10, 0, 0, 0, ZoneOffset.UTC),
+        PagoEstado pago = pago(0, OffsetDateTime.of(2026, 6, 19, 10, 0, 0, 0, ZoneOffset.UTC),
                 "331000", "MercadoPago");
-        ChequeraCuotaPagosDto cuota = cuota(ARANCEL_ID, 1, "331000", pago);
-        cuota.setChequeraPagos(List.of(pago));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        CuotaPagoEstado cuota = cuota(ARANCEL_ID, 1, "331000", pago);
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota));
-        when(chequeraAlternativaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ARANCEL_ID, ALTERNATIVA_ID))
-                .thenReturn(alternativa("Arancel Mensual", 12));
+        when(gateway.findAlternativa(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ARANCEL_ID, ALTERNATIVA_ID))
+                .thenReturn(Optional.of(alternativa("Arancel Mensual", 12)));
 
         ProductoEstado arancel = estado().productos().get(0);
 
@@ -177,9 +139,9 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void fallsBackToTheProductNameAndTheReceivedCuotasWhenThereIsNoAlternativa() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota(ARANCEL_ID, 1, "331000", null), cuota(ARANCEL_ID, 2, "331000", null)));
-        when(chequeraAlternativaService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ARANCEL_ID, ALTERNATIVA_ID))
+        when(gateway.findAlternativa(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ARANCEL_ID, ALTERNATIVA_ID))
                 .thenThrow(new IllegalStateException("sin alternativa"));
 
         ProductoEstado arancel = estado().productos().get(0);
@@ -192,11 +154,11 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void takesTheFirstPaymentOfEachCuotaAndLeavesUnpaidCuotasWithoutPaymentData() {
-        ChequeraPagoDto primero = pago(0, OffsetDateTime.of(2026, 6, 19, 10, 0, 0, 0, ZoneOffset.UTC), "182000", "D2026062301_30000000000");
-        ChequeraPagoDto segundo = pago(1, OffsetDateTime.of(2026, 7, 1, 10, 0, 0, 0, ZoneOffset.UTC), "5", "otro");
-        ChequeraCuotaPagosDto paga = cuota(MATRICULA_ID, 1, "182000", primero);
-        paga.setChequeraPagos(List.of(primero, segundo));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        PagoEstado primero = pago(0, OffsetDateTime.of(2026, 6, 19, 10, 0, 0, 0, ZoneOffset.UTC), "182000", "D2026062301_30000000000");
+        PagoEstado segundo = pago(1, OffsetDateTime.of(2026, 7, 1, 10, 0, 0, 0, ZoneOffset.UTC), "5", "otro");
+        CuotaPagoEstado paga = cuota(MATRICULA_ID, 1, "182000", primero);
+        paga.setPagos(List.of(primero, segundo));
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(paga, cuota(MATRICULA_ID, 2, "193000", null)));
 
         List<CuotaEstado> cuotas = estado().productos().get(0).cuotas();
@@ -214,10 +176,10 @@ class GetEstadoChequeraUseCaseImplTest {
     @Test
     void keepsTheCalendarDayOfThePrimerVencimientoAndConvertsPaymentDatesToUtc() {
         // 23:00 en Mendoza ya es el día siguiente en UTC: el vencimiento conserva su día, el pago no.
-        ChequeraCuotaPagosDto cuota = cuota(MATRICULA_ID, 1, "182000",
+        CuotaPagoEstado cuota = cuota(MATRICULA_ID, 1, "182000",
                 pago(0, OffsetDateTime.of(2026, 6, 19, 22, 0, 0, 0, MENDOZA), "182000", "MercadoPago"));
         cuota.setVencimiento1(OffsetDateTime.of(2026, 6, 10, 23, 0, 0, 0, MENDOZA));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota));
 
         CuotaEstado mapeada = estado().productos().get(0).cuotas().get(0);
@@ -228,20 +190,20 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void resolvesEachEstadoCuota() {
-        ChequeraCuotaPagosDto baja = cuota(ARANCEL_ID, 1, "100", null);
+        CuotaPagoEstado baja = cuota(ARANCEL_ID, 1, "100", null);
         baja.setBaja((byte) 1);
-        ChequeraCuotaPagosDto compensada = cuota(ARANCEL_ID, 2, "100", null);
+        CuotaPagoEstado compensada = cuota(ARANCEL_ID, 2, "100", null);
         compensada.setCompensada((byte) 1);
-        ChequeraCuotaPagosDto pagada = cuota(ARANCEL_ID, 3, "100", null);
+        CuotaPagoEstado pagada = cuota(ARANCEL_ID, 3, "100", null);
         pagada.setPagado((byte) 1);
-        ChequeraCuotaPagosDto aDefinirNulo = cuota(ARANCEL_ID, 4, "100", null);
+        CuotaPagoEstado aDefinirNulo = cuota(ARANCEL_ID, 4, "100", null);
         aDefinirNulo.setImporte1(null);
-        ChequeraCuotaPagosDto aDefinirCero = cuota(ARANCEL_ID, 5, "0", null);
-        ChequeraCuotaPagosDto vencida = cuota(ARANCEL_ID, 6, "100", null);
+        CuotaPagoEstado aDefinirCero = cuota(ARANCEL_ID, 5, "0", null);
+        CuotaPagoEstado vencida = cuota(ARANCEL_ID, 6, "100", null);
         vencida.setVencimiento1(OffsetDateTime.of(2000, 1, 10, 0, 0, 0, 0, MENDOZA));
-        ChequeraCuotaPagosDto pendiente = cuota(ARANCEL_ID, 7, "100", null);
+        CuotaPagoEstado pendiente = cuota(ARANCEL_ID, 7, "100", null);
         pendiente.setVencimiento1(OffsetDateTime.of(2999, 1, 10, 0, 0, 0, 0, MENDOZA));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(baja, compensada, pagada, aDefinirNulo, aDefinirCero, vencida, pendiente));
 
         List<CuotaEstado> cuotas = estado().productos().get(0).cuotas();
@@ -253,22 +215,22 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void estadoCuotaFollowsThePriorityOrder() {
-        ChequeraCuotaPagosDto bajaYPagada = cuota(ARANCEL_ID, 1, "100", null);
+        CuotaPagoEstado bajaYPagada = cuota(ARANCEL_ID, 1, "100", null);
         bajaYPagada.setBaja((byte) 1);
         bajaYPagada.setPagado((byte) 1);
-        ChequeraCuotaPagosDto compensadaYPagada = cuota(ARANCEL_ID, 2, "100", null);
+        CuotaPagoEstado compensadaYPagada = cuota(ARANCEL_ID, 2, "100", null);
         compensadaYPagada.setCompensada((byte) 1);
         compensadaYPagada.setPagado((byte) 1);
-        ChequeraCuotaPagosDto pagadaSinImporte = cuota(ARANCEL_ID, 3, "0", null);
+        CuotaPagoEstado pagadaSinImporte = cuota(ARANCEL_ID, 3, "0", null);
         pagadaSinImporte.setPagado((byte) 1);
-        ChequeraCuotaPagosDto sinImporteYVencida = cuota(ARANCEL_ID, 4, "0", null);
+        CuotaPagoEstado sinImporteYVencida = cuota(ARANCEL_ID, 4, "0", null);
         sinImporteYVencida.setVencimiento1(OffsetDateTime.of(2000, 1, 10, 0, 0, 0, 0, MENDOZA));
-        ChequeraCuotaPagosDto flagsEnCero = cuota(ARANCEL_ID, 5, "100", null);
+        CuotaPagoEstado flagsEnCero = cuota(ARANCEL_ID, 5, "100", null);
         flagsEnCero.setBaja((byte) 0);
         flagsEnCero.setCompensada((byte) 0);
         flagsEnCero.setPagado((byte) 0);
         flagsEnCero.setVencimiento1(OffsetDateTime.of(2999, 1, 10, 0, 0, 0, 0, MENDOZA));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(bajaYPagada, compensadaYPagada, pagadaSinImporte, sinImporteYVencida, flagsEnCero));
 
         List<CuotaEstado> cuotas = estado().productos().get(0).cuotas();
@@ -281,11 +243,11 @@ class GetEstadoChequeraUseCaseImplTest {
     void hoyIsTheArgentinianCalendarDayEvenWhenUtcIsAlreadyTomorrow() {
         // 2026-06-10 22:00 en Buenos Aires = 2026-06-11 01:00 UTC: en Argentina todavía es el 10.
         Instant ahora = OffsetDateTime.of(2026, 6, 10, 22, 0, 0, 0, MENDOZA).toInstant();
-        ChequeraCuotaPagosDto venceHoy = cuota(ARANCEL_ID, 1, "100", null);
+        CuotaPagoEstado venceHoy = cuota(ARANCEL_ID, 1, "100", null);
         venceHoy.setVencimiento1(OffsetDateTime.of(2026, 6, 10, 0, 0, 0, 0, MENDOZA));
-        ChequeraCuotaPagosDto venceAyer = cuota(ARANCEL_ID, 2, "100", null);
+        CuotaPagoEstado venceAyer = cuota(ARANCEL_ID, 2, "100", null);
         venceAyer.setVencimiento1(OffsetDateTime.of(2026, 6, 9, 0, 0, 0, 0, MENDOZA));
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(venceHoy, venceAyer));
 
         List<CuotaEstado> cuotas = useCaseAt(ahora)
@@ -298,7 +260,7 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void unaAlternativaEnCeroNoHeredaElTotalDeLaOtraAlternativa() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota(ARANCEL_ID, 1, "0", null)));
 
         ProductoEstado arancel = estado().productos().get(0);
@@ -312,7 +274,7 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void deudaIsTotalMinusPagadoForTheSelectedAlternative() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota(MATRICULA_ID, 1, "182000", null), cuota(ARANCEL_ID, 1, "331000", null)));
 
         List<ProductoEstado> productos = estado().productos();
@@ -326,11 +288,11 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void leavesTheOptionalHeaderDataNullWhenTheLookupsFail() {
-        when(facultadService.findByFacultadId(FACULTAD_ID)).thenThrow(new FacultadException(FACULTAD_ID));
-        when(personaService.findByUnique(BigDecimal.valueOf(12345678), 1)).thenThrow(new PersonaException(BigDecimal.valueOf(12345678), 1));
-        when(lectivoService.findByLectivoId(37)).thenThrow(new LectivoException(37));
-        when(arancelTipoService.findByArancelTipoId(5)).thenThrow(new ArancelTipoException(5));
-        when(tipoImpresionService.findByTipoImpresionId(1)).thenThrow(new IllegalStateException("sin tipo de impresión"));
+        when(gateway.findFacultadNombre(FACULTAD_ID)).thenThrow(new IllegalStateException("facultad"));
+        when(gateway.findPersona(BigDecimal.valueOf(12345678), 1)).thenThrow(new IllegalStateException("persona"));
+        when(gateway.findLectivoNombre(37)).thenThrow(new IllegalStateException("lectivo"));
+        when(gateway.findArancelTipoDescripcion(5)).thenThrow(new IllegalStateException("arancel"));
+        when(tipoImpresionService.findNombreByTipoImpresionId(1)).thenReturn(Optional.empty());
 
         EstadoChequera estado = estado();
 
@@ -347,30 +309,29 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void takesTheDebitAmountFromTheMatchingCuotaAndConvertsItsDatesToUtc() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of(cuota(MATRICULA_ID, 1, "182000", null), cuota(ARANCEL_ID, 1, "331000", null)));
-        Debito debito = new Debito();
-        debito.setProductoId(ARANCEL_ID);
-        debito.setAlternativaId(ALTERNATIVA_ID);
-        debito.setCuotaId(1);
-        debito.setDebitoTipoId(DEBITO_TIPO_ID);
-        debito.setCbu("1234567890123456789012");
-        debito.setFechaVencimiento(OffsetDateTime.of(2026, 7, 22, 21, 0, 0, 0, MENDOZA));
-        debito.setFechaEnvio(OffsetDateTime.of(2026, 7, 3, 10, 30, 0, 0, MENDOZA));
-        debito.setRechazado((byte) 1);
-        debito.setMotivoRechazo("0011000100");
-        Debito sinCuota = new Debito();
-        sinCuota.setProductoId(ARANCEL_ID);
-        sinCuota.setAlternativaId(ALTERNATIVA_ID);
-        sinCuota.setCuotaId(99);
-        sinCuota.setDebitoTipoId(DEBITO_TIPO_ID);
+        DebitoChequeraEstado debito = DebitoChequeraEstado.builder()
+                .productoId(ARANCEL_ID)
+                .alternativaId(ALTERNATIVA_ID)
+                .cuotaId(1)
+                .debitoTipoId(DEBITO_TIPO_ID)
+                .cbu("1234567890123456789012")
+                .fechaVencimiento(OffsetDateTime.of(2026, 7, 22, 21, 0, 0, 0, MENDOZA))
+                .fechaEnvio(OffsetDateTime.of(2026, 7, 3, 10, 30, 0, 0, MENDOZA))
+                .rechazado((byte) 1)
+                .motivoRechazo("0011000100")
+                .build();
+        DebitoChequeraEstado sinCuota = DebitoChequeraEstado.builder()
+                .productoId(ARANCEL_ID)
+                .alternativaId(ALTERNATIVA_ID)
+                .cuotaId(99)
+                .debitoTipoId(DEBITO_TIPO_ID)
+                .build();
         // findAllByChequera de 3 args: trae TODOS los tipos de débito juntos, no uno solo.
-        when(debitoService.findAllByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+        when(gateway.findDebitos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
                 .thenReturn(List.of(debito, sinCuota));
-        DebitoTipo directo = new DebitoTipo();
-        directo.setDebitoTipoId(DEBITO_TIPO_ID);
-        directo.setNombre("Débito Directo");
-        when(debitoTipoService.findByDebitoTipoId(DEBITO_TIPO_ID)).thenReturn(directo);
+        when(gateway.findDebitoTipoNombre(DEBITO_TIPO_ID)).thenReturn(Optional.of("Débito Directo"));
 
         List<DebitoEstado> debitos = estado().debitos();
 
@@ -390,40 +351,42 @@ class GetEstadoChequeraUseCaseImplTest {
 
     @Test
     void tipoDebitoIsNullWhenTheDebitoTipoIsNotFound() {
-        when(chequeraService.findAllCuotaPagosByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
+        when(gateway.findCuotaPagos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID))
                 .thenReturn(List.of());
-        Debito debito = new Debito();
-        debito.setProductoId(ARANCEL_ID);
-        debito.setAlternativaId(ALTERNATIVA_ID);
-        debito.setCuotaId(1);
-        debito.setDebitoTipoId(99);
-        when(debitoService.findAllByChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+        DebitoChequeraEstado debito = DebitoChequeraEstado.builder()
+                .productoId(ARANCEL_ID)
+                .alternativaId(ALTERNATIVA_ID)
+                .cuotaId(1)
+                .debitoTipoId(99)
+                .build();
+        when(gateway.findDebitos(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
                 .thenReturn(List.of(debito));
-        when(debitoTipoService.findByDebitoTipoId(99)).thenThrow(new IllegalStateException("sin tipo de débito"));
+        when(gateway.findDebitoTipoNombre(99)).thenThrow(new IllegalStateException("sin tipo de débito"));
 
         assertThat(estado().debitos().get(0).tipoDebito()).isNull();
     }
 
     @Test
     void failsWhenTheChequeraDoesNotExist() {
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenThrow(new ChequeraSerieException(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID));
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(this::estado).isInstanceOf(ChequeraSerieException.class);
+        assertThatThrownBy(this::estado)
+                .isInstanceOf(ChequeraSerieEstadoException.class)
+                .hasMessage("Cannot find ChequeraSerie 1/2/12345");
     }
 
     @Test
     void hpumIsFalseWhenTheChequeraSerieHasNoHpumFlag() {
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(serieBuilder().hpum(null).build());
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(Optional.of(serieBuilder().hpum(null).build()));
 
         assertThat(estado().hpum()).isFalse();
     }
 
     @Test
     void hpumIsFalseWhenTheChequeraSerieHasHpumZero() {
-        when(chequeraSerieService.findByUnique(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
-                .thenReturn(serieBuilder().hpum((byte) 0).build());
+        when(gateway.findSerie(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID))
+                .thenReturn(Optional.of(serieBuilder().hpum((byte) 0).build()));
 
         assertThat(estado().hpum()).isFalse();
     }
@@ -432,8 +395,8 @@ class GetEstadoChequeraUseCaseImplTest {
         return useCase.getEstadoChequera(FACULTAD_ID, TIPO_CHEQUERA_ID, CHEQUERA_SERIE_ID, ALTERNATIVA_ID);
     }
 
-    private static ChequeraCuotaPagosDto cuota(Integer productoId, Integer cuotaId, String importe, ChequeraPagoDto pago) {
-        return ChequeraCuotaPagosDto.builder()
+    private static CuotaPagoEstado cuota(Integer productoId, Integer cuotaId, String importe, PagoEstado pago) {
+        return CuotaPagoEstado.builder()
                 .productoId(productoId)
                 .alternativaId(ALTERNATIVA_ID)
                 .cuotaId(cuotaId)
@@ -441,20 +404,21 @@ class GetEstadoChequeraUseCaseImplTest {
                 .anho(2026)
                 .importe1(new BigDecimal(importe))
                 .vencimiento1(OffsetDateTime.of(2026, cuotaId + 2, 10, 0, 0, 0, 0, MENDOZA))
-                .producto(Producto.builder().productoId(productoId)
-                        .nombre(productoId.equals(MATRICULA_ID) ? "Matrícula" : "Arancel").build())
-                .chequeraPagos(pago == null ? List.of() : List.of(pago))
+                .productoNombre(productoId.equals(MATRICULA_ID) ? "Matrícula" : "Arancel")
+                .pagos(pago == null ? List.of() : List.of(pago))
                 .build();
     }
 
-    private static ChequeraPagoDto pago(int orden, OffsetDateTime fecha, String importe, String archivo) {
-        return ChequeraPagoDto.builder().orden(orden).fecha(fecha).importe(new BigDecimal(importe)).archivo(archivo).build();
+    private static PagoEstado pago(int orden, OffsetDateTime fecha, String importe, String archivo) {
+        return PagoEstado.builder()
+                .orden(orden)
+                .fecha(fecha)
+                .importe(new BigDecimal(importe))
+                .archivo(archivo)
+                .build();
     }
 
-    private static ChequeraAlternativa alternativa(String titulo, int cuotas) {
-        ChequeraAlternativa alternativa = new ChequeraAlternativa();
-        alternativa.setTitulo(titulo);
-        alternativa.setCuotas(cuotas);
-        return alternativa;
+    private static AlternativaEstado alternativa(String titulo, int cuotas) {
+        return AlternativaEstado.builder().titulo(titulo).cuotas(cuotas).build();
     }
 }
