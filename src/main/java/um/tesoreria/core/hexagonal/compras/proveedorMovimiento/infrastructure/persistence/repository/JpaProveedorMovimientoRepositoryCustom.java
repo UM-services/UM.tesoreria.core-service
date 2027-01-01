@@ -13,11 +13,15 @@ public interface JpaProveedorMovimientoRepositoryCustom {
 
     Map<Long, OffsetDateTime> findFechasComprobanteDesde(OffsetDateTime fechaDesde);
 
-    List<ProveedorMovimientoOrdenPago> findOrdenesPago(OffsetDateTime fechaDesde,
-                                                       OffsetDateTime fechaHasta,
-                                                       OffsetDateTime desde,
-                                                       OffsetDateTime hastaExclusivo,
-                                                       Integer geograficaId,
-                                                       Integer proveedorId);
+    List<Long> findOrdenPagoIds(OffsetDateTime fechaDesde,
+                                OffsetDateTime fechaHasta,
+                                OffsetDateTime desde,
+                                OffsetDateTime hastaExclusivo,
+                                Integer geograficaId,
+                                Integer proveedorId);
+
+    List<ProveedorMovimientoOrdenPago> findOrdenesPago(List<Long> proveedorMovimientoIds,
+                                                       String texto,
+                                                       List<Long> idsPorTitular);
 
 }

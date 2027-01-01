@@ -2,6 +2,23 @@
 
 Todos los cambios notables en este proyecto serán documentados en este archivo.
 
+## [16.2.1] - 2026-12-31
+
+### Fixed
+
+- fix(pagos/ordenPago): el texto de `POST /api/tesoreria/core/pagos/ordenPago/search` vuelve a ignorar tildes («Telefonica» encuentra «Telefónica»): lo resuelve la base con `LIKE` y la collation de la columna, en lugar de compararse en memoria. `%` y `_` se buscan como caracteres comunes y un texto que las columnas latin1 no pueden representar devuelve una lista vacía.
+- fix(pagos/ordenPago): el listado ya no responde 500 cuando ninguna de las órdenes encontradas tiene proveedor (un período con sólo órdenes de pago directas).
+
+### Changed
+
+- perf(pagos/ordenPago): `OrdenPagoConsultaGatewayAdapter` cruza sólo ids, acotados al ejercicio, y trae la cabecera únicamente de las órdenes que cumplen los filtros. `SearchProveedorMovimientosOrdenPagoUseCase` (`compras/proveedorMovimiento`) separa `searchIds` de `search`, que filtra beneficiario y concepto; `SearchValorMovimientoIdsUseCase` (nuevo, `pagos/valorMovimiento`) filtra número y titular; `GetProveedorValoresByProveedorMovimientoIdsUseCase` devuelve `ProveedorValorReferencia` en lugar de la fila completa. Consultas con Criteria y derivadas, sin SQL manual, `@Query` ni `@EntityGraph`. Diagramas actualizados: `docs/hexagonal-ordenPago.mmd` y `docs/hexagonal-proveedorMovimiento.mmd`.
+
+### Tests
+
+- test(pagos/ordenPago): `OrdenPagoConsultaIT` verifica contra MySQL que el texto ignora tildes y mayúsculas (H2 no reproduce esa collation); `JpaValorMovimientoIdsQueryTest` y `JpaProveedorValorReferenciaQueryTest` nuevos; `OrdenPagoConsultaGatewayAdapterTest` y `JpaProveedorMovimientoOrdenPagoQueryTest` cubren los filtros, los comodines y las órdenes sin proveedor.
+
+> Basado en `git diff origin/develop` (2026-12-31, develop en 16.2.0): corrección del listado de `pagos/ordenPago` sin cambios de rutas, contrato, permisos, orden ni DDL ⇒ **patch** (`16.2.0` → `16.2.1`); `pom.xml` fija `16.2.1`.
+
 ## [16.2.0] - 2026-12-31
 
 ### Added

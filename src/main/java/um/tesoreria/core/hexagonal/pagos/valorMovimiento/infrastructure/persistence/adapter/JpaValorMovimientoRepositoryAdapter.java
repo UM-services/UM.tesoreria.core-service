@@ -34,6 +34,11 @@ public class JpaValorMovimientoRepositoryAdapter implements ValorMovimientoRepos
     }
 
     @Override
+    public List<Long> findIds(List<Long> valorMovimientoIds, Long numero, String nombreTitular) {
+        return jpaRepository.findIds(valorMovimientoIds, numero, nombreTitular);
+    }
+
+    @Override
     public List<ValorMovimiento> findAllByValorMovimientoIdInAndEstadoNotAndEstadoNotOrderByFechaContableAscOrdenContableAsc(
             List<Long> valorMovimientoIds, String estado1, String estado2) {
         if (valorMovimientoIds == null || valorMovimientoIds.isEmpty()) {

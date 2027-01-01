@@ -21,6 +21,7 @@ import java.util.Map;
 public class JpaProveedorMovimientoRepositoryCustomImpl implements JpaProveedorMovimientoRepositoryCustom {
 
     private static final Integer COMPROBANTE_ORDEN_PAGO = 6;
+    private static final char ESCAPE_LIKE = '!';
 
     private final EntityManager entityManager;
 
@@ -79,29 +80,19 @@ public class JpaProveedorMovimientoRepositoryCustomImpl implements JpaProveedorM
     }
 
     @Override
-    public List<ProveedorMovimientoOrdenPago> findOrdenesPago(OffsetDateTime fechaDesde,
-                                                              OffsetDateTime fechaHasta,
-                                                              OffsetDateTime desde,
-                                                              OffsetDateTime hastaExclusivo,
-                                                              Integer geograficaId,
-                                                              Integer proveedorId) {
+    public List<Long> findOrdenPagoIds(OffsetDateTime fechaDesde,
+                                       OffsetDateTime fechaHasta,
+                                       OffsetDateTime desde,
+                                       OffsetDateTime hastaExclusivo,
+                                       Integer geograficaId,
+                                       Integer proveedorId) {
         if (fechaDesde == null || fechaHasta == null) {
             return List.of();
         }
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Tuple> query = cb.createTupleQuery();
+        CriteriaQuery<Long> query = cb.createQuery(Long.class);
         Root<ProveedorMovimientoEntity> root = query.from(ProveedorMovimientoEntity.class);
-        query.multiselect(
-                root.get("proveedorMovimientoId").alias("proveedorMovimientoId"),
-                root.get("prefijo").alias("prefijo"),
-                root.get("numeroComprobante").alias("numeroComprobante"),
-                root.get("proveedorId").alias("proveedorId"),
-                root.get("nombreBeneficiario").alias("nombreBeneficiario"),
-                root.get("concepto").alias("concepto"),
-                root.get("fechaComprobante").alias("fechaComprobante"),
-                root.get("importe").alias("importe"),
-                root.get("fechaAnulacion").alias("fechaAnulacion"),
-                root.get("geograficaId").alias("geograficaId"));
+        query.select(root.get("proveedorMovimientoId"));
         List<Predicate> predicates = new ArrayList<>();
         predicates.add(cb.equal(root.get("comprobanteId"), COMPROBANTE_ORDEN_PAGO));
         predicates.add(cb.between(root.get("fechaComprobante"), fechaDesde, fechaHasta));
@@ -118,6 +109,41 @@ public class JpaProveedorMovimientoRepositoryCustomImpl implements JpaProveedorM
             predicates.add(cb.lessThan(root.get("fechaComprobante"), hastaExclusivo));
         }
         query.where(predicates.toArray(Predicate[]::new));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public List<ProveedorMovimientoOrdenPago> findOrdenesPago(List<Long> proveedorMovimientoIds,
+                                                              String texto,
+                                                              List<Long> idsPorTitular) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Tuple> query = cb.createTupleQuery();
+        Root<ProveedorMovimientoEntity> root = query.from(ProveedorMovimientoEntity.class);
+        query.multiselect(
+                root.get("proveedorMovimientoId").alias("proveedorMovimientoId"),
+                root.get("prefijo").alias("prefijo"),
+                root.get("numeroComprobante").alias("numeroComprobante"),
+                root.get("proveedorId").alias("proveedorId"),
+                root.get("nombreBeneficiario").alias("nombreBeneficiario"),
+                root.get("concepto").alias("concepto"),
+                root.get("fechaComprobante").alias("fechaComprobante"),
+                root.get("importe").alias("importe"),
+                root.get("fechaAnulacion").alias("fechaAnulacion"),
+                root.get("geograficaId").alias("geograficaId"));
+        List<Predicate> predicates = new ArrayList<>();
+        predicates.add(cb.equal(root.get("comprobanteId"), COMPROBANTE_ORDEN_PAGO));
+        predicates.add(root.get("proveedorMovimientoId").in(proveedorMovimientoIds));
+        if (texto != null) {
+            String patron = "%" + escapeLike(texto) + "%";
+            List<Predicate> coincidencias = new ArrayList<>();
+            coincidencias.add(cb.like(root.get("nombreBeneficiario"), patron, ESCAPE_LIKE));
+            coincidencias.add(cb.like(root.get("concepto"), patron, ESCAPE_LIKE));
+            if (idsPorTitular != null && !idsPorTitular.isEmpty()) {
+                coincidencias.add(root.get("proveedorMovimientoId").in(idsPorTitular));
+            }
+            predicates.add(cb.or(coincidencias.toArray(Predicate[]::new)));
+        }
+        query.where(predicates.toArray(Predicate[]::new));
         query.orderBy(cb.desc(root.get("numeroComprobante")), cb.desc(root.get("proveedorMovimientoId")));
         return entityManager.createQuery(query).getResultList().stream()
                 .map(row -> new ProveedorMovimientoOrdenPago(
@@ -132,6 +158,10 @@ public class JpaProveedorMovimientoRepositoryCustomImpl implements JpaProveedorM
                         row.get("fechaAnulacion", OffsetDateTime.class),
                         row.get("geograficaId", Integer.class)))
                 .toList();
+    }
+
+    private static String escapeLike(String texto) {
+        return texto.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
 }

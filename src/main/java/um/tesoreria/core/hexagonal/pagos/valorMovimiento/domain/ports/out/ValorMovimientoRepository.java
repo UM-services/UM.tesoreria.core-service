@@ -12,6 +12,8 @@ public interface ValorMovimientoRepository {
 
     List<ValorMovimiento> findAllByIdIn(List<Long> valorMovimientoIds);
 
+    List<Long> findIds(List<Long> valorMovimientoIds, Long numero, String nombreTitular);
+
     List<ValorMovimiento> findAllByValorMovimientoIdInAndEstadoNotAndEstadoNotOrderByFechaContableAscOrdenContableAsc(
             List<Long> valorMovimientoIds, String estado1, String estado2);
 

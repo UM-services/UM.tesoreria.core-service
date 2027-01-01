@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - ProveedorMovimiento (v16.1.0)
+title: Arquitectura Hexagonal - ProveedorMovimiento (v16.2.1)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -39,7 +39,7 @@ flowchart TD
         UC15[GetProveedorMovimientoDetalleUseCase]
         UC16[GetOrdenPagoImpresionUseCase]
         UC17[GetCompraImpresionUseCase]
-        UC18["SearchProveedorMovimientosOrdenPagoUseCase<br/>listado de órdenes de pago (puerto público)"]
+        UC18["SearchProveedorMovimientosOrdenPagoUseCase<br/>searchIds: órdenes del período<br/>search: cabeceras, con filtro de beneficiario y concepto (puerto público)"]
         UC19["GetProveedorMovimientoOrdenPagoByIdUseCase<br/>orden de pago por id (puerto público)"]
         UC20["UpdateProveedorMovimientoOrdenPagoDatosUseCase<br/>sólo beneficiario y concepto, @Transactional (puerto público)"]
         FMT[ComprobanteFormato<br/>Formato compartido]

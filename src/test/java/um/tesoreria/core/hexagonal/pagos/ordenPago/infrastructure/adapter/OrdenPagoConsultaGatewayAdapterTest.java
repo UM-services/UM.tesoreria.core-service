@@ -14,20 +14,22 @@ import um.tesoreria.core.hexagonal.pagos.ordenPago.application.exception.OrdenPa
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoDatos;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoFiltro;
 import um.tesoreria.core.hexagonal.pagos.ordenPago.domain.model.OrdenPagoResumen;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValorReferencia;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdsUseCase;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.model.ValorMovimiento;
-import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.GetValorMovimientosByIdInUseCase;
+import um.tesoreria.core.hexagonal.pagos.valorMovimiento.domain.ports.in.SearchValorMovimientoIdsUseCase;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -40,7 +42,7 @@ class OrdenPagoConsultaGatewayAdapterTest {
     private GetProveedorMovimientoOrdenPagoByIdUseCase getMovimiento;
     private UpdateProveedorMovimientoOrdenPagoDatosUseCase updateMovimiento;
     private GetProveedorValoresByProveedorMovimientoIdsUseCase getProveedorValores;
-    private GetValorMovimientosByIdInUseCase getValorMovimientos;
+    private SearchValorMovimientoIdsUseCase searchValores;
     private GetNombresByProveedorIdsUseCase getNombresProveedores;
     private OrdenPagoConsultaGatewayAdapter adapter;
 
@@ -51,11 +53,11 @@ class OrdenPagoConsultaGatewayAdapterTest {
         getMovimiento = mock(GetProveedorMovimientoOrdenPagoByIdUseCase.class);
         updateMovimiento = mock(UpdateProveedorMovimientoOrdenPagoDatosUseCase.class);
         getProveedorValores = mock(GetProveedorValoresByProveedorMovimientoIdsUseCase.class);
-        getValorMovimientos = mock(GetValorMovimientosByIdInUseCase.class);
+        searchValores = mock(SearchValorMovimientoIdsUseCase.class);
         getNombresProveedores = mock(GetNombresByProveedorIdsUseCase.class);
         adapter = new OrdenPagoConsultaGatewayAdapter(
                 getEjercicio, searchMovimientos, getMovimiento, updateMovimiento,
-                getProveedorValores, getValorMovimientos, getNombresProveedores);
+                getProveedorValores, searchValores, getNombresProveedores);
     }
 
     private static Ejercicio ejercicio2025() {
@@ -74,9 +76,18 @@ class OrdenPagoConsultaGatewayAdapterTest {
                 fecha, new BigDecimal("1500.00"), anulada, geografica);
     }
 
-    private static ValorMovimiento valor(Long id, Long numero, String titular) {
-        return new ValorMovimiento(id, 2, null, numero, null, null, new BigDecimal("1500.00"),
-                "Emitido", titular, "", 0L, null, null, "");
+    private static SearchProveedorMovimientosOrdenPagoUseCase.Request ejercicioCompleto() {
+        return new SearchProveedorMovimientosOrdenPagoUseCase.Request(
+                OffsetDateTime.parse("2025-01-01T00:00:00Z"),
+                OffsetDateTime.parse("2025-12-31T00:00:00Z"),
+                null, null, null, null);
+    }
+
+    private void valores(List<Long> pedidos, Long numero, String titular, List<Long> encontrados) {
+        when(searchValores.searchIds(argThat(r -> r != null
+                && Set.copyOf(r.valorMovimientoIds()).equals(Set.copyOf(pedidos))
+                && Objects.equals(r.numero(), numero)
+                && Objects.equals(r.nombreTitular(), titular)))).thenReturn(encontrados);
     }
 
     @Test
@@ -84,26 +95,26 @@ class OrdenPagoConsultaGatewayAdapterTest {
         var fecha = OffsetDateTime.of(2025, 3, 4, 0, 0, 0, 0, ZoneOffset.UTC);
         var anulada = OffsetDateTime.of(2025, 3, 5, 0, 0, 0, 0, ZoneOffset.UTC);
         when(getEjercicio.getEjercicioById(2025)).thenReturn(Optional.of(ejercicio2025()));
-        when(searchMovimientos.search(new SearchProveedorMovimientosOrdenPagoUseCase.Request(
+        when(searchMovimientos.searchIds(new SearchProveedorMovimientosOrdenPagoUseCase.Request(
                 OffsetDateTime.parse("2025-01-01T00:00:00Z"),
                 OffsetDateTime.parse("2025-12-31T00:00:00Z"),
                 OffsetDateTime.parse("2025-03-01T00:00:00Z"),
                 OffsetDateTime.parse("2025-04-01T00:00:00Z"),
-                null, null))).thenReturn(List.of(
+                2, 4))).thenReturn(List.of(101L, 102L));
+        when(getProveedorValores.getProveedorValores(List.of(101L, 102L))).thenReturn(List.of(
+                new ProveedorValorReferencia(102L, 1002L),
+                new ProveedorValorReferencia(101L, 1001L)));
+        valores(List.of(1001L, 1002L), null, null, List.of(1001L, 1002L));
+        when(searchMovimientos.search(new SearchProveedorMovimientosOrdenPagoUseCase.Filtro(
+                List.of(101L, 102L), null, List.of()))).thenReturn(List.of(
                 movimiento(102L, 2025, 11L, 4, "Personal", "Sueldos marzo", fecha.plusDays(6), anulada, 2),
                 movimiento(101L, 2025, 10L, 3, "Luz del Sur SA", "Pago de luz", fecha, null, 1)));
-        when(getProveedorValores.getProveedorValores(List.of(102L, 101L))).thenReturn(List.of(
-                new ProveedorValor(1L, 102L, 1, 1002L),
-                new ProveedorValor(2L, 101L, 1, 1001L)));
-        when(getValorMovimientos.getValorMovimientos(List.of(1002L, 1001L))).thenReturn(List.of(
-                valor(1002L, 556L, "Banco Nación"),
-                valor(1001L, 555L, "Luz del Sur SA")));
         when(getNombresProveedores.getNombresByProveedorIds(List.of(4, 3))).thenReturn(List.of(
                 new ProveedorNombre(4, "Personal", null),
                 new ProveedorNombre(3, "Luz del Sur SA", null)));
 
-        List<OrdenPagoResumen> resultado = adapter.search(new OrdenPagoFiltro(2025, null,
-                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31), null, null, null));
+        List<OrdenPagoResumen> resultado = adapter.search(new OrdenPagoFiltro(2025, 4,
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31), null, "  ", 2));
 
         assertThat(resultado).hasSize(2);
         assertThat(resultado.getFirst().proveedorMovimientoId()).isEqualTo(102L);
@@ -113,38 +124,51 @@ class OrdenPagoConsultaGatewayAdapterTest {
         assertThat(resultado.getLast().anulada()).isFalse();
     }
 
+    /** El titular se busca sólo entre los valores que ya cumplen el número pedido. */
     @Test
     void searchExigeValorYRespetaLaSemanticaDeNumeroYTexto() {
         when(getEjercicio.getEjercicioById(2025)).thenReturn(Optional.of(ejercicio2025()));
-        var fecha = OffsetDateTime.of(2025, 3, 4, 0, 0, 0, 0, ZoneOffset.UTC);
-        when(searchMovimientos.search(new SearchProveedorMovimientosOrdenPagoUseCase.Request(
-                OffsetDateTime.parse("2025-01-01T00:00:00Z"),
-                OffsetDateTime.parse("2025-12-31T00:00:00Z"),
-                null, null, null, null))).thenReturn(List.of(
-                movimiento(1L, 2025, 10L, 3, "Benef", "Pago", fecha, null, 1),
-                movimiento(2L, 2025, 11L, 3, "Benef", "Pago", fecha, null, 1),
-                movimiento(3L, 2025, 12L, 3, "Luz", "Pago", fecha, null, 1),
-                movimiento(4L, 2025, 13L, 3, "Benef", "Pago", fecha, null, 1),
-                movimiento(5L, 2025, 14L, 3, "Benef", "Pago", fecha, null, 1)));
+        when(searchMovimientos.searchIds(ejercicioCompleto())).thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
         when(getProveedorValores.getProveedorValores(List.of(1L, 2L, 3L, 4L, 5L))).thenReturn(List.of(
-                new ProveedorValor(1L, 1L, 1, 101L),
-                new ProveedorValor(2L, 2L, 1, 102L),
-                new ProveedorValor(3L, 3L, 1, 103L),
-                new ProveedorValor(4L, 4L, 1, 104L),
-                new ProveedorValor(5L, 4L, 2, 105L)));
-        when(getValorMovimientos.getValorMovimientos(List.of(101L, 102L, 103L, 104L, 105L))).thenReturn(List.of(
-                valor(101L, 555L, "Luz"),
-                valor(102L, 555L, "Otro"),
-                valor(103L, 555L, "Otro"),
-                valor(104L, 555L, "Otro"),
-                valor(105L, 999L, "Luz")));
-        when(getNombresProveedores.getNombresByProveedorIds(List.of(3))).thenReturn(List.of(
-                new ProveedorNombre(3, "Proveedor SA", null)));
+                new ProveedorValorReferencia(1L, 101L),
+                new ProveedorValorReferencia(2L, 102L),
+                new ProveedorValorReferencia(3L, 102L),
+                new ProveedorValorReferencia(3L, 101L),
+                new ProveedorValorReferencia(4L, 105L),
+                new ProveedorValorReferencia(5L, null)));
+        valores(List.of(101L, 102L, 105L), 555L, null, List.of(101L, 102L));
+        valores(List.of(101L, 102L), null, "luz", List.of(101L));
 
-        List<OrdenPagoResumen> resultado = adapter.search(new OrdenPagoFiltro(2025, null, null,
-                null, 555L, "luz", null));
+        adapter.search(new OrdenPagoFiltro(2025, null, null, null, 555L, " luz ", null));
 
-        assertThat(resultado).extracting(OrdenPagoResumen::proveedorMovimientoId).containsExactly(1L, 3L);
+        verify(searchMovimientos).search(new SearchProveedorMovimientosOrdenPagoUseCase.Filtro(
+                List.of(1L, 3L, 2L), "luz", List.of(1L, 3L)));
+    }
+
+    @Test
+    void searchDevuelveOrdenesSinProveedor() {
+        var fecha = OffsetDateTime.of(2025, 3, 4, 0, 0, 0, 0, ZoneOffset.UTC);
+        when(getEjercicio.getEjercicioById(2025)).thenReturn(Optional.of(ejercicio2025()));
+        when(searchMovimientos.searchIds(ejercicioCompleto())).thenReturn(List.of(1L));
+        when(getProveedorValores.getProveedorValores(List.of(1L)))
+                .thenReturn(List.of(new ProveedorValorReferencia(1L, 101L)));
+        valores(List.of(101L), null, null, List.of(101L));
+        when(searchMovimientos.search(new SearchProveedorMovimientosOrdenPagoUseCase.Filtro(
+                List.of(1L), null, List.of()))).thenReturn(List.of(
+                movimiento(1L, 2025, 10L, null, "Personal", "Pago directo", fecha, null, 1)));
+
+        List<OrdenPagoResumen> resultado = adapter.search(
+                new OrdenPagoFiltro(2025, null, null, null, null, null, null));
+
+        assertThat(resultado).singleElement().extracting(OrdenPagoResumen::proveedor).isNull();
+    }
+
+    @Test
+    void searchConTextoFueraDeLatin1DevuelveVacioSinConsultar() {
+        when(getEjercicio.getEjercicioById(2025)).thenReturn(Optional.of(ejercicio2025()));
+
+        assertThat(adapter.search(new OrdenPagoFiltro(2025, null, null, null, null, "luz \uD83D\uDE00", null))).isEmpty();
+        verifyNoInteractions(searchMovimientos, searchValores);
     }
 
     @Test
