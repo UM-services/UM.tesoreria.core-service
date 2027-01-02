@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo PermisoEfectivo (v6.3.0)
+title: Arquitectura Hexagonal - Módulo PermisoEfectivo (v17.0.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -16,7 +16,7 @@ flowchart TD
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        Ctrl["PermisoEfectivoController<br/>/api/tesoreria/core/permisoEfectivo"]
+        Ctrl["PermisoEfectivoController<br/>/api/tesoreria/core/permisoEfectivo<br/>Bearer propio o ADMIN_TESORERIA"]
         DTO["PermisoEfectivoResponse"]
         Map["PermisoEfectivoDtoMapper"]
         Adp["PermisoEfectivoGatewayAdapter<br/>compone puertos públicos"]
@@ -30,9 +30,11 @@ flowchart TD
         Legacy["Flags legacy de Usuario<br/>administrador, chequeras.*"]
     end
 
-    subgraph PEP ["Gating (opt-in)"]
+    subgraph PEP ["Gating obligatorio con seguridad activa"]
         Int["RequierePermisoInterceptor<br/>+ @RequierePermiso"]
-        Cfg["PermissionWebConfig<br/>app.permissions.enforce"]
+        Scope["ScopeEnforcementInterceptor<br/>+ ScopeValidator"]
+        Cfg["PermissionWebConfig<br/>app.security.enabled"]
+        Sec["CoreSecurityConfig<br/>JWT Resource Server"]
     end
 
     Ctrl --> Svc
@@ -51,9 +53,12 @@ flowchart TD
     Adp --> U
     UC --> Legacy
     UC --> M
+    Sec --> Cfg
     Cfg --> Int
-    Int --> IN
+    Cfg --> Scope
     Int -->|403 sin clave| Ctrl
+    Scope -->|403 fuera de alcance| Ctrl
+    Int --> IN
 
     style M fill:#e1f5fe
     style IN fill:#f3e5f5
@@ -72,4 +77,6 @@ flowchart TD
     style U fill:#fce4ec
     style Legacy fill:#fce4ec
     style Int fill:#ede7f6
+    style Scope fill:#ede7f6
     style Cfg fill:#ede7f6
+    style Sec fill:#e3f2fd

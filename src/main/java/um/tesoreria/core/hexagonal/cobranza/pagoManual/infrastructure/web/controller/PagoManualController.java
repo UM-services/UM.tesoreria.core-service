@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.cobranza.pagoManual.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ public class PagoManualController {
     private final EliminarPagoManualUseCase eliminarPagoManualUseCase;
     private final PagoManualDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.cobranzas.pagoManual", permitirServicio = true)
     @PostMapping
     public ResponseEntity<PagoManualResponse> registrar(@RequestBody PagoManualRequest request) {
         try {
@@ -47,6 +49,7 @@ public class PagoManualController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.pagoManual", permitirServicio = true)
     @DeleteMapping("/{chequeraPagoId}")
     public ResponseEntity<Void> eliminar(@PathVariable Long chequeraPagoId) {
         try {

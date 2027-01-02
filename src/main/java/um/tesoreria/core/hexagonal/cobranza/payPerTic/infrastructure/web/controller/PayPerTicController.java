@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.cobranza.payPerTic.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
@@ -26,6 +27,7 @@ public class PayPerTicController {
     private final PayPerTicUseCase service;
     private final PayPerTicDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/periodo/{desde}/{hasta}")
     public ResponseEntity<List<PayPerTicResponse>> findAllByPeriodo(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime desde,
@@ -34,6 +36,7 @@ public class PayPerTicController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PutMapping("/{payperticId}")
     public ResponseEntity<PayPerTicResponse> update(@RequestBody PayPerTicRequest paypertic,
                                                    @PathVariable String payperticId) {

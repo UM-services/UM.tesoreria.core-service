@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.sincronizacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 public class SincronizeController {
     private final SincronizeUseCase service;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/institucional/{lectivoId}/{facultadId}")
     public ResponseEntity<Void> sincronizeInstitucional(@PathVariable Integer lectivoId,
             @PathVariable Integer facultadId) {
@@ -24,6 +26,7 @@ public class SincronizeController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/carreraalumno/{facultadId}/{personaId}/{documentoId}")
     public ResponseEntity<Void> sincronizeCarreraAlumno(@PathVariable Integer facultadId,
             @PathVariable BigDecimal personaId, @PathVariable Integer documentoId) {
@@ -31,6 +34,7 @@ public class SincronizeController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/carrera/{facultadId}")
     public ResponseEntity<Void> sincronizeCarrera(@PathVariable Integer facultadId) {
         service.sincronizeCarrera(facultadId);

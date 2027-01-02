@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.comprobante.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class ComprobanteController {
     private final ComprobanteService comprobanteService;
     private final ComprobanteDtoMapper comprobanteDtoMapper;
 
+    @RequierePermiso(value = "pagos.comprobantes.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ComprobanteResponse>> findAll() {
         List<ComprobanteResponse> responses = comprobanteService.findAll().stream()
@@ -32,6 +34,7 @@ public class ComprobanteController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "pagos.comprobantes.consultar", permitirServicio = true)
     @GetMapping("/tipoTransaccion/{tipoTransaccionId}")
     public ResponseEntity<List<ComprobanteResponse>> findAllByTipoTransaccionId(
             @PathVariable Integer tipoTransaccionId) {
@@ -40,6 +43,7 @@ public class ComprobanteController {
                 .collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "pagos.comprobantes.consultar", permitirServicio = true)
     @GetMapping("/{comprobanteId}")
     public ResponseEntity<ComprobanteResponse> findByComprobanteId(@PathVariable Integer comprobanteId) {
         try {

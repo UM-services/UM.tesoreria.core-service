@@ -33,7 +33,7 @@ public class OrdenPagoDirectaController {
     private final OrdenPagoDtoMapper ordenPagoDtoMapper;
 
     @PostMapping("/preview")
-    @RequierePermiso("pagos.orden_pago.crear")
+    @RequierePermiso(value = "pagos.orden_pago.crear", permitirServicio = true)
     public ResponseEntity<OrdenPagoPreviewResponse> preview(@RequestBody OrdenPagoDirectaRequest request) {
         OrdenPagoDirectaSolicitud solicitud = ordenPagoDtoMapper.toDomain(request);
         OrdenPagoPreview preview = ordenPagoService.previewDirecta(solicitud);
@@ -41,7 +41,7 @@ public class OrdenPagoDirectaController {
     }
 
     @PostMapping
-    @RequierePermiso("pagos.orden_pago.crear")
+    @RequierePermiso(value = "pagos.orden_pago.crear", permitirServicio = true)
     public ResponseEntity<OrdenPagoResponse> create(@RequestBody OrdenPagoDirectaRequest request) {
         OrdenPagoDirectaSolicitud solicitud = ordenPagoDtoMapper.toDomain(request);
         OrdenPagoResultado resultado = ordenPagoService.createDirecta(solicitud);

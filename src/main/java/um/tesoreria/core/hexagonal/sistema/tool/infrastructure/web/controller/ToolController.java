@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.sistema.tool.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +22,7 @@ public class ToolController {
         this.service = service;
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @PostMapping("/mailvalidate")
     public ResponseEntity<Boolean> mailValidate(@RequestBody List<String> mailes) {
         log.debug(mailes.toString());

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.usuarios.usuario.application.usecases;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -7,11 +8,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.ports.out.UsuarioRepository;
+import um.tesoreria.core.security.PasswordHasher;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -20,8 +24,16 @@ class UpdateUsuarioUseCaseImplTest {
     @Mock
     private UsuarioRepository repository;
 
+    @Mock
+    private PasswordHasher passwordHasher;
+
     @InjectMocks
     private UpdateUsuarioUseCaseImpl useCase;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(passwordHasher.encode(anyString())).thenReturn("argon2id-hash");
+    }
 
     @Test
     void updateUsuario_sinGoogleMail_conservaElExistente() {

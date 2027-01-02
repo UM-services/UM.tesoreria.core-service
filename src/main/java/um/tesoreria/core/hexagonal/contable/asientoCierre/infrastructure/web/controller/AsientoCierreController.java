@@ -36,13 +36,13 @@ public class AsientoCierreController {
     }
 
     @GetMapping("/{ejercicioId}/resultado/preview")
-    @RequierePermiso("contable.asiento_cierre.calcular")
+    @RequierePermiso(value = "contable.asiento_cierre.calcular", permitirServicio = true)
     public ResponseEntity<CierreResponse> previewResultado(@PathVariable Integer ejercicioId) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, VarianteCierre.RESULTADO)));
     }
 
     @PostMapping("/{ejercicioId}/resultado")
-    @RequierePermiso("contable.asiento_cierre.generar")
+    @RequierePermiso(value = "contable.asiento_cierre.generar", permitirServicio = true)
     public ResponseEntity<CierreResponse> registrarResultado(@PathVariable Integer ejercicioId,
                                                              @RequestBody CierreRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(ejercicioId, VarianteCierre.RESULTADO,
@@ -50,13 +50,13 @@ public class AsientoCierreController {
     }
 
     @GetMapping("/{ejercicioId}/activo-pasivo/preview")
-    @RequierePermiso("contable.asiento_cierre.calcular")
+    @RequierePermiso(value = "contable.asiento_cierre.calcular", permitirServicio = true)
     public ResponseEntity<CierreResponse> previewActivoPasivo(@PathVariable Integer ejercicioId) {
         return ResponseEntity.ok(mapper.toResponse(service.preview(ejercicioId, VarianteCierre.ACTIVO_PASIVO)));
     }
 
     @PostMapping("/{ejercicioId}/activo-pasivo")
-    @RequierePermiso("contable.asiento_cierre.generar")
+    @RequierePermiso(value = "contable.asiento_cierre.generar", permitirServicio = true)
     public ResponseEntity<CierreResponse> registrarActivoPasivo(@PathVariable Integer ejercicioId,
                                                                 @RequestBody CierreRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(ejercicioId, VarianteCierre.ACTIVO_PASIVO,

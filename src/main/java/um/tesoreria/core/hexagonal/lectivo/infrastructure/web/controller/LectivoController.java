@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.lectivo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class LectivoController {
     private final LectivoService lectivoService;
     private final LectivoDtoMapper lectivoDtoMapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<LectivoResponse>> findAll() {
         List<LectivoResponse> responses = lectivoService.findAll().stream()
@@ -32,6 +34,7 @@ public class LectivoController {
 		return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/reverse")
     public ResponseEntity<List<LectivoResponse>> findAllReverse() {
         List<LectivoResponse> responses = lectivoService.findAllReverse().stream()
@@ -40,6 +43,7 @@ public class LectivoController {
 		return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/persona/{personaId}/{documentoId}")
     public ResponseEntity<List<LectivoResponse>> findAllByPersona(@PathVariable BigDecimal personaId,
                                                                    @PathVariable Integer documentoId) {
@@ -49,6 +53,7 @@ public class LectivoController {
 		return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{lectivoId}")
     public ResponseEntity<LectivoResponse> findByLectivoId(@PathVariable Integer lectivoId) {
 		try {
@@ -59,6 +64,7 @@ public class LectivoController {
 		}
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/last")
     public ResponseEntity<LectivoResponse> findLast() {
         return lectivoService.findLast()
@@ -66,6 +72,7 @@ public class LectivoController {
                 .orElse(new ResponseEntity<>(HttpStatus.BAD_REQUEST));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<LectivoResponse> add(@RequestBody LectivoRequest lectivoRequest) {
         Lectivo lectivo = lectivoDtoMapper.toDomain(lectivoRequest);
@@ -73,6 +80,7 @@ public class LectivoController {
         return ResponseEntity.ok(lectivoDtoMapper.toResponse(createdLectivo));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.administrar", permitirServicio = true)
     @DeleteMapping("/{lectivoId}")
     public ResponseEntity<Void> deleteByLectivoId(@PathVariable Integer lectivoId) {
         lectivoService.deleteByLectivoId(lectivoId);

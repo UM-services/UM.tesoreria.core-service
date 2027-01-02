@@ -69,11 +69,33 @@ class JpaProveedorMovimientoOrdenPagoQueryTest {
         return fecha.atStartOfDay().atOffset(ZoneOffset.UTC);
     }
 
-    @Test
-    void filtraComprobanteSeisDentroDelEjercicioYOrdenaPorNumeroDescendente() {
-        List<ProveedorMovimientoOrdenPago> resultado = repository.findOrdenesPago(
+    private List<Long> ids(OffsetDateTime desde, OffsetDateTime hastaExclusivo,
+                           Integer geograficaId, Integer proveedorId) {
+        return repository.findOrdenPagoIds(
                 inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                null, null, null, null);
+                desde, hastaExclusivo, geograficaId, proveedorId);
+    }
+
+    @Test
+    void filtraComprobanteSeisDentroDelEjercicio() {
+        assertThat(ids(null, null, null, null)).containsExactlyInAnyOrder(id102, id101);
+        assertThat(repository.findOrdenPagoIds(null, null, null, null, null, null)).isEmpty();
+    }
+
+    @Test
+    void aplicaSedeProveedorYFechasConLimiteSuperiorExclusivo() {
+        assertThat(ids(null, null, 2, null)).containsExactly(id102);
+        assertThat(ids(null, null, null, 3)).containsExactly(id101);
+        assertThat(ids(inicio(LocalDate.of(2025, 3, 5)), null, null, null)).containsExactly(id102);
+        assertThat(ids(null, inicio(LocalDate.of(2025, 3, 10)), null, null)).containsExactly(id101);
+        assertThat(ids(null, inicio(LocalDate.of(2025, 3, 11)), null, null))
+                .containsExactlyInAnyOrder(id102, id101);
+    }
+
+    @Test
+    void traeLasCabecerasPedidasPorNumeroDescendenteYSoloOrdenesDePago() {
+        List<ProveedorMovimientoOrdenPago> resultado = repository.findOrdenesPago(
+                List.of(id101, id102, id103), null, List.of());
 
         assertThat(resultado).extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
                 .containsExactly(id102, id101);
@@ -83,36 +105,29 @@ class JpaProveedorMovimientoOrdenPagoQueryTest {
     }
 
     @Test
-    void aplicaSedeProveedorYFechasConLimiteSuperiorExclusivo() {
-        assertThat(repository.findOrdenesPago(
-                inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                null, null, 2, null))
-                .extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
-                .containsExactly(id102);
-        assertThat(repository.findOrdenesPago(
-                inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                null, null, null, 3))
-                .extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
-                .containsExactly(id101);
-        assertThat(repository.findOrdenesPago(
-                inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                inicio(LocalDate.of(2025, 3, 5)), null, null, null))
-                .extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
-                .containsExactly(id102);
-        assertThat(repository.findOrdenesPago(
-                inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                null, inicio(LocalDate.of(2025, 3, 11)), null, null))
-                .extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
-                .containsExactly(id102, id101);
+    void conTextoBuscaEnBeneficiarioYConceptoYSumaLasQueCoincidenPorTitular() {
+        List<Long> pedidas = List.of(id101, id102);
+
+        assertThat(conTexto(pedidas, "del Sur", List.of())).containsExactly(id101);
+        assertThat(conTexto(pedidas, "marzo", null)).containsExactly(id102);
+        assertThat(conTexto(pedidas, "del Sur", List.of(id102))).containsExactly(id102, id101);
+        assertThat(conTexto(pedidas, "otro", List.of())).isEmpty();
     }
 
     @Test
-    void ignoraComprobantesQueNoSonOrdenDePago() {
-        List<ProveedorMovimientoOrdenPago> resultado = repository.findOrdenesPago(
-                inicio(LocalDate.of(2025, 1, 1)), inicio(LocalDate.of(2025, 12, 31)),
-                null, null, null, null);
+    void losComodinesDelTextoSeBuscanLiterales() {
+        Long conComodines = save(6, 20L, 3, "100% A_B!", "Ajuste",
+                LocalDate.of(2025, 4, 1), null, 1).getProveedorMovimientoId();
+        List<Long> pedidas = List.of(id101, id102, conComodines);
 
-        assertThat(resultado).extracting(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
-                .doesNotContain(id103);
+        assertThat(conTexto(pedidas, "%", List.of())).containsExactly(conComodines);
+        assertThat(conTexto(pedidas, "_", List.of())).containsExactly(conComodines);
+        assertThat(conTexto(pedidas, "B!", List.of())).containsExactly(conComodines);
+    }
+
+    private List<Long> conTexto(List<Long> pedidas, String texto, List<Long> idsPorTitular) {
+        return repository.findOrdenesPago(pedidas, texto, idsPorTitular).stream()
+                .map(ProveedorMovimientoOrdenPago::proveedorMovimientoId)
+                .toList();
     }
 }

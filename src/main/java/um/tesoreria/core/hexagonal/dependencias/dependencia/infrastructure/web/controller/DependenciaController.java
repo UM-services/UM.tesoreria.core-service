@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.dependencias.dependencia.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.util.List;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class DependenciaController {
     private final DependenciaService service;
     private final DependenciaDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<DependenciaResponse>> findAll() {
         List<DependenciaResponse> responses = service.findAll().stream()
@@ -35,12 +37,14 @@ public class DependenciaController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{dependenciaId}")
     public ResponseEntity<DependenciaResponse> findByDependenciaId(@PathVariable Integer dependenciaId) {
         Dependencia domain = service.findByDependenciaId(dependenciaId);
         return ResponseEntity.ok(mapper.toResponse(domain));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.administrar", permitirServicio = true)
     @PutMapping("/{dependenciaId}")
     public ResponseEntity<DependenciaResponse> update(@PathVariable Integer dependenciaId, @RequestBody DependenciaRequest request) {
         Dependencia domain = mapper.toDomain(request);

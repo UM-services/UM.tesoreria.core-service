@@ -1,6 +1,6 @@
 package um.tesoreria.core.hexagonal.usuarios.usuario.application.usecases;
 
-import org.apache.commons.codec.digest.DigestUtils;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,11 +10,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import um.tesoreria.core.hexagonal.usuarios.usuario.application.exception.LoginNoDisponibleException;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.model.Usuario;
 import um.tesoreria.core.hexagonal.usuarios.usuario.domain.ports.out.UsuarioRepository;
+import um.tesoreria.core.security.PasswordHasher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,8 +27,16 @@ class CreateUsuarioUseCaseImplTest {
     @Mock
     private UsuarioRepository repository;
 
+    @Mock
+    private PasswordHasher passwordHasher;
+
     @InjectMocks
     private CreateUsuarioUseCaseImpl useCase;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(passwordHasher.encode(anyString())).thenReturn("argon2id-hash");
+    }
 
     private Usuario alta(String nombre, String apellido) {
         return Usuario.builder()
@@ -46,7 +56,7 @@ class CreateUsuarioUseCaseImplTest {
 
         assertThat(creado.getLogin()).isEqualTo("jperez");
         assertThat(creado.getNombre()).isEqualTo("Juan Pérez");
-        assertThat(creado.getPassword()).isEqualTo(DigestUtils.sha256Hex("secreta"));
+        assertThat(creado.getPassword()).isEqualTo("argon2id-hash");
     }
 
     @Test

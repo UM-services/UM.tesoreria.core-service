@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraPago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ public class ChequeraPagoController {
     private final ChequeraPagoService chequeraPagoService;
     private final ChequeraPagoDtoMapper chequeraPagoDtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/pendientesFactura/{fechaPago}")
     public ResponseEntity<List<ChequeraPagoResponse>> pendientesFactura(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaPago) {
@@ -45,6 +47,7 @@ public class ChequeraPagoController {
      * Pagos pendientes de factura en un rango. El emisor lo usa para no recorrer 90 días
      * con 90 requests; el filtro compuesto va en el cuerpo (no en query params).
      */
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/pendientesFactura/rango")
     public ResponseEntity<List<ChequeraPagoResponse>> pendientesFacturaRango(
             @RequestBody PendientesFacturaRangoRequest request) {
@@ -59,6 +62,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/chequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<List<ChequeraPagoResponse>> findAllByChequera(
             @PathVariable Integer facultadId,
@@ -71,6 +75,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/fecha/acreditacion/{tipoPagoId}/{fechaAcreditacion}")
     public ResponseEntity<List<ChequeraPagoResponse>> findAllByTipoPagoIdAndFechaAcreditacion(
             @PathVariable Integer tipoPagoId,
@@ -82,6 +87,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/fecha/pago/{tipoPagoId}/{fechaPago}")
     public ResponseEntity<List<ChequeraPagoResponse>> findAllByTipoPagoIdAndFechaPago(
             @PathVariable Integer tipoPagoId,
@@ -93,6 +99,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/pagos/facultad/{facultadId}/tipoChequera/{tipoChequeraId}/lectivo/{lectivoId}")
     public ResponseEntity<List<ChequeraPagoResponse>> findAllByFacultadIdAndTipoChequeraIdAndLectivoId(
             @PathVariable Integer facultadId,
@@ -105,6 +112,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/planilla/facultad/{facultadId}/tipoChequera/{tipoChequeraId}/lectivo/{lectivoId}/geografica/{geograficaId}")
     public ResponseEntity<List<ChequeraPagoPlanilla>> findPlanilla(@PathVariable Integer facultadId,
                                                                    @PathVariable Integer tipoChequeraId,
@@ -114,6 +122,7 @@ public class ChequeraPagoController {
                 geograficaId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{chequeraPagoId}")
     public ResponseEntity<ChequeraPagoResponse> findByChequeraPagoId(@PathVariable Long chequeraPagoId) {
         try {
@@ -124,6 +133,7 @@ public class ChequeraPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ChequeraPagoResponse> add(@RequestBody ChequeraPagoRequest request) {
         ChequeraPago domain = chequeraPagoDtoMapper.toDomain(request);
@@ -131,6 +141,7 @@ public class ChequeraPagoController {
         return ResponseEntity.ok(chequeraPagoDtoMapper.toResponse(created));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/search/id/mercado/pago/{idMercadoPago}")
     public ResponseEntity<ChequeraPagoResponse> findByIdMercadoPago(@PathVariable String idMercadoPago) {
         try {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.lectivoTotal.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ public class LectivoTotalController {
     private final LectivoTotalUseCase service;
     private final LectivoTotalDtoMapper mapper;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/tipo/{facultadId}/{lectivoId}/{tipoChequeraId}")
     public ResponseEntity<List<LectivoTotalResponse>> findAllByTipo(@PathVariable Integer facultadId,
                                                                    @PathVariable Integer lectivoId,
@@ -31,6 +33,7 @@ public class LectivoTotalController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/producto/{facultadId}/{lectivoId}/{tipoChequeraId}/{productoId}")
     public ResponseEntity<LectivoTotalResponse> findByProducto(@PathVariable Integer facultadId,
                                                                @PathVariable Integer lectivoId,

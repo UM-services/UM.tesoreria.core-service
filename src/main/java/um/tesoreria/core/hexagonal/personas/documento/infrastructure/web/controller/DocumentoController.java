@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.documento.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ public class DocumentoController {
     private final DocumentoService documentoService;
     private final DocumentoDtoMapper documentoDtoMapper;
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<DocumentoResponse>> findAll() {
         List<DocumentoResponse> responses = documentoService.findAll().stream()
@@ -29,6 +31,7 @@ public class DocumentoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/{documentoId}")
     public ResponseEntity<DocumentoResponse> findByDocumentoId(@PathVariable Integer documentoId) {
         try {
@@ -39,6 +42,7 @@ public class DocumentoController {
         }
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/guaraniTipoDocumento/{guaraniTipoDocumento}")
     public ResponseEntity<DocumentoResponse> findFirstByGuaraniTipoDocumento(
             @PathVariable Integer guaraniTipoDocumento) {

@@ -38,26 +38,31 @@ public class ContratoToolController {
     private final ContratoAcreditacionService acreditacionService;
     private final ContratoFacturaDtoMapper facturaMapper;
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PostMapping("/addfactura")
     public ResponseEntity<Boolean> addFactura(@RequestBody ContratoFacturaRequest request) {
         return ResponseEntity.ok(service.addFactura(facturaMapper.toDomain(request)));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @DeleteMapping("/deletefactura/{contratofacturaId}")
     public ResponseEntity<Boolean> deleteFactura(@PathVariable Long contratofacturaId) {
         return ResponseEntity.ok(service.deleteFactura(contratofacturaId));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @DeleteMapping("/deletecontrato/{contratoId}")
     public ResponseEntity<Boolean> deleteContrato(@PathVariable Long contratoId) {
         return ResponseEntity.ok(service.deleteContrato(contratoId));
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/depuracontrato/{contratoId}")
     public ResponseEntity<Boolean> depuraContrato(@PathVariable Long contratoId) {
         return ResponseEntity.ok(service.depuraContrato(contratoId));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PostMapping("/savecontrato")
     public ResponseEntity<Boolean> saveContrato(@RequestBody ContratoToolRequest request) {
         Contrato contrato = Contrato.builder().contratoId(request.getContratoId())
@@ -74,6 +79,7 @@ public class ContratoToolController {
         return ResponseEntity.ok(service.saveContrato(contrato));
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/anulaenvio/{fecha}/{envio}")
     public ResponseEntity<Boolean> anulaEnvio(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime fecha,
@@ -81,23 +87,27 @@ public class ContratoToolController {
         return ResponseEntity.ok(service.anulaEnvio(fecha, envio));
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/reset/marca/temporal/{contratoId}")
     public ResponseEntity<Boolean> resetMarcaTemporal(@PathVariable Long contratoId) {
         return ResponseEntity.ok(service.resetMarcaTemporal(contratoId));
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/savecurso/{cursoId}/{contratoId}/{cargotipoId}/{horasSemanales}")
     public ResponseEntity<Boolean> saveCurso(@PathVariable Long cursoId, @PathVariable Long contratoId,
             @PathVariable Integer cargotipoId, @PathVariable BigDecimal horasSemanales) {
         return ResponseEntity.ok(service.saveCurso(cursoId, contratoId, cargotipoId, horasSemanales));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @DeleteMapping("deleteCurso/{cursoCargoContratadoId}")
     public ResponseEntity<Void> deleteCurso(@PathVariable Long cursoCargoContratadoId) {
         service.deleteCurso(cursoCargoContratadoId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/generatecurso/{anho}/{mes}")
     public ResponseEntity<Void> generateCurso(@PathVariable Integer anho, @PathVariable Integer mes) {
         service.generateCurso(anho, mes);
@@ -105,7 +115,7 @@ public class ContratoToolController {
     }
 
     @PostMapping("/ajuste/preview")
-    @RequierePermiso("contratados.ajuste.ejecutar")
+    @RequierePermiso(value = "contratados.ajuste.ejecutar", permitirServicio = true)
     public ResponseEntity<ContratoAjusteResponse> previewAjuste(@RequestBody ContratoAjusteRequest request) {
         validarAjuste(request);
         return ResponseEntity.ok(ContratoAjusteResponse.of(
@@ -113,7 +123,7 @@ public class ContratoToolController {
     }
 
     @PostMapping("/ajuste")
-    @RequierePermiso("contratados.ajuste.ejecutar")
+    @RequierePermiso(value = "contratados.ajuste.ejecutar", permitirServicio = true)
     public ResponseEntity<ContratoAjusteResponse> aplicarAjuste(@RequestBody ContratoAjusteRequest request) {
         validarAjuste(request);
         return ResponseEntity.ok(ContratoAjusteResponse.of(
@@ -121,7 +131,7 @@ public class ContratoToolController {
     }
 
     @GetMapping("/rio/{referencia}")
-    @RequierePermiso("contratados.ajuste.exportar")
+    @RequierePermiso(value = "contratados.ajuste.exportar", permitirServicio = true)
     public ResponseEntity<Resource> generarRio(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime referencia) {
         byte[] contenido = rioService.generar(referencia);
@@ -129,7 +139,7 @@ public class ContratoToolController {
     }
 
     @GetMapping("/acreditacion/preview/{fecha}/{envio}/{anho}/{mes}")
-    @RequierePermiso("contratados.santander.generar")
+    @RequierePermiso(value = "contratados.santander.generar", permitirServicio = true)
     public ResponseEntity<ContratoAcreditacionResponse> previewAcreditacion(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer envio, @PathVariable Integer anho, @PathVariable Integer mes) {
@@ -138,7 +148,7 @@ public class ContratoToolController {
     }
 
     @PostMapping("/acreditacion/generar/{fecha}/{envio}/{anho}/{mes}")
-    @RequierePermiso("contratados.santander.generar")
+    @RequierePermiso(value = "contratados.santander.generar", permitirServicio = true)
     public ResponseEntity<Resource> generarAcreditacion(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer envio, @PathVariable Integer anho, @PathVariable Integer mes) {
@@ -148,7 +158,7 @@ public class ContratoToolController {
     }
 
     @DeleteMapping("/acreditacion/{fecha}/{envio}")
-    @RequierePermiso("contratados.santander.anular")
+    @RequierePermiso(value = "contratados.santander.anular", permitirServicio = true)
     public ResponseEntity<Boolean> anularAcreditacion(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer envio) {

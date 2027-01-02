@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +36,7 @@ public class ContratadoCatalogoController {
     private final ContratadoCatalogoService service;
     private final ContratadoCatalogoDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/cargotipo")
     public ResponseEntity<List<CargoTipoContratadoResponse>> cargos() {
         List<CargoTipoContratadoResponse> cargos = service.cargos().stream()
@@ -43,6 +45,7 @@ public class ContratadoCatalogoController {
         return ResponseEntity.ok(cargos);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/curso/{facultadId}/{geograficaId}")
     public ResponseEntity<List<CursoContratadoResponse>> cursos(@PathVariable Integer facultadId,
             @PathVariable Integer geograficaId) {
@@ -52,6 +55,7 @@ public class ContratadoCatalogoController {
         return ResponseEntity.ok(cursos);
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PostMapping("/curso/{facultadId}/{geograficaId}/buscar")
     public ResponseEntity<List<CursoContratadoResponse>> buscarCursos(@PathVariable Integer facultadId,
             @PathVariable Integer geograficaId, @RequestBody(required = false) List<String> condiciones) {

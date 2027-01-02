@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.personaBeneficiario.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ public class PersonaBeneficiarioController {
     private final PersonaBeneficiarioUseCase service;
     private final PersonaBeneficiarioDtoMapper mapper;
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/{personaUniqueId}")
     public ResponseEntity<PersonaBeneficiarioResponse> findByPersonaUniqueId(@PathVariable Long personaUniqueId) {
         try {
@@ -35,11 +37,13 @@ public class PersonaBeneficiarioController {
         }
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<PersonaBeneficiarioResponse> add(@RequestBody PersonaBeneficiarioRequest personaBeneficiario) {
         return ResponseEntity.ok(mapper.toResponse(service.add(mapper.toDomain(personaBeneficiario))));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PutMapping("/{personaBeneficiarioId}")
     public ResponseEntity<PersonaBeneficiarioResponse> update(@RequestBody PersonaBeneficiarioRequest personaBeneficiario,
                                                               @PathVariable Long personaBeneficiarioId) {
@@ -47,6 +51,7 @@ public class PersonaBeneficiarioController {
                 service.update(mapper.toDomain(personaBeneficiario), personaBeneficiarioId)));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @DeleteMapping("/{personaUniqueId}")
     public ResponseEntity<Void> delete(@PathVariable Long personaUniqueId) {
         service.delete(personaUniqueId);

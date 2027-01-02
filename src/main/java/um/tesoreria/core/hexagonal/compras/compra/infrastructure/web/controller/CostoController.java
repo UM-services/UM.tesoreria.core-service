@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.compra.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -33,17 +34,20 @@ public class CostoController {
                 "message", ex.getMessage()));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/addAsignacion")
     public ResponseEntity<Boolean> addAsignacion(@RequestBody AsignacionCosto asignacionCosto) {
         return ResponseEntity.ok(service.addAsignacion(asignacionCosto));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/deleteDesignacion/{entregaId}")
     public ResponseEntity<Boolean> deleteAsignacion(@PathVariable Long entregaId) {
         log.debug("DeleteDesignacion - {}", entregaId);
         return ResponseEntity.ok(service.deleteDesignacion(entregaId));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/depurarGastosProveedor/{proveedorId}/{geograficaId}")
     public ResponseEntity<Boolean> depurarGastosProveedor(@PathVariable Integer proveedorId,
                                                           @PathVariable Integer geograficaId) {
@@ -51,6 +55,7 @@ public class CostoController {
         return ResponseEntity.ok(service.depurarGastosProveedor(proveedorId, geograficaId));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/recalcularAsignado/{proveedorArticuloId}")
     public ResponseEntity<Void> recalcularAsignado(@PathVariable Long proveedorArticuloId) {
         log.debug("Recalcular Asignado {}", proveedorArticuloId);

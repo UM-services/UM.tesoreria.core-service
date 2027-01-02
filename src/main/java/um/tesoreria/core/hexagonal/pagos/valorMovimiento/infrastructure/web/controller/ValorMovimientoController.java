@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.valorMovimiento.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ public class ValorMovimientoController {
     private final GetValorByIdUseCase getValorByIdUseCase;
     private final ValorMovimientoLegacyJsonMapper mapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/{valorMovimientoId}")
     public ResponseEntity<Map<String, Object>> findByValorMovimientoId(@PathVariable Long valorMovimientoId) {
         try {
@@ -34,6 +36,7 @@ public class ValorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/numero/{valorId}/{numero}")
     public ResponseEntity<Map<String, Object>> findByNumero(@PathVariable Integer valorId, @PathVariable Long numero) {
         try {
@@ -43,6 +46,7 @@ public class ValorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/banco/{valorId}/{numero}/{bancariaId}")
     public ResponseEntity<Map<String, Object>> findByBanco(@PathVariable Integer valorId, @PathVariable Long numero,
                                                            @PathVariable Long bancariaId) {

@@ -47,11 +47,6 @@ public class JpaUsuarioRepositoryAdapter implements UsuarioRepository {
     }
 
     @Override
-    public Optional<Usuario> findByPassword(String password) {
-        return jpaUsuarioRepository.findByPassword(password).map(usuarioMapper::toDomainModel);
-    }
-
-    @Override
     public Optional<Usuario> findByUserId(Long userId) {
         return jpaUsuarioRepository.findByUserId(userId).map(usuarioMapper::toDomainModel);
     }

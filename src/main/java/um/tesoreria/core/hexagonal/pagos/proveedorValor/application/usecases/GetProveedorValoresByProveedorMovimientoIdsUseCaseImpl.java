@@ -2,7 +2,7 @@ package um.tesoreria.core.hexagonal.pagos.proveedorValor.application.usecases;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValorReferencia;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.in.GetProveedorValoresByProveedorMovimientoIdsUseCase;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.out.ProveedorValorRepository;
 
@@ -16,7 +16,7 @@ public class GetProveedorValoresByProveedorMovimientoIdsUseCaseImpl
     private final ProveedorValorRepository proveedorValorRepository;
 
     @Override
-    public List<ProveedorValor> getProveedorValores(List<Long> proveedorMovimientoIds) {
+    public List<ProveedorValorReferencia> getProveedorValores(List<Long> proveedorMovimientoIds) {
         if (proveedorMovimientoIds == null || proveedorMovimientoIds.isEmpty()) {
             return List.of();
         }

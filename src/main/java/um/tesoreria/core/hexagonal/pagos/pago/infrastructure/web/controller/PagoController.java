@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.pago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -24,12 +25,14 @@ public class PagoController {
     private final PagoService service;
     private final PagoDtoMapper mapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/registra/pago/mercadopago/{mercadoPagoContextId}")
     public ResponseEntity<PagoMercadoPagoResponse> registrarPagoMercadoPago(
             @PathVariable Long mercadoPagoContextId) {
         return ResponseEntity.ok(mapper.toResponse(service.registraPagoMP(mercadoPagoContextId)));
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/pagos/{tipoPagoId}/{fecha}")
     public ResponseEntity<List<PagoResponse>> getPagos(
             @PathVariable Integer tipoPagoId,
@@ -38,6 +41,7 @@ public class PagoController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/items/{tipoPagoId}/{fecha}")
     public ResponseEntity<List<ItemAsientoResponse>> getItems(
             @PathVariable Integer tipoPagoId,

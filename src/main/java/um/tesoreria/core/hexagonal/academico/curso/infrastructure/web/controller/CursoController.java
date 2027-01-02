@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.academico.curso.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,11 +25,13 @@ public class CursoController {
     private final CursoService service;
     private final CursoDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<CursoResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{cursoId}")
     public ResponseEntity<CursoResponse> findByCursoId(@PathVariable Integer cursoId) {
         try {
@@ -38,6 +41,7 @@ public class CursoController {
         }
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/top/{claseChequeraId}")
     public ResponseEntity<CursoResponse> findTopByClaseChequeraId(@PathVariable Integer claseChequeraId) {
         try {

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.cobranza.importacionPago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -59,11 +60,13 @@ public class ImportacionPagoController {
     private final ImportacionPagoDtoMapper mapper;
     private final PayPerTicFileUseCase payPerTicFileService;
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/canal")
     public ResponseEntity<List<String>> canales() {
         return ResponseEntity.ok(Arrays.stream(CanalImportacion.values()).map(Enum::name).toList());
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping(value = "/{canal}/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PreviewImportacionResponse> preview(
             @PathVariable String canal,
@@ -83,6 +86,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping(value = "/{canal}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ResultadoImportacionResponse> importar(
             @PathVariable String canal,
@@ -109,6 +113,7 @@ public class ImportacionPagoController {
      * Sube el XLSX de PayPerTIC. El XLSX no es una rendición: llena {@code paypertic} y después se
      * importa por período con {@code /pay-per-tic/preview} y {@code /pay-per-tic}.
      */
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping(value = "/pay-per-tic/archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> subirPayPerTic(@RequestPart("file") MultipartFile file) {
         try {
@@ -121,6 +126,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping(value = "/{canal}/{id}/reacreditar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ResultadoReacreditacionResponse> reacreditar(
             @PathVariable String canal,
@@ -138,6 +144,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping("/buscar")
     public ResponseEntity<List<ImportacionResumenResponse>> buscar(@RequestBody ImportacionBusquedaRequest request) {
         try {
@@ -148,6 +155,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/{id}")
     public ResponseEntity<ImportacionResumenResponse> find(@PathVariable Integer id) {
         try {
@@ -157,6 +165,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/{id}/no-registrados")
     public ResponseEntity<List<NoRegistradoResponse>> noRegistrados(@PathVariable Integer id) {
         try {
@@ -167,6 +176,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/{id}/rechazos")
     public ResponseEntity<List<RechazoResponse>> rechazos(@PathVariable Integer id) {
         try {
@@ -177,6 +187,7 @@ public class ImportacionPagoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @DeleteMapping("/{id}")
     public ResponseEntity<ResultadoEliminacionResponse> eliminar(@PathVariable Integer id) {
         try {

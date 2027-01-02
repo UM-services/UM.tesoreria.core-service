@@ -39,6 +39,7 @@ public class EstadoChequeraController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @Operation(summary = "Estado de una chequera: datos del titular, cuotas por producto con sus subtotales y adhesión al débito automático. Cada cuota trae su estado (BAJA, COMPENSADA, PAGADA, A_DEFINIR, VENCIDA, PENDIENTE) y cada producto su deuda (total - pagado), calculados en el servidor. Lo consumen report-service (PDF \"Estado de Chequera\") y el frontend.")
+    @RequierePermiso(value = "chequeras.estado.consultar", permitirServicio = true)
     @GetMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<EstadoChequeraResponse> getEstadoChequera(@PathVariable Integer facultadId,
                                                                     @PathVariable Integer tipoChequeraId,
@@ -54,7 +55,7 @@ public class EstadoChequeraController {
 
     @Operation(summary = "Recalcula el estado pagado de las cuotas de una chequera a partir de los pagos registrados (paridad con «Recalcular Pagado» del legacy). No crea ni borra pagos: sólo vuelve a marcar cada cuota afectada y sus totales.")
     @PostMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/recalcularPagado")
-    @RequierePermiso("chequeras.modificar")
+    @RequierePermiso(value = "chequeras.modificar", permitirServicio = true)
     public ResponseEntity<RecalcularPagadoResponse> recalcularPagado(@PathVariable Integer facultadId,
                                                                     @PathVariable Integer tipoChequeraId,
                                                                     @PathVariable Long chequeraSerieId,
@@ -71,7 +72,7 @@ public class EstadoChequeraController {
 
     @Operation(summary = "Estado de habilitación manual de un deudor: si existe, manual, fecha tope y observaciones. La deuda actual se calcula sobre la chequera indicada.")
     @GetMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor")
-    @RequierePermiso("chequeras.habilitarDeudor")
+    @RequierePermiso(value = "chequeras.habilitarDeudor", permitirServicio = true)
     public ResponseEntity<HabilitacionDeudorResponse> getHabilitacionDeudor(
             @PathVariable Integer facultadId,
             @PathVariable Integer tipoChequeraId,
@@ -90,7 +91,7 @@ public class EstadoChequeraController {
 
     @Operation(summary = "Habilita/deshabilita a un deudor hasta una fecha tope (paridad con el botón «Habilitar» de frmEstChequera). Guarda tesestado y su histórico en la base de la facultad.")
     @PutMapping("/estado/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/habilitacionDeudor")
-    @RequierePermiso("chequeras.habilitarDeudor")
+    @RequierePermiso(value = "chequeras.habilitarDeudor", permitirServicio = true)
     public ResponseEntity<HabilitacionDeudorResponse> saveHabilitacionDeudor(
             @PathVariable Integer facultadId,
             @PathVariable Integer tipoChequeraId,

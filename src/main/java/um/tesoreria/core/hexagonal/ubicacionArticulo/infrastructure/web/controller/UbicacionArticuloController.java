@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.ubicacionArticulo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,6 +39,7 @@ public class UbicacionArticuloController {
     private final UbicacionArticuloService service;
     private final UbicacionArticuloDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<UbicacionArticuloResponse>> findAll() {
         List<UbicacionArticuloResponse> responses = service.findAll().stream()
@@ -49,6 +51,7 @@ public class UbicacionArticuloController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Vínculo del par"),
             @ApiResponse(responseCode = "404", description = "UBICACION_ARTICULO_NO_ENCONTRADO: el artículo no está asignado a esa ubicación", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{ubicacionId}/{articuloId}")
     public ResponseEntity<UbicacionArticuloResponse> findByUbicacionAndArticulo(
             @PathVariable Integer ubicacionId, @PathVariable Long articuloId) {
@@ -57,6 +60,7 @@ public class UbicacionArticuloController {
                 .orElseThrow(() -> new UbicacionArticuloException(ubicacionId, articuloId));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/articulo/{articuloId}")
     public ResponseEntity<List<UbicacionArticuloResponse>> findAllByArticuloId(@PathVariable Long articuloId) {
         List<UbicacionArticuloResponse> responses = service.findAllByArticuloId(articuloId).stream()
@@ -75,6 +79,7 @@ public class UbicacionArticuloController {
             @ApiResponse(responseCode = "409", description = "CONFLICTO: otra operación tiene tomado el vínculo", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "415", description = "TIPO_DE_CONTENIDO_NO_SOPORTADO: falta application/json", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "ERROR_INTERNO (por ejemplo, falta la tabla gestion_escritura_historial)", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))})
+    @RequierePermiso(value = "sistema.catalogos.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<UbicacionArticuloResponse> save(@RequestBody UbicacionArticuloRequest request) {
         UbicacionArticulo domain = mapper.toDomain(request);

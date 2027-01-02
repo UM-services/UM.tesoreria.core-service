@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.alumnoGuarani.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class AlumnoGuaraniController {
     private final AlumnoGuaraniService alumnoGuaraniService;
     private final AlumnoGuaraniDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "guarani.datos_personales.consultar", permitirServicio = true)
     @PostMapping("/create/preuniversitario")
     public ResponseEntity<AlumnoGuarani> createPreuniversitario(@RequestBody PersonalesResponse request) {
         log.debug("\n\nProcessing AlumnoGuaraniController.createPreuniversitario\n\n");
@@ -32,6 +34,7 @@ public class AlumnoGuaraniController {
         return ResponseEntity.ok(created);
     }
 
+    @RequierePermiso(value = "guarani.datos_personales.consultar", permitirServicio = true)
     @PostMapping("/create/personales")
     public ResponseEntity<PersonalesResponse> createPersonales(@RequestBody AlumnoGuaraniRequest request) {
         log.debug("\n\nProcessing AlumnoGuaraniController.createPersonales\n\n");

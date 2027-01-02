@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.domicilio.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,7 @@ public class DomicilioController {
     private final DomicilioDtoMapper domicilioDtoMapper;
     private final DomicilioKeyDtoMapper domicilioKeyDtoMapper;
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<DomicilioResponse> create(@RequestBody DomicilioRequest request) {
         var domicilio = domicilioDtoMapper.toDomain(request);
@@ -34,6 +36,7 @@ public class DomicilioController {
         return new ResponseEntity<>(domicilioDtoMapper.toResponse(created), HttpStatus.CREATED);
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/{domicilioId}")
     public ResponseEntity<DomicilioResponse> findById(@PathVariable Long domicilioId) {
         return domicilioService.findById(domicilioId)
@@ -41,6 +44,7 @@ public class DomicilioController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/unique/{personaId}/{documentoId}")
     public ResponseEntity<DomicilioResponse> findByUnique(@PathVariable BigDecimal personaId,
                                                            @PathVariable Integer documentoId) {
@@ -51,6 +55,7 @@ public class DomicilioController {
         }
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/pagador/{facultadId}/{personaId}/{documentoId}/{lectivoId}")
     public ResponseEntity<DomicilioResponse> findWithPagador(@PathVariable Integer facultadId,
                                                               @PathVariable BigDecimal personaId,
@@ -60,12 +65,14 @@ public class DomicilioController {
         return ResponseEntity.ok(domicilioDtoMapper.toResponse(domain));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/unifieds")
     public ResponseEntity<List<DomicilioKeyResponse>> findAllByUnifieds(@RequestBody List<String> unifieds) {
         return ResponseEntity.ok(domicilioService.findAllByUnifieds(unifieds).stream()
                 .map(domicilioKeyDtoMapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PutMapping("/{domicilioId}")
     public ResponseEntity<DomicilioResponse> update(@PathVariable Long domicilioId,
                                                      @RequestBody DomicilioRequest request) {
@@ -75,6 +82,7 @@ public class DomicilioController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/sincronize")
     public ResponseEntity<DomicilioResponse> sincronize(@RequestBody DomicilioRequest request) {
         var domicilio = domicilioDtoMapper.toDomain(request);
@@ -82,6 +90,7 @@ public class DomicilioController {
         return ResponseEntity.ok(domicilioDtoMapper.toResponse(result));
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/capture/{personaId}/{documentoId}")
     public ResponseEntity<Integer> capture(@PathVariable BigDecimal personaId, @PathVariable Integer documentoId) {
         log.info("CAPTURE[controller] -> inicio personaId={}, documentoId={}", personaId, documentoId);

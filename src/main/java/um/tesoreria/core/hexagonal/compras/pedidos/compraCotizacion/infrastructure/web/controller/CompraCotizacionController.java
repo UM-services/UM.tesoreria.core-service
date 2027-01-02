@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraCotizacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +37,7 @@ public class CompraCotizacionController {
     private final CompraCotizacionService compraCotizacionService;
     private final CompraCotizacionDtoMapper compraCotizacionDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraCotizacionResponse>> findAll() {
         List<CompraCotizacionResponse> responses = compraCotizacionService
@@ -45,6 +47,7 @@ public class CompraCotizacionController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<CompraCotizacionResponse>> search(@RequestBody CompraCotizacionCriteriaRequest request) {
         CompraCotizacionCriteria criteria = new CompraCotizacionCriteria(request.estado(), request.ejercicioId(),
@@ -55,6 +58,7 @@ public class CompraCotizacionController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/pendientes")
     public ResponseEntity<List<CompraCotizacionPendienteResponse>> pendientes(
             @RequestBody CompraCotizacionPendientesRequest request) {
@@ -65,12 +69,14 @@ public class CompraCotizacionController {
     }
 
     /** Bandeja transversal "Cotizaciones pedidas": documentos de proveedor en ENVIADA. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/proveedores-pendientes")
     public ResponseEntity<List<CompraCotizacionProveedorPendienteResponse>> proveedoresPendientes() {
         return proveedoresPendientes(null);
     }
 
     /** Bandeja transversal "Cotizaciones pedidas" para un ejercicio. */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/proveedores-pendientes/{ejercicioId}")
     public ResponseEntity<List<CompraCotizacionProveedorPendienteResponse>> proveedoresPendientes(
             @PathVariable Integer ejercicioId) {
@@ -79,6 +85,7 @@ public class CompraCotizacionController {
                 .toList());
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraCotizacionId}")
     public ResponseEntity<CompraCotizacionResponse> findById(@PathVariable Long compraCotizacionId) {
         return compraCotizacionService.getById(compraCotizacionId)
@@ -88,6 +95,7 @@ public class CompraCotizacionController {
                         "Proceso de presupuesto no encontrado: " + compraCotizacionId));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraCotizacionResponse> create(@RequestBody CompraCotizacionRequest request) {
         try {
@@ -98,6 +106,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{compraCotizacionId}")
     public ResponseEntity<CompraCotizacionResponse> update(@PathVariable Long compraCotizacionId,
                                                            @RequestBody CompraCotizacionRequest request) {
@@ -111,6 +120,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/enviar")
     public ResponseEntity<CompraCotizacionResponse> enviar(@PathVariable Long compraCotizacionId) {
         try {
@@ -123,6 +133,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/anular")
     public ResponseEntity<CompraCotizacionResponse> anular(@PathVariable Long compraCotizacionId,
                                                            @RequestBody(required = false) MotivoRequest request) {
@@ -138,6 +149,7 @@ public class CompraCotizacionController {
 
     // ---- Etapa 6C: respuestas, comparación y recomendación ----
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/proveedores/{compraCotizacionProveedorId}/respuesta")
     public ResponseEntity<CompraCotizacionProveedorResponse> registrarRespuesta(
             @PathVariable Long compraCotizacionId,
@@ -154,6 +166,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/proveedores/{compraCotizacionProveedorId}/no-cotiza")
     public ResponseEntity<CompraCotizacionProveedorResponse> marcarNoCotiza(
             @PathVariable Long compraCotizacionId,
@@ -170,6 +183,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraCotizacionId}/comparacion")
     public ResponseEntity<CompraCotizacionResponse> comparacion(@PathVariable Long compraCotizacionId) {
         try {
@@ -180,6 +194,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/recomendar")
     public ResponseEntity<CompraCotizacionResponse> recomendar(@PathVariable Long compraCotizacionId,
                                                                @RequestBody RecomendarCompraCotizacionRequest request) {
@@ -194,6 +209,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/cerrar")
     public ResponseEntity<CompraCotizacionResponse> cerrar(@PathVariable Long compraCotizacionId) {
         try {
@@ -208,6 +224,7 @@ public class CompraCotizacionController {
 
     // ---- Etapa 7: adjudicación por monto ----
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraCotizacionId}/adjudicar")
     public ResponseEntity<CompraAdjudicacionResponse> adjudicar(@PathVariable Long compraCotizacionId,
                                                                 @RequestBody AdjudicarCompraCotizacionRequest request) {
@@ -223,6 +240,7 @@ public class CompraCotizacionController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraCotizacionId}/adjudicacion")
     public ResponseEntity<CompraAdjudicacionResponse> adjudicacion(@PathVariable Long compraCotizacionId) {
         return compraCotizacionService.adjudicacion(compraCotizacionId)

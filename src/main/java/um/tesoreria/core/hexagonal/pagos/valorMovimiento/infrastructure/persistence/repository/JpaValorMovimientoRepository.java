@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface JpaValorMovimientoRepository extends JpaRepository<ValorMovimientoEntity, Long> {
+public interface JpaValorMovimientoRepository extends JpaRepository<ValorMovimientoEntity, Long>,
+        JpaValorMovimientoRepositoryCustom {
 
     List<ValorMovimientoEntity> findAllByValorMovimientoIdInOrderByValorMovimientoIdAsc(
             List<Long> valorMovimientoIds);

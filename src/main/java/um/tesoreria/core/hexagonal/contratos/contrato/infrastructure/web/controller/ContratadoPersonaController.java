@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.util.List;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class ContratadoPersonaController {
 
 	private final ContratadoPersonaQueryService service;
 
+	@RequierePermiso(value = "contratados.consultar", permitirServicio = true)
 	@GetMapping("/")
 	public ResponseEntity<List<ContratadoPersona>> findAll() {
 		return ResponseEntity.ok(service.findAll());

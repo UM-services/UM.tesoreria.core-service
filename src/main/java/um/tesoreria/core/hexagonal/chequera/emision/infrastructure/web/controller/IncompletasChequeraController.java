@@ -39,7 +39,7 @@ public class IncompletasChequeraController {
 
     /** Etapa A: genera los borradores que completan las cuotas faltantes. */
     @PostMapping("/borradores")
-    @RequierePermiso("chequeras.incompletas.generar")
+    @RequierePermiso(value = "chequeras.incompletas.generar", permitirServicio = true)
     public ResponseEntity<IncompletasJobResponse> iniciarBorradores(@RequestBody IncompletasJobRequest request,
                                                                     HttpServletRequest http) {
         var job = useCase.iniciarBorradores(mapper.toFiltro(request), usuarioId(http));
@@ -48,7 +48,7 @@ public class IncompletasChequeraController {
 
     /** Etapa B: emite los borradores del job (todos o los indicados). */
     @PostMapping("/job/{jobId}/emision")
-    @RequierePermiso("chequeras.incompletas.generar")
+    @RequierePermiso(value = "chequeras.incompletas.generar", permitirServicio = true)
     public ResponseEntity<IncompletasJobResponse> iniciarEmision(@PathVariable Long jobId,
                                                                  @RequestBody(required = false) IncompletasEmisionRequest request,
                                                                  HttpServletRequest http) {
@@ -58,19 +58,19 @@ public class IncompletasChequeraController {
     }
 
     @GetMapping("/job/{jobId}")
-    @RequierePermiso("chequeras.incompletas.consultar")
+    @RequierePermiso(value = "chequeras.incompletas.consultar", permitirServicio = true)
     public ResponseEntity<IncompletasJobDetalleResponse> consultar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.consultar(jobId)));
     }
 
     @PostMapping("/job/{jobId}/cancelar")
-    @RequierePermiso("chequeras.incompletas.generar")
+    @RequierePermiso(value = "chequeras.incompletas.generar", permitirServicio = true)
     public ResponseEntity<IncompletasJobResponse> cancelar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.cancelar(jobId)));
     }
 
     @GetMapping("/job/pendientes")
-    @RequierePermiso("chequeras.incompletas.consultar")
+    @RequierePermiso(value = "chequeras.incompletas.consultar", permitirServicio = true)
     public ResponseEntity<List<IncompletasJobResponse>> pendientes() {
         return ResponseEntity.ok(useCase.pendientes().stream().map(mapper::toResponse).toList());
     }

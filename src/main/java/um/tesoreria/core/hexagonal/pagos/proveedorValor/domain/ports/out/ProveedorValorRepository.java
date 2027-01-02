@@ -1,6 +1,7 @@
 package um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.out;
 
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValorReferencia;
 
 import java.util.List;
 import java.util.Optional;
@@ -9,7 +10,7 @@ public interface ProveedorValorRepository {
 
     List<ProveedorValor> findAllByProveedorMovimientoId(Long proveedorMovimientoId);
 
-    List<ProveedorValor> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
+    List<ProveedorValorReferencia> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
 
     List<ProveedorValor> findAllByValorMovimientoId(Long valorMovimientoId);
 

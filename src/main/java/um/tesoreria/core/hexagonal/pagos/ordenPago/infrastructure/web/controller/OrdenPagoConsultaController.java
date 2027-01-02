@@ -52,7 +52,7 @@ public class OrdenPagoConsultaController {
     }
 
     @PostMapping("/search")
-    @RequierePermiso("pagos.orden_pago.consultar")
+    @RequierePermiso(value = "pagos.orden_pago.consultar", permitirServicio = true)
     public ResponseEntity<List<OrdenPagoResumenResponse>> search(
             @RequestBody OrdenPagoSearchRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -62,7 +62,7 @@ public class OrdenPagoConsultaController {
     }
 
     @PutMapping("/{proveedorMovimientoId}/datos")
-    @RequierePermiso("pagos.orden_pago.editar")
+    @RequierePermiso(value = "pagos.orden_pago.editar", permitirServicio = true)
     public ResponseEntity<OrdenPagoResumenResponse> updateDatos(
             @PathVariable Long proveedorMovimientoId,
             @RequestBody OrdenPagoDatosRequest request,
