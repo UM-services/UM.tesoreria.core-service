@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraCuota.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -43,6 +44,7 @@ public class ChequeraCuotaController {
     private final CalculateDeudaUseCase calculateDeudaUseCase;
     private final ChequeraCuotaDtoMapper chequeraCuotaDtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/chequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<List<ChequeraCuotaResponse>> findAllByChequera(@PathVariable Integer facultadId,
                                                                        @PathVariable Integer tipoChequeraId, @PathVariable Long chequeraSerieId,
@@ -54,6 +56,7 @@ public class ChequeraCuotaController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/chequera/pendientes/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<List<ChequeraCuotaResponse>> findAllByFacultadIdAndTipoChequeraIdAndChequeraSerieIdAndAlternativaIdPendientes(@PathVariable Integer facultadId,
                                                                                                                                        @PathVariable Integer tipoChequeraId, @PathVariable Long chequeraSerieId,
@@ -69,6 +72,7 @@ public class ChequeraCuotaController {
      * vencimientos, con los datos del dueño de la chequera) se expone en
      * {@code GET /api/tesoreria/core/cobranza/generacion/inconsistencias/{desde}/{hasta}}.
      */
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/inconsistencias/{desde}/{hasta}")
     public ResponseEntity<List<ChequeraCuotaResponse>> findAllInconsistencias(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
         List<ChequeraCuotaResponse> responses = service.findAllInconsistencias(desde, hasta, false).stream()
@@ -77,26 +81,31 @@ public class ChequeraCuotaController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/deudaRango/{desde}/{hasta}/{reduced}")
     public ResponseEntity<List<ChequeraCuotaDeuda>> findAllDeudaRango(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta, @PathVariable Boolean reduced) {
         return ResponseEntity.ok(chequeraCuotaDeudaService.findAllByRango(desde, hasta, reduced, null, service));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/deudaRango/grupo/{grupo}/{desde}/{hasta}/{reduced}")
     public ResponseEntity<List<ChequeraCuotaDeuda>> findAllGrupoDeudaRango(@PathVariable Integer grupo, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta, @PathVariable Boolean reduced) {
         return ResponseEntity.ok(chequeraCuotaDeudaService.findAllByGrupoRango(grupo, desde, hasta, reduced, null, service));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/deudaPosgradoRango/{desde}/{hasta}")
     public ResponseEntity<List<ChequeraCuotaDeuda>> findAllDeudaPosgradoRango(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
         return ResponseEntity.ok(chequeraCuotaDeudaService.findAllPosgradoByRango(desde, hasta, service));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/deudaMacroRango/{desde}/{hasta}")
     public ResponseEntity<List<ChequeraCuotaDeuda>> findAllDeudaMacroRango(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
         return ResponseEntity.ok(chequeraCuotaDeudaService.findAllMacroByRango(desde, hasta, service));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{chequeraCuotaId}")
     public ResponseEntity<ChequeraCuotaResponse> findByChequeraCuotaId(@PathVariable Long chequeraCuotaId) {
         try {
@@ -107,6 +116,7 @@ public class ChequeraCuotaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{productoId}/{alternativaId}/{cuotaId}")
     public ResponseEntity<ChequeraCuotaResponse> findByUnique(@PathVariable Integer facultadId,
                                                             @PathVariable Integer tipoChequeraId, @PathVariable Long chequeraSerieId, @PathVariable Integer productoId,
@@ -120,6 +130,7 @@ public class ChequeraCuotaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/deuda/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<DeudaChequeraResponse> calculateDeuda(@PathVariable Integer facultadId,
                                                                 @PathVariable Integer tipoChequeraId,
@@ -133,6 +144,7 @@ public class ChequeraCuotaController {
                 calculateDeudaUseCase.calculateDeudaExtended(serie)));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/updateBarras/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<List<ChequeraCuotaResponse>> updateBarras(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                                    @PathVariable Long chequeraSerieId) {
@@ -146,6 +158,7 @@ public class ChequeraCuotaController {
      * Recalcula el código de barras de una cuota desde sus importes/vencimientos actuales.
      * Rechaza la operación si los datos son incoherentes, para no mover fechas en silencio.
      */
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/{chequeraCuotaId}/recalcular-barras")
     public ResponseEntity<ChequeraCuotaResponse> recalcularBarras(@PathVariable Long chequeraCuotaId) {
         try {
@@ -161,6 +174,7 @@ public class ChequeraCuotaController {
      * Recalcula en lote sólo las cuotas indicadas (las inconsistentes de un período). Las cuotas
      * con datos incoherentes se omiten y se informan en {@code omitidas}.
      */
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/recalcular-barras/lote")
     public ResponseEntity<RecalcularBarrasLoteResponse> recalcularBarrasLote(
             @RequestBody RecalcularBarrasLoteRequest request) {
@@ -181,6 +195,7 @@ public class ChequeraCuotaController {
      * Actualiza los importes/vencimientos de una cuota y recalcula el código de barras.
      * El request debe traer la cuota completa (la pantalla la obtiene antes de editar).
      */
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PutMapping("/{chequeraCuotaId}")
     public ResponseEntity<ChequeraCuotaResponse> update(@PathVariable Long chequeraCuotaId,
                                                         @RequestBody ChequeraCuotaRequest request) {
@@ -221,6 +236,7 @@ public class ChequeraCuotaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/periodos/lectivo/{lectivoId}")
     public ResponseEntity<List<CuotaPeriodoResponse>> findAllPeriodosLectivo(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(service.findAllPeriodosLectivo(lectivoId).stream()
@@ -228,6 +244,7 @@ public class ChequeraCuotaController {
                 .toList());
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/cuotaActual/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{productoId}/{alternativaId}")
     public ResponseEntity<ChequeraCuotaResponse> getCuotaActual(@PathVariable Integer facultadId,
                                                                  @PathVariable Integer tipoChequeraId,

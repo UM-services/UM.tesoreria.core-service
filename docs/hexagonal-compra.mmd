@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Compra (v16.3.0, eliminación de órdenes de pago anuladas)
+title: Arquitectura Hexagonal - Módulo Compra (v17.1.0, eliminación de órdenes de pago anuladas)
 ---
 
 classDiagram
@@ -32,6 +32,10 @@ classDiagram
             +findAplicacionesByOrden(Long) List~AplicacionData~
             +referenciadaPorAsientos(Long) boolean
             +findEjercicioByFecha(OffsetDateTime) Optional~EjercicioData~
+        }
+        class OrdenPagoEliminacionSedePort {
+            << interface >>
+            +resolverGeografica(Long) Integer
             +validarGeografica(Long, Integer) void
         }
     }
@@ -93,6 +97,7 @@ classDiagram
         class OrdenPagoEliminarResponse
         class OrdenPagoEliminableDtoMapper
         class OrdenPagoEliminacionGatewayAdapter
+        class OrdenPagoEliminacionSedeAdapter
         class SedeAccessValidator
     }
 
@@ -178,6 +183,7 @@ classDiagram
     OrdenPagoEliminacionController --> OrdenPagoEliminarResponse
     OrdenPagoEliminableDtoMapper --> OrdenPagoEliminableResponse
     OrdenPagoEliminacionService --> OrdenPagoEliminacionGateway
+    OrdenPagoEliminacionService --> OrdenPagoEliminacionSedePort
     OrdenPagoEliminacionService --> CompraService
     OrdenPagoEliminacionService --> OrdenPagoEliminable
     OrdenPagoEliminacionService --> OrdenPagoNoEliminableException
@@ -191,4 +197,5 @@ classDiagram
     OrdenPagoEliminacionGatewayAdapter --> ExistsByProveedorMovimientoReferenciaUseCase
     OrdenPagoEliminacionGatewayAdapter --> GetEjercicioByIdUseCase
     OrdenPagoEliminacionGatewayAdapter --> GetEjercicioByFechaUseCase
-    OrdenPagoEliminacionGatewayAdapter --> SedeAccessValidator
+    OrdenPagoEliminacionSedeAdapter ..|> OrdenPagoEliminacionSedePort
+    OrdenPagoEliminacionSedeAdapter --> SedeAccessValidator

@@ -194,8 +194,10 @@ class EnvioFacturacionControllerTest {
                 .collect(Collectors.toMap(method -> method.getName(),
                         method -> method.getAnnotation(RequierePermiso.class).value()));
         assertThat(permisos)
+                .containsEntry("reclamar", "chequeras.facturacionElectronica.administrar")
+                .containsEntry("registrarResultado", "chequeras.facturacionElectronica.administrar")
                 .containsEntry("reenviar", "chequeras.facturacionElectronica.enviar")
                 .containsEntry("resumen", "chequeras.facturacionElectronica.consultar")
-                .hasSize(2);
+                .hasSize(4);
     }
 }

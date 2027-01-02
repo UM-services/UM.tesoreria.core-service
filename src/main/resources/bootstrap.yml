@@ -1,20 +1,79 @@
 app:
   port: ${APP_PORT:8092}
-  database: tesium
-  server: 192.168.201.132:3306
-  user: root
-  password: root
-  logging: debug
+  server: ${APP_SERVER:}
+  database: ${APP_DATABASE:tesium}
+  user: ${APP_USER:}
+  password: ${APP_PASSWORD:}
+  logging: ${APP_LOGGING:info}
   testing: false
   security:
-    internal-token: ${APP_INTERNAL_TOKEN:dev-internal-token}
+    # Seguridad API (Resource Server JWT + PEP). En tests unitarios se desactiva en application.yml.
+    enabled: ${APP_SECURITY_ENABLED:true}
+    service-clients:
+      - client-id: tesoreria-core
+        secret: ${TESORERIA_CORE_SERVICE_SECRET:}
+        audiences: tesoreria-core,tesoreria-facturador-service,tesoreria-mercadopago-service,tesoreria-guarani-service,tesoreria-auditoria-service
+        authorities: guarani.cursadas.servicio
+      - client-id: tesoreria-compras
+        secret: ${TESORERIA_COMPRAS_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-report
+        secret: ${TESORERIA_REPORT_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-sender
+        secret: ${TESORERIA_SENDER_SERVICE_SECRET:}
+        audiences: tesoreria-core,tesoreria-mercadopago-service
+      - client-id: tesoreria-facturador
+        secret: ${TESORERIA_FACTURADOR_SERVICE_SECRET:}
+        audiences: tesoreria-core,tesoreria-sender-service
+      - client-id: tesoreria-mercadopago
+        secret: ${TESORERIA_MERCADOPAGO_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-aura
+        secret: ${TESORERIA_AURA_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-umhub
+        secret: ${TESORERIA_UMHUB_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-guarani
+        secret: ${TESORERIA_GUARANI_SERVICE_SECRET:}
+        audiences: tesoreria-core
+      - client-id: tesoreria-auditoria
+        secret: ${TESORERIA_AUDITORIA_SERVICE_SECRET:}
+        audiences: tesoreria-core
+    login:
+      # Rate limiting / bloqueo de login en AuthController (por login).
+      max-attempts: ${APP_LOGIN_MAX_ATTEMPTS:5}
+      lock-minutes: ${APP_LOGIN_LOCK_MINUTES:15}
+    password:
+      # Argon2id (Spring Security usa BouncyCastle). Memoria en KB: 65536 = 64 MiB.
+      argon2:
+        salt-length: ${APP_PASSWORD_ARGON2_SALT_LENGTH:16}
+        hash-length: ${APP_PASSWORD_ARGON2_HASH_LENGTH:32}
+        parallelism: ${APP_PASSWORD_ARGON2_PARALLELISM:1}
+        memory-kb: ${APP_PASSWORD_ARGON2_MEMORY_KB:65536}
+        iterations: ${APP_PASSWORD_ARGON2_ITERATIONS:3}
+    refresh:
+      # Vida del refresh token opaco (cookie HttpOnly) y de sus sesiones.
+      expiration-days: ${APP_REFRESH_EXPIRATION_DAYS:7}
+    cookie:
+      # En producción con HTTPS debe ser true (APP_COOKIE_SECURE=true).
+      secure: ${APP_COOKIE_SECURE:true}
+  service-token:
+    ttl-seconds: ${APP_SERVICE_TOKEN_TTL_SECONDS:300}
   jwt:
     issuer: ${APP_JWT_ISSUER:tesoreria-core}
     audience: ${APP_JWT_AUDIENCE:tesoreria}
-    ttl-seconds: ${APP_JWT_TTL_SECONDS:28800}
+    audiences: ${APP_JWT_AUDIENCES:tesoreria,tesoreria-core}
+    # Access token corto (15 min). El refresh/revocación se incorpora en la evolución de S1.
+    ttl-seconds: ${APP_JWT_TTL_SECONDS:900}
+    # Claves RSA configurables (PEM PKCS#8 / SPKI). Sin archivo, en local/test se genera
+    # un par efímero; en producción setear require-configured-key=true.
+    private-key-location: ${APP_JWT_PRIVATE_KEY_LOCATION:}
+    public-key-location: ${APP_JWT_PUBLIC_KEY_LOCATION:}
+    previous-public-key-locations: ${APP_JWT_PREVIOUS_PUBLIC_KEY_LOCATIONS:}
+    require-configured-key: ${APP_JWT_REQUIRE_CONFIGURED_KEY:false}
   permissions:
-    # PEP de endpoints anotados con @RequierePermiso (off por defecto; ver AGENTS §11).
-    enforce: ${APP_PERMISSIONS_ENFORCE:false}
     # Inventario de permisos como código (src/main/resources/permisos.yaml).
     manifest: ${APP_PERMISSIONS_MANIFEST:classpath:permisos.yaml}
     manifest-sync:
@@ -244,24 +303,18 @@ management:
   endpoints:
     web:
       exposure:
-        include:
-          - "*"
-          - prometheus
-          - health
+        include: health,info
   endpoint:
-    prometheus:
-      access: unrestricted
+    health:
+      probes:
+        enabled: true
+      show-details: never
   health:
     db:
-      enabled: true  # Habilita la comprobación de salud de la base de datos
-  metrics:
-    enable:
-      jdbc: true
-  http exchanges:
-    recording:
       enabled: true
-  prometheus:
-    metrics:
-      export:
-        enabled: true
 
+springdoc:
+  api-docs:
+    enabled: ${APP_SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${APP_SWAGGER_ENABLED:false}

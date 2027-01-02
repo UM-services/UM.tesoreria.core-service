@@ -38,13 +38,13 @@ public class FacturacionElectronicaAutomaticaController {
     private final FacturacionElectronicaAutomaticaDtoMapper mapper;
 
     @GetMapping("/estado")
-    @RequierePermiso("chequeras.facturacionElectronica.consultar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     public ResponseEntity<ResumenFacturacionAutomaticaResponse> estado() {
         return ResponseEntity.ok(mapper.toResponse(service.resumen()));
     }
 
     @PostMapping("/trabajos")
-    @RequierePermiso("chequeras.facturacionElectronica.consultar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     public ResponseEntity<PaginaTrabajosResponse> trabajos(@RequestBody(required = false) TrabajosRequest request) {
         TrabajosRequest filtro = request == null ? new TrabajosRequest() : request;
         return ResponseEntity.ok(mapper.toResponse(
@@ -52,7 +52,7 @@ public class FacturacionElectronicaAutomaticaController {
     }
 
     @PostMapping("/procesar")
-    @RequierePermiso("chequeras.facturacionElectronica.procesar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.procesar", permitirServicio = true)
     public ResponseEntity<ResultadoProcesamientoResponse> procesar(
             @RequestBody(required = false) ProcesarRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -62,7 +62,7 @@ public class FacturacionElectronicaAutomaticaController {
     }
 
     @PostMapping("/trabajo/{trabajoId}/reintentar")
-    @RequierePermiso("chequeras.facturacionElectronica.reintentar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.reintentar", permitirServicio = true)
     public ResponseEntity<TrabajoFacturacionResponse> reintentar(
             @PathVariable Long trabajoId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -76,7 +76,7 @@ public class FacturacionElectronicaAutomaticaController {
     }
 
     @PostMapping("/trabajo/{trabajoId}/reconciliar")
-    @RequierePermiso("chequeras.facturacionElectronica.reconciliar")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.reconciliar", permitirServicio = true)
     public ResponseEntity<TrabajoFacturacionResponse> reconciliar(
             @PathVariable Long trabajoId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -91,7 +91,7 @@ public class FacturacionElectronicaAutomaticaController {
     }
 
     @PostMapping("/backfill")
-    @RequierePermiso("chequeras.facturacionElectronica.backfill")
+    @RequierePermiso(value = "chequeras.facturacionElectronica.backfill", permitirServicio = true)
     public ResponseEntity<BackfillResponse> backfill(
             @RequestBody(required = false) BackfillRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {

@@ -3,6 +3,7 @@ package um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persiste
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValor;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValorReferencia;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.ports.out.ProveedorValorRepository;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persistence.mapper.ProveedorValorMapper;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persistence.repository.JpaProveedorValorRepository;
@@ -26,13 +27,11 @@ public class JpaProveedorValorRepositoryAdapter implements ProveedorValorReposit
     }
 
     @Override
-    public List<ProveedorValor> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds) {
+    public List<ProveedorValorReferencia> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds) {
         if (proveedorMovimientoIds == null || proveedorMovimientoIds.isEmpty()) {
             return List.of();
         }
-        return jpaProveedorValorRepository.findAllByProveedorMovimientoIdIn(proveedorMovimientoIds).stream()
-                .map(proveedorValorMapper::toDomain)
-                .toList();
+        return jpaProveedorValorRepository.findAllByProveedorMovimientoIdIn(proveedorMovimientoIds);
     }
 
     @Override

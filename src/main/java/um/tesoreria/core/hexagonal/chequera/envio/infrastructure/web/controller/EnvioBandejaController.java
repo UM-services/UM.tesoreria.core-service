@@ -36,7 +36,7 @@ public class EnvioBandejaController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @PostMapping("/resumen")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<List<BandejaEnvioResumenResponse>> resumen(
             @RequestBody BandejaEnvioRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -48,7 +48,7 @@ public class EnvioBandejaController {
     }
 
     @PostMapping("/items")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<BandejaEnvioPaginaResponse> items(
             @RequestBody BandejaEnvioRequest request,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {

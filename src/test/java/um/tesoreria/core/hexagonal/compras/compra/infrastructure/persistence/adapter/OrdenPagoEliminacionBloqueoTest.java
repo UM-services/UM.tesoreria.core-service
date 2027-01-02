@@ -64,7 +64,7 @@ class OrdenPagoEliminacionBloqueoTest {
         var pagos = new JpaProveedorPagoRepositoryAdapter(jpaProveedorPagoRepository, new ProveedorPagoMapper());
         bloqueo = new OrdenPagoEliminacionGatewayAdapter(new LockProveedorMovimientosByIdsUseCaseImpl(movimientos),
                 new LockProveedorPagosByProveedorMovimientoIdPagoUseCaseImpl(pagos),
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @AfterEach

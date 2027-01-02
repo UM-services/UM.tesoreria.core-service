@@ -46,7 +46,7 @@ public class JwtTokenService {
     @Value("${app.jwt.audience:tesoreria}")
     private String audience;
 
-    @Value("${app.jwt.ttl-seconds:28800}")
+    @Value("${app.jwt.ttl-seconds:900}")
     private long ttlSeconds;
 
     public LoginToken generate(UsuarioAuth usuario) {
@@ -62,6 +62,7 @@ public class JwtTokenService {
                 .audience(List.of(audience))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(ttlSeconds))
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(String.valueOf(usuario.getUserId()));
         // Nimbus rechaza claims con valor null ("value cannot be null"). Los
         // claims de alcance son opcionales: si el usuario no tiene dependencia,

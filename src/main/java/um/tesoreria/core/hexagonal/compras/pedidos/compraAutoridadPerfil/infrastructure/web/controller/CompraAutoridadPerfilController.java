@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadPerfil.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,7 @@ public class CompraAutoridadPerfilController {
     private final CompraAutoridadPerfilService compraAutoridadPerfilService;
     private final CompraAutoridadPerfilDtoMapper compraAutoridadPerfilDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraAutoridadPerfilResponse>> findAll() {
         List<CompraAutoridadPerfilResponse> responses = compraAutoridadPerfilService.findAll().stream()
@@ -41,6 +43,7 @@ public class CompraAutoridadPerfilController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{autoridadPerfilId}")
     public ResponseEntity<CompraAutoridadPerfilResponse> findById(@PathVariable Long autoridadPerfilId) {
         return compraAutoridadPerfilService.findById(autoridadPerfilId)
@@ -50,6 +53,7 @@ public class CompraAutoridadPerfilController {
                         "Perfil de autoridad no encontrado: " + autoridadPerfilId));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraAutoridadPerfilResponse> add(@Valid @RequestBody CompraAutoridadPerfilRequest request) {
         try {
@@ -60,6 +64,7 @@ public class CompraAutoridadPerfilController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{autoridadPerfilId}")
     public ResponseEntity<CompraAutoridadPerfilResponse> update(@Valid @RequestBody CompraAutoridadPerfilRequest request,
                                                                 @PathVariable Long autoridadPerfilId) {
@@ -72,6 +77,7 @@ public class CompraAutoridadPerfilController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{autoridadPerfilId}")
     public ResponseEntity<Void> delete(@PathVariable Long autoridadPerfilId) {
         try {

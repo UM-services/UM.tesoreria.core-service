@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.entrega.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ public class EntregaController {
     private final EntregaService service;
     private final EntregaDtoMapper mapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/detalle/{proveedorMovimientoId}")
     public ResponseEntity<List<EntregaResponse>> findAllDetalleByProveedorMovimientoId(
             @PathVariable Long proveedorMovimientoId) {
@@ -33,6 +35,7 @@ public class EntregaController {
                 .toList());
     }
 
+    @RequierePermiso(value = "pagos.administrar", permitirServicio = true)
     @PostMapping("/detalle")
     public ResponseEntity<List<EntregaResponse>> findAllDetalleByProveedorMovimientosIds(
             @RequestBody List<Long> proveedorMovimientoIds) {
@@ -41,6 +44,7 @@ public class EntregaController {
                 .toList());
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/{entregaId}")
     public ResponseEntity<EntregaResponse> findByEntregaId(@PathVariable Long entregaId) {
         try {

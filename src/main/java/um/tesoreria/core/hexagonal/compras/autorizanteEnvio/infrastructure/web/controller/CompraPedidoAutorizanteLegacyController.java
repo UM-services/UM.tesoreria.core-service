@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.autorizanteEnvio.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ public class CompraPedidoAutorizanteLegacyController {
 
     private final AutorizanteEnvioService autorizanteEnvioService;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/dependencias/{autorizanteId}")
     public ResponseEntity<CompraPedidoAutorizanteLegacyResponse> getDependencias(
             @PathVariable Integer autorizanteId) {
@@ -43,6 +45,7 @@ public class CompraPedidoAutorizanteLegacyController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping({"", "/"})
     public ResponseEntity<CompraPedidoAutorizanteLegacyResponse> asignar(
             @RequestBody CompraPedidoAutorizanteLegacyRequest request) {
@@ -56,6 +59,7 @@ public class CompraPedidoAutorizanteLegacyController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{autorizanteId}/{dependenciaId}")
     public ResponseEntity<CompraPedidoAutorizanteLegacyResponse> quitar(
             @PathVariable Integer autorizanteId,

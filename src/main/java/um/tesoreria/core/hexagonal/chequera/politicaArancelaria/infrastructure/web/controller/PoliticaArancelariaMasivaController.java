@@ -40,7 +40,7 @@ public class PoliticaArancelariaMasivaController {
     private final PoliticaArancelariaPersonaCompletaService personaCompletaService;
 
     @PostMapping("/persona/{personaId}")
-    @RequierePermiso("chequeras.politica.ejecutar")
+    @RequierePermiso(value = "chequeras.politica.ejecutar", permitirServicio = true)
     public ResponseEntity<PoliticaArancelariaPersonaResponse> aplicarPersona(
             @PathVariable BigDecimal personaId,
             @RequestBody(required = false) PoliticaArancelariaPersonaRequest request) {
@@ -53,7 +53,7 @@ public class PoliticaArancelariaMasivaController {
     }
 
     @PostMapping("/masiva")
-    @RequierePermiso("chequeras.politica.ejecutar")
+    @RequierePermiso(value = "chequeras.politica.ejecutar", permitirServicio = true)
     public ResponseEntity<PoliticaArancelariaJobResponse> iniciar(
             @RequestBody(required = false) PoliticaArancelariaMasivaRequest request,
             HttpServletRequest http) {
@@ -62,13 +62,13 @@ public class PoliticaArancelariaMasivaController {
     }
 
     @GetMapping("/masiva/{jobId}")
-    @RequierePermiso("chequeras.politica.consultar")
+    @RequierePermiso(value = "chequeras.politica.consultar", permitirServicio = true)
     public ResponseEntity<PoliticaArancelariaJobResponse> consultar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(masivaUseCase.consultar(jobId)));
     }
 
     @PostMapping("/masiva/{jobId}/detalle")
-    @RequierePermiso("chequeras.politica.consultar")
+    @RequierePermiso(value = "chequeras.politica.consultar", permitirServicio = true)
     public ResponseEntity<PoliticaArancelariaDetallePageResponse> detalle(
             @PathVariable Long jobId,
             @RequestBody(required = false) PoliticaArancelariaDetalleRequest request) {
@@ -77,13 +77,13 @@ public class PoliticaArancelariaMasivaController {
     }
 
     @PostMapping("/masiva/{jobId}/cancelar")
-    @RequierePermiso("chequeras.politica.ejecutar")
+    @RequierePermiso(value = "chequeras.politica.ejecutar", permitirServicio = true)
     public ResponseEntity<PoliticaArancelariaJobResponse> cancelar(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(masivaUseCase.cancelar(jobId)));
     }
 
     @GetMapping("/masiva/pendientes")
-    @RequierePermiso("chequeras.politica.consultar")
+    @RequierePermiso(value = "chequeras.politica.consultar", permitirServicio = true)
     public ResponseEntity<List<PoliticaArancelariaJobResponse>> pendientes() {
         return ResponseEntity.ok(masivaUseCase.pendientes().stream()
                 .map(mapper::toResponse).toList());

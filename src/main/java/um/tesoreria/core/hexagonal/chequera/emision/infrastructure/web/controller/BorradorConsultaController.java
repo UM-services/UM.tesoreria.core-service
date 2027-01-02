@@ -43,7 +43,7 @@ public class BorradorConsultaController {
      * pantalla lista cientos de borradores.
      */
     @PostMapping("/listado")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<BorradorListadoResponse> listado(@RequestBody BorradorListadoRequest request) {
         var pagina = borradorConsultaService.listar(request.lectivoId(), request.facultadId(),
                 request.geograficaId(), request.page(), request.size());
@@ -69,7 +69,7 @@ public class BorradorConsultaController {
      * para mostrar cuántas chequeras se pueden generar antes de capturar correos o enviar.
      */
     @GetMapping("/count/facultad/{facultadId}/lectivo/{lectivoId}/geografica/{geograficaId}")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<Long> contar(@PathVariable Integer facultadId,
                                        @PathVariable Integer lectivoId,
                                        @PathVariable Integer geograficaId) {

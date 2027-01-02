@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedor.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,7 @@ public class ProveedorController {
 
 
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/page")
     public ResponseEntity<ProveedorPaginatedResponse<ProveedorResponse>> findPaginated(
             @RequestBody(required = false) ProveedorPageRequest pageRequest) {
@@ -47,6 +49,7 @@ public class ProveedorController {
         return ResponseEntity.ok(paginatedResponse);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ProveedorResponse>> findAll() {
         List<ProveedorResponse> responses = proveedorService.getAll().stream()
@@ -55,6 +58,7 @@ public class ProveedorController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<ProveedorSearchResponse>> findAllByStrings(@RequestBody List<String> conditions) {
         List<ProveedorSearchResponse> responses = proveedorService.search(conditions).stream()
@@ -63,6 +67,7 @@ public class ProveedorController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{proveedorId}")
     public ResponseEntity<ProveedorResponse> findByProveedorId(@PathVariable Integer proveedorId) {
         return proveedorService.getByProveedorId(proveedorId)
@@ -70,6 +75,7 @@ public class ProveedorController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proveedor no encontrado"));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/cuit/{cuit}")
     public ResponseEntity<ProveedorResponse> findByCuit(@PathVariable String cuit) {
         return proveedorService.getByCuit(cuit)
@@ -77,6 +83,7 @@ public class ProveedorController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proveedor no encontrado con CUIT " + cuit));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/last")
     public ResponseEntity<ProveedorResponse> findLast() {
         return proveedorService.getLast()
@@ -84,6 +91,7 @@ public class ProveedorController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No hay proveedores"));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<?> add(@RequestBody ProveedorRequest proveedorRequest) {
         try {
@@ -95,6 +103,7 @@ public class ProveedorController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{proveedorId}")
     public ResponseEntity<?> update(@RequestBody ProveedorRequest proveedorRequest, @PathVariable Integer proveedorId) {
         try {
@@ -111,6 +120,7 @@ public class ProveedorController {
      * Baja física. Libre: 204 sin cuerpo. Inexistente: 404. Con registros asociados: 409 con cuerpo JSON
      * (VB6 toma como éxito cualquier respuesta de cuerpo vacío, por eso el conflicto nunca va vacío).
      */
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{proveedorId}")
     public ResponseEntity<?> delete(@PathVariable Integer proveedorId) {
         try {

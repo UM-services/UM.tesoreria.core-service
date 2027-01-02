@@ -35,6 +35,7 @@ public class CuentaController {
                 .body(new CuentaErrorResponse(409, "Conflict", ex.getMessage()));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/sede/{geograficaId}/grado/{grado}")
     public ResponseEntity<List<CuentaResponse>> findBySedeYGrado(@PathVariable Integer geograficaId,
                                                                @PathVariable Integer grado) {
@@ -42,26 +43,31 @@ public class CuentaController {
                 .stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<CuentaResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(mapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/cierreresultado")
     public ResponseEntity<List<CuentaResponse>> findAllByCierreResultado() {
         return ResponseEntity.ok(service.findAllByCierreResultado().stream().map(mapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/cierreactivopasivo")
     public ResponseEntity<List<CuentaResponse>> findAllByCierreActivoPasivo() {
         return ResponseEntity.ok(service.findAllByCierreActivoPasivo().stream().map(mapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/search/{visible}")
     public ResponseEntity<List<CuentaSearchResponse>> findByStrings(@RequestBody List<String> conditions, @PathVariable Boolean visible) {
         return ResponseEntity.ok(service.findByStrings(conditions, visible).stream().map(mapper::toSearchResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/{numeroCuenta}")
     public ResponseEntity<CuentaResponse> findByCuenta(@PathVariable BigDecimal numeroCuenta) {
         return service.findByNumeroCuenta(numeroCuenta)
@@ -70,6 +76,7 @@ public class CuentaController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no encontrada"));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/id/{cuentaContableId}")
     public ResponseEntity<CuentaResponse> findByCuentaContableId(@PathVariable Long cuentaContableId) {
         return service.findByCuentaContableId(cuentaContableId)
@@ -78,12 +85,14 @@ public class CuentaController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no encontrada"));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<CuentaResponse> add(@RequestBody CuentaRequest request) {
         Cuenta cuenta = mapper.toDomain(request);
         return ResponseEntity.ok(mapper.toResponse(service.add(cuenta)));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PutMapping("/{numeroCuenta}")
     public ResponseEntity<CuentaResponse> update(@RequestBody CuentaRequest request, @PathVariable BigDecimal numeroCuenta) {
         Cuenta cuenta = mapper.toDomain(request);
@@ -93,19 +102,21 @@ public class CuentaController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no encontrada"));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @DeleteMapping("/{numeroCuenta}")
     public ResponseEntity<Void> delete(@PathVariable BigDecimal numeroCuenta) {
         service.delete(numeroCuenta);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/recalculagrados")
     public ResponseEntity<String> recalculaGrados() {
         return ResponseEntity.ok(service.recalculaGrados());
     }
 
     @PostMapping("/recalcularGrados")
-    @RequierePermiso("contable.recalcular_grados")
+    @RequierePermiso(value = "contable.recalcular_grados", permitirServicio = true)
     public ResponseEntity<RecalculoGradosResponse> recalcularGrados() {
         return ResponseEntity.ok(mapper.toResponse(service.recalcularGradosYNombres()));
     }

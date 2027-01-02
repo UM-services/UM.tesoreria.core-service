@@ -33,7 +33,7 @@ public class ConsultaReporteController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @GetMapping("/morosidad/mensual/{facultadId}/{lectivoId}/{anho}/{mes}/{plazo}")
-    @RequierePermiso("chequeras.consultas.morosidad")
+    @RequierePermiso(value = "chequeras.consultas.morosidad", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> morosidadMensual(@PathVariable Integer facultadId,
                                                             @PathVariable Integer lectivoId,
                                                             @PathVariable Integer anho,
@@ -43,7 +43,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/morosidad/mensual/{facultadId}/{lectivoId}/{anho}/{mes}/{plazo}/xlsx")
-    @RequierePermiso("chequeras.consultas.morosidad")
+    @RequierePermiso(value = "chequeras.consultas.morosidad", permitirServicio = true)
     public ResponseEntity<Resource> morosidadMensualXlsx(@PathVariable Integer facultadId,
                                                          @PathVariable Integer lectivoId,
                                                          @PathVariable Integer anho,
@@ -54,7 +54,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/morosidad/global/{facultadId}/{lectivoId}/{plazo}")
-    @RequierePermiso("chequeras.consultas.morosidad")
+    @RequierePermiso(value = "chequeras.consultas.morosidad", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> morosidadGlobal(@PathVariable Integer facultadId,
                                                            @PathVariable Integer lectivoId,
                                                            @PathVariable Integer plazo) {
@@ -62,7 +62,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/morosidad/global/{facultadId}/{lectivoId}/{plazo}/xlsx")
-    @RequierePermiso("chequeras.consultas.morosidad")
+    @RequierePermiso(value = "chequeras.consultas.morosidad", permitirServicio = true)
     public ResponseEntity<Resource> morosidadGlobalXlsx(@PathVariable Integer facultadId,
                                                         @PathVariable Integer lectivoId,
                                                         @PathVariable Integer plazo) throws FileNotFoundException {
@@ -71,7 +71,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/chequeras/carrera/{lectivoId}/{geograficaId}")
-    @RequierePermiso("chequeras.consultas.porCarrera")
+    @RequierePermiso(value = "chequeras.consultas.porCarrera", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> chequerasCarrera(
             @PathVariable Integer lectivoId, @PathVariable Integer geograficaId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -80,7 +80,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/chequeras/carrera/{lectivoId}/{geograficaId}/xlsx")
-    @RequierePermiso("chequeras.consultas.porCarrera")
+    @RequierePermiso(value = "chequeras.consultas.porCarrera", permitirServicio = true)
     public ResponseEntity<Resource> chequerasCarreraXlsx(
             @PathVariable Integer lectivoId, @PathVariable Integer geograficaId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId)
@@ -91,7 +91,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/chequeras/bajas-carrera/{lectivoId}/{geograficaId}")
-    @RequierePermiso("chequeras.consultas.bajasCarrera")
+    @RequierePermiso(value = "chequeras.consultas.bajasCarrera", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> bajasCarrera(
             @PathVariable Integer lectivoId, @PathVariable Integer geograficaId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId) {
@@ -100,7 +100,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/chequeras/bajas-carrera/{lectivoId}/{geograficaId}/xlsx")
-    @RequierePermiso("chequeras.consultas.bajasCarrera")
+    @RequierePermiso(value = "chequeras.consultas.bajasCarrera", permitirServicio = true)
     public ResponseEntity<Resource> bajasCarreraXlsx(
             @PathVariable Integer lectivoId, @PathVariable Integer geograficaId,
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long userId)
@@ -111,13 +111,13 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/chequeras/curso/{lectivoId}")
-    @RequierePermiso("chequeras.consultas.porCurso")
+    @RequierePermiso(value = "chequeras.consultas.porCurso", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> chequerasCurso(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(chequerasConsultasUseCase.curso(lectivoId));
     }
 
     @GetMapping("/chequeras/curso/{lectivoId}/xlsx")
-    @RequierePermiso("chequeras.consultas.porCurso")
+    @RequierePermiso(value = "chequeras.consultas.porCurso", permitirServicio = true)
     public ResponseEntity<Resource> chequerasCursoXlsx(@PathVariable Integer lectivoId)
             throws FileNotFoundException {
         var reporte = chequerasConsultasUseCase.curso(lectivoId);
@@ -125,7 +125,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/deudores/periodo/{anho}/{mes}/{geograficaId}/{detalle}")
-    @RequierePermiso("chequeras.consultas.deudoresPeriodo")
+    @RequierePermiso(value = "chequeras.consultas.deudoresPeriodo", permitirServicio = true)
     public ResponseEntity<ConsultaReporte> deudoresPeriodo(
             @PathVariable Integer anho, @PathVariable Integer mes, @PathVariable Integer geograficaId,
             @PathVariable Boolean detalle,
@@ -135,7 +135,7 @@ public class ConsultaReporteController {
     }
 
     @GetMapping("/deudores/periodo/{anho}/{mes}/{geograficaId}/{detalle}/xlsx")
-    @RequierePermiso("chequeras.consultas.deudoresPeriodo")
+    @RequierePermiso(value = "chequeras.consultas.deudoresPeriodo", permitirServicio = true)
     public ResponseEntity<Resource> deudoresPeriodoXlsx(
             @PathVariable Integer anho, @PathVariable Integer mes, @PathVariable Integer geograficaId,
             @PathVariable Boolean detalle,

@@ -1,10 +1,10 @@
 ---
-title: Auditoría transversal - tesoreria-core (v14.3.0)
+title: Auditoría transversal - tesoreria-core (v17.0.0)
 ---
 flowchart TD
 
     subgraph Entrada["Entrada HTTP"]
-        Req["Request del cliente<br/>Authorization Bearer o X-User-Id / X-Usuario-Login"]
+        Req["Request del cliente<br/>JWT Bearer obligatorio (salvo allowlist)<br/>actor desde sub/login del JWT"]
         F["AuditRequestFilter<br/>abre AuditContext + emite REQUEST"]
         Ctrl["Controladores (hexagonal + legacy)"]
     end
@@ -25,7 +25,7 @@ flowchart TD
 
     subgraph Envio["Envío y limpieza"]
         S["AuditOutboxSender<br/>@Scheduled sender-delay-ms"]
-        API["Servicio de auditoría<br/>POST /api/tesoreria/auditoria/evento/lote<br/>accepted / duplicates / rejected"]
+        API["Servicio de auditoría<br/>POST /api/tesoreria/auditoria/evento/lote<br/>X-API-Key + X-Audit-Service: tesoreria-core<br/>accepted / duplicates / rejected"]
         C["AuditOutboxSender.cleanup()<br/>@Scheduled cleanup-delay-ms<br/>purga SENT (7 d) y FAILED (30 d)<br/>avisa PENDING > 24 h"]
     end
 

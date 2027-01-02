@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraSerie.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -61,6 +62,7 @@ public class ChequeraSerieController {
                     + "El userId recibido es un filtro y no acredita la identidad del solicitante.")
     @ApiResponse(responseCode = "200", description = "Página de chequeras; sin resultados, content vacío")
     @ApiResponse(responseCode = "400", description = "Parámetros inválidos o filtro de alumno incompleto")
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/usuario/{userId}/lectivo/{lectivoId}")
     public ResponseEntity<ChequeraEstadoUsuarioPageResponse> findAllByUsuario(
             @PathVariable Long userId,
@@ -90,6 +92,7 @@ public class ChequeraSerieController {
                     + "El userId recibido es un filtro y no acredita la identidad del solicitante.")
     @ApiResponse(responseCode = "200", description = "Página de chequeras; sin resultados, content vacío")
     @ApiResponse(responseCode = "400", description = "Parámetros inválidos o filtro de alumno incompleto")
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/usuario/{userId}/lectivo/{lectivoId}/asignaciones")
     public ResponseEntity<ChequeraEstadoUsuarioPageResponse> findAllByUsuarioAsignaciones(
             @PathVariable Long userId,
@@ -108,6 +111,7 @@ public class ChequeraSerieController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/lectivo/{facultadId}/{lectivoId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByLectivo(@PathVariable Integer facultadId,
                                                                        @PathVariable Integer lectivoId) {
@@ -118,6 +122,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/sede/facultad/{facultadId}/lectivo/{lectivoId}/geografica/{geograficaId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllBySede(@PathVariable Integer facultadId,
                                                                    @PathVariable Integer lectivoId,
@@ -128,6 +133,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/persona/{personaId}/{documentoId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByPersona(@PathVariable BigDecimal personaId,
                                                                        @PathVariable Integer documentoId) {
@@ -137,6 +143,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/personaextended/{personaId}/{documentoId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByPersonaExtended(@PathVariable BigDecimal personaId,
                                                                                @PathVariable Integer documentoId) {
@@ -146,6 +153,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/facultad/{personaId}/{documentoId}/{facultadId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByFacultad(@PathVariable BigDecimal personaId,
                                                                         @PathVariable Integer documentoId,
@@ -156,6 +164,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/facultadextended/{personaId}/{documentoId}/{facultadId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByFacultadExtended(@PathVariable BigDecimal personaId,
                                                                                 @PathVariable Integer documentoId,
@@ -166,6 +175,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/personaLectivo/{personaId}/{documentoId}/{lectivoId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByPersonaLectivo(@PathVariable BigDecimal personaId,
                                                                               @PathVariable Integer documentoId,
@@ -176,6 +186,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/incompletas/{lectivoId}/{facultadId}/{geograficaId}/clase/{claseChequeraId}")
     public ResponseEntity<List<ChequeraIncompleta>> findAllIncompletas(@PathVariable Integer lectivoId,
                                                                        @PathVariable Integer facultadId,
@@ -184,6 +195,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(service.findAllIncompletas(lectivoId, facultadId, geograficaId, claseChequeraId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/altas/{lectivoId}/{facultadId}/{geograficaId}")
     public ResponseEntity<List<ChequeraSerieAlta>> findAllAltas(@PathVariable Integer lectivoId,
                                                                 @PathVariable Integer facultadId,
@@ -191,6 +203,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(service.findAllAltas(lectivoId, facultadId, geograficaId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/altasFull/{lectivoId}/{facultadId}/{geograficaId}/{tipoChequeraId}/{fechaDesdePrimerVencimiento}")
     public ResponseEntity<List<ChequeraSerieAltaFull>> findAllAltasFull(@PathVariable Integer lectivoId,
                                                                         @PathVariable Integer facultadId,
@@ -200,6 +213,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(service.findAllAltasFull(lectivoId, facultadId, geograficaId, tipoChequeraId, fechaDesdePrimerVencimiento));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/bynumber/{facultadId}/{chequeraserieId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByNumber(@PathVariable Integer facultadId,
                                                                       @PathVariable Long chequeraserieId) {
@@ -209,6 +223,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/bynumber/{facultadId}/{chequeraserieId}/resumen")
     public ResponseEntity<List<ChequeraSerieResumenResponse>> resumenByNumber(@PathVariable Integer facultadId,
                                                                               @PathVariable Long chequeraserieId) {
@@ -219,6 +234,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/documentos/{facultadId}/{lectivoId}/{geograficaId}")
     public ResponseEntity<List<ChequeraSerieResponse>> findAllByDocumentos(@PathVariable Integer facultadId,
                                                                           @PathVariable Integer lectivoId,
@@ -230,28 +246,33 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/cbu/{cbu}/{debitoTipoId}")
     public ResponseEntity<List<ChequeraKey>> findAllByCbu(@PathVariable String cbu,
                                                           @PathVariable Integer debitoTipoId) {
         return ResponseEntity.ok(service.findAllByCbu(cbu, debitoTipoId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/visa/{numeroTarjeta}/{debitoTipoId}")
     public ResponseEntity<List<ChequeraKey>> findAllByVisa(@PathVariable String numeroTarjeta,
                                                            @PathVariable Integer debitoTipoId) {
         return ResponseEntity.ok(service.findAllByVisa(numeroTarjeta, debitoTipoId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{chequeraId}")
     public ResponseEntity<ChequeraSerieResponse> findByChequeraId(@PathVariable Long chequeraId) {
         return ResponseEntity.ok(chequeraSerieDtoMapper.toResponse(service.findByChequeraId(chequeraId)));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/extended/{chequeraId}")
     public ResponseEntity<ChequeraSerieResponse> findByChequeraIdExtended(@PathVariable Long chequeraId) {
         return ResponseEntity.ok(chequeraSerieDtoMapper.toResponse(service.findByChequeraIdExtended(chequeraId)));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<ChequeraSerieResponse> findByUnique(@PathVariable Integer facultadId,
                                                              @PathVariable Integer tipoChequeraId,
@@ -263,6 +284,7 @@ public class ChequeraSerieController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/uniqueextended/{facultadId}/{tipochequeraId}/{chequeraserieId}")
     public ResponseEntity<ChequeraSerieResponse> findByUniqueExtended(@PathVariable Integer facultadId,
                                                                      @PathVariable Integer tipochequeraId,
@@ -274,6 +296,7 @@ public class ChequeraSerieController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/setpaypertic/{facultadId}/{tipochequeraId}/{chequeraserieId}/{flag}")
     public ResponseEntity<ChequeraSerieResponse> setPayPerTic(@PathVariable Integer facultadId,
                                                              @PathVariable Integer tipochequeraId,
@@ -282,6 +305,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(chequeraSerieDtoMapper.toResponse(service.setPayPerTic(facultadId, tipochequeraId, chequeraserieId, flag)));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PutMapping("/{chequeraId}")
     public ResponseEntity<ChequeraSerieResponse> update(@RequestBody ChequeraSerieRequest chequeraserieRequest,
                                                       @PathVariable Long chequeraId) {
@@ -290,6 +314,7 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(chequeraSerieDtoMapper.toResponse(updatedDomain));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/mark/sent/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<ChequeraSerieResponse> markSent(@PathVariable Integer facultadId,
                                                          @PathVariable Integer tipoChequeraId,
@@ -297,12 +322,14 @@ public class ChequeraSerieController {
         return ResponseEntity.ok(chequeraSerieDtoMapper.toResponse(service.markSent(facultadId, tipoChequeraId, chequeraSerieId)));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/resumen/lectivo/{lectivoId}")
     public ResponseEntity<List<FacultadSedeChequeraResponse>> resumenLectivo(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(service.resumenLectivo(lectivoId).stream()
                 .map(chequeraSerieDtoMapper::toResumenLectivoResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/preuniversitario/guarani/lectivo/{lectivoId}/nroDocumento/{nroDocumento}/tipoDocumento/{tipoDocumento}/ubicacion/{ubicacion}/responsableAcademica/{responsableAcademica}")
     public ResponseEntity<ChequeraSerieResponse> findPreuniversitarioFromDatosGuarani(@PathVariable Integer lectivoId, @PathVariable String nroDocumento, @PathVariable Integer tipoDocumento, @PathVariable Integer ubicacion, @PathVariable Integer responsableAcademica) {
         try {

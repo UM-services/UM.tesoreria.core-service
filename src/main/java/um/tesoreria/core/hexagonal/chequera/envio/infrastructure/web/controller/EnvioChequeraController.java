@@ -44,7 +44,7 @@ public class EnvioChequeraController {
     private final EnvioJobDtoMapper jobMapper;
 
     @GetMapping("/altas/{lectivoId}/{facultadId}/{geograficaId}")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<List<ChequeraEnvioAltaResponse>> altas(@PathVariable Integer lectivoId,
                                                                 @PathVariable Integer facultadId,
                                                                 @PathVariable Integer geograficaId) {
@@ -54,26 +54,26 @@ public class EnvioChequeraController {
     }
 
     @PostMapping("/jobs")
-    @RequierePermiso("chequeras.envio.ejecutar")
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     public ResponseEntity<EnvioJobResponse> iniciar(@RequestBody EnvioJobRequest request, HttpServletRequest http) {
         var job = useCase.iniciar(jobMapper.toFiltro(request), usuarioId(http));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(jobMapper.toResponse(job));
     }
 
     @GetMapping("/jobs/{jobId}")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<EnvioJobDetalleResponse> consultar(@PathVariable Long jobId) {
         return ResponseEntity.ok(jobMapper.toResponse(useCase.consultar(jobId)));
     }
 
     @PostMapping("/jobs/{jobId}/cancelar")
-    @RequierePermiso("chequeras.envio.ejecutar")
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     public ResponseEntity<EnvioJobResponse> cancelar(@PathVariable Long jobId) {
         return ResponseEntity.ok(jobMapper.toResponse(useCase.cancelar(jobId)));
     }
 
     @PostMapping("/jobs/{jobId}/reintentar")
-    @RequierePermiso("chequeras.envio.ejecutar")
+    @RequierePermiso(value = "chequeras.envio.ejecutar", permitirServicio = true)
     public ResponseEntity<EnvioJobResponse> reintentar(@PathVariable Long jobId,
                                                        @RequestBody(required = false) EnvioReintentoRequest request) {
         boolean soloFallidas = request == null || request.isSoloFallidas();
@@ -82,7 +82,7 @@ public class EnvioChequeraController {
     }
 
     @GetMapping("/jobs/pendientes")
-    @RequierePermiso("chequeras.envio.consultar")
+    @RequierePermiso(value = "chequeras.envio.consultar", permitirServicio = true)
     public ResponseEntity<List<EnvioJobResponse>> pendientes() {
         return ResponseEntity.ok(useCase.pendientes().stream().map(jobMapper::toResponse).toList());
     }

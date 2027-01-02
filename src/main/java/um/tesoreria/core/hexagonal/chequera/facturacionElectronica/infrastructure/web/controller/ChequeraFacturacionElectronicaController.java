@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.facturacionElectronica.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,6 +26,7 @@ public class ChequeraFacturacionElectronicaController {
         this.service = service;
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.consultar", permitirServicio = true)
     @GetMapping("/chequera/{chequeraId}")
     public ResponseEntity<DelegacionFacturacionElectronica> findByChequeraId(@PathVariable Long chequeraId) {
         try {
@@ -34,12 +36,14 @@ public class ChequeraFacturacionElectronicaController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<DelegacionFacturacionElectronica> add(
             @RequestBody DelegacionFacturacionElectronica chequeraFacturacionElectronica) {
         return ResponseEntity.ok(service.add(chequeraFacturacionElectronica));
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @PutMapping("/{chequeraFacturacionElectronicaId}")
     public ResponseEntity<DelegacionFacturacionElectronica> update(
             @RequestBody DelegacionFacturacionElectronica chequeraFacturacionElectronica,
@@ -48,6 +52,7 @@ public class ChequeraFacturacionElectronicaController {
                 chequeraFacturacionElectronicaId));
     }
 
+    @RequierePermiso(value = "chequeras.facturacionElectronica.administrar", permitirServicio = true)
     @DeleteMapping("/{chequeraFacturacionElectronicaId}")
     public ResponseEntity<Void> deleteByChequeraFacturacionElectronicaId(
             @PathVariable Long chequeraFacturacionElectronicaId) {

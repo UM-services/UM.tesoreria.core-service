@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -25,6 +26,7 @@ public class ContratoController {
     private final ContratoService contratoService;
     private final ContratoDtoMapper contratoDtoMapper;
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/ajustable/{referencia}")
     public ResponseEntity<List<ContratoResponse>> findAllAjustable(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime referencia) {
@@ -34,6 +36,7 @@ public class ContratoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/vigente/{referencia}")
     public ResponseEntity<List<ContratoResponse>> findAllVigente(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime referencia) {
@@ -43,6 +46,7 @@ public class ContratoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/persona/{personaId}/{documentoId}")
     public ResponseEntity<List<ContratoResponse>> findAllByPersona(
             @PathVariable BigDecimal personaId, @PathVariable Integer documentoId) {
@@ -52,6 +56,7 @@ public class ContratoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/facultad/{facultadId}/{geograficaId}")
     public ResponseEntity<List<ContratoResponse>> findAllByFacultad(
             @PathVariable Integer facultadId, @PathVariable Integer geograficaId) {
@@ -61,6 +66,7 @@ public class ContratoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/{contratoId}")
     public ResponseEntity<ContratoResponse> findByContratoId(@PathVariable Long contratoId) {
         return contratoService.getContratoById(contratoId)
@@ -68,6 +74,7 @@ public class ContratoController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PutMapping("/{contratoId}")
     public ResponseEntity<ContratoResponse> update(@PathVariable Long contratoId, @RequestBody ContratoRequest request) {
         Contrato domain = contratoDtoMapper.toDomain(request);
@@ -76,6 +83,7 @@ public class ContratoController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PutMapping("/")
     public ResponseEntity<List<ContratoResponse>> saveAll(@RequestBody List<ContratoRequest> requests) {
         List<Contrato> domains = requests.stream()

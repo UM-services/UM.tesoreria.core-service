@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import um.tesoreria.core.configuration.security.AutenticadoEndpoint;
 import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.hexagonal.usuarios.solicitudAcceso.application.exception.SolicitudAccesoException;
 import um.tesoreria.core.hexagonal.usuarios.solicitudAcceso.application.service.SolicitudAccesoService;
@@ -47,6 +48,7 @@ public class SolicitudAccesoController {
     private final SolicitudAccesoService service;
     private final SolicitudAccesoDtoMapper dtoMapper;
 
+    @AutenticadoEndpoint
     @PostMapping("/")
     public ResponseEntity<SolicitudAccesoResponse> create(
             @Valid @RequestBody SolicitudAccesoRequest request) {
@@ -65,6 +67,7 @@ public class SolicitudAccesoController {
     }
 
     @GetMapping("/usuario/{userId}")
+    @RequierePermiso("permisos.administrar")
     public ResponseEntity<List<SolicitudAccesoResponse>> porUsuario(@PathVariable Long userId) {
         return ResponseEntity.ok(toResponses(service.findByUserId(userId)));
     }

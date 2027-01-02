@@ -1,0 +1,92 @@
+---
+title: Perímetro de Seguridad - tesoreria-core (v17.0.0)
+---
+flowchart TD
+    Client["Cliente / Frontend<br/>Authorization: Bearer JWT"]
+    Svc["Servicio interno<br/>POST /auth/service-token"]
+    GW["Gateway / Servicios<br/>validan JWT contra JWKS"]
+
+    subgraph Publico ["Allowlist pública (sin JWT)"]
+        Login["POST /api/tesoreria/core/auth/login"]
+        Refresh["POST /api/tesoreria/core/auth/refresh<br/>cookie refresh_token + X-Refresh-Request: 1"]
+        Logout["POST /api/tesoreria/core/auth/logout"]
+        Jwks["GET /api/tesoreria/core/auth/jwks"]
+        SvcToken["POST /api/tesoreria/core/auth/service-token"]
+        Health["/actuator/health y /error"]
+    end
+
+    subgraph Perimetro ["CoreSecurityConfig (Resource Server stateless)"]
+        Chain["SecurityFilterChain<br/>JWT obligatorio / 401 / 403 JSON"]
+        Decoder["JwtDecoder<br/>firma + issuer + audience + vigencia<br/>clave activa + anteriores"]
+        Conv["JwtAuthenticationConverter<br/>roles a ROLE_*"]
+        JwtFilter["JwtIdentityRequestFilter<br/>sub a X-User-Id (sin fallback a headers)"]
+        Perm["RequierePermisoInterceptor<br/>@RequierePermiso fail-closed"]
+        Scope["ScopeEnforcementInterceptor<br/>ScopeValidator geografica/facultad"]
+    end
+
+    subgraph Emision ["Emisión de credenciales"]
+        Auth["AuthController<br/>login / change-password / me"]
+        RefreshSvc["RefreshTokenService<br/>rotación de un solo uso y familias"]
+        Password["PasswordHasher<br/>Argon2id + rehash de SHA-256"]
+        Attempts["LoginAttemptService<br/>5 intentos / 15 min -> 429"]
+        JwtToken["JwtTokenService<br/>access token 900 s"]
+        JwtConfig["JwtConfiguration<br/>PEM / rotación / kid / JWKS"]
+        ServiceTokens["ServiceTokenService<br/>clientId + secret + audiencia<br/>roles SERVICE, 300 s"]
+    end
+
+    subgraph Protegido ["Endpoints protegidos"]
+        ReqPerm["@RequierePermiso<br/>permiso efectivo requerido"]
+        Autent["@AutenticadoEndpoint<br/>validación propia de identidad"]
+        Resto["Resto de controllers<br/>JWT obligatorio"]
+    end
+
+    subgraph Datos ["Persistencia y clientes"]
+        Usuarios[("usuario<br/>password Argon2id V459")]
+        RefreshTabla[("auth_refresh_token<br/>V460")]
+        Feign["Feign internos<br/>InternalServiceTokenFeignConfig"]
+        Facturador["Facturador / Mercado Pago / Guaraní"]
+        Audit["Auditoría<br/>X-Audit-Service: tesoreria-core"]
+    end
+
+    Client --> Chain
+    Svc --> SvcToken
+    GW --> Jwks
+    GW --> Chain
+    Login --> Auth
+    Refresh --> Auth
+    Logout --> Auth
+    Auth --> Attempts
+    Auth --> Password
+    Auth --> RefreshSvc
+    Auth --> JwtToken
+    RefreshSvc --> RefreshTabla
+    Password --> Usuarios
+    JwtToken --> JwtConfig
+    SvcToken --> ServiceTokens
+    ServiceTokens --> JwtConfig
+    Jwks --> JwtConfig
+    JwtConfig --> Decoder
+    Chain --> Decoder
+    Chain --> Conv
+    Chain --> JwtFilter
+    JwtFilter --> Perm
+    Perm --> Scope
+    Perm --> ReqPerm
+    JwtFilter --> Autent
+    JwtFilter --> Resto
+    Perm -->|permite| Resto
+    Perm -->|403 sin clave| Resto
+    Feign --> ServiceTokens
+    Feign --> Facturador
+    Resto --> Audit
+    Health -.-> Chain
+
+    style Publico fill:#e8f5e8
+    style Perimetro fill:#e3f2fd
+    style Emision fill:#fff3e0
+    style Protegido fill:#f3e5f5
+    style Datos fill:#fce4ec
+    style JwtConfig fill:#e8f5e8
+    style RefreshSvc fill:#e8f5e8
+    style Password fill:#e8f5e8
+    style ServiceTokens fill:#e8f5e8

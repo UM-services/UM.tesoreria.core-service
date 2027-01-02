@@ -13,6 +13,7 @@ import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoElim
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.EjercicioData;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.MovimientoData;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.ValorData;
+import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionSedePort;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -50,11 +51,12 @@ public class OrdenPagoEliminacionService {
     static final String ESTADO_ANULADO = "Anulado";
 
     private final OrdenPagoEliminacionGateway gateway;
+    private final OrdenPagoEliminacionSedePort sedePort;
     private final CompraService compraService;
 
     @Transactional(readOnly = true)
     public List<OrdenPagoEliminable> candidatas(Integer ejercicioId, Long userId) {
-        Integer geografica = gateway.resolverGeografica(userId);
+        Integer geografica = sedePort.resolverGeografica(userId);
         boolean bloqueado = ejercicioBloqueado(ejercicioId);
         Map<Long, MovimientoData> anuladas = new LinkedHashMap<>();
         gateway.findEliminables(ejercicioId).stream()
@@ -82,7 +84,7 @@ public class OrdenPagoEliminacionService {
         if (ejercicioId != null && !Objects.equals(ejercicioId, pm.prefijo())) {
             throw noEliminable("La orden de pago no pertenece al ejercicio " + ejercicioId);
         }
-        gateway.validarGeografica(userId, pm.geograficaId());
+        sedePort.validarGeografica(userId, pm.geograficaId());
         validarAnulada(pm);
         List<AplicacionData> aplicaciones = gateway.findAplicacionesByOrden(proveedorMovimientoId);
         List<ValorData> valores = valoresDe(proveedorMovimientoId);

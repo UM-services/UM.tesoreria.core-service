@@ -30,11 +30,9 @@ class UsuarioAuthUseCaseImplTest {
         Usuario usuario = Usuario.builder().userId(1L).login("externo").password("hash").build();
         when(repository.findByUserId(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByLogin("externo")).thenReturn(Optional.of(usuario));
-        when(repository.findByPassword("hash")).thenReturn(Optional.of(usuario));
 
         assertThat(useCase.findById(1L)).contains(usuario);
         assertThat(useCase.findByLogin("externo")).contains(usuario);
-        assertThat(useCase.findByPassword("hash")).contains(usuario);
 
         useCase.updateLastLog(1L, now);
         useCase.updateCredentials(1L, "nuevoHash", "Nombre");

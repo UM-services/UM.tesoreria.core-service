@@ -41,12 +41,6 @@ public interface OrdenPagoEliminacionGateway {
 
     Optional<EjercicioData> findEjercicioByFecha(OffsetDateTime fecha);
 
-    /** Sede del usuario, o {@code null} si tiene alcance central. */
-    Integer resolverGeografica(Long userId);
-
-    /** Rechaza si el usuario no tiene alcance sobre la sede. */
-    void validarGeografica(Long userId, Integer geograficaId);
-
     record MovimientoData(Long proveedorMovimientoId, Integer comprobanteId, Integer prefijo,
                           Long numeroComprobante, OffsetDateTime fechaComprobante, OffsetDateTime fechaContable,
                           OffsetDateTime fechaAnulacion, String nombreBeneficiario, String concepto,

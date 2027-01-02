@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Orden de Pago de Proveedor (v16.3.0)
+title: Arquitectura Hexagonal - Orden de Pago de Proveedor (v17.1.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
@@ -37,7 +37,7 @@ flowchart TD
         C2["OrdenPagoConsultaController<br/>POST /pagos/ordenPago/search<br/>permiso pagos.orden_pago.consultar<br/>PUT /pagos/ordenPago/{id}/datos<br/>permiso pagos.orden_pago.editar"]
         DTO2["OrdenPagoSearchRequest<br/>OrdenPagoResumenResponse<br/>OrdenPagoDatosRequest"]
         DM2["OrdenPagoConsultaDtoMapper"]
-        GATE["OrdenPagoConsultaGatewayAdapter<br/>puertos públicos: proveedorMovimiento,<br/>proveedorValor, valorMovimiento,<br/>proveedor, ejercicio"]
+        GATE["OrdenPagoConsultaGatewayAdapter<br/>cruza ids; cada slice dueño filtra en la base<br/>puertos públicos: proveedorMovimiento,<br/>proveedorValor, valorMovimiento,<br/>proveedor, ejercicio"]
         SED["OrdenPagoSedeAdapter<br/>SedeAccessValidator"]
         RA["OrdenPagoReferenciaGatewayAdapter"]
         CA["OrdenPagoContableGatewayAdapter"]

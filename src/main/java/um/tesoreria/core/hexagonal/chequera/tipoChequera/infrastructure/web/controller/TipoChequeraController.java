@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class TipoChequeraController {
     private final TipoChequeraService service;
     private final TipoChequeraDtoMapper tipoChequeraDtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<TipoChequeraResponse>> findAll() {
         List<TipoChequeraResponse> responses = service.findAll().stream()
@@ -32,6 +34,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<TipoChequeraSearchResponse>> findAllByStrings(@RequestBody List<String> conditions) {
         List<TipoChequeraSearchResponse> responses = service.findAllByStrings(conditions).stream()
@@ -40,6 +43,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/search/{geograficaId}")
     public ResponseEntity<List<TipoChequeraSearchResponse>> findAllByStringsAndGeograficaId(
             @RequestBody List<String> conditions, @PathVariable Integer geograficaId) {
@@ -49,6 +53,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/asignable/{facultadId}/{lectivoId}/{geograficaId}/{claseChequeraId}")
     public ResponseEntity<List<TipoChequeraResponse>> findAllAsignable(@PathVariable Integer facultadId,
                                                                        @PathVariable Integer lectivoId,
@@ -59,6 +64,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/facultad/{facultadId}/geografica/{geograficaId}")
     public ResponseEntity<List<TipoChequeraResponse>> findAllByFacultadIdAndGeograficaId(@PathVariable Integer facultadId,
                                                                                          @PathVariable Integer geograficaId) {
@@ -67,6 +73,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{tipoChequeraId}")
     public ResponseEntity<TipoChequeraResponse> findByTipoChequeraId(@PathVariable Integer tipoChequeraId) {
         try {
@@ -77,6 +84,7 @@ public class TipoChequeraController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/last")
     public ResponseEntity<TipoChequeraResponse> findLast() {
         try {
@@ -87,6 +95,7 @@ public class TipoChequeraController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<TipoChequeraResponse> add(@RequestBody TipoChequeraRequest request) {
         TipoChequera domain = tipoChequeraDtoMapper.toDomain(request);
@@ -94,6 +103,7 @@ public class TipoChequeraController {
         return ResponseEntity.ok(tipoChequeraDtoMapper.toResponse(created));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PutMapping("/{tipochequeraId}")
     public ResponseEntity<TipoChequeraResponse> update(@RequestBody TipoChequeraRequest request,
                                                        @PathVariable Integer tipochequeraId) {
@@ -102,18 +112,21 @@ public class TipoChequeraController {
         return ResponseEntity.ok(tipoChequeraDtoMapper.toResponse(updated));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @DeleteMapping("/{tipochequeraId}")
     public ResponseEntity<Void> delete(@PathVariable Integer tipochequeraId) {
         service.delete(tipochequeraId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unmark")
     public ResponseEntity<Void> unmark() {
         service.unmark();
         return ResponseEntity.noContent().build();
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/mark/{tipochequeraId}/{imprimir}")
     public ResponseEntity<Void> mark(@PathVariable Integer tipochequeraId, @PathVariable Byte imprimir) {
         service.mark(tipochequeraId, imprimir);

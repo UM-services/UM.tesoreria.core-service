@@ -10,15 +10,22 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.context.annotation.Import;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import um.tesoreria.core.hexagonal.compras.compra.application.exception.OrdenPagoNoEliminableException;
 import um.tesoreria.core.hexagonal.compras.compra.application.exception.OrdenPagoNoEncontradaException;
 import um.tesoreria.core.hexagonal.compras.compra.application.service.OrdenPagoEliminacionService;
 import um.tesoreria.core.hexagonal.compras.compra.domain.model.OrdenPagoEliminable;
 import um.tesoreria.core.hexagonal.compras.compra.infrastructure.web.mapper.OrdenPagoEliminableDtoMapper;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -170,5 +177,21 @@ class OrdenPagoEliminacionControllerTest {
         mockMvc.post().uri(BASE + "/2019/eliminar").header("X-User-Id", "5")
                 .contentType("application/json").content("{\"proveedorMovimientoIds\":[]}")
                 .assertThat().hasStatus(422);
+    }
+
+    @Test
+    void cadaEndpointExigeLaClaveDeEliminacionYNoAdmiteTokensDeServicio() {
+        List<Method> handlers = Arrays.stream(OrdenPagoEliminacionController.class.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(GetMapping.class) || m.isAnnotationPresent(DeleteMapping.class)
+                        || m.isAnnotationPresent(PostMapping.class))
+                .toList();
+
+        assertThat(handlers).hasSize(3);
+        assertThat(handlers).allSatisfy(m -> {
+            RequierePermiso permiso = m.getAnnotation(RequierePermiso.class);
+            assertThat(permiso).as(m.getName()).isNotNull();
+            assertThat(permiso.value()).isEqualTo("pagos.orden_pago.eliminar");
+            assertThat(permiso.permitirServicio()).as(m.getName()).isFalse();
+        });
     }
 }

@@ -415,14 +415,21 @@ public class JpaProveedorMovimientoRepositoryAdapter implements ProveedorMovimie
     }
 
     @Override
-    public List<ProveedorMovimientoOrdenPago> findOrdenesPago(OffsetDateTime fechaDesde,
-                                                              OffsetDateTime fechaHasta,
-                                                              OffsetDateTime desde,
-                                                              OffsetDateTime hastaExclusivo,
-                                                              Integer geograficaId,
-                                                              Integer proveedorId) {
-        return jpaProveedorMovimientoRepository.findOrdenesPago(
+    public List<Long> findOrdenPagoIds(OffsetDateTime fechaDesde,
+                                       OffsetDateTime fechaHasta,
+                                       OffsetDateTime desde,
+                                       OffsetDateTime hastaExclusivo,
+                                       Integer geograficaId,
+                                       Integer proveedorId) {
+        return jpaProveedorMovimientoRepository.findOrdenPagoIds(
                 fechaDesde, fechaHasta, desde, hastaExclusivo, geograficaId, proveedorId);
+    }
+
+    @Override
+    public List<ProveedorMovimientoOrdenPago> findOrdenesPago(List<Long> proveedorMovimientoIds,
+                                                              String texto,
+                                                              List<Long> idsPorTitular) {
+        return jpaProveedorMovimientoRepository.findOrdenesPago(proveedorMovimientoIds, texto, idsPorTitular);
     }
 
     @Override

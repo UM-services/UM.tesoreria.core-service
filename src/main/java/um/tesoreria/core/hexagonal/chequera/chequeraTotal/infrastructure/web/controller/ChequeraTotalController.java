@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.chequeraTotal.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,7 @@ public class ChequeraTotalController {
     private final ChequeraTotalService service;
     private final ChequeraTotalDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/chequera/{facultadId}/{tipochequeraId}/{chequeraserieId}")
     public ResponseEntity<List<ChequeraTotalResponse>> findAllByChequera(
             @PathVariable Integer facultadId,

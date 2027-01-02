@@ -1,5 +1,5 @@
 ---
-title: Arquitectura Hexagonal - Módulo Usuario (v16.0.6)
+title: Arquitectura Hexagonal - Módulo Usuario (v17.0.0)
 ---
 
 classDiagram
@@ -33,7 +33,6 @@ classDiagram
             +existsByLoginIgnoreCase(String) boolean
             +findUsuariosBySearch(String) List~Usuario~
             +findAllBySearch(String) List~Usuario~
-            +findByPassword(String) Optional~Usuario~
             +findByUserId(Long) Optional~Usuario~
             +findByGoogleMailAndActivo(String, Byte) Optional~Usuario~
             +save(Usuario) Usuario
@@ -50,7 +49,6 @@ classDiagram
     namespace application {
         class UsuarioService {
             -FindUsuarioByLoginUseCase findUsuarioByLoginUseCase
-            -FindUsuarioByPasswordUseCase findUsuarioByPasswordUseCase
             -CreateUsuarioUseCase createUsuarioUseCase
             -UpdateUsuarioUseCase updateUsuarioUseCase
             -UpdateLastLogUseCase updateLastLogUseCase
@@ -66,7 +64,6 @@ classDiagram
             +findByUserId(Long) Optional~Usuario~
             +search(String) List~Usuario~
             +searchTodos(String) List~Usuario~
-            +findByPassword(String) Usuario
             +sugerirLogin(String, String) String
             +add(Usuario) Usuario
             +update(Usuario, Long) Usuario
@@ -83,7 +80,6 @@ classDiagram
             class CreateUsuarioUseCaseImpl
             class FindUsuarioByGoogleMailUseCaseImpl
             class FindUsuarioByLoginUseCaseImpl
-            class FindUsuarioByPasswordUseCaseImpl
             class UpdateLastLogUseCaseImpl
             class UpdateUsuarioUseCaseImpl
             class GetUsuarioByIdUseCaseImpl
@@ -99,7 +95,6 @@ classDiagram
         class CreateUsuarioUseCase { << interface >> }
         class FindUsuarioByGoogleMailUseCase { << interface >> }
         class FindUsuarioByLoginUseCase { << interface >> }
-        class FindUsuarioByPasswordUseCase { << interface >> }
         class UpdateLastLogUseCase { << interface >> }
         class UpdateUsuarioUseCase { << interface >> }
         class GetUsuarioByIdUseCase {
@@ -122,7 +117,6 @@ classDiagram
             << interface >>
             +findById(Long) Optional~Usuario~
             +findByLogin(String) Optional~Usuario~
-            +findByPassword(String) Optional~Usuario~
             +updateLastLog(Long, OffsetDateTime) void
             +updateCredentials(Long, String, String) void
         }
@@ -153,7 +147,6 @@ classDiagram
                 << JpaRepository >>
                 +findByLogin(String) Optional~UsuarioEntity~
                 +existsByLoginIgnoreCase(String) boolean
-                +findByPassword(String) Optional~UsuarioEntity~
                 +findByUserId(Long) Optional~UsuarioEntity~
                 +findUsuariosBySearch(String) List~UsuarioEntity~
                 +findAllBySearch(String) List~UsuarioEntity~
@@ -168,7 +161,6 @@ classDiagram
                 +existsByLoginIgnoreCase(String) boolean
                 +findUsuariosBySearch(String) List~Usuario~
                 +findAllBySearch(String) List~Usuario~
-                +findByPassword(String) Optional~Usuario~
                 +findByUserId(Long) Optional~Usuario~
                 +findByGoogleMailAndActivo(String, Byte) Optional~Usuario~
                 +save(Usuario) Usuario
@@ -180,6 +172,13 @@ classDiagram
                 +toDomainModel(UsuarioEntity) Usuario
                 +toEntity(Usuario) UsuarioEntity
                 +updateEntity(Usuario, UsuarioEntity) void
+            }
+    }
+    namespace security {
+            class PasswordHasher {
+                +encode(String) String
+                +matches(String, String) boolean
+                +needsRehash(String) boolean
             }
     }
     namespace infrastructure_web {
@@ -198,7 +197,6 @@ classDiagram
                 +updateConfiguracion(UsuarioConfiguracionRequest, Long) ResponseEntity~UsuarioResponse~
                 +updateEstado(Long, Integer) ResponseEntity~UsuarioResponse~
                 +resetPassword(UsuarioPasswordRequest, Long) ResponseEntity~UsuarioResponse~
-                +findByPassword(UsuarioRequest) ResponseEntity~UsuarioResponse~
                 +updateLastLog(Long) ResponseEntity~UsuarioResponse~
                 +findByGoogleMail(String) ResponseEntity~UsuarioResponse~
             }
@@ -292,7 +290,6 @@ classDiagram
     UsuarioService --> CreateUsuarioUseCase : uses
     UsuarioService --> FindUsuarioByGoogleMailUseCase : uses
     UsuarioService --> FindUsuarioByLoginUseCase : uses
-    UsuarioService --> FindUsuarioByPasswordUseCase : uses
     UsuarioService --> UpdateLastLogUseCase : uses
     UsuarioService --> UpdateUsuarioUseCase : uses
     UsuarioService --> GetUsuarioByIdUseCase : uses
@@ -308,7 +305,6 @@ classDiagram
     CreateUsuarioUseCaseImpl ..|> CreateUsuarioUseCase : implements
     FindUsuarioByGoogleMailUseCaseImpl ..|> FindUsuarioByGoogleMailUseCase : implements
     FindUsuarioByLoginUseCaseImpl ..|> FindUsuarioByLoginUseCase : implements
-    FindUsuarioByPasswordUseCaseImpl ..|> FindUsuarioByPasswordUseCase : implements
     UpdateLastLogUseCaseImpl ..|> UpdateLastLogUseCase : implements
     UpdateUsuarioUseCaseImpl ..|> UpdateUsuarioUseCase : implements
     GetUsuarioByIdUseCaseImpl ..|> GetUsuarioByIdUseCase : implements
@@ -322,7 +318,6 @@ classDiagram
     CreateUsuarioUseCaseImpl --> UsuarioRepository : uses
     FindUsuarioByGoogleMailUseCaseImpl --> UsuarioRepository : uses
     FindUsuarioByLoginUseCaseImpl --> UsuarioRepository : uses
-    FindUsuarioByPasswordUseCaseImpl --> UsuarioRepository : uses
     UpdateLastLogUseCaseImpl --> UsuarioRepository : uses
     UpdateUsuarioUseCaseImpl --> UsuarioRepository : uses
     GetUsuarioByIdUseCaseImpl --> UsuarioRepository : uses
@@ -350,4 +345,8 @@ classDiagram
     UsuarioDtoMapper --> UsuarioAltaRequest : maps
     UsuarioDtoMapper --> UsuarioResponse : maps
     UsuarioController --> LoginSugeridoResponse : returns
+    CreateUsuarioUseCaseImpl --> PasswordHasher : hashea Argon2id
+    UpdateUsuarioUseCaseImpl --> PasswordHasher : hashea Argon2id
+    ResetUsuarioPasswordUseCaseImpl --> PasswordHasher : hashea Argon2id
+    note for UsuarioController "v17.0.0: todo el controller exige @RequierePermiso administrador.usuarios.consultar o .administrar; se elimino PUT /password y findByPassword."
     note for JpaUsuarioRepository "Punto 2: busquedas LIKE dinamicas con Criteria en JpaUsuarioRepositoryCustomImpl; updateLastLog actualiza la entidad gestionada en vez de un UPDATE textual."

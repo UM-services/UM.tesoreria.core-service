@@ -126,6 +126,7 @@ public class AuditOutboxSender {
             ResponseEntity<String> response = restClient.post()
                     .uri(properties.getUrl() + "/api/tesoreria/auditoria/evento/lote")
                     .header("X-API-Key", properties.getApiKey())
+                    .header("X-Audit-Service", "tesoreria-core")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()

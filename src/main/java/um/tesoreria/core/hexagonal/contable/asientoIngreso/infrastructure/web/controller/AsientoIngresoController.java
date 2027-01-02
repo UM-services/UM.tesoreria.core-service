@@ -32,7 +32,7 @@ public class AsientoIngresoController {
     private final AsientoIngresoDtoMapper mapper;
 
     @GetMapping("/{fecha}/{tipoPagoId}")
-    @RequierePermiso("contable.asiento_ingreso.consultar")
+    @RequierePermiso(value = "contable.asiento_ingreso.consultar", permitirServicio = true)
     public ResponseEntity<AsientoIngresoResumenResponse> consultar(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer tipoPagoId) {
@@ -40,7 +40,7 @@ public class AsientoIngresoController {
     }
 
     @PostMapping("/{fecha}/{tipoPagoId}/regenerar")
-    @RequierePermiso("contable.asiento_ingreso.regenerar")
+    @RequierePermiso(value = "contable.asiento_ingreso.regenerar", permitirServicio = true)
     public ResponseEntity<AsientoIngresoResultadoResponse> regenerar(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer tipoPagoId) {
@@ -48,7 +48,7 @@ public class AsientoIngresoController {
     }
 
     @PostMapping("/masivo/{fechaDesde}/{fechaHasta}")
-    @RequierePermiso("contable.asiento_ingreso.masivo")
+    @RequierePermiso(value = "contable.asiento_ingreso.masivo", permitirServicio = true)
     public ResponseEntity<AsientoIngresoJobResponse> iniciarMasivo(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaDesde,
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fechaHasta,
@@ -58,13 +58,13 @@ public class AsientoIngresoController {
     }
 
     @GetMapping("/masivo/{jobId}")
-    @RequierePermiso("contable.asiento_ingreso.consultar")
+    @RequierePermiso(value = "contable.asiento_ingreso.consultar", permitirServicio = true)
     public ResponseEntity<AsientoIngresoJobDetalleResponse> consultarJob(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(service.consultarJob(jobId)));
     }
 
     @PostMapping("/masivo/{jobId}/cancelar")
-    @RequierePermiso("contable.asiento_ingreso.masivo")
+    @RequierePermiso(value = "contable.asiento_ingreso.masivo", permitirServicio = true)
     public ResponseEntity<AsientoIngresoJobResponse> cancelarJob(@PathVariable Long jobId) {
         return ResponseEntity.ok(mapper.toResponse(service.cancelarJob(jobId)));
     }

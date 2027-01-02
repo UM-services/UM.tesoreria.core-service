@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.coeficienteInflacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,22 +25,26 @@ public class CoeficienteInflacionController {
     private final CoeficienteInflacionUseCase service;
     private final CoeficienteInflacionDtoMapper mapper;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<CoeficienteInflacionResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/unique/{anho}/{mes}")
     public ResponseEntity<CoeficienteInflacionResponse> findByUnique(@PathVariable Integer anho,
                                                                      @PathVariable Integer mes) {
         return ResponseEntity.ok(mapper.toResponse(service.findByUnique(anho, mes)));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<CoeficienteInflacionResponse> add(@RequestBody CoeficienteInflacionRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.add(mapper.toDomain(request))));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PutMapping("/{coeficienteinflacionId}")
     public ResponseEntity<CoeficienteInflacionResponse> update(
             @RequestBody CoeficienteInflacionRequest request,

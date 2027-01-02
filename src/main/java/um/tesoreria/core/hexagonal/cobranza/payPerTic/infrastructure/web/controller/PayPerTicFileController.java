@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.cobranza.payPerTic.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,6 +28,7 @@ public class PayPerTicFileController {
 
     private final PayPerTicFileUseCase service;
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @GetMapping("/generate/{filename_return}/{desde}/{hasta}")
     public ResponseEntity<Resource> generate(@PathVariable String filename_return,
                                              @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime desde,
@@ -35,6 +37,7 @@ public class PayPerTicFileController {
         return generateFile(service.generate(desde, hasta), filename_return);
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.importar", permitirServicio = true)
     @PostMapping("/upload")
     public ResponseEntity<Void> upload(@RequestBody PayPerTicFileRequest fileinfo) {
         service.upload(fileinfo.filename(), fileinfo.base64());

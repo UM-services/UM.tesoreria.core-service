@@ -26,6 +26,7 @@ public class ContratoFacturaController {
     private final ContratoFacturaUseCase service;
     private final ContratoFacturaDtoMapper mapper;
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/pendientefacultad/{facultadId}/{geograficaId}")
     public ResponseEntity<List<ContratoFacturaResponse>> findAllPendienteByFacultad(@PathVariable Integer facultadId,
             @PathVariable Integer geograficaId) {
@@ -33,6 +34,7 @@ public class ContratoFacturaController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/pendientepersona/{personaId}/{documentoId}")
     public ResponseEntity<List<ContratoFacturaResponse>> findAllPendienteByPersona(@PathVariable BigDecimal personaId,
             @PathVariable Integer documentoId) {
@@ -40,6 +42,7 @@ public class ContratoFacturaController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/excluidopersona/{personaId}/{documentoId}")
     public ResponseEntity<List<ContratoFacturaResponse>> findAllExcluidoByPersona(@PathVariable BigDecimal personaId,
             @PathVariable Integer documentoId) {
@@ -47,13 +50,14 @@ public class ContratoFacturaController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/contrato/{contratoId}")
     public ResponseEntity<List<ContratoFacturaResponse>> findAllByContrato(@PathVariable Long contratoId) {
         return ResponseEntity.ok(service.findAllByContrato(contratoId).stream().map(mapper::toResponse).toList());
     }
 
     @GetMapping("/envios/{desde}/{hasta}")
-    @RequierePermiso("contratados.factura.consultar")
+    @RequierePermiso(value = "contratados.factura.consultar", permitirServicio = true)
     public ResponseEntity<List<ContratoEnvioResumen>> findAllEnvios(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde,
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime hasta) {
@@ -63,13 +67,14 @@ public class ContratoFacturaController {
     }
 
     @GetMapping("/envio/{fecha}/{envio}")
-    @RequierePermiso("contratados.factura.consultar")
+    @RequierePermiso(value = "contratados.factura.consultar", permitirServicio = true)
     public ResponseEntity<List<ContratoFacturaResponse>> findAllByEnvio(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer envio) {
         return ResponseEntity.ok(service.findAllByEnvio(fecha, envio).stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/{contratofacturaId}")
     public ResponseEntity<ContratoFacturaResponse> findByContratofacturaId(@PathVariable Long contratofacturaId) {
         try {
@@ -79,6 +84,7 @@ public class ContratoFacturaController {
         }
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/persona/{personaId}/{documentoId}")
     public ResponseEntity<ContratoFacturaResponse> findLastByPersona(@PathVariable BigDecimal personaId,
             @PathVariable Integer documentoId) {
@@ -89,11 +95,13 @@ public class ContratoFacturaController {
         }
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ContratoFacturaResponse> add(@RequestBody ContratoFacturaRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.add(mapper.toDomain(request))));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PutMapping("/{contratofacturaId}")
     public ResponseEntity<ContratoFacturaResponse> update(@RequestBody ContratoFacturaRequest request,
             @PathVariable Long contratofacturaId) {

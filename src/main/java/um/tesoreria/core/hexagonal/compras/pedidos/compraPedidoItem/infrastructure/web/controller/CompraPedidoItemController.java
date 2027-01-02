@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraPedidoItem.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,7 @@ public class CompraPedidoItemController {
     private final CompraPedidoItemService compraPedidoItemService;
     private final CompraPedidoItemDtoMapper compraPedidoItemDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/pedido/{compraPedidoId}")
     public ResponseEntity<List<CompraPedidoItemResponse>> findByPedido(@PathVariable Integer compraPedidoId) {
         List<CompraPedidoItemResponse> responses = compraPedidoItemService.getByPedido(compraPedidoId).stream()

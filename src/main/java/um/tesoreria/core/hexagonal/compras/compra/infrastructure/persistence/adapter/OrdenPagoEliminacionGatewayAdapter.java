@@ -2,7 +2,6 @@ package um.tesoreria.core.hexagonal.compras.compra.infrastructure.persistence.ad
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import um.tesoreria.core.configuration.security.SedeAccessValidator;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientoByIdUseCase;
 import um.tesoreria.core.hexagonal.compras.proveedorMovimiento.domain.ports.in.GetProveedorMovimientosEliminablesUseCase;
@@ -47,7 +46,6 @@ public class OrdenPagoEliminacionGatewayAdapter implements OrdenPagoEliminacionG
     private final ExistsByProveedorMovimientoReferenciaUseCase existsByProveedorMovimientoReferenciaUseCase;
     private final GetEjercicioByIdUseCase getEjercicioByIdUseCase;
     private final GetEjercicioByFechaUseCase getEjercicioByFechaUseCase;
-    private final SedeAccessValidator sedeAccessValidator;
 
     @Override
     public void bloquear(Long ordenPagoId) {
@@ -145,16 +143,6 @@ public class OrdenPagoEliminacionGatewayAdapter implements OrdenPagoEliminacionG
     public Optional<EjercicioData> findEjercicioByFecha(OffsetDateTime fecha) {
         return getEjercicioByFechaUseCase.getEjercicioByFecha(fecha.toLocalDate())
                 .map(e -> new EjercicioData(e.getEjercicioId(), bloqueado(e.getBloqueado())));
-    }
-
-    @Override
-    public Integer resolverGeografica(Long userId) {
-        return sedeAccessValidator.resolverGeografica(userId, null);
-    }
-
-    @Override
-    public void validarGeografica(Long userId, Integer geograficaId) {
-        sedeAccessValidator.validarGeografica(userId, geograficaId);
     }
 
     private static boolean bloqueado(Byte bloqueado) {

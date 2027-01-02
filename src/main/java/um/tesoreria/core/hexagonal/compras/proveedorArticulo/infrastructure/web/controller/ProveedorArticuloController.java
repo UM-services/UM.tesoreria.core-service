@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedorArticulo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +22,7 @@ public class ProveedorArticuloController {
     private final ProveedorArticuloService service;
     private final ProveedorArticuloDtoMapper mapper;
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/movimiento/")
     public ResponseEntity<List<ProveedorArticuloResponse>> findAllByProveedorMovimientoIds(
             @RequestBody ProveedorArticuloAsignableRequest request) {

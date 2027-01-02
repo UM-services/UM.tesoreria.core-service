@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.contable.balance.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,6 +43,7 @@ public class BalanceController {
     private final MayorConsultaService mayorConsultaService;
     private final SumasSaldosService sumasSaldosService;
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/sumasysaldos/{desde}/{hasta}")
     public ResponseEntity<Resource> makeSumasSaldos2(
             @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime desde,
@@ -49,16 +51,19 @@ public class BalanceController {
         return excel(service.makeSumasSaldos(desde, hasta), "sumas_y_saldos.xlsx");
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/sumasysaldos/consulta")
     public ResponseEntity<SumasSaldosResponse> consultarSumasSaldos(@RequestBody SumasSaldosRequest request) {
         return ResponseEntity.ok(sumasSaldosService.consultar(request));
     }
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/mayor/consulta")
     public ResponseEntity<MayorConsultaResponse> consultarMayor(@RequestBody MayorConsultaRequest request) {
         return ResponseEntity.ok(mayorConsultaService.consultar(request));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/mayor/{numeroCuenta}/{desde}/{hasta}")
     public ResponseEntity<Resource> makeMayor(@PathVariable BigDecimal numeroCuenta,
                                               @PathVariable @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime desde,

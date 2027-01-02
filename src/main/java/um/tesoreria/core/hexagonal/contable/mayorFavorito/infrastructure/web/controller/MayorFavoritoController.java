@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.mayorFavorito.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -40,12 +41,14 @@ public class MayorFavoritoController {
     private final DeleteMayorFavoritoUseCase deleteUseCase;
     private final MayorFavoritoDtoMapper mapper;
 
+    @RequierePermiso(value = "contable.mayor.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<MayorFavoritoResponse>> listar(
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long usuarioId) {
         return ResponseEntity.ok(listUseCase.listar(identidad(usuarioId)).stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "contable.mayor.consultar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<MayorFavoritoResponse> crear(
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long usuarioId,
@@ -64,6 +67,7 @@ public class MayorFavoritoController {
         }
     }
 
+    @RequierePermiso(value = "contable.mayor.consultar", permitirServicio = true)
     @DeleteMapping("/{favoritoId}")
     public ResponseEntity<Void> eliminar(
             @RequestHeader(name = RequierePermisoInterceptor.USER_ID_HEADER, required = false) Long usuarioId,

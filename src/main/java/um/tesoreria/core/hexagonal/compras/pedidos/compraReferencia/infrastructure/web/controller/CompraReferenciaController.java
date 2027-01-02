@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraReferencia.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ public class CompraReferenciaController {
     private final CompraReferenciaService compraReferenciaService;
     private final CompraReferenciaDtoMapper compraReferenciaDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{ejercicioId}")
     public ResponseEntity<CompraReferenciaResponse> get(@PathVariable Integer ejercicioId) {
         return compraReferenciaService.getByEjercicioId(ejercicioId)
@@ -38,6 +40,7 @@ public class CompraReferenciaController {
                         "Referencia no encontrada para el ejercicio " + ejercicioId));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{ejercicioId}")
     public ResponseEntity<CompraReferenciaResponse> upsert(@PathVariable Integer ejercicioId,
                                                            @Valid @RequestBody CompraReferenciaRequest request) {

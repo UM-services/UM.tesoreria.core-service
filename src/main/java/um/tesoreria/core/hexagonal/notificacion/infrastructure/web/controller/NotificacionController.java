@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.notificacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,7 @@ public class NotificacionController {
     private final MailChequeraUseCase mailChequeraUseCase;
     private final NotificacionDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.notificacion.consultar", permitirServicio = true)
     @GetMapping("/notifyDeudorChequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<String> notifyDeudorChequera(@PathVariable Integer facultadId,
                                                       @PathVariable Integer tipoChequeraId,
@@ -30,6 +32,7 @@ public class NotificacionController {
                 .body(mailChequeraUseCase.notificaDeudorChequera(facultadId, tipoChequeraId, chequeraSerieId));
     }
 
+    @RequierePermiso(value = "sistema.notificacion.consultar", permitirServicio = true)
     @GetMapping("/notaDeudorChequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<String> notaDeudorChequera(@PathVariable Integer facultadId,
                                                     @PathVariable Integer tipoChequeraId,
@@ -38,6 +41,7 @@ public class NotificacionController {
                 .body(mailChequeraUseCase.notaDeudorChequera(facultadId, tipoChequeraId, chequeraSerieId));
     }
 
+    @RequierePermiso(value = "sistema.notificacion.administrar", permitirServicio = true)
     @PostMapping("/deudorSuspendido")
     public ResponseEntity<String> notifyDeudorSuspendido(
             @RequestBody PersonaSuspendidoNotificacionRequest personaSuspendido) {
@@ -45,6 +49,7 @@ public class NotificacionController {
                 .body(service.notifyDeudorSuspendido(mapper.toDomain(personaSuspendido)));
     }
 
+    @RequierePermiso(value = "sistema.notificacion.consultar", permitirServicio = true)
     @GetMapping("/pagoProveedor/{proveedorMovimientoId}")
     public ResponseEntity<String> notifyPagoProveedor(@PathVariable Long proveedorMovimientoId) {
         return ResponseEntity.accepted().body(service.notifyPagoProveedor(proveedorMovimientoId));

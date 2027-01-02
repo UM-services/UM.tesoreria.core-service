@@ -71,12 +71,16 @@ public interface ProveedorMovimientoRepository {
 
     List<ProveedorMovimiento> findAllByIdsSortedByFechaComprobanteDesc(List<Long> proveedorMovimientoIds);
 
-    List<ProveedorMovimientoOrdenPago> findOrdenesPago(OffsetDateTime fechaDesde,
-                                                       OffsetDateTime fechaHasta,
-                                                       OffsetDateTime desde,
-                                                       OffsetDateTime hastaExclusivo,
-                                                       Integer geograficaId,
-                                                       Integer proveedorId);
+    List<Long> findOrdenPagoIds(OffsetDateTime fechaDesde,
+                                OffsetDateTime fechaHasta,
+                                OffsetDateTime desde,
+                                OffsetDateTime hastaExclusivo,
+                                Integer geograficaId,
+                                Integer proveedorId);
+
+    List<ProveedorMovimientoOrdenPago> findOrdenesPago(List<Long> proveedorMovimientoIds,
+                                                       String texto,
+                                                       List<Long> idsPorTitular);
 
     Optional<ProveedorMovimientoOrdenPago> findOrdenPagoById(Long proveedorMovimientoId);
 

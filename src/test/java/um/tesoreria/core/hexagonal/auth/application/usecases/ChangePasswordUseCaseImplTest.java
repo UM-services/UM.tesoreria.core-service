@@ -1,6 +1,5 @@
 package um.tesoreria.core.hexagonal.auth.application.usecases;
 
-import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,12 +8,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import um.tesoreria.core.hexagonal.auth.domain.model.UsuarioAuth;
 import um.tesoreria.core.hexagonal.auth.domain.ports.out.UsuarioAuthRepository;
+import um.tesoreria.core.security.PasswordHasher;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -22,6 +21,9 @@ class ChangePasswordUseCaseImplTest {
 
     @Mock
     private UsuarioAuthRepository usuarioAuthRepository;
+
+    @Mock
+    private PasswordHasher passwordHasher;
 
     @InjectMocks
     private ChangePasswordUseCaseImpl useCase;
@@ -33,7 +35,7 @@ class ChangePasswordUseCaseImplTest {
         usuario = new UsuarioAuth();
         usuario.setUserId(10L);
         usuario.setLogin("operador1");
-        usuario.setPassword(DigestUtils.sha256Hex("claveVieja123"));
+        usuario.setPassword("argon2id-actual");
         usuario.setNombre("Operador Uno");
         usuario.setActivo((byte) 1);
         usuario.setDebeCambiarClave((byte) 1);
@@ -44,6 +46,7 @@ class ChangePasswordUseCaseImplTest {
         assertThatThrownBy(() -> useCase.changePassword(10L, "operador1", "claveVieja123", "", "", "Operador Uno"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("ERROR: Falta CLAVE . . .");
+        verifyNoInteractions(usuarioAuthRepository, passwordHasher);
     }
 
     @Test
@@ -66,6 +69,7 @@ class ChangePasswordUseCaseImplTest {
     @Test
     void changePassword_whenCurrentPasswordIncorrect_throwsException() {
         when(usuarioAuthRepository.findById(10L)).thenReturn(Optional.of(usuario));
+        when(passwordHasher.matches("claveIncorrecta", "argon2id-actual")).thenReturn(false);
 
         assertThatThrownBy(() -> useCase.changePassword(10L, "operador1", "claveIncorrecta", "nueva123", "nueva123", "Operador"))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -73,46 +77,29 @@ class ChangePasswordUseCaseImplTest {
     }
 
     @Test
-    void changePassword_whenNewPasswordAlreadyUsedByAnotherUser_throwsException() {
-        when(usuarioAuthRepository.findById(10L)).thenReturn(Optional.of(usuario));
-
-        UsuarioAuth otroUsuario = new UsuarioAuth();
-        otroUsuario.setUserId(20L);
-        otroUsuario.setLogin("otroUser");
-
-        String newHash = DigestUtils.sha256Hex("claveComun");
-        when(usuarioAuthRepository.findByPassword(newHash)).thenReturn(Optional.of(otroUsuario));
-
-        assertThatThrownBy(() -> useCase.changePassword(10L, "operador1", "claveVieja123", "claveComun", "claveComun", "Operador"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("ERROR: Clave NO Válida");
-    }
-
-    @Test
     void changePassword_successfulUpdate() {
         when(usuarioAuthRepository.findById(10L)).thenReturn(Optional.of(usuario));
-        String newHash = DigestUtils.sha256Hex("nuevaClaveSegura123");
-        when(usuarioAuthRepository.findByPassword(newHash)).thenReturn(Optional.empty());
+        when(passwordHasher.matches("claveVieja123", "argon2id-actual")).thenReturn(true);
+        when(passwordHasher.encode("nuevaClaveSegura123")).thenReturn("argon2id-nuevo");
 
         UsuarioAuth result = useCase.changePassword(10L, "operador1", "claveVieja123", "nuevaClaveSegura123", "nuevaClaveSegura123", "Operador Renombrado");
 
         assertThat(result).isNotNull();
-        assertThat(result.getPassword()).isEqualTo(newHash);
+        assertThat(result.getPassword()).isEqualTo("argon2id-nuevo");
         assertThat(result.getNombre()).isEqualTo("Operador Renombrado");
-        // al cambiar su propia clave, se limpia el cambio forzado
         assertThat(result.getDebeCambiarClave()).isEqualTo((byte) 0);
-        verify(usuarioAuthRepository).updateCredentials(10L, newHash, "Operador Renombrado");
+        verify(usuarioAuthRepository).updateCredentials(10L, "argon2id-nuevo", "Operador Renombrado");
     }
 
     @Test
     void changePassword_withoutNombre_passesNullNombre() {
         when(usuarioAuthRepository.findById(10L)).thenReturn(Optional.of(usuario));
-        String newHash = DigestUtils.sha256Hex("nuevaClaveSegura123");
-        when(usuarioAuthRepository.findByPassword(newHash)).thenReturn(Optional.empty());
+        when(passwordHasher.matches("claveVieja123", "argon2id-actual")).thenReturn(true);
+        when(passwordHasher.encode("nuevaClaveSegura123")).thenReturn("argon2id-nuevo");
 
         UsuarioAuth result = useCase.changePassword(10L, "operador1", "claveVieja123", "nuevaClaveSegura123", "nuevaClaveSegura123", "  ");
 
         assertThat(result.getNombre()).isEqualTo("Operador Uno");
-        verify(usuarioAuthRepository).updateCredentials(10L, newHash, null);
+        verify(usuarioAuthRepository).updateCredentials(10L, "argon2id-nuevo", null);
     }
 }

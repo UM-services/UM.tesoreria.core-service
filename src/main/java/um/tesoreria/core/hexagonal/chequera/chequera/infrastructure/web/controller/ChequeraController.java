@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.chequera.chequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -48,6 +49,7 @@ public class ChequeraController {
     private final FormulariosToPdfService formularioToPdfService;
     private final ChequeraDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @DeleteMapping("/delete/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{usuarioId}")
     public ResponseEntity<Void> deleteByChequera(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                  @PathVariable Long chequeraSerieId, @PathVariable String usuarioId) {
@@ -55,6 +57,7 @@ public class ChequeraController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/sendChequera/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}/{copiaInformes}")
     public ResponseEntity<String> sendChequera(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId,
@@ -63,6 +66,7 @@ public class ChequeraController {
                 chequeraSerieId, alternativaId, copiaInformes, false, false));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/sendCuota/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}/{productoId}/{cuotaId}/{copiaInformes}")
     public ResponseEntity<String> sendCuota(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                             @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId,
@@ -72,11 +76,13 @@ public class ChequeraController {
                 chequeraSerieId, alternativaId, productoId, cuotaId, copiaInformes, true));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/notificaDeudor/{personaId}/{documentoId}")
     public ResponseEntity<String> notificaDeudor(@PathVariable BigDecimal personaId, @PathVariable Integer documentoId) {
         return ResponseEntity.accepted().body(mailChequeraService.notificaDeudor(personaId, documentoId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/generatePdf/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<Resource> generatePdf(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                 @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId) throws FileNotFoundException {
@@ -93,6 +99,7 @@ public class ChequeraController {
                 .contentType(MediaType.APPLICATION_OCTET_STREAM).body(resource);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/generateCuotaPdf/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}/{productoId}/{cuotaId}")
     public ResponseEntity<Resource> generateCuotaPdf(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                                      @PathVariable Long chequeraSerieId, @PathVariable Integer alternativaId,
@@ -110,6 +117,7 @@ public class ChequeraController {
                 .contentType(MediaType.APPLICATION_OCTET_STREAM).body(resource);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/extendDebito/{facultadId}/{tipoChequeraId}/{chequeraSerieId}")
     public ResponseEntity<Void> extendDebito(@PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
                                              @PathVariable Long chequeraSerieId) {
@@ -117,12 +125,14 @@ public class ChequeraController {
         return ResponseEntity.noContent().build();
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/track/{chequeraId}")
     public ResponseEntity<Void> track(@PathVariable Long chequeraId) {
         service.track(chequeraId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/spoter/{updateMailPersonal}/{responseSinEnvio}")
     public ResponseEntity<SpoterDataResponse> sendChequeraPreSpoter(
             @RequestBody SpoterDataDto spoterData, @PathVariable Boolean updateMailPersonal,
@@ -138,6 +148,7 @@ public class ChequeraController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/spoter/{personaId}/{documentoId}/{facultadId}/{geograficaId}/{lectivoId}")
     public ResponseEntity<SpoterDataDto> findOne(@PathVariable BigDecimal personaId, @PathVariable Integer documentoId,
                                                  @PathVariable Integer facultadId, @PathVariable Integer geograficaId,
@@ -149,6 +160,7 @@ public class ChequeraController {
         return ResponseEntity.ok(mapper.toSpoterDataDto(spoterData.get()));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/lastPre/{facultadId}/{personaId}/{documentoId}")
     public ResponseEntity<PreuniversitarioData> lastPreData(@PathVariable Integer facultadId,
                                                             @PathVariable BigDecimal personaId,
@@ -161,6 +173,7 @@ public class ChequeraController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/cuotas/pagos/{facultadId}/{tipoChequeraId}/{chequeraSerieId}/{alternativaId}")
     public ResponseEntity<List<ChequeraCuotaPagosDto>> findAllCuotaPagosByChequera(
             @PathVariable Integer facultadId, @PathVariable Integer tipoChequeraId,
@@ -169,6 +182,7 @@ public class ChequeraController {
                 alternativaId).stream().map(mapper::toCuotaPagosDto).toList());
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/status/{personaId}/facultad/{facultadId}")
     public ResponseEntity<ChequeraDetailDto> constructStatusFromChequera(@PathVariable BigDecimal personaId,
                                                                          @PathVariable Integer facultadId) {

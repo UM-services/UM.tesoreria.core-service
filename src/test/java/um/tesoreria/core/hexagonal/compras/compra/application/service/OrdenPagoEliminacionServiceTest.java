@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import um.tesoreria.core.hexagonal.compras.compra.application.exception.OrdenPagoNoEliminableException;
 import um.tesoreria.core.hexagonal.compras.compra.application.exception.OrdenPagoNoEncontradaException;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway;
+import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionSedePort;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.AplicacionData;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.BancoData;
 import um.tesoreria.core.hexagonal.compras.compra.domain.ports.out.OrdenPagoEliminacionGateway.EjercicioData;
@@ -42,13 +43,15 @@ class OrdenPagoEliminacionServiceTest {
     @Mock
     private OrdenPagoEliminacionGateway gateway;
     @Mock
+    private OrdenPagoEliminacionSedePort sedePort;
+    @Mock
     private CompraService compraService;
 
     private OrdenPagoEliminacionService service;
 
     @BeforeEach
     void setUp() {
-        service = new OrdenPagoEliminacionService(gateway, compraService);
+        service = new OrdenPagoEliminacionService(gateway, sedePort, compraService);
     }
 
     private static MovimientoData orden(Long id, Integer prefijo, OffsetDateTime anulada, Integer geografica) {
@@ -120,7 +123,7 @@ class OrdenPagoEliminacionServiceTest {
         orden.verify(gateway).bloquear(7L);
         orden.verify(gateway).findMovimiento(7L);
         orden.verify(compraService).deleteComprobante(7L);
-        verify(gateway).validarGeografica(5L, 1);
+        verify(sedePort).validarGeografica(5L, 1);
     }
 
     @Test
@@ -390,7 +393,7 @@ class OrdenPagoEliminacionServiceTest {
     void unaSedeAjenaSeRechazaSinBorrarNada() {
         when(gateway.findMovimiento(28L)).thenReturn(Optional.of(orden(28L, 2019, FECHA, 2)));
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "sede ajena"))
-                .when(gateway).validarGeografica(5L, 2);
+                .when(sedePort).validarGeografica(5L, 2);
 
         assertThatThrownBy(() -> service.eliminar(28L, 5L)).isInstanceOf(ResponseStatusException.class);
         sinEfectos();
@@ -400,7 +403,7 @@ class OrdenPagoEliminacionServiceTest {
     void laListaSoloTraeAnuladasSinRepetirYMarcaElEjercicioBloqueado() {
         MovimientoData anulada = orden(30L, 2019, FECHA, 1);
         MovimientoData vigenteSueldo = orden(31L, 2019, null, 1);
-        when(gateway.resolverGeografica(5L)).thenReturn(null);
+        when(sedePort.resolverGeografica(5L)).thenReturn(null);
         when(gateway.findEjercicio(2019)).thenReturn(Optional.of(new EjercicioData(2019, true)));
         when(gateway.findEliminables(2019)).thenReturn(List.of(anulada, vigenteSueldo, anulada));
 
@@ -413,7 +416,7 @@ class OrdenPagoEliminacionServiceTest {
 
     @Test
     void laListaSeFiltraPorLaSedeDelUsuario() {
-        when(gateway.resolverGeografica(5L)).thenReturn(1);
+        when(sedePort.resolverGeografica(5L)).thenReturn(1);
         when(gateway.findEjercicio(2019)).thenReturn(Optional.of(new EjercicioData(2019, false)));
         when(gateway.findEliminables(2019)).thenReturn(List.of(orden(32L, 2019, FECHA, 1), orden(33L, 2019, FECHA, 2)));
 

@@ -22,7 +22,7 @@ class OrdenPagoEliminacionGatewayAdapterTest {
     private final LockProveedorPagosByProveedorMovimientoIdPagoUseCase lockPagos =
             mock(LockProveedorPagosByProveedorMovimientoIdPagoUseCase.class);
     private final OrdenPagoEliminacionGatewayAdapter adapter = new OrdenPagoEliminacionGatewayAdapter(lockMovimientos,
-            lockPagos, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            lockPagos, null, null, null, null, null, null, null, null, null, null, null, null);
 
     private static ProveedorPago aplicacion(long factura) {
         return new ProveedorPago(null, 1L, factura, BigDecimal.TEN, null, (byte) 0, null, null);

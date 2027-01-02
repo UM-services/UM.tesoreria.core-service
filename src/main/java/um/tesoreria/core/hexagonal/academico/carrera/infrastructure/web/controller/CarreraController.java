@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.academico.carrera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,16 +25,19 @@ public class CarreraController {
     private final CarreraService service;
     private final CarreraDtoMapper dtoMapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<CarreraResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/facultad/{facultadId}")
     public ResponseEntity<List<CarreraResponse>> findAllByFacultadId(@PathVariable Integer facultadId) {
         return ResponseEntity.ok(service.findAllByFacultadId(facultadId).stream().map(dtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{uniqueId}")
     public ResponseEntity<CarreraResponse> findByUniqueId(@PathVariable Long uniqueId) {
         try {
@@ -43,6 +47,7 @@ public class CarreraController {
         }
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{planId}/{carreraId}")
     public ResponseEntity<CarreraResponse> findByFacultadIdAndPlanIdAndCarreraId(@PathVariable Integer facultadId,
             @PathVariable Integer planId, @PathVariable Integer carreraId) {

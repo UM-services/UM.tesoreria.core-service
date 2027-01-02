@@ -61,13 +61,13 @@ public class OrdenPagoController {
     }
 
     @PostMapping("/preview")
-    @RequierePermiso("pagos.orden_pago.crear")
+    @RequierePermiso(value = "pagos.orden_pago.crear", permitirServicio = true)
     public ResponseEntity<OrdenPagoPreviewResponse> preview(@RequestBody OrdenPagoRequest request) {
         return ResponseEntity.ok(mapper.toResponse(ordenPagoService.preview(mapper.toDomain(request))));
     }
 
     @PostMapping
-    @RequierePermiso("pagos.orden_pago.crear")
+    @RequierePermiso(value = "pagos.orden_pago.crear", permitirServicio = true)
     public ResponseEntity<OrdenPagoResponse> crear(@RequestBody OrdenPagoRequest request) {
         OrdenPagoResultado resultado = ordenPagoService.create(mapper.toDomain(request));
         if (Boolean.TRUE.equals(request.notificar())) {
@@ -78,7 +78,7 @@ public class OrdenPagoController {
     }
 
     @GetMapping("/{proveedorMovimientoId}")
-    @RequierePermiso("pagos.orden_pago.consultar")
+    @RequierePermiso(value = "pagos.orden_pago.consultar", permitirServicio = true)
     public ResponseEntity<OrdenPagoDetalleResponse> consultar(@PathVariable Long proveedorMovimientoId) {
         return ResponseEntity.ok(mapper.toResponse(ordenPagoService.findDetalle(proveedorMovimientoId)));
     }
