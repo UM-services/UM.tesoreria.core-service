@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.umhub.consulta.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +37,7 @@ public class ConsultaPersonaDeudaController {
     private final ConsultaDtoMapper dtoMapper;
 
     @Operation(summary = "Datos personales + domicilio/contacto por numero de documento (sin tipo)")
+    @RequierePermiso(value = "umhub.consultar", permitirServicio = true)
     @GetMapping("/persona/{numeroDocumento}")
     public ResponseEntity<ConsultaPersonaResponse> getPersona(@PathVariable String numeroDocumento) {
         ConsultaPersonaResponse response = service.findPersona(parseNumero(numeroDocumento))
@@ -45,6 +47,7 @@ public class ConsultaPersonaDeudaController {
     }
 
     @Operation(summary = "Detalle de deuda agregado por numero de documento (todos los tipos del mismo titular)")
+    @RequierePermiso(value = "umhub.consultar", permitirServicio = true)
     @GetMapping("/persona/{numeroDocumento}/deuda")
     public ResponseEntity<ConsultaDeudaResponse> getDeuda(@PathVariable String numeroDocumento,
             @RequestParam(name = "extended", defaultValue = "false") boolean extended) {

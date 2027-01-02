@@ -26,7 +26,7 @@ public class DeudorChequeraController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @GetMapping("/detalle/{facultadId}/{lectivoId}/{geograficaId}/{cuotas}/tipo/{tipoChequeraId}")
-    @RequierePermiso("chequeras.consultas.deudores")
+    @RequierePermiso(value = "chequeras.consultas.deudores", permitirServicio = true)
     public ResponseEntity<List<DeudorChequeraResponse>> detalle(@PathVariable Integer facultadId,
                                                                 @PathVariable Integer lectivoId,
                                                                 @PathVariable Integer geograficaId,

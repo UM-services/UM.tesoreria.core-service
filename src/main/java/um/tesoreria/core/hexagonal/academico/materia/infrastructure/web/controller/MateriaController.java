@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.academico.materia.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,16 +21,19 @@ public class MateriaController {
     private final MateriaService service;
     private final MateriaDtoMapper mapper;
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<MateriaResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping({"/facultad/{facultadId}", "/{facultadId}"})
     public ResponseEntity<List<MateriaResponse>> findAllByFacultadId(@PathVariable Integer facultadId) {
         return ResponseEntity.ok(service.findAllByFacultadId(facultadId).stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "sistema.catalogos.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{planId}/{materiaId}")
     public ResponseEntity<MateriaResponse> findByUnique(@PathVariable Integer facultadId,
                                                         @PathVariable Integer planId,

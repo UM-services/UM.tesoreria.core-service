@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraPedido.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,7 @@ public class CompraPedidoController {
     private final CompraPedidoService compraPedidoService;
     private final CompraPedidoDtoMapper compraPedidoDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping
     public ResponseEntity<List<CompraPedidoResponse>> findAll() {
         // Sin filtros: listado completo. Los filtros opcionales van por POST /search (cuerpo),
@@ -50,6 +52,7 @@ public class CompraPedidoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraPedidoId}")
     public ResponseEntity<CompraPedidoResponse> findById(@PathVariable Integer compraPedidoId) {
         return compraPedidoService.getById(compraPedidoId)
@@ -57,6 +60,7 @@ public class CompraPedidoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido de compra no encontrado"));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<CompraPedidoResponse>> search(@RequestBody CompraPedidoCriteriaRequest request) {
         CompraPedidoCriteria criteria = new CompraPedidoCriteria(request.getEstado(), request.getSolicitanteId(),
@@ -68,6 +72,7 @@ public class CompraPedidoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/numero/{numero}")
     public ResponseEntity<CompraPedidoResponse> findByNumero(@PathVariable String numero) {
         return compraPedidoService.getByNumero(numero)
@@ -75,6 +80,7 @@ public class CompraPedidoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido de compra no encontrado"));
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraPedidoResponse> create(@RequestBody CompraPedidoRequest request) {
         try {
@@ -86,6 +92,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PutMapping("/{compraPedidoId}")
     public ResponseEntity<CompraPedidoResponse> update(@PathVariable Integer compraPedidoId,
                                                        @RequestBody CompraPedidoRequest request) {
@@ -100,6 +107,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/enviar")
     public ResponseEntity<CompraPedidoResponse> enviar(@PathVariable Integer compraPedidoId,
                                                        @RequestBody(required = false) EnviarCompraPedidoRequest request) {
@@ -113,6 +121,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/aprobar")
     public ResponseEntity<CompraPedidoResponse> aprobar(@PathVariable Integer compraPedidoId,
                                                         @RequestBody AprobarCompraPedidoRequest request) {
@@ -126,6 +135,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/rechazar")
     public ResponseEntity<CompraPedidoResponse> rechazar(@PathVariable Integer compraPedidoId,
                                                          @RequestBody RechazarCompraPedidoRequest request) {
@@ -139,6 +149,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/descartar")
     public ResponseEntity<CompraPedidoResponse> descartar(@PathVariable Integer compraPedidoId,
                                                           @RequestBody DescartarCompraPedidoRequest request) {
@@ -152,6 +163,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/estimar")
     public ResponseEntity<CompraPedidoResponse> estimar(@PathVariable Integer compraPedidoId,
                                                         @RequestBody EstimarCompraPedidoRequest request) {
@@ -166,6 +178,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/autorizarPresupuesto")
     public ResponseEntity<CompraPedidoResponse> autorizarPresupuesto(@PathVariable Integer compraPedidoId,
                                                                      @RequestBody AutorizarPresupuestoCompraPedidoRequest request) {
@@ -179,6 +192,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/{compraPedidoId}/rechazarPresupuesto")
     public ResponseEntity<CompraPedidoResponse> rechazarPresupuesto(@PathVariable Integer compraPedidoId,
                                                                     @RequestBody RechazarPresupuestoCompraPedidoRequest request) {
@@ -192,6 +206,7 @@ public class CompraPedidoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{compraPedidoId}/cotizaciones-minimas")
     public ResponseEntity<CompraPedidoCotizacionesMinimasResponse> cotizacionesMinimas(
             @PathVariable Integer compraPedidoId) {

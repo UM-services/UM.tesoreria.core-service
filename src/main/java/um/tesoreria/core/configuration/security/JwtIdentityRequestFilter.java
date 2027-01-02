@@ -19,12 +19,11 @@ import java.util.List;
 /**
  * Resuelve la identidad del usuario desde el JWT de sesión ({@code Authorization: Bearer}).
  *
- * <p>El frontend ya envía el JWT y dejó de enviar {@code X-User-Id}. Para no romper los
- * controllers, interceptores y validadores que todavía leen {@code X-User-Id}, este filtro
- * envuelve la request y expone el {@code sub} del JWT como {@code X-User-Id}. Si hay un JWT
- * válido, ese valor tiene prioridad y pisa cualquier {@code X-User-Id} enviado por el cliente
- * (evita spoofing). Si no hay JWT válido (consumidores legacy/VB6 o llamadas internas), se
- * conserva el header original como fallback.</p>
+ * <p>El {@code sub} del JWT válido se expone como {@code X-User-Id} para los controllers y
+ * validadores que aún lo leen. Si no hay JWT válido la identidad queda <b>vacía</b>: los
+ * headers {@code X-User-Id}/{@code X-Usuario-Id} enviados por el cliente se ocultan y
+ * nunca se confían (no hay fallback a headers). El rechazo de requests anónimos (401) se
+ * completa en la cadena de seguridad de Spring (S3).</p>
  */
 @RequiredArgsConstructor
 public class JwtIdentityRequestFilter extends OncePerRequestFilter {
@@ -38,10 +37,6 @@ public class JwtIdentityRequestFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String userId = resolveUserId(request);
-        if (userId == null) {
-            filterChain.doFilter(request, response);
-            return;
-        }
         filterChain.doFilter(new JwtIdentityRequestWrapper(request, userId), response);
     }
 
@@ -75,7 +70,7 @@ public class JwtIdentityRequestFilter extends OncePerRequestFilter {
 
         @Override
         public String getHeader(String name) {
-            if (isUserIdHeader(name)) {
+            if (isIdentityHeader(name)) {
                 return userId;
             }
             return super.getHeader(name);
@@ -83,13 +78,15 @@ public class JwtIdentityRequestFilter extends OncePerRequestFilter {
 
         @Override
         public Enumeration<String> getHeaders(String name) {
-            if (isUserIdHeader(name)) {
-                return Collections.enumeration(List.of(userId));
+            if (isIdentityHeader(name)) {
+                return userId == null
+                        ? Collections.emptyEnumeration()
+                        : Collections.enumeration(List.of(userId));
             }
             return super.getHeaders(name);
         }
 
-        private boolean isUserIdHeader(String name) {
+        private boolean isIdentityHeader(String name) {
             return USER_ID_HEADER.equalsIgnoreCase(name) || LEGACY_USER_ID_HEADER.equalsIgnoreCase(name);
         }
     }

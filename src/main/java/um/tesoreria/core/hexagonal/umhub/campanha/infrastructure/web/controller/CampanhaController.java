@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.umhub.campanha.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ public class CampanhaController {
     private final CampanhaService campanhaService;
     private final CampanhaDtoMapper campanhaDtoMapper;
 
+    @RequierePermiso(value = "umhub.consultar", permitirServicio = true)
     @GetMapping("/{campanhaId}")
     public ResponseEntity<CampanhaResponse> findByCampanhaId(@PathVariable UUID campanhaId) {
         return campanhaService.getCampanhaById(campanhaId)
@@ -29,6 +31,7 @@ public class CampanhaController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "umhub.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<CampanhaResponse> add(@RequestBody CampanhaRequest request) {
         Campanha domain = campanhaDtoMapper.toDomain(request);
@@ -36,6 +39,7 @@ public class CampanhaController {
         return new ResponseEntity<>(campanhaDtoMapper.toResponse(created), HttpStatus.CREATED);
     }
 
+    @RequierePermiso(value = "umhub.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<CampanhaResponse>> getAll() {
         List<CampanhaResponse> responses = campanhaService.getAllCampanhas().stream()
@@ -44,6 +48,7 @@ public class CampanhaController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "umhub.administrar", permitirServicio = true)
     @PutMapping("/{campanhaId}")
     public ResponseEntity<CampanhaResponse> update(@PathVariable UUID campanhaId, @RequestBody CampanhaRequest request) {
         Campanha domain = campanhaDtoMapper.toDomain(request);
@@ -52,6 +57,7 @@ public class CampanhaController {
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
+    @RequierePermiso(value = "umhub.administrar", permitirServicio = true)
     @DeleteMapping("/{campanhaId}")
     public ResponseEntity<Void> delete(@PathVariable UUID campanhaId) {
         boolean deleted = campanhaService.deleteCampanha(campanhaId);

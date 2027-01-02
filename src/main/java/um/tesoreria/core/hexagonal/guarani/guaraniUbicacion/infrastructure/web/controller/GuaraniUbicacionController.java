@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.guarani.guaraniUbicacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class GuaraniUbicacionController {
     private final GuaraniUbicacionService guaraniUbicacionService;
     private final GuaraniUbicacionDtoMapper guaraniUbicacionDtoMapper;
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @GetMapping({"", "/"})
     public ResponseEntity<List<GuaraniUbicacionResponse>> findAll() {
         List<GuaraniUbicacionResponse> responses = guaraniUbicacionService.findAll().stream()
@@ -36,6 +38,7 @@ public class GuaraniUbicacionController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "guarani.catalogos.consultar", permitirServicio = true)
     @GetMapping("/{id}")
     public ResponseEntity<GuaraniUbicacionResponse> findById(@PathVariable Integer id) {
         try {
@@ -45,6 +48,7 @@ public class GuaraniUbicacionController {
         }
     }
 
+    @RequierePermiso(value = "guarani.ubicaciones.administrar", permitirServicio = true)
     @PostMapping({"", "/"})
     public ResponseEntity<GuaraniUbicacionResponse> add(@RequestBody GuaraniUbicacionRequest request) {
         try {
@@ -55,6 +59,7 @@ public class GuaraniUbicacionController {
         }
     }
 
+    @RequierePermiso(value = "guarani.ubicaciones.administrar", permitirServicio = true)
     @PutMapping("/{id}")
     public ResponseEntity<GuaraniUbicacionResponse> update(
             @PathVariable Integer id, @RequestBody GuaraniUbicacionRequest request) {
@@ -67,6 +72,7 @@ public class GuaraniUbicacionController {
         }
     }
 
+    @RequierePermiso(value = "guarani.ubicaciones.administrar", permitirServicio = true)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         try {

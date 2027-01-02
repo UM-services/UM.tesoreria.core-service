@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.tipoChequera.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,17 +23,20 @@ public class TipoChequeraSedeController {
 
     private final TipoChequeraSedeUseCase service;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<TipoChequeraSede>> findAll() {
         return ResponseEntity.ok(service.findAll());
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/sede/{geograficaId}/{modulo}")
     public ResponseEntity<List<TipoChequeraSede>> findAllByGeograficaId(@PathVariable Integer geograficaId,
                                                                         @PathVariable String modulo) {
         return ResponseEntity.ok(service.findAllByGeograficaId(geograficaId, modulo));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/lectivo/{lectivoId}/{facultadId}/{geograficaId}/{modulo}")
     public ResponseEntity<List<TipoChequeraSede>> findAllByGeograficaId(@PathVariable Integer lectivoId,
                                                                         @PathVariable Integer facultadId,
@@ -42,6 +46,7 @@ public class TipoChequeraSedeController {
                 modulo));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/persona/{personaId}/{documentoId}/{lectivoId}/{facultadId}")
     public ResponseEntity<List<TipoChequeraSede>> findAllByPersonaId(@PathVariable BigDecimal personaId,
                                                                      @PathVariable Integer documentoId,
@@ -50,12 +55,14 @@ public class TipoChequeraSedeController {
         return ResponseEntity.ok(service.findAllByPersonaId(personaId, documentoId, lectivoId, facultadId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/tablero/{lectivoId}/{geograficaId}")
     public ResponseEntity<List<TipoChequeraSede>> findAllByLectivoIdAndGeograficaId(@PathVariable Integer lectivoId,
                                                                                     @PathVariable Integer geograficaId) {
         return ResponseEntity.ok(service.findAllByLectivoIdAndGeograficaId(lectivoId, geograficaId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{tipoChequeraId}")
     public ResponseEntity<TipoChequeraSede> findByTipoChequeraId(@PathVariable Integer tipoChequeraId) {
         try {

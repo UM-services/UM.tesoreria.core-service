@@ -17,7 +17,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GuaraniFeignContractTest {
     @Configuration(proxyBeanMethods = false)
     @EnableFeignClients(clients = GuaraniCursadaClient.class)
-    static class Config {}
+    static class Config {
+        @org.springframework.context.annotation.Bean
+        um.tesoreria.core.configuration.security.ServiceTokenService serviceTokenService() {
+            var service = org.mockito.Mockito.mock(
+                    um.tesoreria.core.configuration.security.ServiceTokenService.class);
+            org.mockito.Mockito.when(service.emitForClient(
+                    org.mockito.ArgumentMatchers.anyString(),
+                    org.mockito.ArgumentMatchers.anyString())).thenReturn("test-service-token");
+            return service;
+        }
+    }
 
     // protects=el bean Feign real manda documento y año por la ruta B1 y decodifica su fixture;
     // fails_when=nombre, path, parámetros o conversor JSON no permiten consumir B1;

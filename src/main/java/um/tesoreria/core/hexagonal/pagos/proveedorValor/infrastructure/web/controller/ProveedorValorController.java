@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +24,7 @@ public class ProveedorValorController {
     private final GetProveedorMovimientoByIdUseCase getProveedorMovimientoByIdUseCase;
     private final ProveedorValorLegacyJsonMapper mapper;
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/proveedorMovimiento/{proveedorMovimientoId}")
     public ResponseEntity<List<Map<String, Object>>> findAllByProveedorMovimientoId(
             @PathVariable Long proveedorMovimientoId) {
@@ -30,11 +32,13 @@ public class ProveedorValorController {
                 .map(this::legacy).toList());
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/{proveedorValorId}")
     public ResponseEntity<Map<String, Object>> findByProveedorValorId(@PathVariable Long proveedorValorId) {
         return ResponseEntity.ok(legacy(service.findByProveedorValorId(proveedorValorId)));
     }
 
+    @RequierePermiso(value = "pagos.consultar", permitirServicio = true)
     @GetMapping("/valorMovimiento/{valorMovimientoId}")
     public ResponseEntity<Map<String, Object>> findByValorMovimientoId(@PathVariable Long valorMovimientoId) {
         return ResponseEntity.ok(legacy(service.findByValorMovimientoId(valorMovimientoId)));

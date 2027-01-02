@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.personaSuspendido.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ public class PersonaSuspendidoController {
     private final PersonaSuspendidoUseCase service;
     private final PersonaSuspendidoDtoMapper mapper;
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/sede/{facultadId}/{geograficaId}")
     public ResponseEntity<List<PersonaSuspendidoResponse>> findAllBySede(@PathVariable Integer facultadId,
                                                                          @PathVariable Integer geograficaId) {
@@ -35,6 +37,7 @@ public class PersonaSuspendidoController {
                 .map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/{personaSuspendidoId}")
     public ResponseEntity<PersonaSuspendidoResponse> findByPersonaSuspendidoId(
             @PathVariable Long personaSuspendidoId) {
@@ -45,6 +48,7 @@ public class PersonaSuspendidoController {
         }
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/unique/{personaId}/{documentoId}")
     public ResponseEntity<PersonaSuspendidoResponse> findByUnique(@PathVariable BigDecimal personaId,
                                                                   @PathVariable Integer documentoId) {
@@ -55,11 +59,13 @@ public class PersonaSuspendidoController {
         }
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<PersonaSuspendidoResponse> add(@RequestBody PersonaSuspendidoRequest personaSuspendido) {
         return ResponseEntity.ok(mapper.toResponse(service.add(mapper.toDomain(personaSuspendido))));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @DeleteMapping("/{personaSuspendidoId}")
     public ResponseEntity<Void> delete(@PathVariable Long personaSuspendidoId) {
         service.delete(personaSuspendidoId);

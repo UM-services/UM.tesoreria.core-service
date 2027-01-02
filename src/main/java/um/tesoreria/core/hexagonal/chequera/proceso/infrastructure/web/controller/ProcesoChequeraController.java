@@ -36,7 +36,7 @@ public class ProcesoChequeraController {
     private final ProcesoDtoMapper mapper;
 
     @PostMapping("/procesos")
-    @RequierePermiso("chequeras.proceso.ejecutar")
+    @RequierePermiso(value = "chequeras.proceso.ejecutar", permitirServicio = true)
     public ResponseEntity<List<ProcesoResponse>> iniciar(@RequestBody ProcesoRequest request,
                                                          HttpServletRequest http) {
         List<ProcesoResponse> procesos = useCase.iniciar(mapper.toFiltro(request), usuarioId(http))
@@ -45,31 +45,31 @@ public class ProcesoChequeraController {
     }
 
     @GetMapping("/procesos/pendientes")
-    @RequierePermiso("chequeras.proceso.consultar")
+    @RequierePermiso(value = "chequeras.proceso.consultar", permitirServicio = true)
     public ResponseEntity<List<ProcesoResponse>> pendientes() {
         return ResponseEntity.ok(useCase.pendientes().stream().map(mapper::toResponse).toList());
     }
 
     @GetMapping("/procesos/lectivo/{lectivoId}")
-    @RequierePermiso("chequeras.proceso.consultar")
+    @RequierePermiso(value = "chequeras.proceso.consultar", permitirServicio = true)
     public ResponseEntity<List<ProcesoResponse>> historial(@PathVariable Integer lectivoId) {
         return ResponseEntity.ok(useCase.historial(lectivoId).stream().map(mapper::toResponse).toList());
     }
 
     @GetMapping("/procesos/{procesoId}")
-    @RequierePermiso("chequeras.proceso.consultar")
+    @RequierePermiso(value = "chequeras.proceso.consultar", permitirServicio = true)
     public ResponseEntity<ProcesoDetalleResponse> consultar(@PathVariable Long procesoId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.consultar(procesoId)));
     }
 
     @PostMapping("/procesos/{procesoId}/cancelar")
-    @RequierePermiso("chequeras.proceso.ejecutar")
+    @RequierePermiso(value = "chequeras.proceso.ejecutar", permitirServicio = true)
     public ResponseEntity<ProcesoResponse> cancelar(@PathVariable Long procesoId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.cancelar(procesoId)));
     }
 
     @PostMapping("/procesos/{procesoId}/reanudar")
-    @RequierePermiso("chequeras.proceso.ejecutar")
+    @RequierePermiso(value = "chequeras.proceso.ejecutar", permitirServicio = true)
     public ResponseEntity<ProcesoResponse> reanudar(@PathVariable Long procesoId, HttpServletRequest http) {
         return ResponseEntity.ok(mapper.toResponse(useCase.reanudar(procesoId, usuarioId(http))));
     }

@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.proveedorMovimiento.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,7 @@ public class ProveedorMovimientoController {
     private final ProveedorMovimientoService service;
     private final ProveedorMovimientoDtoMapper proveedorMovimientoDtoMapper;
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/eliminables/{ejercicioId}")
     public ResponseEntity<List<ProveedorMovimientoResponse>> findAllEliminables(@PathVariable Integer ejercicioId) {
         List<ProveedorMovimientoResponse> responses = service.findAllEliminables(ejercicioId).stream()
@@ -39,6 +41,7 @@ public class ProveedorMovimientoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/asignables/{proveedorId}/{desde}/{hasta}/{geograficaId}/{todos}")
     public ResponseEntity<List<ProveedorMovimientoResponse>> findAllAsignables(
             @PathVariable Integer proveedorId,
@@ -52,6 +55,7 @@ public class ProveedorMovimientoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{proveedorMovimientoId}")
     public ResponseEntity<ProveedorMovimientoResponse> findByProveedorMovimientoId(@PathVariable Long proveedorMovimientoId) {
         try {
@@ -62,6 +66,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/proveedor/{proveedorId}/{desde}/{hasta}/{geograficaId}")
     public ResponseEntity<List<ProveedorMovimientoResumenResponse>> findAllByProveedorAndFechaRange(
             @PathVariable Integer proveedorId,
@@ -76,6 +81,7 @@ public class ProveedorMovimientoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{proveedorMovimientoId}/detalle")
     public ResponseEntity<ProveedorMovimientoDetalleResponse> findDetalle(
             @PathVariable Long proveedorMovimientoId) {
@@ -86,6 +92,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{proveedorMovimientoId}/impresion")
     public ResponseEntity<OrdenPagoImpresionResponse> findImpresion(@PathVariable Long proveedorMovimientoId) {
         try {
@@ -98,6 +105,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{proveedorMovimientoId}/impresion-compra")
     public ResponseEntity<CompraImpresionResponse> findImpresionCompra(@PathVariable Long proveedorMovimientoId) {
         try {
@@ -110,6 +118,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/ordenPago/{prefijo}/{numeroComprobante}")
     public ResponseEntity<ProveedorMovimientoResponse> findByOrdenPago(@PathVariable Integer prefijo,
                                                                        @PathVariable Long numeroComprobante) {
@@ -121,6 +130,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/lastOrdenPago/{prefijo}")
     public ResponseEntity<ProveedorMovimientoResponse> findLastOrdenPago(@PathVariable Integer prefijo) {
         try {
@@ -131,6 +141,7 @@ public class ProveedorMovimientoController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<ProveedorMovimientoResponse> add(@RequestBody ProveedorMovimientoRequest proveedorMovimientoRequest) {
         ProveedorMovimiento domain = proveedorMovimientoDtoMapper.toDomain(proveedorMovimientoRequest);

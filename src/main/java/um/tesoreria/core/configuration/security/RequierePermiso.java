@@ -27,4 +27,12 @@ public @interface RequierePermiso {
 
     /** Clave de catálogo requerida, p. ej. {@code pagos.reembolsos}. */
     String value();
+
+    /**
+     * Si es true, también admite llamadas autenticadas como servicio
+     * ({@code ROLE_SERVICE} vía token interno transitorio) para endpoints consumidos por
+     * otros servicios o tareas internas. Los endpoints administrativos/sensibles deben
+     * dejarlo en false (default).
+     */
+    boolean permitirServicio() default false;
 }

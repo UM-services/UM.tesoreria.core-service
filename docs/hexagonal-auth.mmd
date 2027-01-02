@@ -1,28 +1,38 @@
 ---
-title: Arquitectura Hexagonal - Módulo Auth (v16.0.6)
+title: Arquitectura Hexagonal - Módulo Auth (v17.0.0)
 ---
 flowchart TD
     subgraph Dominio ["Dominio (Domain)"]
         UA["UsuarioAuth<br/>Entidad de Dominio"]
+        RT["RefreshToken<br/>Sesión opaca con familia"]
         LUC["LoginUseCase<br/>Puerto de Entrada"]
         CPUC["ChangePasswordUseCase<br/>Puerto de Entrada"]
         UAR["UsuarioAuthRepository<br/>Puerto de Salida"]
+        RTR["RefreshTokenRepository<br/>Puerto de Salida"]
     end
 
     subgraph Aplicacion ["Aplicación (Application)"]
         AS["AuthService<br/>Servicio de Aplicación"]
-        LUCImpl["LoginUseCaseImpl<br/>Implementación de Caso de Uso"]
-        CPI["ChangePasswordUseCaseImpl<br/>Implementación de Caso de Uso"]
+        LUCImpl["LoginUseCaseImpl<br/>Verifica Argon2id/SHA-256 y rehash"]
+        CPI["ChangePasswordUseCaseImpl<br/>Actualiza clave a Argon2id"]
+        RTS["RefreshTokenService<br/>Emite, rota y revoca familias"]
+        RTE["RefreshTokenException"]
     end
 
     subgraph Infraestructura ["Infraestructura (Infrastructure)"]
-        AC["AuthController<br/>Adaptador Web"]
+        AC["AuthController<br/>login / refresh / logout / change-password / me"]
+        STC["ServiceTokenController<br/>POST auth/service-token"]
         JWKSC["JwksController<br/>GET auth/jwks"]
         ADM["AuthDtoMapper<br/>LoginResponse"]
-        JTS["JwtTokenService<br/>Emisión de claims"]
-        JC["JwtConfiguration<br/>RSA + JwtEncoder y JwtDecoder<br/>valida issuer y vigencia"]
+        JTS["JwtTokenService<br/>Access token 900 s"]
+        JC["JwtConfiguration<br/>RSA PEM / rotación / audiences"]
+        SECCFG["CoreSecurityConfig<br/>Resource Server stateless"]
         JIF["JwtIdentityRequestFilter<br/>expone sub como X-User-Id"]
+        STS["ServiceTokenService<br/>JWT de servicio por audiencia"]
+        PH["PasswordHasher<br/>Argon2id + rehash SHA-256"]
+        LAS["LoginAttemptService<br/>Rate limit por login"]
         JPA["JpaUsuarioAuthRepositoryAdapter<br/>Adaptador JPA"]
+        JRTA["JpaRefreshTokenRepositoryAdapter<br/>Adaptador JPA"]
         MAP["UsuarioAuthMapper<br/>Mapeo Entidad-Dominio"]
         DTO["LoginRequest y LoginResponse"]
         DTO2["ChangePasswordRequest<br/>DTO Web"]
@@ -32,59 +42,80 @@ flowchart TD
         JPAR["JpaRepository<br/>Spring Data"]
         UAC["UsuarioAuthUseCase<br/>Puerto público Usuarios"]
         GEO["GetGeograficaByIdUseCase<br/>Puerto público Geográfica"]
-        HASH["Apache Commons Codec<br/>SHA-256 Hashing"]
+        RTBL[("auth_refresh_token<br/>V460")]
         SEC["Spring Security OAuth2 JOSE<br/>Nimbus RS256"]
+        CRYPTO["Spring Security Crypto<br/>Argon2id"]
         ALC["Dependencia y Facultad<br/>Rol y UsuarioRol"]
         GW["Gateway y servicios<br/>Validación por JWKS"]
     end
 
-    %% Flujo de Dependencias
-    AC -->|usa| AS
+    AC -->|delega| AS
+    AC -->|emite cookie refresh| RTS
+    AC -->|bloquea intentos| LAS
+    AC -->|valida sub| JTS
     AS -->|usa| LUC
     AS -->|usa| CPUC
     AS -->|usa| UAR
 
     LUCImpl -->|implementa| LUC
     LUCImpl -->|depende| UAR
-    LUCImpl -->|usa| HASH
+    LUCImpl -->|verifica con| PH
     LUCImpl -->|valida| UA
 
     CPI -->|implementa| CPUC
     CPI -->|depende| UAR
-    CPI -->|usa| HASH
+    CPI -->|hashea con| PH
     CPI -->|valida| UA
+
+    RTS -->|implementa contrato| RTR
+    RTS -->|usa| RTE
+    RTS -->|persiste| JRTA
 
     UAR -->|implementa| JPA
     JPA -->|delega| UAC
     JPA -->|mapea| MAP
     UAC -->|persiste| JPAR
     JPA -->|gestiona| UA
+    RTR -->|implementa| JRTA
+    JRTA -->|persiste| RTBL
+    JRTA -->|mapea| RT
 
     AC -->|recibe| DTO
     AC -->|envía| DTO
     AC -->|recibe| DTO2
     AC -->|delega respuesta| ADM
-    AC -->|valida Bearer| SEC
-    ADM -->|emite token| JTS
+    ADM -->|emite access token| JTS
     ADM -->|construye| DTO
     ADM -->|resuelve sede| GEO
     JTS -->|codifica con JwtEncoder| JC
     JTS -->|resuelve alcance| ALC
     JC -->|implementa| SEC
-    JWKSC -->|publica clave pública| JC
+    JC -.->|valida issuer/audiencia| SECCFG
+    JWKSC -->|publica activa y anteriores| JC
     GW -->|consulta JWKS| JWKSC
     JIF -->|valida Bearer con| JC
     JIF -->|propaga identidad a| AC
+    STC -->|emite token| STS
+    STS -->|firma con JwtEncoder| JC
+    PH -->|usa| CRYPTO
+    SECCFG -->|protege todas las rutas| AC
+    SECCFG -->|protege todas las rutas| STC
 
     style UA fill:#e1f5fe
+    style RT fill:#e1f5fe
     style LUC fill:#f3e5f5
     style CPUC fill:#f3e5f5
     style UAR fill:#f3e5f5
+    style RTR fill:#f3e5f5
     style AS fill:#fff3e0
     style LUCImpl fill:#fff3e0
     style CPI fill:#fff3e0
+    style RTS fill:#fff3e0
+    style RTE fill:#fff3e0
     style AC fill:#e8f5e8
+    style STC fill:#e8f5e8
     style JPA fill:#e8f5e8
+    style JRTA fill:#e8f5e8
     style MAP fill:#fff8e1
     style DTO fill:#fff8e1
     style DTO2 fill:#fff8e1
@@ -92,9 +123,15 @@ flowchart TD
     style ADM fill:#e8f5e8
     style JTS fill:#e8f5e8
     style JC fill:#e8f5e8
+    style SECCFG fill:#e8f5e8
     style JIF fill:#e8f5e8
+    style STS fill:#e8f5e8
+    style PH fill:#e8f5e8
+    style LAS fill:#e8f5e8
     style UAC fill:#e8f5e8
     style GEO fill:#e8f5e8
     style SEC fill:#eceff1
+    style CRYPTO fill:#eceff1
     style ALC fill:#eceff1
     style GW fill:#eceff1
+    style RTBL fill:#eceff1

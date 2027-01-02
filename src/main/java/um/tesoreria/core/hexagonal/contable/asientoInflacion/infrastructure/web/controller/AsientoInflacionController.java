@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.asientoInflacion.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,12 +51,14 @@ public class AsientoInflacionController {
                 "message", ex.getMessage()));
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/resultado/{ejercicioId}")
     public ResponseEntity<Void> generateAsientoInflacionResultado(@PathVariable Integer ejercicioId) {
         service.generateAsientoInflacionResultado(ejercicioId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/bienesuso/{ejercicioId}")
     public ResponseEntity<Void> generateAsientoInflacionBienesUso(@PathVariable Integer ejercicioId) {
         service.generateAsientoInflacionBienesUso(ejercicioId);
@@ -63,6 +66,7 @@ public class AsientoInflacionController {
     }
 
     /** {@code variante}: {@code resultado} o {@code bienes-uso}. Calcula y graba en un solo paso. */
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/{ejercicioId}/{variante}")
     public ResponseEntity<AsientoInflacionResponse> generar(@PathVariable Integer ejercicioId,
                                                             @PathVariable String variante) {

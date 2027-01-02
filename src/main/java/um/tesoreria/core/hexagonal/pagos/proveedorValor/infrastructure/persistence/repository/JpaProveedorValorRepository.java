@@ -2,6 +2,7 @@ package um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persiste
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import um.tesoreria.core.hexagonal.pagos.proveedorValor.domain.model.ProveedorValorReferencia;
 import um.tesoreria.core.hexagonal.pagos.proveedorValor.infrastructure.persistence.entity.ProveedorValorEntity;
 
 import java.util.List;
@@ -12,7 +13,7 @@ public interface JpaProveedorValorRepository extends JpaRepository<ProveedorValo
 
     List<ProveedorValorEntity> findAllByProveedorMovimientoIdOrderByOrdenAsc(Long proveedorMovimientoId);
 
-    List<ProveedorValorEntity> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
+    List<ProveedorValorReferencia> findAllByProveedorMovimientoIdIn(List<Long> proveedorMovimientoIds);
 
     List<ProveedorValorEntity> findAllByValorMovimientoId(Long valorMovimientoId);
 

@@ -44,18 +44,6 @@ public class JpaUsuarioAuthRepositoryAdapter implements UsuarioAuthRepository {
     }
 
     @Override
-    public Optional<UsuarioAuth> findByPassword(String password) {
-        return usuarioAuthUseCase.findByPassword(password).map(usuario -> usuarioAuthMapper.toDomainModel(
-                new UsuarioAuthDatos(usuario.getUserId(), usuario.getLogin(), usuario.getPassword(),
-                        usuario.getNombre(), usuario.getDependenciaId(), usuario.getGeograficaId(),
-                        usuario.getImprimeChequera(), usuario.getNumeroOpManual(),
-                        usuario.getHabilitaOpEliminacion(), usuario.getEliminaChequera(),
-                        usuario.getModificaChequera(), usuario.getLastLog(), usuario.getGoogleMail(),
-                        usuario.getActivo(), usuario.getAdministrador(), usuario.getUsuarioExterno(),
-                        usuario.getDebeCambiarClave())));
-    }
-
-    @Override
     @Transactional
     public void updateLastLog(Long userId, OffsetDateTime lastLog) {
         usuarioAuthUseCase.updateLastLog(userId, lastLog);

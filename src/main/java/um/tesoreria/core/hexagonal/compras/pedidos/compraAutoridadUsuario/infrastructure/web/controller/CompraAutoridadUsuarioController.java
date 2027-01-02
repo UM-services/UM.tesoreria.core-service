@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.compras.pedidos.compraAutoridadUsuario.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class CompraAutoridadUsuarioController {
      * Asignaciones de todos los perfiles, con nombre/login del usuario, para mostrarlas en la
      * tabla de perfiles. El patrón literal tiene prioridad sobre {@code /{usuarioId}}.
      */
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/asignaciones")
     public ResponseEntity<List<CompraAutoridadUsuarioAsignacionResponse>> getAsignaciones() {
         return ResponseEntity.ok(compraAutoridadUsuarioService.getAsignaciones().stream()
@@ -44,12 +46,14 @@ public class CompraAutoridadUsuarioController {
                 .toList());
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/{usuarioId}")
     public ResponseEntity<CompraAutoridadUsuarioResponse> getPerfiles(@PathVariable Integer usuarioId) {
         return ResponseEntity.ok(compraAutoridadUsuarioDtoMapper.toResponse(
                 usuarioId, compraAutoridadUsuarioService.getPerfilIds(usuarioId)));
     }
 
+    @RequierePermiso(value = "compras.consultar", permitirServicio = true)
     @GetMapping("/limite/{usuarioId}/{ejercicioId}")
     public ResponseEntity<LimiteAutorizacionResponse> getLimite(@PathVariable Integer usuarioId,
                                                                 @PathVariable Integer ejercicioId) {
@@ -61,6 +65,7 @@ public class CompraAutoridadUsuarioController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @PostMapping
     public ResponseEntity<CompraAutoridadUsuarioResponse> asignar(@Valid @RequestBody CompraAutoridadUsuarioRequest request) {
         try {
@@ -73,6 +78,7 @@ public class CompraAutoridadUsuarioController {
         }
     }
 
+    @RequierePermiso(value = "compras.administrar", permitirServicio = true)
     @DeleteMapping("/{usuarioId}/{autoridadPerfilId}")
     public ResponseEntity<CompraAutoridadUsuarioResponse> quitar(@PathVariable Integer usuarioId,
                                                                  @PathVariable Long autoridadPerfilId) {

@@ -29,6 +29,18 @@ permisos:
     descripcion: "Administrar el catálogo de permisos, roles y solicitudes de acceso"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: administrador.usuarios.consultar
+    modulo: administrador
+    descripcion: "Consultar usuarios del sistema (búsqueda, perfil y sugerencia de login)"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: administrador.usuarios.administrar
+    modulo: administrador
+    descripcion: "Crear, modificar, habilitar/deshabilitar, resetear clave y asignar alcances de usuarios"
+    activo: true
+
   # --- Chequeras: flags legacy (puente administrador.panel / chequeras.*) ---
   - aplicacion: TESORERIA
     clave: chequeras.emision.individual
@@ -802,3 +814,219 @@ permisos:
     descripcion: "Calcular el tipo de arancel de grado por semestre"
     activo: true
 
+  - aplicacion: TESORERIA
+    clave: chequeras.administrar
+    modulo: chequeras
+    descripcion: "Administrar chequeras y operaciones de chequeras (escritura)"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: chequeras.consultar
+    modulo: chequeras
+    descripcion: "Consultar chequeras, cuotas, pagos y catálogos del módulo"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: chequeras.facturacionElectronica.administrar
+    modulo: chequeras
+    descripcion: "Administrar el envío/proceso de facturación electrónica de chequeras"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: compras.administrar
+    modulo: compras
+    descripcion: "Administrar artículos, proveedores, pedidos, cotizaciones y movimientos de compras"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: compras.consultar
+    modulo: compras
+    descripcion: "Consultar artículos, proveedores, pedidos, cotizaciones y movimientos de compras"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: contable.administrar
+    modulo: contable
+    descripcion: "Administrar ejercicios, cuentas, asientos y parámetros contables"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: contable.consultar
+    modulo: contable
+    descripcion: "Consultar cuentas, ejercicios, saldos y movimientos contables"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: contratados.administrar
+    modulo: contratados
+    descripcion: "Administrar contratos, contratados, ajustes, facturas y exclusiones"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: contratados.consultar
+    modulo: contratados
+    descripcion: "Consultar contratos, contratados, ajustes, facturas y exclusiones"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: pagos.administrar
+    modulo: pagos
+    descripcion: "Administrar pagos, entregas, tipos de pago y valores"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: pagos.consultar
+    modulo: pagos
+    descripcion: "Consultar pagos, entregas, tipos de pago y valores"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: pagos.mercadopago.administrar
+    modulo: pagos
+    descripcion: "Administrar contextos y preferencias de pago de Mercado Pago"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: pagos.mercadopago.consultar
+    modulo: pagos
+    descripcion: "Consultar contextos y preferencias de pago de Mercado Pago"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: personas.administrar
+    modulo: personas
+    descripcion: "Crear y modificar personas, documentos, domicilios, legajos y beneficiarios"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: personas.consultar
+    modulo: personas
+    descripcion: "Consultar personas, documentos, domicilios, legajos y beneficiarios"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.catalogos.administrar
+    modulo: sistema
+    descripcion: "Administrar catálogos generales (facultades, dependencias, geográficas, lectivos, planes/carreras)"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.catalogos.consultar
+    modulo: sistema
+    descripcion: "Consultar catálogos generales (facultades, dependencias, geográficas, lectivos, planes/carreras)"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.ldap.administrar
+    modulo: sistema
+    descripcion: "Administrar usuarios LDAP"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.ldap.consultar
+    modulo: sistema
+    descripcion: "Consultar usuarios LDAP"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.notificacion.administrar
+    modulo: sistema
+    descripcion: "Administrar notificaciones y mensajes del sistema"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.notificacion.consultar
+    modulo: sistema
+    descripcion: "Consultar notificaciones y mensajes del sistema"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.setup.consultar
+    modulo: sistema
+    descripcion: "Consultar configuración del sistema"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.sheet.exportar
+    modulo: sistema
+    descripcion: "Exportar planillas XLSX del sistema"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.track.administrar
+    modulo: sistema
+    descripcion: "Administrar seguimiento de operaciones"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sistema.track.consultar
+    modulo: sistema
+    descripcion: "Consultar seguimiento de operaciones"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: umhub.administrar
+    modulo: umhub
+    descripcion: "Administrar datos de integración UM Hub"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: umhub.consultar
+    modulo: umhub
+    descripcion: "Consultar datos de integración UM Hub"
+    activo: true
+
+  - aplicacion: TESORERIA
+    clave: auditoria.consultar
+    modulo: auditoria
+    descripcion: "Consultar eventos de auditoría"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: aura.checkout.generar
+    modulo: aura
+    descripcion: "Generar links de checkout de Aura"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: facturador.consultar
+    modulo: facturador
+    descripcion: "Consultar comprobantes emitidos en AFIP"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: facturador.emitir
+    modulo: facturador
+    descripcion: "Emitir facturas electrónicas ante AFIP"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: facturador.procesar
+    modulo: facturador
+    descripcion: "Procesar pendientes de facturación"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: report.chequeras.consultar
+    modulo: report
+    descripcion: "Generar reportes de chequeras (planillas, estado, materias, consolidado)"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: report.compras.consultar
+    modulo: report
+    descripcion: "Generar reportes de compras y gastos"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: report.contable.consultar
+    modulo: report
+    descripcion: "Generar reportes contables (plan de cuentas, mayor, planilla, comprobantes)"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: report.contratados.consultar
+    modulo: report
+    descripcion: "Generar reportes de contratados"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: report.recibos.consultar
+    modulo: report
+    descripcion: "Generar recibos en PDF"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.chequeras.enviar
+    modulo: sender
+    descripcion: "Enviar chequeras y cuotas por correo"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.chequeras.generar
+    modulo: sender
+    descripcion: "Generar PDFs de chequeras, cuotas y borradores"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.correo.enviar
+    modulo: sender
+    descripcion: "Enviar correos genéricos"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.mercadopago.consultar
+    modulo: sender
+    descripcion: "Consultar enlaces de pago de Mercado Pago"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.recibos.enviar
+    modulo: sender
+    descripcion: "Enviar recibos por correo"
+    activo: true
+  - aplicacion: TESORERIA
+    clave: sender.recibos.generar
+    modulo: sender
+    descripcion: "Generar PDFs de recibos"
+    activo: true

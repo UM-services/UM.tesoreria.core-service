@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contratos.contrato.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ public class ContratoExcluidoController {
 
     private final ContratoExcluidoUseCase service;
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ContratoExcluidoResponse>> findAll() {
         return ResponseEntity.ok(service.findAll().stream()

@@ -40,6 +40,7 @@ public class EmisionChequeraController {
     private final ObtenerBorradorImpresionUseCase impresionUseCase;
     private final EmisionDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/contexto/{personaId}/{documentoId}/{lectivoId}")
     public ResponseEntity<ContextoEmisionResponse> contexto(@PathVariable BigDecimal personaId,
                                                             @PathVariable Integer documentoId,
@@ -49,13 +50,14 @@ public class EmisionChequeraController {
     }
 
     @PostMapping("/borradores")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<BorradorResponse> crear(@RequestBody CrearBorradorRequest request,
                                                   @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(mapper.toResponse(useCase.crearBorrador(mapper.toData(request), usuario(usuarioId))));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/borradores/{borradorId}")
     public ResponseEntity<BorradorResponse> obtener(@PathVariable Long borradorId) {
         return ResponseEntity.ok(mapper.toResponse(useCase.obtenerBorrador(borradorId)));
@@ -66,11 +68,13 @@ public class EmisionChequeraController {
      * Sin permiso: lo consume el sender servicio-a-servicio (sin identidad de usuario) y la
      * pantalla que lo dispara ya está protegida.
      */
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/borradores/{borradorId}/impresion")
     public ResponseEntity<BorradorImpresion> impresion(@PathVariable Long borradorId) {
         return ResponseEntity.ok(impresionUseCase.obtener(borradorId));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/borradores/pendientes")
     public ResponseEntity<List<BorradorResponse>> pendientes(
             @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
@@ -79,7 +83,7 @@ public class EmisionChequeraController {
     }
 
     @PutMapping("/borradores/{borradorId}")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<BorradorResponse> actualizar(@PathVariable Long borradorId,
                                                        @RequestBody ActualizarBorradorRequest request,
                                                        @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {
@@ -88,14 +92,14 @@ public class EmisionChequeraController {
     }
 
     @DeleteMapping("/borradores/{borradorId}")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<Void> descartar(@PathVariable Long borradorId) {
         useCase.descartarBorrador(borradorId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/borradores/{borradorId}/completar")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<BorradorResponse> completar(@PathVariable Long borradorId,
                                                       @RequestBody(required = false) CompletarBorradorRequest request) {
         FuenteCompletado fuente = request == null || request.fuente() == null ? FuenteCompletado.DISENO : request.fuente();
@@ -103,7 +107,7 @@ public class EmisionChequeraController {
     }
 
     @PostMapping("/borradores/{borradorId}/politica/preview/{productoId}/{alternativaId}/{cuotaId}")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<PoliticaPreviewResponse> previewPolitica(
             @PathVariable Long borradorId,
             @PathVariable Integer productoId,
@@ -116,7 +120,7 @@ public class EmisionChequeraController {
     }
 
     @PostMapping("/borradores/{borradorId}/politica/{productoId}/{alternativaId}/{cuotaId}")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<BorradorResponse> politica(@PathVariable Long borradorId,
                                                      @PathVariable Integer productoId,
                                                      @PathVariable Integer alternativaId,
@@ -126,7 +130,7 @@ public class EmisionChequeraController {
     }
 
     @PostMapping("/borradores/{borradorId}/politica/{productoId}/{alternativaId}/{cuotaId}/referencia/{tipoChequeraReferenciaId}")
-    @RequierePermiso("chequeras.emision.politica.referencia_tipo")
+    @RequierePermiso(value = "chequeras.emision.politica.referencia_tipo", permitirServicio = true)
     public ResponseEntity<BorradorResponse> politicaConReferencia(
             @PathVariable Long borradorId,
             @PathVariable Integer productoId,
@@ -140,7 +144,7 @@ public class EmisionChequeraController {
     }
 
     @PostMapping("/borradores/{borradorId}/emision")
-    @RequierePermiso("chequeras.emision.individual")
+    @RequierePermiso(value = "chequeras.emision.individual", permitirServicio = true)
     public ResponseEntity<ResultadoEmisionResponse> emitir(@PathVariable Long borradorId,
                                                            @RequestBody EmitirBorradorRequest request,
                                                            @RequestHeader(value = "X-User-Id", required = false) Long usuarioId) {

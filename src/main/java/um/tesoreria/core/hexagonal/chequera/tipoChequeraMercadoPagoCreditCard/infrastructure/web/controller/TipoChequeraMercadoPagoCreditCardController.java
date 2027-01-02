@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.tipoChequeraMercadoPagoCreditCard.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,11 +27,13 @@ public class TipoChequeraMercadoPagoCreditCardController {
         this.service = service;
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/activos")
     public ResponseEntity<List<TipoChequeraMercadoPagoCreditCard>> findAllActivos() {
         return ResponseEntity.ok(service.findAllActivos());
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @PostMapping("/persist/{tipoChequeraId}/{alternativaId}/{cuotas}")
     public ResponseEntity<String> persist(@PathVariable Integer tipoChequeraId,
                                           @PathVariable Integer alternativaId,
@@ -38,17 +41,20 @@ public class TipoChequeraMercadoPagoCreditCardController {
         return ResponseEntity.ok(service.persist(tipoChequeraId, alternativaId, cuotas));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @DeleteMapping("/baja/{tipoChequeraId}/{alternativaId}")
     public ResponseEntity<String> baja(@PathVariable Integer tipoChequeraId,
                                        @PathVariable Integer alternativaId) {
         return ResponseEntity.ok(service.baja(tipoChequeraId, alternativaId));
     }
 
+    @RequierePermiso(value = "chequeras.administrar", permitirServicio = true)
     @DeleteMapping("/baja/id/{id}")
     public ResponseEntity<String> bajaId(@PathVariable UUID id) {
         return ResponseEntity.ok(service.bajaId(id));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/unique/{tipoChequeraId}/{alternativaId}")
     public ResponseEntity<TipoChequeraMercadoPagoCreditCard> findByUnique(
             @PathVariable Integer tipoChequeraId, @PathVariable Integer alternativaId) {

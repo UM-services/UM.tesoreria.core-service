@@ -24,7 +24,7 @@ public class PendienteChequeraController {
     private final SedeAccessValidator sedeAccessValidator;
 
     @GetMapping("/grado/{facultadId}/{lectivoId}/{geograficaId}/{curso}")
-    @RequierePermiso("chequeras.pendientes.grado")
+    @RequierePermiso(value = "chequeras.pendientes.grado", permitirServicio = true)
     public ResponseEntity<List<PendienteChequera>> grado(@PathVariable Integer facultadId,
                                                          @PathVariable Integer lectivoId,
                                                          @PathVariable Integer geograficaId,

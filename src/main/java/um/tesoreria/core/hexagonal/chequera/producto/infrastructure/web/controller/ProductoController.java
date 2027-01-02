@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.chequera.producto.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ public class ProductoController {
     private final ProductoService productoService;
     private final ProductoDtoMapper productoDtoMapper;
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/")
     public ResponseEntity<List<ProductoResponse>> findAll() {
         List<ProductoResponse> responses = productoService.findAll().stream()
@@ -31,6 +33,7 @@ public class ProductoController {
         return ResponseEntity.ok(responses);
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/bytipochequera/{facultadId}/{lectivoId}/{tipochequeraId}")
     public ResponseEntity<List<ProductoTipoChequeraResponse>> findAllByTipoChequera(
             @PathVariable Integer facultadId,
@@ -40,6 +43,7 @@ public class ProductoController {
                 .stream().map(productoDtoMapper::toResponse).collect(Collectors.toList()));
     }
 
+    @RequierePermiso(value = "chequeras.consultar", permitirServicio = true)
     @GetMapping("/{productoId}")
     public ResponseEntity<ProductoResponse> findByProductoId(@PathVariable Integer productoId) {
         try {

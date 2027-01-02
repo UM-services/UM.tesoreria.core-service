@@ -33,7 +33,7 @@ public class ArancelCalculoController {
     private final CalcularArancelUseCase useCase;
 
     @PostMapping("/calculo")
-    @RequierePermiso("chequeras.arancel.calcular")
+    @RequierePermiso(value = "chequeras.arancel.calcular", permitirServicio = true)
     public ResponseEntity<ArancelCalculoResponse> calcular(@Valid @RequestBody CalcularArancelRequest request) {
         try {
             ArancelCalculo calculo = useCase.calcular(new CalcularArancelCommand(
@@ -47,7 +47,7 @@ public class ArancelCalculoController {
     }
 
     @PostMapping("/calculo/lote")
-    @RequierePermiso("chequeras.arancel.calcular")
+    @RequierePermiso(value = "chequeras.arancel.calcular", permitirServicio = true)
     public ResponseEntity<List<ArancelAlumnoResponse>> calcularLote(
             @Valid @RequestBody CalcularArancelLoteRequest request) {
         List<ArancelAlumnoResponse> responses = new ArrayList<>();

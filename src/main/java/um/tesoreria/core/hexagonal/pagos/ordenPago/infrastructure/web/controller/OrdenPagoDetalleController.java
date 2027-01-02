@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.pagos.ordenPago.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +19,7 @@ public class OrdenPagoDetalleController {
 
     private final OrdenPagoDetalleViewQueryService service;
 
+    @RequierePermiso(value = "pagos.administrar", permitirServicio = true)
     @PostMapping("/search")
     public ResponseEntity<List<OrdenPagoDetalleView>> findByStrings(@RequestBody List<String> conditions) {
         return ResponseEntity.ok(service.findAllByStrings(conditions));

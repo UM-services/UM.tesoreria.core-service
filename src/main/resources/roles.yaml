@@ -41,6 +41,23 @@ roles:
       - "chequeras.*"
       - "guarani.cursadas.consultar"
 
+      - "personas.consultar"
+      - "personas.administrar"
+      - "sistema.catalogos.consultar"
+      - "sistema.sheet.exportar"
+      - "sistema.track.consultar"
+      - "report.chequeras.consultar"
+      - "report.recibos.consultar"
+      - "sender.chequeras.generar"
+      - "sender.chequeras.enviar"
+      - "sender.recibos.generar"
+      - "sender.recibos.enviar"
+      - "sender.mercadopago.consultar"
+      - "aura.checkout.generar"
+      - "facturador.emitir"
+      - "facturador.consultar"
+      - "facturador.procesar"
+      - "report.contable.consultar"
   - nombre: OPERADOR_COMPRAS_PAGOS
     descripcion: "Operación del circuito de compras y de comprobantes de pago"
     aplicacion: TESORERIA
@@ -52,6 +69,14 @@ roles:
   # Operador de sede: chequeras + facturas de compras, costos, órdenes de pago y
   # anulaciones. Las claves de consulta contable (Mayor) se suman cuando la
   # pantalla se monte en la app Sede y declare su permiso.
+      - "personas.consultar"
+      - "sistema.catalogos.consultar"
+      - "contable.consultar"
+      - "sistema.sheet.exportar"
+      - "sistema.track.consultar"
+      - "report.compras.consultar"
+      - "report.contable.consultar"
+      - "report.recibos.consultar"
   - nombre: OPERADOR_SEDE
     descripcion: "Operación de sede: chequeras, facturas de compras, costos, órdenes de pago y anulaciones"
     aplicacion: TESORERIA
@@ -66,6 +91,24 @@ roles:
       - "guarani.cursadas.consultar"
 
   # Operador de contratados: contratos, ajustes, facturación, exclusiones y envíos.
+      - "personas.consultar"
+      - "personas.administrar"
+      - "sistema.catalogos.consultar"
+      - "contable.consultar"
+      - "sistema.sheet.exportar"
+      - "sistema.track.consultar"
+      - "report.chequeras.consultar"
+      - "report.recibos.consultar"
+      - "report.contable.consultar"
+      - "sender.chequeras.generar"
+      - "sender.chequeras.enviar"
+      - "sender.recibos.generar"
+      - "sender.recibos.enviar"
+      - "aura.checkout.generar"
+      - "facturador.emitir"
+      - "facturador.consultar"
+      - "facturador.procesar"
+      - "facturador.consultar"
   - nombre: OPERADOR_CONTRATOS
     descripcion: "Operación de contratados: contratos, ajustes, facturación, exclusiones y envíos"
     aplicacion: TESORERIA
@@ -76,6 +119,9 @@ roles:
   # El acceso externo se controla con usuario.usuarioExterno (no es un permiso).
   # Hoy el catálogo no tiene claves `externo.*`: el rol queda vacío a propósito
   # y se completa cuando la app externa empiece a exigir permisos.
+      - "personas.consultar"
+      - "sistema.catalogos.consultar"
+      - "report.contratados.consultar"
   - nombre: CONSULTA_EXTERNO
     descripcion: "Consulta externa (usuarioExterno): sin claves propias en el catálogo actual"
     aplicacion: TESORERIA
@@ -124,3 +170,25 @@ roles:
       - "guarani.catalogos.consultar"
       - "guarani.matriculados.consultar"
       - "guarani.cursadas.consultar"
+
+  - nombre: AUDITORIA_LECTURA
+    descripcion: "Consulta de eventos de auditoría"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "auditoria.consultar"
+
+  - nombre: OPERADOR_FACTURACION
+    descripcion: "Operación de facturación electrónica y envío de comprobantes"
+    aplicacion: TESORERIA
+    activo: true
+    permisos:
+      - "facturador.emitir"
+      - "facturador.consultar"
+      - "facturador.procesar"
+      - "sender.recibos.generar"
+      - "sender.recibos.enviar"
+      - "sender.chequeras.generar"
+      - "sender.chequeras.enviar"
+      - "sender.correo.enviar"
+      - "report.recibos.consultar"

@@ -16,16 +16,24 @@ public class SearchProveedorMovimientosOrdenPagoUseCaseImpl
     private final ProveedorMovimientoRepository repository;
 
     @Override
-    public List<ProveedorMovimientoOrdenPago> search(Request request) {
+    public List<Long> searchIds(Request request) {
         if (request == null) {
             return List.of();
         }
-        return repository.findOrdenesPago(
+        return repository.findOrdenPagoIds(
                 request.fechaDesde(),
                 request.fechaHasta(),
                 request.desde(),
                 request.hastaExclusivo(),
                 request.geograficaId(),
                 request.proveedorId());
+    }
+
+    @Override
+    public List<ProveedorMovimientoOrdenPago> search(Filtro filtro) {
+        if (filtro == null || filtro.proveedorMovimientoIds() == null || filtro.proveedorMovimientoIds().isEmpty()) {
+            return List.of();
+        }
+        return repository.findOrdenesPago(filtro.proveedorMovimientoIds(), filtro.texto(), filtro.idsPorTitular());
     }
 }

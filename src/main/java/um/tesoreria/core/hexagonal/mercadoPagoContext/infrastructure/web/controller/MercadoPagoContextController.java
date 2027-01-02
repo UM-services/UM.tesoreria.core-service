@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.mercadoPagoContext.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +45,7 @@ public class MercadoPagoContextController {
      * publicar. Si no coincide y hay preferencia emitida, la actualiza conservando el mismo
      * {@code init_point}; nunca crea una preferencia nueva.
      */
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PostMapping("/consistencia/cuota/{chequeraCuotaId}")
     public ResponseEntity<ConsistenciaContextoResponse> verificarConsistencia(
             @PathVariable Long chequeraCuotaId,
@@ -59,6 +61,7 @@ public class MercadoPagoContextController {
     /**
      * Dispara a demanda el barrido de preferencias pendientes (la misma corrida del cron diario).
      */
+    @RequierePermiso(value = "pagos.mercadopago.administrar", permitirServicio = true)
     @PostMapping("/preferencias/pendientes/run")
     public ResponseEntity<PreferenciasSweepResponse> ejecutarBarrido(
             @RequestBody(required = false) PreferenciasSweepRequest request) {
@@ -68,11 +71,13 @@ public class MercadoPagoContextController {
     }
 
     /** Cantidad de contextos en la cola del barrido (changed=1 de cuotas pendientes). */
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/preferencias/pendientes")
     public ResponseEntity<Long> contarPendientes() {
         return ResponseEntity.ok(preferenciasPendientesSweepService.pendientes());
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/cuota/activo/{chequeraCuotaId}")
     public ResponseEntity<MercadoPagoContextResponse> findActivoByChequeraCuotaId(@PathVariable Long chequeraCuotaId) {
         try {
@@ -83,6 +88,7 @@ public class MercadoPagoContextController {
         }
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/{mercadoPagoContextId}")
     public ResponseEntity<MercadoPagoContextResponse> findByMercadoPagoContextId(@PathVariable Long mercadoPagoContextId) {
         try {
@@ -99,11 +105,13 @@ public class MercadoPagoContextController {
      * calcula el vencimiento destino y pagina. Se mantiene solo por compatibilidad.
      */
     @Deprecated
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/all/active/to/change")
     public ResponseEntity<List<Long>> findAllActiveToChange() {
         return ResponseEntity.ok(service.findAllActiveToChange());
     }
 
+    @RequierePermiso(value = "pagos.mercadopago.consultar", permitirServicio = true)
     @GetMapping("/pagos/sin/imputar")
     public ResponseEntity<List<MercadoPagoContextResponse>> findAllSinImputar() {
         List<MercadoPagoContextResponse> responses = service.findAllSinImputar().stream()

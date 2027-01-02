@@ -55,14 +55,14 @@ public class AsientoManualController {
     }
 
     @PostMapping
-    @RequierePermiso("contable.asiento_manual.crear")
+    @RequierePermiso(value = "contable.asiento_manual.crear", permitirServicio = true)
     public ResponseEntity<AsientoManualResponse> registrar(@RequestBody AsientoManualRequest request) {
         return ResponseEntity.ok(mapper.toResponse(service.registrar(
                 request.fecha(), request.numero(), request.concepto(), mapper.toLineas(request.lineas()))));
     }
 
     @GetMapping("/{fecha}/{orden}")
-    @RequierePermiso("contable.asiento_manual.consultar")
+    @RequierePermiso(value = "contable.asiento_manual.consultar", permitirServicio = true)
     public ResponseEntity<AsientoManualResponse> consultar(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer orden) {
@@ -70,7 +70,7 @@ public class AsientoManualController {
     }
 
     @DeleteMapping("/{fecha}/{orden}")
-    @RequierePermiso("contable.asiento_manual.eliminar")
+    @RequierePermiso(value = "contable.asiento_manual.eliminar", permitirServicio = true)
     public ResponseEntity<Void> eliminar(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
             @PathVariable Integer orden) {
@@ -79,7 +79,7 @@ public class AsientoManualController {
     }
 
     @PostMapping("/importar")
-    @RequierePermiso("contable.asiento_manual.importar")
+    @RequierePermiso(value = "contable.asiento_manual.importar", permitirServicio = true)
     public ResponseEntity<List<AsientoManualLineaResponse>> importar(@RequestPart("archivo") MultipartFile archivo) {
         try {
             return ResponseEntity.ok(service.importar(archivo.getInputStream()).stream()

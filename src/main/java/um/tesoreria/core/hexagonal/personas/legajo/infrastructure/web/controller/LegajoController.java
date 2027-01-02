@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.personas.legajo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -26,11 +27,13 @@ public class LegajoController {
         this.dtoMapper = dtoMapper;
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/facultad/{facultadId}")
     public ResponseEntity<List<LegajoResponse>> findAllByFacultadId(@PathVariable Integer facultadId) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.findAllByFacultadId(facultadId)));
     }
 
+    @RequierePermiso(value = "personas.consultar", permitirServicio = true)
     @GetMapping("/unique/{facultadId}/{personaId}/{documentoId}")
     public ResponseEntity<LegajoResponse> findByFacultadIdAndPersonaIdAndDocumentoId(
             @PathVariable Integer facultadId,
@@ -44,11 +47,13 @@ public class LegajoController {
         }
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<LegajoResponse> add(@RequestBody LegajoRequest legajo) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.add(dtoMapper.toDomain(legajo))));
     }
 
+    @RequierePermiso(value = "personas.administrar", permitirServicio = true)
     @PostMapping("/saveAll")
     public ResponseEntity<List<LegajoResponse>> saveAll(@RequestBody List<LegajoRequest> legajos) {
         return ResponseEntity.ok(dtoMapper.toResponse(service.saveAll(dtoMapper.toDomain(legajos))));

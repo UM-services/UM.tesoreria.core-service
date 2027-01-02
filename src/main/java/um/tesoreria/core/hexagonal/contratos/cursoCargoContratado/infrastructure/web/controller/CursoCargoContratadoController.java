@@ -3,6 +3,7 @@
  */
 package um.tesoreria.core.hexagonal.contratos.cursoCargoContratado.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,6 +40,7 @@ public class CursoCargoContratadoController {
     private final GetAllCargosByPersonaUseCase getAllCargosByPersonaUseCase;
     private final CursoCargoContratadoDtoMapper cursoCargoContratadoDtoMapper;
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/cursos/contrato/{contratoId}/periodo/{anho}/{mes}/persona/{personaId}/{documentoId}")
     public ResponseEntity<List<CursoCargoContratadoResponse>> findAllByContrato(@PathVariable Long contratoId,
                                                                                 @PathVariable Integer anho,
@@ -54,6 +56,7 @@ public class CursoCargoContratadoController {
         return ResponseEntity.ok(productResponses);
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/cursos/persona/{personaId}/{documentoId}/periodo/{anho}/{mes}")
     public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByPersona(@PathVariable BigDecimal personaId,
                                                                                       @PathVariable Integer documentoId,
@@ -63,6 +66,7 @@ public class CursoCargoContratadoController {
                 .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/curso/{cursoId}/{anho}/{mes}")
     public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByCurso(@PathVariable Long cursoId,
                                                                                     @PathVariable Integer anho,
@@ -71,6 +75,7 @@ public class CursoCargoContratadoController {
                 .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/periodo/{anho}/{mes}")
     public ResponseEntity<List<CursoCargoContratadoRegistroResponse>> findAllByPeriodo(@PathVariable Integer anho,
                                                                                       @PathVariable Integer mes) {
@@ -78,18 +83,21 @@ public class CursoCargoContratadoController {
                 .map(cursoCargoContratadoDtoMapper::toRegistroResponse).toList());
     }
 
+    @RequierePermiso(value = "contratados.consultar", permitirServicio = true)
     @GetMapping("/{cursocargocontratadoId}")
     public ResponseEntity<CursoCargoContratadoRegistroResponse> findByCursoCargo(@PathVariable Long cursocargocontratadoId) {
         return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
                 service.findByCursoCargo(cursocargocontratadoId)));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PostMapping("/")
     public ResponseEntity<CursoCargoContratadoRegistroResponse> add(@RequestBody CursoCargoContratadoRequest cursocargocontratado) {
         return ResponseEntity.ok(cursoCargoContratadoDtoMapper.toRegistroResponse(
                 service.add(cursoCargoContratadoDtoMapper.toDomain(cursocargocontratado))));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @PutMapping("/{cursoCargoContratadoId}")
     public ResponseEntity<CursoCargoContratadoRegistroResponse> update(@RequestBody CursoCargoContratadoRequest cursoCargoContratadoRequest,
                                                                        @PathVariable Long cursoCargoContratadoId) {
@@ -98,6 +106,7 @@ public class CursoCargoContratadoController {
                         cursoCargoContratadoId)));
     }
 
+    @RequierePermiso(value = "contratados.administrar", permitirServicio = true)
     @DeleteMapping("/{cursoCargoContratadoId}")
     public ResponseEntity<Void> delete(@PathVariable Long cursoCargoContratadoId) {
         service.delete(cursoCargoContratadoId);

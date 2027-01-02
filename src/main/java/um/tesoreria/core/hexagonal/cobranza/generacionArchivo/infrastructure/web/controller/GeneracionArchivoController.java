@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.cobranza.generacionArchivo.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -52,11 +53,13 @@ public class GeneracionArchivoController {
     private final ConsultarInconsistenciasGeneracionUseCase consultarInconsistenciasGeneracionUseCase;
     private final GeneracionArchivoDtoMapper mapper;
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/canal")
     public ResponseEntity<List<CanalGeneracionResponse>> canales() {
         return ResponseEntity.ok(Arrays.stream(CanalGeneracion.values()).map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.consultar", permitirServicio = true)
     @GetMapping("/inconsistencias/{desde}/{hasta}")
     public ResponseEntity<List<InconsistenciaGeneracionResponse>> inconsistencias(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime desde,
@@ -65,6 +68,7 @@ public class GeneracionArchivoController {
                 .stream().map(mapper::toResponse).toList());
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @PostMapping("/{canal}/preview")
     public ResponseEntity<PreviewGeneracionResponse> preview(@PathVariable String canal,
                                                              @RequestBody SolicitudGeneracionRequest request) {
@@ -78,6 +82,7 @@ public class GeneracionArchivoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @PostMapping("/{canal}")
     public ResponseEntity<byte[]> generar(@PathVariable String canal,
                                           @RequestBody SolicitudGeneracionRequest request) {
@@ -95,18 +100,21 @@ public class GeneracionArchivoController {
         }
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @PostMapping("/debito-directo/anulacion")
     public ResponseEntity<ResultadoOperacionDebitoResponse> anularDebitoDirecto(
             @RequestBody SolicitudAnulacionRequest request) {
         return anular(CanalGeneracion.DEBITO_DIRECTO, request);
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @PostMapping("/debito-visa/anulacion")
     public ResponseEntity<ResultadoOperacionDebitoResponse> anularVisa(
             @RequestBody SolicitudAnulacionRequest request) {
         return anular(CanalGeneracion.DEBITO_VISA, request);
     }
 
+    @RequierePermiso(value = "chequeras.cobranzas.generar", permitirServicio = true)
     @PostMapping("/debito-directo/reprogramacion")
     public ResponseEntity<ResultadoOperacionDebitoResponse> reprogramar(
             @RequestBody SolicitudReprogramacionRequest request) {

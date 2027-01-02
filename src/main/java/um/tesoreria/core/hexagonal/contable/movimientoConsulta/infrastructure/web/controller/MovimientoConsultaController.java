@@ -1,5 +1,6 @@
 package um.tesoreria.core.hexagonal.contable.movimientoConsulta.infrastructure.web.controller;
 
+import um.tesoreria.core.configuration.security.RequierePermiso;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ public class MovimientoConsultaController {
     private final MovimientoConsultaService service;
     private final MovimientoConsultaDtoMapper mapper;
 
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/libroDiario")
     public ResponseEntity<LibroDiarioResponse> libroDiario(@RequestBody(required = false) RangoFechasRequest request) {
         var libro = request == null
@@ -37,6 +39,7 @@ public class MovimientoConsultaController {
     }
 
     /** Movimientos Contables: las líneas del rango sin agrupar, con el CUIT del proveedor. */
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/movimientos")
     public ResponseEntity<MovimientosContablesResponse> movimientos(
             @RequestBody(required = false) RangoFechasRequest request) {
@@ -47,6 +50,7 @@ public class MovimientoConsultaController {
     }
 
     /** "Diferencia": asientos del rango cuyo debe difiere del haber, con sus líneas y la diferencia exacta. */
+    @RequierePermiso(value = "contable.administrar", permitirServicio = true)
     @PostMapping("/noCuadrados")
     public ResponseEntity<AsientosNoCuadradosResponse> noCuadrados(
             @RequestBody(required = false) RangoFechasRequest request) {
@@ -57,6 +61,7 @@ public class MovimientoConsultaController {
     }
 
     /** Un asiento con sus líneas; {@code fecha} con hora y offset, se toma su día de calendario. */
+    @RequierePermiso(value = "contable.consultar", permitirServicio = true)
     @GetMapping("/asiento/{fecha}/{orden}")
     public ResponseEntity<AsientoDiarioResponse> asiento(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime fecha,
